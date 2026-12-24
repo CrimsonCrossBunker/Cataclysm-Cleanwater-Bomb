@@ -39,8 +39,67 @@ struct viaduct_graph {
     std::vector<std::vector<viaduct_seg_link>> links_end;
 };
 
+struct urban_footprint_cursor {
+    explicit urban_footprint_cursor( int m ) : margin( m ) {}
+
+    int margin = 0;
+    int step = urban_district_size();
+    bool has_last = false;
+    point last_lo = point::zero;
+    point last_hi = point::zero;
+    bool last_hit = false;
+
+    bool test( point_abs_omt tile ) {
+        const point offset( margin, margin );
+        const point lo = divide_xy_round_to_minus_infinity( tile.raw() - offset, step );
+        const point hi = divide_xy_round_to_minus_infinity( tile.raw() + offset, step );
+        if( has_last && lo == last_lo && hi == last_hi ) {
+            return last_hit;
+        }
+        has_last = true;
+        last_lo = lo;
+        last_hi = hi;
+        last_hit = in_urban_footprint( tile, margin );
+        return last_hit;
+    }
+};
+
+struct dominant_city_cursor {
+    std::unordered_map<point_abs_om, std::optional<std::size_t>> by_om;
+    bool has_last = false;
+    point_abs_om last_om = point_abs_om();
+    std::optional<std::size_t> last_city;
+
+    std::optional<std::size_t> at( point_abs_omt tile ) {
+        const point_abs_om om = project_to<coords::om>( tile );
+        if( has_last && om == last_om ) {
+            return last_city;
+        }
+        auto [it, inserted] = by_om.emplace( om, std::nullopt );
+        if( inserted ) {
+            it->second = dominant_urban_city( tile );
+        }
+        has_last = true;
+        last_om = om;
+        last_city = it->second;
+        return last_city;
+    }
+};
+
+bool route_touches_urban_box( const wide_route &route, int margin )
+{
+    const point min_ms( std::min( route.begin.x, route.end.x ) - 1,
+                        std::min( route.begin.y, route.end.y ) - 1 );
+    const point max_ms( std::max( route.begin.x, route.end.x ) + 1,
+                        std::max( route.begin.y, route.end.y ) + 1 );
+    return urban_footprint_intersects_box( project_to<coords::omt>( point_abs_ms( min_ms ) ),
+                                           project_to<coords::omt>( point_abs_ms( max_ms ) ),
+                                           margin );
+}
+
 void collect_urban_viaduct_routes( viaduct_graph &graph )
 {
+    urban_footprint_cursor footprint( 4 );
     visit_all_roads( [&]( const road_segment & seg ) {
         if( seg.lanes < 4 || seg.begin == seg.end ) {
             return;
@@ -50,6 +109,9 @@ void collect_urban_viaduct_routes( viaduct_graph &graph )
                           seg.lanes, true };
         if( route.end < route.begin ) {
             std::swap( route.begin, route.end );
+        }
+        if( !route_touches_urban_box( route, 4 ) ) {
+            return;
         }
         const highway_stroke st = make_highway_stroke( route );
         if( st.length < 1.0 ) {
@@ -61,7 +123,7 @@ void collect_urban_viaduct_routes( viaduct_graph &graph )
             const double along = std::min( s * ( road_span / 2.0 ), st.length );
             const point pt = route.begin + point( std::lround( along * st.east ),
                                                   std::lround( along * st.south ) );
-            if( in_urban_footprint( project_to<coords::omt>( point_abs_ms( pt ) ), 4 ) ) {
+            if( footprint.test( project_to<coords::omt>( point_abs_ms( pt ) ) ) ) {
                 graph.routes.push_back( route );
                 graph.strokes.push_back( st );
                 return;
@@ -137,17 +199,22 @@ void build_viaduct_endpoint_links( viaduct_graph &graph )
     }
 }
 
-bool route_touches_city( const viaduct_graph &graph, std::size_t idx, std::size_t city_idx )
+bool route_touches_city( const viaduct_graph &graph, std::size_t idx, std::size_t city_idx,
+                         dominant_city_cursor &city_cache )
 {
+    if( !route_touches_urban_box( graph.routes[idx], 4 ) ) {
+        return false;
+    }
     const highway_stroke &st = graph.strokes[idx];
     const int check_steps = std::max( 1,
                                       static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
+    urban_footprint_cursor footprint( 4 );
     for( int s = 0; s <= check_steps; ++s ) {
         const double along = std::min( s * ( road_span / 2.0 ), st.length );
         const point pt = graph.routes[idx].begin + point( std::lround( along * st.east ),
                          std::lround( along * st.south ) );
         const point_abs_omt tile = project_to<coords::omt>( point_abs_ms( pt ) );
-        if( in_urban_footprint( tile, 4 ) && dominant_urban_city( tile ) == city_idx ) {
+        if( footprint.test( tile ) && city_cache.at( tile ) == city_idx ) {
             return true;
         }
     }
@@ -155,9 +222,10 @@ bool route_touches_city( const viaduct_graph &graph, std::size_t idx, std::size_
 }
 
 bool corridor_elevated_at( const viaduct_graph &graph, std::size_t idx, point_abs_omt tile,
+                           dominant_city_cursor &city_cache,
                            std::map<std::pair<std::size_t, std::size_t>, bool> &chain_city_elevated )
 {
-    const std::optional<std::size_t> city = dominant_urban_city( tile );
+    const std::optional<std::size_t> city = city_cache.at( tile );
     if( !city ) {
         return false;
     }
@@ -177,7 +245,7 @@ bool corridor_elevated_at( const viaduct_graph &graph, std::size_t idx, point_ab
                 }
                 const highway_stroke &sv = graph.strokes[lk.other];
                 if( std::abs( su.east * sv.east + su.south * sv.south ) > 0.85 &&
-                    route_touches_city( graph, lk.other, *city ) ) {
+                    route_touches_city( graph, lk.other, *city, city_cache ) ) {
                     visited.insert( lk.other );
                     comp.push_back( lk.other );
                 }
@@ -213,8 +281,13 @@ interval_list scan_viaduct_intervals( const viaduct_graph &graph )
     const std::size_t n = graph.routes.size();
     interval_list seg_intervals( n );
     std::map<std::pair<std::size_t, std::size_t>, bool> chain_city_elevated;
+    urban_footprint_cursor footprint( 2 );
+    dominant_city_cursor city_cache;
     for( std::size_t i = 0; i < n; ++i ) {
         const wide_route &route = graph.routes[i];
+        if( !route_touches_urban_box( route, 2 ) ) {
+            continue;
+        }
         const highway_stroke &stroke = graph.strokes[i];
         constexpr double step_len = road_span / 2.0;
         const int steps = std::max( 1, static_cast<int>( std::ceil( stroke.length / step_len ) ) );
@@ -226,8 +299,8 @@ interval_list scan_viaduct_intervals( const viaduct_graph &graph )
             const point pt = route.begin + point( std::lround( along * stroke.east ),
                                                   std::lround( along * stroke.south ) );
             const point_abs_omt tile = project_to<coords::omt>( point_abs_ms( pt ) );
-            const bool active = in_urban_footprint( tile, 2 ) &&
-                                corridor_elevated_at( graph, i, tile, chain_city_elevated );
+            const bool active = footprint.test( tile ) &&
+                                corridor_elevated_at( graph, i, tile, city_cache, chain_city_elevated );
             if( active ) {
                 if( !inside ) {
                     inside = true;

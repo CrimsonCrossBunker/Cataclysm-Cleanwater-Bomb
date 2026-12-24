@@ -7,7 +7,8 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
@@ -221,7 +222,8 @@ protocol::CommandResult handle_melee( sim::WorldRuntime &rt, sim::WorldMutationL
     }
     Creature *victim = rt.services().creatures->creature_at( bub, true );
     if( victim == nullptr || victim == who || victim->is_dead_state() ||
-        ( !who->is_adjacent( victim, false ) && !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
+        ( !who->is_adjacent( victim, false ) &&
+          !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
         return protocol::CommandResult::rejected(
                    "no_target", "No reachable living target at melee coordinates" );
     }

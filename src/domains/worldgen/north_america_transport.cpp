@@ -4,6 +4,7 @@
 #include <weighted_list.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +25,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/game/init.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/rng.h"
@@ -34,9 +36,17 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/north_america_soil.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "sim/world/world_runtime.h"
+
+namespace ccb::domains::registries
+{
+struct na_atlas_prewarm_state {
+    std::atomic<bool> started{ false };
+};
+} // namespace ccb::domains::registries
 
 static const furn_str_id furn_f_street_light( "f_street_light" );
 
@@ -79,12 +89,11 @@ TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *const wo
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> slot = world->get_or_init_cache_slot(
-                                     ccb::sim::WorldDomainSlot::na_transport,
+    return world->get_or_init_cache_ptr<TransportWorldCache>(
+               ccb::sim::WorldDomainSlot::na_transport,
     []() -> std::shared_ptr<void> {
         return std::make_shared<TransportWorldCache>();
     } );
-    return static_cast<TransportWorldCache *>( slot.get() );
 }
 
 // Street axis, urban link, road_network, and chart_roads live in north_america_transport_streets.cpp.
@@ -387,7 +396,7 @@ struct frontage_edge {
         for( int i = 0; i < static_cast<int>( saved.size() ); ++i ) {
             const point p = boundary_local( outward, i * SEEX, 0 );
             saved[i] = submaps.lookup_submap( project_to<coords::sm>( omt ) +
-                                             point( p.x / SEEX, p.y / SEEY ) );
+                                              point( p.x / SEEX, p.y / SEEY ) );
         }
     }
 
@@ -464,7 +473,7 @@ bool join_front_walks( const frontage_edge &lot, const frontage_edge &lane )
             }
             if( std::all_of( lengths.begin(), lengths.end(), []( int length ) {
             return length >= 0;
-            } ) ) {
+        } ) ) {
                 for( int across = begin; across < end; ++across ) {
                     const int length = lengths[across - begin];
                     lane.pave_walk( across, length );
@@ -630,6 +639,47 @@ bool draw_mapped_road( mapgendata &dat )
         return false;
     }
     return transport_detail::draw_atlas_road_bridge( dat );
+}
+
+void prewarm_static_atlases()
+{
+    ( void )detail::atlas_loaded();
+    ( void )jurisdiction_at( point_abs_ms::zero );
+    ( void )cities();
+    ( void )transport_detail::get_transport_atlas();
+    ( void )transport_detail::get_urban_viaduct_registry();
+    ( void )land_elevation( nullptr, point_abs_ms::zero );
+    ( void )water_surface_elevation( nullptr, point_abs_ms::zero );
+    ( void )military_base_region( point_abs_om::zero, 0U );
+    ( void )forest_adjustment( point_abs_omt::zero );
+    prewarm_soil_atlases();
+}
+
+void prewarm_static_atlases_async()
+{
+    std::atomic<bool> &started =
+        DynamicDataLoader::get_instance()
+        .persistent_domain_state<ccb::domains::registries::na_atlas_prewarm_state>()
+        .started;
+    if( started.exchange( true, std::memory_order_acq_rel ) ) {
+        return;
+    }
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )detail::atlas_loaded();
+        ( void )cities();
+        ( void )transport_detail::get_transport_atlas();
+        ( void )transport_detail::get_urban_viaduct_registry();
+        ( void )jurisdiction_at( point_abs_ms::zero );
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )land_elevation( nullptr, point_abs_ms::zero );
+        ( void )water_surface_elevation( nullptr, point_abs_ms::zero );
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )forest_adjustment( point_abs_omt::zero );
+        ( void )military_base_region( point_abs_om::zero, 0U );
+    } );
+    prewarm_soil_atlases_async();
 }
 
 } // namespace north_america

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -99,6 +98,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_iso_material_disc_ammo( "iso_material_disc_ammo" );
 static const itype_id itype_iso_material_disc_basic( "iso_material_disc_basic" );
@@ -203,16 +204,16 @@ void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
     bool chastize = false;
 
     cur.visit_items( [&basic_count, &ammo_mass, &premium_count, &chastize, &recyclables,
-    &cur ]( item * it, item * ) {
+                  &cur ]( item * it, item * ) {
 
         if( it->is_ammo() ) {
-            const damage_instance &dam = ccb::domains::items::ammo_data( *(it) )->ammo->damage;
+            const damage_instance &dam = ccb::domains::items::ammo_data( *( it ) )->ammo->damage;
             dam.total_damage() > 12 ? ammo_mass += it->weight() * 0.6 : ammo_mass += it->weight() * 0.05;
             recyclables.emplace_back( cur, it );
         } else if( it->is_gun() || it->is_magazine() ) {
             //Recycling contained ammo
-            if( ccb::domains::items::has_ammo( *(it) ) ) {
-                const item &ammo = ccb::domains::items::first_ammo( *(it) );
+            if( ccb::domains::items::has_ammo( *( it ) ) ) {
+                const item &ammo = ccb::domains::items::first_ammo( *( it ) );
                 const damage_instance &dam = ccb::domains::items::ammo_data( ammo )->ammo->damage;
                 dam.total_damage() > 12 ? ammo_mass += ammo.weight() * 0.6 : ammo_mass += ammo.weight() * 0.05;
 
@@ -307,7 +308,7 @@ std::vector<ccb::protocol::ChoiceOption> build_genemill_menu_options(
             std::string context_string;
             std::string label;
 
-            if( you.has_permanent_trait( trait ) ) {
+            if( ccb::domains::character::has_permanent_trait( you,  trait ) ) {
                 label = trait->name();
                 context_string = string_format( "    <color_green>%s</color>",
                                                 _( "Trait will be reverted to base human morphology." ) );
@@ -328,7 +329,7 @@ std::vector<ccb::protocol::ChoiceOption> build_genemill_menu_options(
                 } else if( !mut.threshreq.empty() ) {
                     bool c_has_threshreq = false;
                     for( const trait_id &c : mut.threshreq ) {
-                        if( you.has_permanent_trait( c ) ) {
+                        if( ccb::domains::character::has_permanent_trait( you,  c ) ) {
                             c_has_threshreq = true;
                             break;
                         }
@@ -359,7 +360,7 @@ std::vector<ccb::protocol::ChoiceOption> build_genemill_menu_options(
 void apply_genemill_treatment( Character &you, const trait_id &treatment, item_location selected )
 {
     int rc = 0;
-    if( you.has_permanent_trait( treatment ) ) {
+    if( ccb::domains::character::has_permanent_trait( you,  treatment ) ) {
         trait_id lastrevert = treatment;
         ccb::domains::character::remove_mutation( you, treatment );
         do {
@@ -376,13 +377,13 @@ void apply_genemill_treatment( Character &you, const trait_id &treatment, item_l
         do {
             you.mutate_towards( treatment );
             rc++;
-        } while( !you.has_permanent_trait( treatment ) && rc < 10 );
+        } while( !ccb::domains::character::has_permanent_trait( you,  treatment ) && rc < 10 );
     }
 
-    if( you.has_permanent_trait( trait_ESPER_ADVANCEMENT_OKAY ) ) {
+    if( ccb::domains::character::has_permanent_trait( you,  trait_ESPER_ADVANCEMENT_OKAY ) ) {
         ccb::domains::character::remove_mutation( you, trait_ESPER_ADVANCEMENT_OKAY );
     }
-    if( you.has_permanent_trait( trait_ESPER_STARTER_ADVANCEMENT_OKAY ) ) {
+    if( ccb::domains::character::has_permanent_trait( you,  trait_ESPER_STARTER_ADVANCEMENT_OKAY ) ) {
         ccb::domains::character::remove_mutation( you, trait_ESPER_STARTER_ADVANCEMENT_OKAY );
     }
     you.set_mutation( trait_CANNOT_GAIN_PSIONICS );
@@ -394,11 +395,12 @@ void apply_genemill_treatment( Character &you, const trait_id &treatment, item_l
         return p1.second < p2.second;
     } );
     const mutation_category_trait &highest_mct = mutation_category_trait::get_category(
-            highest_id->first );
+                highest_id->first );
 
     if( highest_id->first != mutation_category_CHIMERA &&
         ccb::domains::character::get_threshold_category( you ) != mutation_category_CHIMERA ) {
-        if( highest_id->second > 30 && !you.has_permanent_trait( highest_mct.threshold_mut ) ) {
+        if( highest_id->second > 30 &&
+            !ccb::domains::character::has_permanent_trait( you,  highest_mct.threshold_mut ) ) {
             genemill_remove_thresh( you, highest_id->first );
             you.set_mutation( highest_mct.threshold_mut );
             you.add_msg_if_player(

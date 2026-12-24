@@ -8,16 +8,17 @@
 
 #include "activities/activity_helpers.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/character/character.h"
+#include "core/character_fwd.h"
 #include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
+#include "core/map_fwd.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/point.h"
-#include "domains/map/map.h"
 #include "domains/crafting/requirements.h"
-#include "sim/world/world_runtime.h"
+#include "core/vehicle_fwd.h"
 #include "domains/systems/type_id.h"
 
+class activity_actor;
 class item_location;
 class player_activity;
 class vpart_reference;
@@ -62,23 +63,9 @@ struct unload_sort_options {
     int unload_sparse_threshold = 0;
 };
 
-template <typename T>
-bool sorter_out_of_bounds( Character &you, const T &act )
-{
-    ccb::sim::WorldRuntime *const wr = you.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    const map &here = wr->current_map();
-    if( !here.inbounds( you.pos_bub() ) ) {
-        // p is implicitly an NPC that has been moved off the map, so reset the activity
-        // and unload them
-        you.cancel_activity();
-        you.assign_activity( act );
-        you.set_moves( 0 );
-        ccb::domains::game::reload_npcs( *wr );
-        return true;
-    }
-    return false;
-}
+bool sorter_out_of_bounds( Character &you, const player_activity &act );
+bool sorter_out_of_bounds( Character &you, const activity_actor &act );
+bool sorter_out_of_bounds( Character &you, const activity_id &act );
 
 //returns true if there's an existing route to destination
 bool route_to_destination( Character &you, player_activity &act,

@@ -40,7 +40,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/combat/projectile.h"
@@ -86,13 +85,14 @@ int prompt_bio_remote_choice( ccb::sim::WorldRuntime *const world )
 bool ccb::domains::character::has_enough_anesth( const Character &char_self,  const itype &cbm )
 {
     if( char_self.has_bionic( bio_painkiller ) || char_self.has_flag( json_flag_PAIN_IMMUNE ) ||
-        char_self.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) || char_self.has_trait( trait_DEBUG_BIONICS ) ) {
+        char_self.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ||
+        char_self.has_trait( trait_DEBUG_BIONICS ) ) {
         return true;
     }
     const int weight = units::to_kilogram( ccb::domains::character::bodyweight( char_self ) ) / 10;
     const requirement_data req_anesth = *requirement_data_anesthetic *
                                         cbm.bionic->difficulty * 2 * weight;
-    if( !req_anesth.can_make_with_inventory( (&char_self), char_self.crafting_inventory(),
+    if( !req_anesth.can_make_with_inventory( ( &char_self ), char_self.crafting_inventory(),
             is_crafting_component ) ) {
         std::string buffer = _( "You don't have enough anesthetic to perform the installation." );
         buffer += "\n";
@@ -103,13 +103,15 @@ bool ccb::domains::character::has_enough_anesth( const Character &char_self,  co
     return true;
 }
 
-bool ccb::domains::character::has_installation_requirement( const Character &char_self,  const bionic_id &bid )
+bool ccb::domains::character::has_installation_requirement( const Character &char_self,
+        const bionic_id &bid )
 {
     if( bid->installation_requirement.is_empty() ) {
         return false;
     }
 
-    if( !bid->installation_requirement->can_make_with_inventory( (&char_self), char_self.crafting_inventory(),
+    if( !bid->installation_requirement->can_make_with_inventory( ( &char_self ),
+            char_self.crafting_inventory(),
             is_crafting_component ) ) {
         std::string buffer = _( "You don't have the required components to perform the installation." );
         buffer += "\n";

@@ -16,7 +16,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -62,7 +61,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -99,6 +97,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_fire( "fire" );
 
@@ -110,7 +110,7 @@ static ret_val<void> transform_fits_parent_pocket( const Character &p, const ite
         const item &result, map *here, const tripoint_bub_ms &pos )
 {
     const std::optional<item_location> loc = try_form_loc(
-            const_cast<Character &>( p ), here, pos, const_cast<item &>( it ) );
+                const_cast<Character &>( p ), here, pos, const_cast<item &>( it ) );
     if( !loc || !loc->has_parent() ) {
         return ret_val<void>::make_success();
     }
@@ -121,10 +121,11 @@ static ret_val<void> transform_fits_parent_pocket( const Character &p, const ite
     units::mass it_weight = it.weight();
     units::volume it_volume = it.volume();
     units::length it_length = it.length();
-    const std::vector<const item_pocket *> innermost = ccb::domains::items::get_standard_pockets( *(loc->get_item()) );
+    const std::vector<const item_pocket *> innermost = ccb::domains::items::get_standard_pockets( *
+            ( loc->get_item() ) );
     const item_pocket *current_pocket = innermost.empty() ? nullptr : innermost.front();
     const pocket_data *current_pocket_data = current_pocket ? current_pocket->get_pocket_data()
-        : nullptr;
+            : nullptr;
 
     item_location current = *loc;
     while( current.has_parent() ) {
@@ -286,7 +287,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
     int result = 0;
 
     if( need_fire ) {
-        if( !ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, need_fire ) ) {
+        if( !ccb::domains::character::use_charges_if_avail( *( p ),  itype_fire, need_fire ) ) {
             p->add_msg_if_player( m_info, need_fire_msg, it.tname() );
             return std::nullopt;
         }
@@ -331,12 +332,13 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
     // Uses the moves specified by iuse_actor's definition
     p->mod_moves( -moves );
 
-    if( need_fire && ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
+    if( need_fire && ccb::domains::character::has_unfulfilled_pyromania( *( p ) ) ) {
         if( ccb::sim::random::chance( rt,  2 ) ) {
             p->add_msg_if_player( m_mixed,
                                   _( "You light a fire, but it isn't enough.  You need to light more." ) );
         } else {
-            ccb::domains::character::fulfill_pyromania_msg( *(p),  _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
+            ccb::domains::character::fulfill_pyromania_msg( *( p ),  _( "You happily light a fire." ), 5, 10,
+                    3_hours, 2_hours );
         }
     }
 
@@ -432,8 +434,8 @@ ret_val<void> iuse_transform::can_use( const Character &p, const item &it,
         return string_format( "%s %d", unmet_req.first.obj().name, unmet_req.second );
     } );
     return ret_val<void>::make_failure( n_gettext( "You need a tool with %s.",
-            "You need tools with %s.",
-            unmet_reqs.size() ), unmet_reqs_string );
+                                        "You need tools with %s.",
+                                        unmet_reqs.size() ), unmet_reqs_string );
 }
 
 std::string iuse_transform::get_name() const

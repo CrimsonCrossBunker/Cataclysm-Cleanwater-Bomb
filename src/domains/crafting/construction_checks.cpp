@@ -6,7 +6,6 @@
 #include <optional>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -49,6 +48,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_gravedigger( "morale_gravedigger" );
@@ -95,13 +97,14 @@ bool construct::check_channel( const ccb::sim::WorldRuntime *const world, const 
             return false;
         case water_source_kind::none:
             ccb::sim::messages::push( here.world(),  m_info,
-                     _( "You need to dig next to a water source or a channel that is connected to one." ) );
+                                      _( "You need to dig next to a water source or a channel that is connected to one." ) );
             return false;
     }
     return false;
 }
 
-bool construct::check_empty_lite( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_empty_lite( const ccb::sim::WorldRuntime *const world,
+                                  const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -125,7 +128,8 @@ bool construct::check_empty( const ccb::sim::WorldRuntime *const world, const tr
            here.tr_at( p ).is_null() && here.i_at( p ).empty() && !here.veh_at( p );
 }
 
-bool construct::check_unblocked( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_unblocked( const ccb::sim::WorldRuntime *const world,
+                                 const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -177,7 +181,8 @@ bool construct::check_support( const ccb::sim::WorldRuntime *const world, const 
     return num_supports >= 2;
 }
 
-bool construct::check_support_below( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_support_below( const ccb::sim::WorldRuntime *const world,
+                                     const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() || world->creatures() == nullptr ) {
         return false;
@@ -214,7 +219,8 @@ bool construct::check_support_below( const ccb::sim::WorldRuntime *const world, 
     return num_supports >= 2;
 }
 
-bool construct::check_single_support( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_single_support( const ccb::sim::WorldRuntime *const world,
+                                      const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -235,12 +241,14 @@ bool construct::check_stable( const ccb::sim::WorldRuntime *const world, const t
                                           p + tripoint::below );
 }
 
-bool construct::check_floor_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_floor_above( const ccb::sim::WorldRuntime *const world,
+                                   const tripoint_bub_ms &p )
 {
     return !check_nofloor_above( world, p );
 }
 
-bool construct::check_nofloor_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_nofloor_above( const ccb::sim::WorldRuntime *const world,
+                                     const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -248,7 +256,8 @@ bool construct::check_nofloor_above( const ccb::sim::WorldRuntime *const world, 
     return world->current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p + tripoint::above );
 }
 
-bool construct::check_deconstruct( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_deconstruct( const ccb::sim::WorldRuntime *const world,
+                                   const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -299,7 +308,8 @@ bool construct::check_no_trap( const ccb::sim::WorldRuntime *const world, const 
     return world->current_map().tr_at( p ).is_null();
 }
 
-bool construct::check_ramp_high( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_ramp_high( const ccb::sim::WorldRuntime *const world,
+                                 const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -313,7 +323,8 @@ bool construct::check_ramp_high( const ccb::sim::WorldRuntime *const world, cons
     return false;
 }
 
-bool construct::check_no_wiring( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_no_wiring( const ccb::sim::WorldRuntime *const world,
+                                 const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -327,7 +338,8 @@ bool construct::check_no_wiring( const ccb::sim::WorldRuntime *const world, cons
     return !veh_target.has_tag( flag_WIRING );
 }
 
-bool construct::check_matching_down_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
+bool construct::check_matching_down_above( const ccb::sim::WorldRuntime *const world,
+        const tripoint_bub_ms &p )
 {
     if( world == nullptr || !world->active_map_context() ) {
         return false;
@@ -364,9 +376,9 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
                 ok = *owned_confirm;
             } else {
                 const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( world,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "construction::deconstruct",
-                        string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "construction::deconstruct",
+                            string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
                 if( ans == nullptr ) {
                     const ccb::sim::ChoiceSession *const cs =
                         ccb::sim::active_choice_session( world );
@@ -433,9 +445,9 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
         } else {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                         who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "construction::exhume",
-                    _( "Would you really touch the sacred resting place of the dead?" ) ) );
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "construction::exhume",
+                            _( "Would you really touch the sacred resting place of the dead?" ) ) );
             if( ans == nullptr ) {
                 const ccb::sim::ChoiceSession *const cs =
                     ccb::sim::active_choice_session( who.world() );

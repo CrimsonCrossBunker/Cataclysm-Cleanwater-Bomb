@@ -117,6 +117,9 @@ class TestDomainScriptPort final : public ccb::sim::scripting::IDomainScriptPort
         void invoke_overmap_terrain_handler(
             const oter_t &, std::string_view, ccb::sim::scripting::DomainPoint3,
             ccb::sim::scripting::DomainPoint3, const Character & ) override {}
+        bool has_overmap_special_handlers() const override {
+            return false;
+        }
         std::optional<bool> invoke_overmap_special_condition_handler(
             std::string_view, ccb::sim::scripting::DomainPoint3, int,
             std::string_view, int, int ) override {

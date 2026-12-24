@@ -14,7 +14,6 @@
 #include <string>
 #include <string_view>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"
@@ -53,7 +52,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -82,12 +80,12 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const efftype_id effect_shakes( "shakes" );
 static const efftype_id effect_sleep( "sleep" );
-static const furn_str_id furn_f_metal_smoking_rack_active( "f_metal_smoking_rack_active" );
-static const furn_str_id furn_f_smoking_rack_active( "f_smoking_rack_active" );
 static const itype_id itype_cigar_lit( "cigar_lit" );
 static const itype_id itype_joint_lit( "joint_lit" );
 static const itype_id itype_water( "water" );
@@ -220,8 +218,9 @@ void litcig_ground_fire_tick( const item &item_self, map &here, const tripoint_b
 }
 } // namespace
 
-void ccb::domains::items::calc_temp( item &item_self, const units::temperature &temp, const float insulation,
-                      const time_duration &time_delta )
+void ccb::domains::items::calc_temp( item &item_self, const units::temperature &temp,
+                                     const float insulation,
+                                     const time_duration &time_delta )
 {
     const float env_temperature = units::to_kelvin( temp );
     const float old_temperature = units::to_kelvin( item_self.temperature );
@@ -237,17 +236,18 @@ void ccb::domains::items::calc_temp( item &item_self, const units::temperature &
 
     const int stack_charges = ccb::domains::items::is_stackable( item_self ) ? item_self.charges : 1;
     const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self );
-    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point(
+                                           item_self ) );
     const units::specific_energy frozen_energy = units::from_joule_per_gram(
-            specific_heat_solid * freezing_temperature );
+                specific_heat_solid * freezing_temperature );
     const units::specific_energy liquid_energy = frozen_energy +
-        units::from_joule_per_gram( ccb::domains::items::get_latent_heat( item_self ) );
+            units::from_joule_per_gram( ccb::domains::items::get_latent_heat( item_self ) );
     const thermal_phase_params p {
         env_temperature,
         temperature_difference,
         static_cast<float>( to_gram( item_self.weight() ) ) / stack_charges,
         static_cast<float>( 0.0076 * std::pow( static_cast<double>( to_milliliter( item_self.volume() ) / stack_charges ),
-                                                2.0 / 3.0 ) / insulation ),
+                                               2.0 / 3.0 ) / insulation ),
         ccb::domains::items::get_specific_heat_liquid( item_self ),
         specific_heat_solid,
         freezing_temperature,
@@ -287,7 +287,8 @@ void ccb::domains::items::calc_temp( item &item_self, const units::temperature &
     ccb::domains::items::set_temp_flags( item_self, item_self.temperature, freeze_percentage );
 }
 
-void ccb::domains::items::set_temp_flags( item &item_self,  units::temperature new_temperature, float freeze_percentage )
+void ccb::domains::items::set_temp_flags( item &item_self,  units::temperature new_temperature,
+        float freeze_percentage )
 {
     units::temperature freezing_temperature = ccb::domains::items::get_freeze_point( item_self );
     // Apply temperature tags tags
@@ -317,7 +318,8 @@ void ccb::domains::items::set_temp_flags( item &item_self,  units::temperature n
         item_self.set_flag( flag_FROZEN );
         item_self.runtime_state().current_phase = phase_id::SOLID;
         // If below freezing temp AND the food may have parasites AND food does not have "NO_PARASITES" tag then add the "NO_PARASITES" tag.
-        if( item_self.is_food() && new_temperature < freezing_temperature && item_self.get_comestible()->parasites > 0 ) {
+        if( item_self.is_food() && new_temperature < freezing_temperature &&
+            item_self.get_comestible()->parasites > 0 ) {
             item_self.set_flag( flag_NO_PARASITES );
         }
     } else if( new_temperature < temperatures::cold ) {
@@ -346,7 +348,8 @@ void ccb::domains::items::heat_up( item &item_self )
     // Set item temperature to 60 C (333.15 K, 122 F)
     // Also set the energy to match
     item_self.temperature = units::from_celsius( 60 );
-    item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,  units::from_celsius( 60 ) );
+    item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,
+                                units::from_celsius( 60 ) );
 
     const ccb::sim::WorldRuntime *const wr = item_self.runtime_state().world;
     ccb::domains::items::reset_temp_check(
@@ -365,7 +368,8 @@ void ccb::domains::items::cold_up( item &item_self )
     // Set item temperature to 3 C (276.15 K, 37.4 F)
     // Also set the energy to match
     item_self.temperature = units::from_celsius( 3 );
-    item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,  units::from_celsius( 3 ) );
+    item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,
+                                units::from_celsius( 3 ) );
 
     const ccb::sim::WorldRuntime *const wr = item_self.runtime_state().world;
     ccb::domains::items::reset_temp_check(
@@ -484,14 +488,13 @@ bool ccb::domains::items::process_fake_smoke( item &item_self,  map &here, Chara
         const tripoint_bub_ms &pos )
 {
     const furn_id &f = here.furn( pos );
-    if( f != furn_f_smoking_rack_active &&
-        f != furn_f_metal_smoking_rack_active ) {
+    if( !smoking_rack::is_active( f ) ) {
         item_self.item_counter = 0;
         return true; //destroy fake smoke
     }
 
-    if( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) >= 6_hours ||
-        item_self.item_counter == 0 ) {
+    if( to_turns<int>( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) ) >=
+        smoking_rack::cycle_duration_turns( f ) || item_self.item_counter == 0 ) {
         smoking_rack::finish( here, pos,
                               ccb::domains::items::birthday( item_self ) ); //activate effects when timers goes to zero
         return true; //destroy fake smoke when it 'burns out'
@@ -600,7 +603,8 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
     return false;
 }
 
-bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Character *carrier,
+        const tripoint_bub_ms &pos )
 {
     // checks for water
     bool extinguish = false;
@@ -668,7 +672,8 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
     return false;
 }
 
-bool ccb::domains::items::process_wet( item &item_self,  Character *carrier, const tripoint_bub_ms & /*pos*/ )
+bool ccb::domains::items::process_wet( item &item_self,  Character *carrier,
+                                       const tripoint_bub_ms & /*pos*/ )
 {
     if( item_self.item_counter == 0 ) {
         if( item_self.type->transform_into ) {
@@ -681,19 +686,22 @@ bool ccb::domains::items::process_wet( item &item_self,  Character *carrier, con
     return true;
 }
 
-std::vector<desired_wakeup> ccb::domains::items::enumerate_scheduled_wakeups( const item &item_self,  const item_location &loc )
+std::vector<desired_wakeup> ccb::domains::items::enumerate_scheduled_wakeups( const item &item_self,
+        const item_location &loc )
 {
     return enumerate_scheduled_dispatch( item_self, loc );
 }
 
-void ccb::domains::items::actualize_scheduled( item &item_self,  item_wakeup_kind kind, time_point now,
-                                const item_location &loc )
+void ccb::domains::items::actualize_scheduled( item &item_self,  item_wakeup_kind kind,
+        time_point now,
+        const item_location &loc )
 {
     actualize_scheduled_dispatch( item_self, kind, now, loc );
 }
 
-bool ccb::domains::items::process( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos, float insulation,
-                    temperature_flag flag, float spoil_multiplier_parent, bool watertight_container, bool recursive )
+bool ccb::domains::items::process( item &item_self,  map &here, Character *carrier,
+                                   const tripoint_bub_ms &pos, float insulation,
+                                   temperature_flag flag, float spoil_multiplier_parent, bool watertight_container, bool recursive )
 {
     if( !ccb::domains::items::has_processing_work( item_self ) ) {
         return false;
@@ -701,10 +709,11 @@ bool ccb::domains::items::process( item &item_self,  map &here, Character *carri
     ccb::domains::items::process_relic( item_self,  carrier, pos );
     if( recursive ) {
         item_self.get_contents().process( here, carrier, pos, insulation, flag,
-                          spoil_multiplier_parent, watertight_container );
+                                          spoil_multiplier_parent, watertight_container );
     }
-    return ccb::domains::items::process_internal( item_self,  here, carrier, pos, insulation, flag, spoil_multiplier_parent,
-                             watertight_container );
+    return ccb::domains::items::process_internal( item_self,  here, carrier, pos, insulation, flag,
+            spoil_multiplier_parent,
+            watertight_container );
 }
 
 void ccb::domains::items::set_last_temp_check( item &item_self,  const time_point &pt )

@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -112,8 +113,8 @@ bool invoke_activity_type_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first activity policy unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "activity_policy",
+                                      "Lua-first activity policy unavailable" );
             return true;
         }
 
@@ -147,7 +148,8 @@ bool invoke_activity_type_handler(
             return true;
         }
 
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return true;
@@ -156,9 +158,8 @@ bool invoke_activity_type_handler(
             return true;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::table ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first activity policy '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return nil or one result table";
+            detail::report_lua_error( *owner, handler_id, "activity_policy",
+                                      "Lua-first activity policy must return nil or one result table" );
             return true;
         }
 
@@ -183,9 +184,9 @@ bool invoke_activity_type_handler(
                 activity.set_to_null();
             }
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first activity policy '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' returned invalid data: " << exception.what();
+            detail::report_lua_error( *owner, handler_id, "activity_policy",
+                                      std::string( "Lua-first activity policy returned invalid data: " ) +
+                                      exception.what() );
         }
         return true;
     }
@@ -213,8 +214,8 @@ bool invoke_snippet_examine_handler( const std::string_view snippet_id_value,
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first snippet examine policy unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "snippet_examine",
+                                      "Lua-first snippet examine policy unavailable" );
             return true;
         }
         sol::table payload = owner->lua->create_table();
@@ -224,7 +225,8 @@ bool invoke_snippet_examine_handler( const std::string_view snippet_id_value,
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -245,14 +247,13 @@ std::optional<double> evaluate_magic_number_callback(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
-                                    << owner->mod_id << ':' << handler_id
-                                    << "' is no longer registered";
+        detail::report_lua_error( *owner, handler_id, "magic_handler",
+                                  "Lua-first magic handler is no longer registered" );
         return std::nullopt;
     }
     if( owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler recursion limit reached for '"
-                                    << owner->mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "magic_handler",
+                                  "Lua-first magic handler recursion limit reached" );
         return std::nullopt;
     }
     sol::table payload = owner->lua->create_table();
@@ -271,22 +272,21 @@ std::optional<double> evaluate_magic_number_callback(
                         sol::make_object( *owner->lua, sol::lua_nil );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
-                                    << owner->mod_id << ':' << handler_id
-                                    << "' must return one finite number";
+        detail::report_lua_error( *owner, handler_id, "magic_handler",
+                                  "Lua-first magic handler must return one finite number" );
         return std::nullopt;
     }
     const sol::object returned = result.get<sol::object>();
     if( returned.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
-                                    << owner->mod_id << ':' << handler_id
-                                    << "' must return one finite number";
+        detail::report_lua_error( *owner, handler_id, "magic_handler",
+                                  "Lua-first magic handler must return one finite number" );
         return std::nullopt;
     }
     const double value = returned.as<double>();
@@ -297,9 +297,9 @@ std::optional<double> evaluate_magic_number_callback(
     if( !std::isfinite( value ) || value < 0.0 ||
         ( integral_domain && value > std::numeric_limits<int>::max() ) ||
         ( fraction_domain && value > 1.0 ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic handler '"
-                                    << owner->mod_id << ':' << handler_id
-                                    << "' returned a value outside the " << phase << " domain";
+        detail::report_lua_error( *owner, handler_id, "magic_handler",
+                                  "Lua-first magic handler returned a value outside the " +
+                                  std::string( phase ) + " domain" );
         return std::nullopt;
     }
     return value;
@@ -359,8 +359,8 @@ void invoke_magic_type_failure_handler( const std::string_view magic_type_id_val
     }
     const auto handler = owner->handlers.find( handler_id );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first magic-type failure handler unavailable for '"
-                                    << owner->mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "magic_failure",
+                                  "Lua-first magic-type failure handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -369,7 +369,8 @@ void invoke_magic_type_failure_handler( const std::string_view magic_type_id_val
     payload["caster"] = platform_creature_handle( *owner, caster );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &caster );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -396,8 +397,8 @@ std::optional<emission_profile> invoke_emission_profile_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first emission profile unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "emission_profile",
+                                      "Lua-first emission profile unavailable" );
             return std::nullopt;
         }
 
@@ -418,7 +419,8 @@ std::optional<emission_profile> invoke_emission_profile_handler(
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return std::nullopt;
@@ -427,9 +429,8 @@ std::optional<emission_profile> invoke_emission_profile_handler(
             return std::nullopt;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::table ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first emission profile '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return nil or one complete profile table";
+            detail::report_lua_error( *owner, handler_id, "emission_profile",
+                                      "Lua-first emission profile must return nil or one complete profile table" );
             return std::nullopt;
         }
 
@@ -469,9 +470,9 @@ std::optional<emission_profile> invoke_emission_profile_handler(
             }
             return profile;
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first emission profile '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' returned invalid data: " << exception.what();
+            detail::report_lua_error( *owner, handler_id, "emission_profile",
+                                      std::string( "Lua-first emission profile returned invalid data: " ) +
+                                      exception.what() );
             return std::nullopt;
         }
     }

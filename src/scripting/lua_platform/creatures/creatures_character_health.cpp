@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/prompts/scripting_prompt_port.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -77,9 +78,9 @@ sol::table adjust_character(
         const std::int64_t next_cash =
             static_cast<std::int64_t>( character->identity().cash ) + adjustments.cash;
         character->identity().cash = static_cast<int>( std::clamp<std::int64_t>(
-                                                next_cash,
-                                                std::numeric_limits<int>::min(),
-                                                std::numeric_limits<int>::max() ) );
+                                         next_cash,
+                                         std::numeric_limits<int>::min(),
+                                         std::numeric_limits<int>::max() ) );
     }
 
     sol::table value = state.create_table();
@@ -322,7 +323,8 @@ sol::table pick_character_body_part(
         for( const bodypart_id &part : candidates ) {
             labels.push_back( body_part_name( part ) );
         }
-        const int chosen = ccb::sim::prompts::choose_scripting_simple_menu( "lua_platform::choose_bodypart", options.title, labels, options.allow_cancel );
+        const int chosen = ccb::sim::prompts::choose_scripting_simple_menu( "lua_platform::choose_bodypart",
+                           options.title, labels, options.allow_cancel );
         if( chosen >= 0 &&
             chosen < static_cast<int>( candidates.size() ) ) {
             picked = candidates[static_cast<std::size_t>( chosen )];

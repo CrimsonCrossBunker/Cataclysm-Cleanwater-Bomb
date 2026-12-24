@@ -33,6 +33,8 @@
 #include "domains/character/trait_group.h"
 #include "domains/systems/type_id.h"
 #include "domains/game/worldfactory.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/npc/npc_types.h"
 
 static const std::string flag_CHALLENGE( "CHALLENGE" );
 static const std::string flag_CITY_START( "CITY_START" );
@@ -155,7 +157,7 @@ point_pool_status::point_pool_status( const Character &u ):
     pure_trait_points( trait_point_pool( u.world() ) - trait_points_used( u ) ),
     pure_skill_points( skill_point_pool( u.world() ) - skill_points_used( u ) ),
     stat_points_left( pure_stat_points + std::min( 0, pure_trait_points + std::min( 0,
-            pure_skill_points ) ) ),
+                      pure_skill_points ) ) ),
     trait_points_left( pure_stat_points + pure_trait_points + std::min( 0, pure_skill_points ) ),
     skill_points_left( pure_stat_points + pure_trait_points + pure_skill_points )
 {
@@ -280,8 +282,10 @@ void ccb::domains::character::toggle_trait_deps( Character &char_self, const tra
 
 void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault )
 {
-    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_character() == &char_self;
-    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() : nullptr;
+    const bool is_u = char_self.world() != nullptr &&
+                      char_self.world()->primary_character() == &char_self;
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
+                                        nullptr;
     if( bUseDefault &&
         !options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" ).empty() && is_u ) {
         char_self.identity().name = options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" );
@@ -594,7 +598,7 @@ void ccb::domains::character::randomize_hobbies( Character &char_self )
     std::vector<profession_id> choices = ( char_self.world() != nullptr &&
                                            char_self.world()->scenario() != nullptr ) ?
                                          char_self.world()->scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() ) :
-                                         std::vector<profession_id>{};
+                                         std::vector<profession_id> {};
     choices.erase( std::remove_if( choices.begin(), choices.end(),
     [&char_self]( const string_id<profession> &hobby ) {
         return !char_self.identity().prof->allows_hobby( hobby );
@@ -668,7 +672,7 @@ void Character::initialize( bool learn_recipes )
         for( const auto &e : recipe_dict ) {
             const recipe &r = e.second;
             if( !r.is_practice() && !r.has_flag( flag_SECRET ) && !knows_recipe( &r ) &&
-                has_recipe_requirements( r ) ) {
+                ccb::domains::character::has_recipe_requirements( *this,  r ) ) {
                 learn_recipe( &r );
             }
         }
@@ -722,7 +726,7 @@ void Character::initialize( bool learn_recipes )
     ccb::domains::character::apply_persistent_morale( *this );
     ccb::domains::character::reset_cardio_acc( *this );
 
-    recalc_speed_bonus();
+    ccb::domains::character::recalc_speed_bonus( *this );
 }
 
 std::vector<trait_id> ccb::domains::character::get_base_traits( const Character &char_self )

@@ -4,6 +4,7 @@
 
 #include "domains/game/world_ops.h"
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
     if( !who ) {
@@ -75,8 +76,8 @@ shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
 }
 
 std::vector<shared_ptr_fast<npc>> overmap::get_npcs( const
-        std::function<bool( const npc & )>
-        &predicate ) const
+                               std::function<bool( const npc & )>
+                               &predicate ) const
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( const auto &guy : npcs ) {
@@ -160,6 +161,7 @@ void overmap::add_note( const tripoint_om_omt &p, std::string message )
     } else {
         notes.erase( it );
     }
+    mark_view_dirty();
 }
 
 void overmap::mark_note_dangerous( const tripoint_om_omt &p, int radius, bool is_dangerous )
@@ -171,6 +173,7 @@ void overmap::mark_note_dangerous( const tripoint_om_omt &p, int radius, bool is
         if( p.xy() == i.p ) {
             i.dangerous = is_dangerous;
             i.danger_radius = radius;
+            mark_view_dirty();
             return;
         }
     }
@@ -263,6 +266,7 @@ void overmap::add_extra( const tripoint_om_omt &p, const map_extra_id &id )
     } else {
         extras.erase( it );
     }
+    mark_view_dirty();
 }
 
 void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
@@ -372,6 +376,7 @@ void overmap::add_omt_stack_argument( const point_abs_omt &p, const std::string 
                                       const cata_variant &value )
 {
     omt_stack_arguments_map[p].add( param_name, value );
+    mark_mapgen_args_dirty();
 }
 
 shared_ptr_fast<npc> overmap::find_npc( const character_id &id ) const

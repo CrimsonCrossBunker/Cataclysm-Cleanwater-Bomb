@@ -12,7 +12,9 @@
 
 #include "activities/activity_actor.h"
 #include "activities/activity_host_context.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -73,6 +75,9 @@
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -114,7 +119,7 @@ void handle_farming_start( Character &who, map &here, const JsonObject &request,
             const tripoint_abs_ms target = destination.dest_opt == LD_ITEM ?
                                            destination.item_loc.pos_abs() :
                                            here.get_abs( destination.dest_opt == LD_VEH ?
-                                               destination.veh->bub_part_pos( here, *tank ) : destination.pos );
+                                                   destination.veh->bub_part_pos( here, *tank ) : destination.pos );
             if( here.inbounds( target ) ) {
                 state.changed_tiles.push_back( target );
             }
@@ -359,7 +364,7 @@ bool try_handle_furniture_and_appliance_start(
         request.read( "furniture", choice, true );
         if( !who.mind().activity && who.get_moves() > 0 ) {
             state.refresh_observers = take_down_deployed_furniture( who, here, choice,
-                &state.changed_tiles );
+                                      &state.changed_tiles );
         }
     } else if( kind == "terrain_examine" ) {
         terrain_examine_selection choice;
@@ -452,7 +457,8 @@ bool try_handle_character_action_start(
             who.mind().activity.set_execution( activity_execution::authoritative );
             const on_out_of_scope restore_execution( [&]() {
                 if( lifetime ) {
-                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                       previous );
                 }
             } );
             if( execute_vehicle_control( who, here, selection ) && selection.management ) {
@@ -495,7 +501,8 @@ bool try_handle_character_action_start(
         who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( lifetime ) {
-                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                   previous );
             }
         } );
         start_owned_butchery( who, selected );
@@ -507,7 +514,8 @@ bool try_handle_character_action_start(
         who.mind().activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
             if( lifetime ) {
-                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                   previous );
             }
         } );
         start_owned_disassembly( who, selected, request.get_bool( "recursive", false ) );
@@ -615,7 +623,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     if( !try_handle_world_interact_start( who, here, request, kind, state,
                                           zone_editor_requested, zone_action_menu, lifetime ) &&
         !try_handle_movement_and_peek_start( who, here, request, kind, state,
-                                             vertical_prompt, sequence ) &&
+                vertical_prompt, sequence ) &&
         !try_handle_furniture_and_appliance_start( who, here, request, kind, state ) &&
         !try_handle_character_action_start( who, here, request, kind, state, lifetime ) ) {
         handle_fallback_activity_start( who, here, request, kind, construction_request, state );

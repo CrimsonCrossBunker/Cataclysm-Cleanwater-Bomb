@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
@@ -12,9 +13,12 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_uid.h"
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
@@ -39,7 +43,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -61,12 +64,22 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 std::vector < vehicle_part * > ccb::domains::vehicles::power_grid::lights( vehicle &veh_self )
 {
     std::vector < vehicle_part * > res;
-    for( vehicle_part &e : veh_self.parts ) {
-        if( e.enabled && e.is_available() && e.is_light() ) {
+    if( veh_self.light_parts.empty() ) {
+        return res;
+    }
+    res.reserve( veh_self.light_parts.size() );
+    for( const int idx : veh_self.light_parts ) {
+        if( idx < 0 || static_cast<std::size_t>( idx ) >= veh_self.parts.size() ) {
+            continue;
+        }
+        vehicle_part &e = veh_self.parts[idx];
+        if( !e.removed && e.enabled && e.is_available() && e.is_light() ) {
             res.push_back( &e );
         }
     }
@@ -164,21 +177,39 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
     }
 
     std::map < Vehicle *, float > distances; // distance represents sum of cable losses
-    std::vector < Vehicle * > queue;
-    const auto can_conduct_power = []( const vehicle &veh ) {
+    struct queue_entry {
+        float dist;
+        Vehicle *veh;
+        bool operator>( const queue_entry &rhs ) const {
+            if( dist != rhs.dist ) {
+                return dist > rhs.dist;
+            }
+            if( veh->pos_abs() != rhs.veh->pos_abs() ) {
+                return rhs.veh->pos_abs() < veh->pos_abs();
+            }
+            return std::greater<const Vehicle *> {}( veh, rhs.veh );
+        }
+    };
+    std::priority_queue<queue_entry, std::vector<queue_entry>, std::greater<queue_entry>> queue;
+    const auto can_conduct_power = []( const vehicle & veh ) {
         return !veh.is_appliance() || !veh.cable_ports.empty() || !veh.batteries.empty();
     };
 
-    distances[start] = 0;
+    distances[start] = 0.0f;
     if( !can_conduct_power( *start ) ) {
         return distances;
     }
-    queue.emplace_back( start );
+    queue.push( { 0.0f, start } );
     constexpr float infinity_distance = 10000.0f; // should be enough to represent "infinity"
 
     while( !queue.empty() ) {
-        Vehicle *const veh = queue.back();
-        queue.pop_back();
+        const queue_entry top = queue.top();
+        queue.pop();
+        Vehicle *const veh = top.veh;
+        const float cur_dist = top.dist;
+        if( cur_dist > distances[veh] ) {
+            continue;
+        }
 
         for( const int part_idx : veh->loose_parts ) { // graph "edges" are POWER_TRANSFER parts
             const vehicle_part &vp = veh->part( part_idx );
@@ -191,13 +222,14 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
             if( v_next == nullptr || !can_conduct_power( *v_next ) ) {
                 continue;
             }
-            distances.insert( { v_next, infinity_distance } );
+            const auto [it_next, inserted] = distances.emplace( v_next, infinity_distance );
+            ( void )inserted;
 
-            const float loss = units::to_kilowatt < float > ( vpi.epower ) / 100.0f;
-            const float new_dist = loss + distances[veh];
-            if( distances[v_next] > new_dist ) {
-                distances[v_next] = new_dist;
-                queue.emplace_back( v_next );
+            const float loss = std::max( 0.0f, units::to_kilowatt < float > ( vpi.epower ) / 100.0f );
+            const float new_dist = loss + cur_dist;
+            if( it_next->second > new_dist ) {
+                it_next->second = new_dist;
+                queue.push( { new_dist, v_next } );
             }
         }
     }
@@ -209,7 +241,8 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
     return distances;
 }
 
-std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState> get_or_create_power_graph_state(
+std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState>
+get_or_create_power_graph_state(
     const ccb::sim::WorldRuntime *const world )
 {
     if( world == nullptr ) {
@@ -265,6 +298,7 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
     if( world == nullptr ) {
         return;
     }
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( world );
     const auto state = std::static_pointer_cast<PowerGraphState>(
                            world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph ) );
     if( !state ) {
@@ -279,7 +313,8 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
 
 } // namespace ccb::domains::vehicles::power_grid
 
-void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  const tripoint_rel_ms &offset )
+void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,
+        const tripoint_rel_ms &offset )
 {
     ccb::domains::vehicles::power_grid::invalidate_power_graphs( veh_self.world() );
     for( const int part_idx : veh_self.loose_parts ) {
@@ -293,17 +328,20 @@ void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  con
     }
 }
 
-std::map < vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( vehicle &veh_self,  const map &here )
+std::map < vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles(
+    vehicle &veh_self,  const map &here )
 {
     return search_connected_vehicles_impl( here, &veh_self );
 }
 
-std::map < const vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( const vehicle &veh_self,  const map &here )
+std::map < const vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles(
+    const vehicle &veh_self,  const map &here )
 {
     return search_connected_vehicles_impl( here, &veh_self );
 }
 
-void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_self,  const map &here, std::unordered_set < vehicle * > &dest )
+void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_self,
+        const map &here, std::unordered_set < vehicle * > &dest )
 {
     for( const int part_idx : veh_self.loose_parts ) {
         const vehicle_part &vp = veh_self.part( part_idx );
@@ -318,15 +356,17 @@ void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_se
             continue; // Already found
         }
         dest.insert( v_next );
-        ccb::domains::vehicles::power_grid::get_connected_vehicles( *(v_next),  here, dest );
+        ccb::domains::vehicles::power_grid::get_connected_vehicles( *( v_next ),  here, dest );
     }
 }
 
-std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_connected_batteries( vehicle &veh_self,  map &here )
+std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_connected_batteries(
+    vehicle &veh_self,  map &here )
 {
     std::map < vpart_reference, float > result;
 
-    for( const std::pair < vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
+    for( const std::pair < vehicle *const, float > &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
         vehicle *veh = pair.first;
         const float efficiency = pair.second;
         for( const int part_idx : veh->batteries ) {
@@ -343,7 +383,8 @@ std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_c
 
 bool vehicle::is_battery_available( map &here ) const
 {
-    for( const std::pair < const vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
+    for( const std::pair < const vehicle *const, float > &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
         const vehicle &veh = *pair.first;
         for( const int part_idx : veh.batteries ) {
             const vehicle_part &vp = veh.parts[part_idx];
@@ -374,10 +415,11 @@ void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( veh
         }
         const std::string msg = _( "Smart controller engine may turn on engine back.  Disable it?" );
         return ccb::sim::prompts::confirm_gameplay_yn(
-                   "vehicle::disable_smart_controller", msg );
+            "vehicle::disable_smart_controller", msg );
     };
 
-    if( veh_self.has_enabled_smart_controller && !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) &&
+    if( veh_self.has_enabled_smart_controller &&
+        !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) &&
         get_force_smart_controller_off_when_engine_stop() ) {
         for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
             vp.part().enabled = false;

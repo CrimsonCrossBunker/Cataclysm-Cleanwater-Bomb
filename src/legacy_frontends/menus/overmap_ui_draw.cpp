@@ -135,7 +135,7 @@ void populate_special_preview_cache(
         const point_rel_omt rp( om_direction::rotate( s_ter.p.xy(), uistate.omedit_rotation ) );
         const oter_id oter = s_ter.terrain->get_rotated( uistate.omedit_rotation );
         special_cache.insert( std::make_pair( rp, std::make_pair( oter->get_symbol( om_vision_level::full ),
-                oter->get_color( om_vision_level::full ) ) ) );
+                                              oter->get_color( om_vision_level::full ) ) ) );
         s_begin.x() = std::min( s_begin.x(), rp.x() );
         s_begin.y() = std::min( s_begin.y(), rp.y() );
         s_end.x() = std::max( s_end.x(), rp.x() );
@@ -152,7 +152,8 @@ void add_npc_marker( std::unordered_map<tripoint_abs_omt, oter_display_options::
         npc_color[pos] = { color, 1 };
     } else {
         iter->second.count++;
-        if( iter->second.color != color && one_in( iter->second.count ) ) {
+        if( iter->second.color != color &&
+            rng_visual( 0, iter->second.count - 1 ) == 0 ) {
             iter->second.color = color;
         }
     }
@@ -344,7 +345,7 @@ void draw_corner_overlay_box(
     }
     for( const overmap_tracked_pet &pet : overmap_buffer.get_tracked_pets( cursor_pos ) ) {
         corner_text.emplace_back( c_light_green, string_format( _( "%s (last known position)" ),
-                pet.name ) );
+                                  pet.name ) );
     }
     if( corner_text.empty() ) {
         return;

@@ -8,6 +8,7 @@
 
 #ifndef TUI
 #include <array>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <utility>
@@ -81,9 +82,11 @@ struct WINDOW {
 extern std::array<pairs, 100> colorpairs;
 // Bumped once after a renderer-resource recovery to force every curses
 // window to re-emit on its next refresh.
-extern unsigned curses_render_epoch;
+extern std::atomic<unsigned> curses_render_epoch;
 void bump_curses_render_epoch();
 void curses_drawwindow( const catacurses::window &win );
+bool is_capturing_sidebar_snapshot() noexcept;
+void set_capturing_sidebar_snapshot( bool active ) noexcept;
 
 } // namespace cata_cursesport
 

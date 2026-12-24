@@ -58,6 +58,9 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -94,7 +97,8 @@ units::mass vehicle::unloaded_mass() const
     return enchantment_cache.modify_value( enchant_vals::mod::TOTAL_WEIGHT, m_total );
 }
 
-units::mass ccb::domains::vehicles::kinematics::weight_on_wheels( const vehicle &veh_self,  map &here )
+units::mass ccb::domains::vehicles::kinematics::weight_on_wheels( const vehicle &veh_self,
+        map &here )
 {
     const units::mass vehicle_mass = veh_self.total_mass( here );
     units::mass animal_mass = 0_gram;
@@ -108,10 +112,11 @@ units::mass ccb::domains::vehicles::kinematics::weight_on_wheels( const vehicle 
         }
     }
     return veh_self.enchantment_cache.modify_value( enchant_vals::mod::TOTAL_WEIGHT,
-                                           vehicle_mass - animal_mass );
+            vehicle_mass - animal_mass );
 }
 
-const point_rel_ms &ccb::domains::vehicles::kinematics::rotated_center_of_mass( const vehicle &veh_self,  map &here )
+const point_rel_ms &ccb::domains::vehicles::kinematics::rotated_center_of_mass(
+    const vehicle &veh_self,  map &here )
 {
     // TODO: Bring back caching of this point
     ccb::domains::vehicles::kinematics::calc_mass_center( veh_self,  here, true );
@@ -119,7 +124,8 @@ const point_rel_ms &ccb::domains::vehicles::kinematics::rotated_center_of_mass( 
     return veh_self.mass_center_precalc;
 }
 
-const point_rel_ms &ccb::domains::vehicles::kinematics::local_center_of_mass( const vehicle &veh_self,  map &here )
+const point_rel_ms &ccb::domains::vehicles::kinematics::local_center_of_mass(
+    const vehicle &veh_self,  map &here )
 {
     if( veh_self.mass_center_no_precalc_dirty ) {
         ccb::domains::vehicles::kinematics::calc_mass_center( veh_self,  here, false );
@@ -151,14 +157,17 @@ bool vehicle::can_use_rails( map &here ) const
     return is_wheel_on_rail;
 }
 
-int ccb::domains::vehicles::kinematics::ground_acceleration( const vehicle &veh_self,  map &here, const bool fueled, int at_vel_in_vmi )
+int ccb::domains::vehicles::kinematics::ground_acceleration( const vehicle &veh_self,  map &here,
+        const bool fueled, int at_vel_in_vmi )
 {
     if( !( veh_self.engine_on || veh_self.skidding ) ) {
         return 0;
     }
     if( veh_self.uses_road_transmission() || veh_self.tags.count( "DRIVELINE_REQUIRED" ) ) {
-        const double speed = std::abs( vmiph_to_mps( at_vel_in_vmi >= 0 ? at_vel_in_vmi : veh_self.velocity ) );
-        const double own_mass = std::max( 1.0, static_cast<double>( to_kilogram( veh_self.total_mass( here ) ) ) );
+        const double speed = std::abs( vmiph_to_mps( at_vel_in_vmi >= 0 ? at_vel_in_vmi :
+                                       veh_self.velocity ) );
+        const double own_mass = std::max( 1.0,
+                                          static_cast<double>( to_kilogram( veh_self.total_mass( here ) ) ) );
         double mass = own_mass;
         if( veh_self.is_towing() && veh_self.tow_data.get_towed() != nullptr ) {
             mass += to_kilogram( veh_self.tow_data.get_towed()->total_mass( here ) );
@@ -182,14 +191,16 @@ int ccb::domains::vehicles::kinematics::ground_acceleration( const vehicle &veh_
             weight = weight + to_kilogram( other_veh->total_mass( here ) );
         }
     }
-    int engine_power_ratio = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, fueled ) ) / weight;
+    int engine_power_ratio = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,
+                             here, fueled ) ) / weight;
     int accel_at_vel = 100 * 100 * engine_power_ratio / cmps;
     add_msg_debug( debugmode::DF_VEHICLE, "%s: accel at %d vimph is %d", veh_self.name, target_vmiph,
                    cmps_to_vmiph( accel_at_vel ) );
     return cmps_to_vmiph( accel_at_vel );
 }
 
-int ccb::domains::vehicles::kinematics::rotor_acceleration( const vehicle &veh_self,  map &here, const bool fueled, int at_vel_in_vmi )
+int ccb::domains::vehicles::kinematics::rotor_acceleration( const vehicle &veh_self,  map &here,
+        const bool fueled, int at_vel_in_vmi )
 {
     ( void )at_vel_in_vmi;
     if( !( veh_self.engine_on || veh_self.is_flying ) ) {
@@ -197,7 +208,8 @@ int ccb::domains::vehicles::kinematics::rotor_acceleration( const vehicle &veh_s
     }
     // Horizontal thrust comes from rotors and/or aircraft propellers.  An airship
     // with no propeller gets no forward acceleration at all, matching CBN.
-    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here, fueled );
+    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here,
+                          fueled );
     if( thrust <= 0.0 ) {
         return 0;
     }
@@ -205,7 +217,8 @@ int ccb::domains::vehicles::kinematics::rotor_acceleration( const vehicle &veh_s
     return cmps_to_vmiph( accel_at_vel );
 }
 
-int ccb::domains::vehicles::kinematics::water_acceleration( const vehicle &veh_self,  map &here, const bool fueled, int at_vel_in_vmi )
+int ccb::domains::vehicles::kinematics::water_acceleration( const vehicle &veh_self,  map &here,
+        const bool fueled, int at_vel_in_vmi )
 {
     if( !( veh_self.engine_on || veh_self.skidding ) ) {
         return 0;
@@ -219,9 +232,11 @@ int ccb::domains::vehicles::kinematics::water_acceleration( const vehicle &veh_s
             weight = weight + to_kilogram( other_veh->total_mass( here ) );
         }
     }
-    int engine_power_ratio = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, fueled ) ) / weight;
+    int engine_power_ratio = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,
+                             here, fueled ) ) / weight;
     int accel_at_vel = 100 * 100 * engine_power_ratio / cmps;
-    add_msg_debug( debugmode::DF_VEHICLE, "%s: water accel at %d vimph is %d", veh_self.name, target_vmiph,
+    add_msg_debug( debugmode::DF_VEHICLE, "%s: water accel at %d vimph is %d", veh_self.name,
+                   target_vmiph,
                    cmps_to_vmiph( accel_at_vel ) );
     return cmps_to_vmiph( accel_at_vel );
 }
@@ -229,15 +244,19 @@ int ccb::domains::vehicles::kinematics::water_acceleration( const vehicle &veh_s
 int vehicle::acceleration( map &here, const bool fueled, int at_vel_in_vmi ) const
 {
     if( is_watercraft() ) {
-        return ccb::domains::vehicles::kinematics::water_acceleration( *this,  here, fueled, at_vel_in_vmi );
+        return ccb::domains::vehicles::kinematics::water_acceleration( *this,  here, fueled,
+                at_vel_in_vmi );
     } else if( ccb::domains::vehicles::kinematics::is_aircraft( *this,  here ) &&
                ( is_flying || requested_z_change > 0 ) ) {
-        return ccb::domains::vehicles::kinematics::rotor_acceleration( *this,  here, fueled, at_vel_in_vmi );
+        return ccb::domains::vehicles::kinematics::rotor_acceleration( *this,  here, fueled,
+                at_vel_in_vmi );
     }
-    return ccb::domains::vehicles::kinematics::ground_acceleration( *this,  here, fueled, at_vel_in_vmi );
+    return ccb::domains::vehicles::kinematics::ground_acceleration( *this,  here, fueled,
+            at_vel_in_vmi );
 }
 
-int ccb::domains::vehicles::kinematics::current_acceleration( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::current_acceleration( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
     return veh_self.acceleration( here, fueled, std::abs( veh_self.velocity ) );
 }
@@ -267,7 +286,8 @@ int ccb::domains::vehicles::kinematics::current_acceleration( const vehicle &veh
 // c_air_drag * v^3 + c_rolling_drag * v^2 + c_rolling_drag * 33.3 * v - engine power = 0
 // solve for v with the simplified cubic equation solver
 // got it? quiz on Wednesday.
-int ccb::domains::vehicles::kinematics::max_ground_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::max_ground_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
     return mps_to_vmiph( veh_self.road_speed_limit( here, fueled, false ) );
 }
@@ -282,26 +302,33 @@ int ccb::domains::vehicles::kinematics::max_ground_velocity( const vehicle &veh_
 // engine_power = ( c_water_drag + c_air_drag ) * velocity^3
 // velocity^3 = engine_power / ( c_water_drag + c_air_drag )
 // velocity = cube root( engine_power / ( c_water_drag + c_air_drag ) )
-int ccb::domains::vehicles::kinematics::max_water_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::max_water_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
-    int total_engine_w = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, fueled ) );
-    double total_drag = ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,  here ) + ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self );
+    int total_engine_w = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,
+                                         here, fueled ) );
+    double total_drag = ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,
+                        here ) + ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self );
     double max_in_mps = std::cbrt( total_engine_w / total_drag );
     add_msg_debug( debugmode::DF_VEHICLE,
                    "%s: power %d, c_air %3.2f, c_water %3.2f, water max_in_mps %3.2f",
-                   veh_self.name, total_engine_w, ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self ), ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,  here ), max_in_mps );
+                   veh_self.name, total_engine_w, ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self ),
+                   ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,  here ), max_in_mps );
     return mps_to_vmiph( max_in_mps );
 }
 
-int ccb::domains::vehicles::kinematics::max_rotor_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::max_rotor_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
     // Top speed is reached when all available thrust overcomes air drag:
     // F_thrust = c_air_drag * v^2  ->  v = sqrt( F_thrust / c_air_drag )
-    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here, fueled );
+    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here,
+                          fueled );
     if( thrust <= 0.0 ) {
         return 0;
     }
-    const double max_air_mps = std::sqrt( thrust / ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self ) );
+    const double max_air_mps = std::sqrt( thrust / ccb::domains::vehicles::kinematics::coeff_air_drag(
+            veh_self ) );
     if( veh_self.is_airship( here ) ) {
         // airships are slow, cap their top speed well below rotorcraft
         return std::min( 5001, mps_to_vmiph( max_air_mps ) );
@@ -336,18 +363,22 @@ int vehicle::max_reverse_velocity( map &here, const bool fueled ) const
 }
 
 // the same physics as max_ground_velocity, but with a smaller engine power
-int ccb::domains::vehicles::kinematics::safe_ground_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::safe_ground_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
     return mps_to_vmiph( veh_self.road_speed_limit( here, fueled, true ) );
 }
 
-int ccb::domains::vehicles::kinematics::safe_rotor_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::safe_rotor_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
-    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here, fueled, true );
+    const double thrust = ccb::domains::vehicles::kinematics::total_aircraft_thrust( veh_self,  here,
+                          fueled, true );
     if( thrust <= 0.0 ) {
         return 0;
     }
-    const double safe_air_mps = std::sqrt( thrust / ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self ) );
+    const double safe_air_mps = std::sqrt( thrust / ccb::domains::vehicles::kinematics::coeff_air_drag(
+            veh_self ) );
     if( veh_self.is_airship( here ) ) {
         return std::min( 4501, mps_to_vmiph( safe_air_mps ) );
     }
@@ -355,10 +386,13 @@ int ccb::domains::vehicles::kinematics::safe_rotor_velocity( const vehicle &veh_
 }
 
 // the same physics as max_water_velocity, but with a smaller engine power
-int ccb::domains::vehicles::kinematics::safe_water_velocity( const vehicle &veh_self,  map &here, const bool fueled )
+int ccb::domains::vehicles::kinematics::safe_water_velocity( const vehicle &veh_self,  map &here,
+        const bool fueled )
 {
-    int total_engine_w = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, fueled, true ) );
-    double total_drag = ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,  here ) + ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self );
+    int total_engine_w = units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,
+                                         here, fueled, true ) );
+    double total_drag = ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,
+                        here ) + ccb::domains::vehicles::kinematics::coeff_air_drag( veh_self );
     double safe_in_mps = std::cbrt( total_engine_w / total_drag );
     return mps_to_vmiph( safe_in_mps );
 }
@@ -397,12 +431,15 @@ float ccb::domains::vehicles::kinematics::average_offroad_rating( const vehicle 
     return total_rating / veh_self.wheelcache.size();
 }
 
-float ccb::domains::vehicles::kinematics::k_traction( const vehicle &veh_self,  map &here, float wheel_traction_area )
+float ccb::domains::vehicles::kinematics::k_traction( const vehicle &veh_self,  map &here,
+        float wheel_traction_area )
 {
-    return ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, wheel_traction_area, ccb::domains::vehicles::kinematics::weight_on_wheels( veh_self,  here ) );
+    return ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, wheel_traction_area,
+            ccb::domains::vehicles::kinematics::weight_on_wheels( veh_self,  here ) );
 }
 
-float ccb::domains::vehicles::kinematics::k_traction( const vehicle &veh_self,  map &here, float wheel_traction_area, units::mass mass )
+float ccb::domains::vehicles::kinematics::k_traction( const vehicle &veh_self,  map &here,
+        float wheel_traction_area, units::mass mass )
 {
     if( veh_self.in_deep_water ) {
         return veh_self.can_float( here ) ? 1.0f : -1.0f;
@@ -430,8 +467,9 @@ float ccb::domains::vehicles::kinematics::k_traction( const vehicle &veh_self,  
     return std::max( 0.1f, traction );
 }
 
-int ccb::domains::vehicles::kinematics::drag_str_req_at( const vehicle &veh_self,  map &here, const tripoint_bub_ms &tile_pos,
-                              units::mass projected_mass )
+int ccb::domains::vehicles::kinematics::drag_str_req_at( const vehicle &veh_self,  map &here,
+        const tripoint_bub_ms &tile_pos,
+        units::mass projected_mass )
 {
     const int max_str = projected_mass / 10_kilogram;
     if( !ccb::domains::vehicles::kinematics::sufficient_wheel_config( veh_self ) ) {
@@ -444,22 +482,26 @@ int ccb::domains::vehicles::kinematics::drag_str_req_at( const vehicle &veh_self
         const tripoint_bub_ms wp = tile_pos + veh_self.part( p ).precalc[0];
         // Exclude self: at current position the vehicle is on the tile;
         // at a hypothetical position there is no vehicle, so this is a no-op.
-        const int mapcost = here.move_cost( wp, (&veh_self) );
+        const int mapcost = here.move_cost( wp, ( &veh_self ) );
         mc += base * mapcost / n;
     }
     const int eff = ( n > 4 || n == 1 ) ? 4 : n;
     int str_req = mc / eff + 1;
     const float wta = ccb::domains::maps::vehicle_wheel_traction( here,  veh_self, tile_pos );
-    str_req = static_cast < int >( str_req / ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, wta, projected_mass ) );
+    str_req = static_cast < int >( str_req / ccb::domains::vehicles::kinematics::k_traction( veh_self,
+                                   here, wta, projected_mass ) );
     return std::min( str_req, max_str );
 }
 
-int ccb::domains::vehicles::kinematics::drag_str_req_at( const vehicle &veh_self,  map &here, const tripoint_bub_ms &tile_pos )
+int ccb::domains::vehicles::kinematics::drag_str_req_at( const vehicle &veh_self,  map &here,
+        const tripoint_bub_ms &tile_pos )
 {
-    return ccb::domains::vehicles::kinematics::drag_str_req_at( veh_self,  here, tile_pos, veh_self.total_mass( here ) );
+    return ccb::domains::vehicles::kinematics::drag_str_req_at( veh_self,  here, tile_pos,
+            veh_self.total_mass( here ) );
 }
 
-units::power ccb::domains::vehicles::kinematics::static_drag( const vehicle &veh_self,  bool actual )
+units::power ccb::domains::vehicles::kinematics::static_drag( const vehicle &veh_self,
+        bool actual )
 {
     bool is_actively_towed = veh_self.is_towed();
     if( is_actively_towed ) {
@@ -471,20 +513,21 @@ units::power ccb::domains::vehicles::kinematics::static_drag( const vehicle &veh
             if( tow_index == -1 ) {
                 is_actively_towed = false;
             } else {
-                const int other_tow_index = ccb::domains::vehicles::kinematics::get_tow_part( *(towing_veh) );
+                const int other_tow_index = ccb::domains::vehicles::kinematics::get_tow_part( *( towing_veh ) );
                 if( other_tow_index == -1 ) {
                     is_actively_towed = false;
                 } else {
                     const tripoint_abs_ms towed_tow_point = veh_self.abs_part_pos( tow_index );
                     const tripoint_abs_ms tower_tow_point =  towing_veh->abs_part_pos(
-                            other_tow_index );
+                                other_tow_index );
                     is_actively_towed = rl_dist( towed_tow_point, tower_tow_point ) >= 6;
                 }
             }
         }
     }
 
-    return veh_self.extra_drag + ( actual && !veh_self.engine_on && !is_actively_towed ? -1500_W : 0_W );
+    return veh_self.extra_drag + ( actual && !veh_self.engine_on &&
+                                   !is_actively_towed ? -1500_W : 0_W );
 }
 
 float ccb::domains::vehicles::kinematics::strain( const vehicle &veh_self,  map &here )
@@ -500,7 +543,8 @@ float ccb::domains::vehicles::kinematics::strain( const vehicle &veh_self,  map 
     if( veh_self.velocity < sv && veh_self.velocity > -sv ) {
         return 0;
     } else {
-        return static_cast < float >( std::abs( veh_self.velocity ) - sv ) / static_cast < float >( mv - sv );
+        return static_cast < float >( std::abs( veh_self.velocity ) - sv ) / static_cast < float >
+               ( mv - sv );
     }
 }
 
@@ -524,10 +568,12 @@ bool ccb::domains::vehicles::kinematics::sufficient_wheel_config( const vehicle 
     return true;
 }
 
-bool ccb::domains::vehicles::kinematics::balanced_wheel_config( const vehicle &veh_self,  map &here )
+bool ccb::domains::vehicles::kinematics::balanced_wheel_config( const vehicle &veh_self,
+        map &here )
 {
     // Check center of mass inside wheels convex hull
-    const point_rel_ms &com = ccb::domains::vehicles::kinematics::local_center_of_mass( veh_self,  here );
+    const point_rel_ms &com = ccb::domains::vehicles::kinematics::local_center_of_mass( veh_self,
+                              here );
 
     // Calculate angle from COM to each wheel
     std::vector < double > angles;
@@ -556,10 +602,12 @@ bool ccb::domains::vehicles::kinematics::balanced_wheel_config( const vehicle &v
 
 bool ccb::domains::vehicles::kinematics::valid_wheel_config( const vehicle &veh_self,  map &here )
 {
-    return ccb::domains::vehicles::kinematics::sufficient_wheel_config( veh_self ) && ccb::domains::vehicles::kinematics::balanced_wheel_config( veh_self,  here );
+    return ccb::domains::vehicles::kinematics::sufficient_wheel_config( veh_self ) &&
+           ccb::domains::vehicles::kinematics::balanced_wheel_config( veh_self,  here );
 }
 
-float ccb::domains::vehicles::kinematics::steering_effectiveness( const vehicle &veh_self,  map &here )
+float ccb::domains::vehicles::kinematics::steering_effectiveness( const vehicle &veh_self,
+        map &here )
 {
     if( veh_self.in_deep_water ) {
         // I'M ON A BOAT
@@ -613,7 +661,8 @@ float ccb::domains::vehicles::kinematics::steering_effectiveness( const vehicle 
                                               static_cast<float>( veh_self.tire_grip( here, false ) / 0.85 ),
                                               0.0f, 1.0f );
     }
-    if( veh_self.tags.count( "DRIVELINE_REQUIRED" ) && veh_self.engine_on && veh_self.engine_load > 0.5 &&
+    if( veh_self.tags.count( "DRIVELINE_REQUIRED" ) && veh_self.engine_on &&
+        veh_self.engine_load > 0.5 &&
         veh_self.drive_layout() == "FWD" ) {
         // Front tyres share their friction budget between driving and steering.
         total_steering_capacity *= 1.0 - 0.2 * veh_self.engine_load *
@@ -625,25 +674,31 @@ float ccb::domains::vehicles::kinematics::steering_effectiveness( const vehicle 
 
 float ccb::domains::vehicles::kinematics::handling_difficulty( const vehicle &veh_self,  map &here )
 {
-    const float steer = std::max( 0.0f, ccb::domains::vehicles::kinematics::steering_effectiveness( veh_self,  here ) );
-    const float ktraction = ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
-    const float aligned = std::max( 0.0f, 1.0f - ( ccb::domains::vehicles::kinematics::face_vec( veh_self ) - ccb::domains::vehicles::kinematics::dir_vec( veh_self ) ).magnitude() );
+    const float steer = std::max( 0.0f,
+                                  ccb::domains::vehicles::kinematics::steering_effectiveness( veh_self,  here ) );
+    const float ktraction = ccb::domains::vehicles::kinematics::k_traction( veh_self,  here,
+                            ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
+    const float aligned = std::max( 0.0f,
+                                    1.0f - ( ccb::domains::vehicles::kinematics::face_vec( veh_self ) -
+                                            ccb::domains::vehicles::kinematics::dir_vec( veh_self ) ).magnitude() );
 
     // TestVehicle: perfect steering, moving on road at 100 mph (25 tiles per turn) = 0.0
     // TestVehicle but on grass (0.75 friction) = 2.5
     // TestVehicle but with bad steering (0.5 steer) = 5
     // TestVehicle but on fungal bed (0.5 friction) and bad steering = 10
     // TestVehicle but turned 90 degrees during this turn (0 align) = 10
-    const float tire_traction = veh_self.wheelcache.empty() || veh_self.is_flying || veh_self.is_watercraft() ?
+    const float tire_traction = veh_self.wheelcache.empty() || veh_self.is_flying ||
+                                veh_self.is_watercraft() ?
                                 1.0f : std::min( 1.0f, static_cast<float>( veh_self.tire_grip( here, false ) / 0.85 ) );
     const float effective_traction = ktraction * tire_traction;
     const float rear_slip = veh_self.tags.count( "DRIVELINE_REQUIRED" ) && veh_self.engine_on &&
                             veh_self.drive_layout() == "RWD" ?
                             std::max( 0.0, veh_self.engine_load - 0.5 ) * ( 1.0f - aligned ) *
                             ( 1.0f - effective_traction ) : 0.0;
-    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - effective_traction ) + ( 1.0f - aligned ) + rear_slip;
+    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - effective_traction ) +
+                           ( 1.0f - aligned ) + rear_slip;
     return veh_self.enchantment_cache.modify_value( enchant_vals::mod::TURNING_DIFFICULTY,
-                                           veh_self.velocity * diff_mod / ::vehicles::vmiph_per_tile );
+            veh_self.velocity * diff_mod / ::vehicles::vmiph_per_tile );
 }
 
 void ccb::domains::vehicles::kinematics::invalidate_mass( vehicle &veh_self )
@@ -657,7 +712,8 @@ void ccb::domains::vehicles::kinematics::invalidate_mass( vehicle &veh_self )
     veh_self.coeff_water_dirty = true;
 }
 
-void ccb::domains::vehicles::kinematics::calc_mass_center( const vehicle &veh_self,  map &here, bool use_precalc )
+void ccb::domains::vehicles::kinematics::calc_mass_center( const vehicle &veh_self,  map &here,
+        bool use_precalc )
 {
     units::quantity < float, units::mass::unit_type > xf;
     units::quantity < float, units::mass::unit_type > yf;

@@ -44,12 +44,10 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "item.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_search.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_entity_stack.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/memory_fast.h"
@@ -58,7 +56,6 @@
 #ifdef MP_ENABLED
     #include "session/multiplayer/mp_gamestate.h"
 #endif
-#include "domains/npc/npc.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
@@ -118,7 +115,7 @@ void surroundings_menu::draw_examine_info()
             std::vector<iteminfo> selected_info;
             std::vector<iteminfo> dummy_info;
             const item *selected_item = item_data.selected_entry->get_selected_entity();
-            ccb::domains::items::info( *(selected_item), true, selected_info,
+            ccb::domains::items::info( *( selected_item ), true, selected_info,
                                        g != nullptr ? &g->runtime() : nullptr );
             item_info_data dummy( selected_item->tname(), selected_item->type_name(), selected_info,
                                   dummy_info );
@@ -465,7 +462,7 @@ bool surroundings_menu::is_monster_hotkey_hidden( const tab_data *tab,
 }
 
 std::vector<std::unordered_set<std::string>> surroundings_menu::get_shown_hotkeys(
-    const tab_data *tab )
+            const tab_data *tab )
 {
     std::vector<std::unordered_set<std::string>> ret;
     for( const std::unordered_set<std::string> &group : tab->hotkey_groups ) {

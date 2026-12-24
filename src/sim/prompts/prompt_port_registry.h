@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 #define CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 
+#include <atomic>
+
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/combat_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
@@ -14,6 +16,7 @@
 #include "sim/prompts/scripting_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 namespace ccb::sim::prompts
 {
@@ -35,6 +38,7 @@ struct PromptPortRegistryTable {
 };
 
 PromptPortRegistryTable &prompt_port_registry() noexcept;
+std::atomic<void *> &save_writer_backend_slot() noexcept;
 PromptPortRegistryTable current_prompt_ports() noexcept;
 void register_prompt_ports( const PromptPortRegistryTable &table ) noexcept;
 void reset_prompt_ports() noexcept;
@@ -93,6 +97,12 @@ bool has_interactive_prompt_ports() noexcept;
 
 namespace detail
 {
+
+template<typename Fn>
+auto ui_call( Fn &&fn ) -> decltype( fn() )
+{
+    return ccb::sim::session::marshal_to_ui_if_on_sim( std::forward<Fn>( fn ) );
+}
 
 std::optional<bool> try_scripted_confirm_yn( const char *source, const std::string &msg );
 std::optional<int> try_scripted_confirm_ynq( const char *source, const std::string &msg );

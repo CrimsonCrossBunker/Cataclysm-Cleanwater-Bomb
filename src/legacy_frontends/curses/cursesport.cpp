@@ -35,11 +35,26 @@
 
 catacurses::window catacurses::stdscr;
 std::array<cata_cursesport::pairs, 100> cata_cursesport::colorpairs;   //storage for pair'ed colored
-unsigned cata_cursesport::curses_render_epoch = 0;
+std::atomic<unsigned> cata_cursesport::curses_render_epoch{ 0 };
+
+namespace
+{
+thread_local bool tls_capturing_sidebar_snapshot = false;
+} // namespace
+
+bool cata_cursesport::is_capturing_sidebar_snapshot() noexcept
+{
+    return tls_capturing_sidebar_snapshot;
+}
+
+void cata_cursesport::set_capturing_sidebar_snapshot( const bool active ) noexcept
+{
+    tls_capturing_sidebar_snapshot = active;
+}
 
 void cata_cursesport::bump_curses_render_epoch()
 {
-    ++curses_render_epoch;
+    const unsigned new_epoch = curses_render_epoch.fetch_add( 1, std::memory_order_acq_rel ) + 1;
     // stdscr is refreshed unconditionally before every SDL input wait.  If it
     // has no real changes, replaying its full (normally black) backing cells
     // after an epoch change would erase a game/map window that was already
@@ -48,7 +63,7 @@ void cata_cursesport::bump_curses_render_epoch()
     if( catacurses::stdscr ) {
         WINDOW *const screen = catacurses::stdscr.get<WINDOW>();
         if( screen != nullptr && !screen->draw ) {
-            screen->last_render_epoch = curses_render_epoch;
+            screen->last_render_epoch = new_epoch;
         }
     }
 }
@@ -194,7 +209,9 @@ void catacurses::wnoutrefresh( const window &win_ )
     // Force a redraw when the window is stale against the render epoch even if
     // its text was not touched, so a renderer rebuild re-emits every window.
     if( win != nullptr && ( win->draw
-                            || win->last_render_epoch != cata_cursesport::curses_render_epoch ) ) {
+                            || cata_cursesport::is_capturing_sidebar_snapshot()
+                            || win->last_render_epoch !=
+                            cata_cursesport::curses_render_epoch.load( std::memory_order_acquire ) ) ) {
         cata_cursesport::curses_drawwindow( win_ );
     }
 }

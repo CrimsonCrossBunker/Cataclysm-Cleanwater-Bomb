@@ -8,8 +8,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/localized_comparator.h"
@@ -202,7 +200,7 @@ void player_morale::morale_point::decay( const time_duration &ticks )
 int player_morale::morale_point::normalize_bonus( int bonus, int max_bonus, bool capped ) const
 {
     return ( std::abs( bonus ) > std::abs( max_bonus ) && ( max_bonus != 0 ||
-            capped ) ) ? max_bonus : bonus;
+             capped ) ) ? max_bonus : bonus;
 }
 
 bool player_morale::mutation_data::get_active() const

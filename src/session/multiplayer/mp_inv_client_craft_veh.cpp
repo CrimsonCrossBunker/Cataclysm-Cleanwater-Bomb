@@ -11,7 +11,14 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -50,6 +57,9 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 

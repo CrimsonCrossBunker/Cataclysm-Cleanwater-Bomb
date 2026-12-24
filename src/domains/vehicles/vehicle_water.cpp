@@ -6,7 +6,8 @@
 #include <utility>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/systems/cached_options.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
@@ -207,7 +208,7 @@ int settle_tank_portion( Character &who, map &here, item_location liquid, item &
                                   lifetime ? &who : nullptr );
     }
     if( vehicle_ref ) {
-        ccb::domains::vehicles::kinematics::invalidate_mass( *(vehicle_ref) );
+        ccb::domains::vehicles::kinematics::invalidate_mass( *( vehicle_ref ) );
     }
     return used;
 }
@@ -468,7 +469,7 @@ std::optional<vehicle_control_selection> query_vehicle_water( Character &who, ma
     int tank = -1;
     if( purify ) {
         const std::optional<int> selected = ccb::sim::prompts::select_vehicle_part_index(
-            here, target,
+                                                here, target,
         []( const map &, const vehicle_part & part ) {
             return part.is_tank() && part.ammo_current() == water;
         }, _( "Select tank to purify" ) );
@@ -542,7 +543,8 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
             Character &who = wr->player();
             const auto request = query_vehicle_water( who, here, *current, position, operation );
             if( request && !( wr->mp_hooks() != nullptr &&
-                              wr->mp_hooks()->client_vehicle_control( *wr, *request ) ) ) {
+                              wr->mp_hooks()->client_vehicle_control( *wr, *request ) ) )
+            {
                 execute_vehicle_control( who, here, *request );
             }
         } );

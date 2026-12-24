@@ -8,7 +8,11 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_wait_service.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -46,6 +50,8 @@
 #include "domains/movement/vertical_movement.h"
 #include "domains/movement/walking.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -198,7 +204,7 @@ bool client_walk( ccb::sim::WorldRuntime &rt, const tripoint_rel_ms &direction,
             out.member( "kind", "walk" );
             out.member( "origin", who.pos_abs() );
             out.member( "direction", direction );
-            out.member( "mode", who.get_desired_move_mode().str() );
+            out.member( "mode", ccb::domains::character::get_desired_move_mode( who ).str() );
             out.member( "choices", choices );
         } );
     }
@@ -281,7 +287,7 @@ bool client_vertical_move( ccb::sim::WorldRuntime &rt, const vertical_move_selec
         send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "vertical_move" );
             out.member( "vertical", choice );
-            out.member( "mode", who.get_desired_move_mode().str() );
+            out.member( "mode", ccb::domains::character::get_desired_move_mode( who ).str() );
         } );
     }
     return true;

@@ -109,6 +109,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -224,8 +226,9 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-        farming_action::plant );
-    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", &item::is_seed );
+                             farming_action::plant );
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,
+                                          "is_seed", &item::is_seed );
     seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
     [&you]( const item_location & value ) {
         return !value || !craft_reservation::usable_by_automation( you.world(), *value );
@@ -553,7 +556,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     stage, stage, {}, {
         { "plant_count", static_cast<double>( plant_count ) },
         { "seed_count", static_cast<double>( seed_count ) },
-        { "actor_is_npc", !( you.world() != nullptr && you.world()->controls() != nullptr ? you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ? 1.0 : 0.0 }
+        { "actor_is_npc", !( you.world() != nullptr &&you.world()->controls() != nullptr ? you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ? 1.0 : 0.0 }
     }, furniture );
     for( const item_location &product : products ) {
         if( !lifetime || !context || you.pos_abs() != origin ||
@@ -562,8 +565,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         }
         if( product ) {
             item_location placed;
-            ccb::domains::maps::transfer_item_or_charges( here,  here.get_bub( origin ), product, item( *product ),
-                                           you, 1, true, &placed );
+            ccb::domains::maps::transfer_item_or_charges( here,  here.get_bub( origin ), product,
+                    item( *product ),
+                    you, 1, true, &placed );
             if( from_activity && lifetime && context && placed ) {
                 activity_helpers::reserve_activity_item( you, placed );
             }
@@ -622,7 +626,8 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 {
     std::optional<itype_id> fertilizer_selected = multi_farm_activity_actor::query_fertilizer( you );
 
-    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
+    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,
+                                       flag_FERTILIZER );
     if( !fertilizer_selected ) {
         return itype_id();
     }
@@ -656,7 +661,7 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     if( !seed || !here.furn( examp )->plant ) {
         return;
     }
-    const std::string pname = ccb::domains::items::get_plant_name( *(seed) );
+    const std::string pname = ccb::domains::items::get_plant_name( *( seed ) );
     const bool can_harvest = is_plant_harvestable( here, examp );
     const bool can_pick_green = can_harvest_edamame( here, examp );
     const bool can_fertilize = !is_plant_mature( here, examp ) &&
@@ -665,7 +670,7 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     const bool can_water = get_plant_max_water( here.furn( examp ).obj() ) > 0;
     const bool can_relay = can_relay_plant_corn( here, examp );
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-        farming_action::harvest );
+                             farming_action::harvest );
     const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
     std::vector<ccb::protocol::ChoiceOption> options;
     if( can_harvest ) {

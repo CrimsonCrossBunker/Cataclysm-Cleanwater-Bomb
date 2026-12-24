@@ -2,12 +2,19 @@
 #include "domains/worldgen/north_america_transport_internal.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -19,6 +26,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/north_america.h"
 
@@ -57,68 +65,144 @@ void visit_road_indices( point search_from, point search_to,
 }
 } // namespace
 
-highway_route_index::highway_route_index( const std::vector<wide_route> &routes, point low,
-        point high, int radius ) : low_( low ), high_( high )
+void highway_route_index::insert_route( const wide_route &route, const highway_stroke &stroke,
+                                        std::size_t idx )
 {
-    strokes.reserve( routes.size() );
-    for( std::size_t i = 0; i < routes.size(); ++i ) {
-        const wide_route &route = routes[i];
-        const highway_stroke stroke = make_highway_stroke( route );
-        strokes.push_back( stroke );
-        const int padding = stroke.half_width + radius + 1;
-        const point first( std::max( low.x, std::min( route.begin.x, route.end.x ) - padding ),
-                           std::max( low.y, std::min( route.begin.y, route.end.y ) - padding ) );
-        const point last( std::min( high.x, std::max( route.begin.x, route.end.x ) + padding ),
-                          std::min( high.y, std::max( route.begin.y, route.end.y ) + padding ) );
-        if( first.x > last.x || first.y > last.y ) {
-            continue;
-        }
-        const point from = divide_xy_round_to_minus_infinity( first, cell_size );
-        const point to = divide_xy_round_to_minus_infinity( last, cell_size );
-        for( int y = from.y; y <= to.y; ++y ) {
-            for( int x = from.x; x <= to.x; ++x ) {
-                const point offset = point( x, y ) * cell_size +
-                                     point( cell_size / 2, cell_size / 2 ) - route.begin;
-                if( highway_distance( stroke, offset.x, offset.y ) <=
-                    padding + std::hypot( cell_size / 2, cell_size / 2 ) ) {
-                    cells_[point( x, y )].push_back( i );
-                }
+    if( cols_ <= 0 || rows_ <= 0 ) {
+        return;
+    }
+    const int padding = stroke.half_width + radius_ + 1;
+    const point first( std::max( low_.x, std::min( route.begin.x, route.end.x ) - padding ),
+                       std::max( low_.y, std::min( route.begin.y, route.end.y ) - padding ) );
+    const point last( std::min( high_.x, std::max( route.begin.x, route.end.x ) + padding ),
+                      std::min( high_.y, std::max( route.begin.y, route.end.y ) + padding ) );
+    if( first.x > last.x || first.y > last.y ) {
+        return;
+    }
+    const point from = divide_xy_round_to_minus_infinity( first, cell_size );
+    const point to = divide_xy_round_to_minus_infinity( last, cell_size );
+    const double cell_diag = std::hypot( cell_size / 2, cell_size / 2 );
+    const double max_dist = padding + cell_diag;
+    const double max_dist_sq = max_dist * max_dist + 1e-6;
+    const int gy_lo = std::max( 0, from.y - grid_origin_.y );
+    const int gy_hi = std::min( rows_ - 1, to.y - grid_origin_.y );
+    const int gx_lo = std::max( 0, from.x - grid_origin_.x );
+    const int gx_hi = std::min( cols_ - 1, to.x - grid_origin_.x );
+    for( int gy = gy_lo; gy <= gy_hi; ++gy ) {
+        const int y = gy + grid_origin_.y;
+        for( int gx = gx_lo; gx <= gx_hi; ++gx ) {
+            const int x = gx + grid_origin_.x;
+            const point offset = point( x, y ) * cell_size +
+                                 point( cell_size / 2, cell_size / 2 ) - route.begin;
+            const double along = std::clamp( offset.x * stroke.east + offset.y * stroke.south,
+                                             0.0, stroke.length );
+            const double dx = offset.x - stroke.east * along;
+            const double dy = offset.y - stroke.south * along;
+            if( dx * dx + dy * dy <= max_dist_sq ) {
+                cells_[static_cast<std::size_t>( gy ) * cols_ + gx].push_back( idx );
             }
         }
+    }
+}
+
+highway_route_index::highway_route_index( const std::vector<wide_route> &routes, point low,
+        point high, int radius ) : low_( low ), high_( high ), radius_( radius )
+{
+    strokes.reserve( routes.size() );
+    if( low_.x <= high_.x && low_.y <= high_.y ) {
+        grid_origin_ = divide_xy_round_to_minus_infinity( low_, cell_size );
+        const point grid_end = divide_xy_round_to_minus_infinity( high_, cell_size );
+        cols_ = grid_end.x - grid_origin_.x + 1;
+        rows_ = grid_end.y - grid_origin_.y + 1;
+        cells_.resize( static_cast<std::size_t>( cols_ ) * rows_ );
+    }
+    append_routes( routes, 0 );
+}
+
+void highway_route_index::append_routes( const std::vector<wide_route> &routes,
+        std::size_t first_idx )
+{
+    if( first_idx >= routes.size() ) {
+        return;
+    }
+    strokes.reserve( routes.size() );
+    for( std::size_t i = first_idx; i < routes.size(); ++i ) {
+        const highway_stroke stroke = make_highway_stroke( routes[i] );
+        strokes.push_back( stroke );
+        insert_route( routes[i], stroke, i );
     }
 }
 
 const std::vector<std::size_t> &highway_route_index::nearby_routes( point position ) const
 {
     static const std::vector<std::size_t> empty;
-    const auto found = cells_.find( divide_xy_round_to_minus_infinity( position, cell_size ) );
-    return found == cells_.end() ? empty : found->second;
+    const point cell = divide_xy_round_to_minus_infinity( position, cell_size ) - grid_origin_;
+    if( cell.x < 0 || cell.x >= cols_ || cell.y < 0 || cell.y >= rows_ ) {
+        return empty;
+    }
+    return cells_[static_cast<std::size_t>( cell.y ) * cols_ + cell.x];
 }
 
-std::set<std::size_t> highway_route_index::crossing_candidates( const wide_route &route,
-        const highway_stroke &stroke ) const
+void highway_route_index::fill_crossing_candidates( const wide_route &route,
+        const highway_stroke &stroke, crossing_scratch &scratch, bool sort_output ) const
 {
-    std::set<std::size_t> result;
+    scratch.candidates.clear();
     const auto segment = clip_highway_stroke( route, stroke, low_, high_ );
-    if( !segment ) {
-        return result;
+    if( !segment || cols_ <= 0 || rows_ <= 0 || strokes.empty() ) {
+        return;
     }
-    const point first = divide_xy_round_to_minus_infinity( segment->first, cell_size );
-    const point last = divide_xy_round_to_minus_infinity( segment->second, cell_size );
-    const auto collect = [this, &result]( point cell ) {
-        for( int y = -2; y <= 2; ++y ) {
-            for( int x = -2; x <= 2; ++x ) {
-                if( const auto found = cells_.find( cell + point( x, y ) ); found != cells_.end() ) {
-                    result.insert( found->second.begin(), found->second.end() );
+    const std::size_t cell_count = static_cast<std::size_t>( cols_ ) * rows_;
+    if( scratch.visited_cell.size() != cell_count ) {
+        scratch.visited_cell.assign( cell_count, 0 );
+    }
+    if( scratch.seen_route.size() < strokes.size() ) {
+        scratch.seen_route.resize( strokes.size(), 0 );
+    }
+    if( ++scratch.stamp == 0 ) {
+        std::fill( scratch.visited_cell.begin(), scratch.visited_cell.end(), 0 );
+        std::fill( scratch.seen_route.begin(), scratch.seen_route.end(), 0 );
+        scratch.stamp = 1;
+    }
+    const std::uint32_t stamp = scratch.stamp;
+    const auto collect = [this, &scratch, stamp]( point cell ) {
+        const int y0 = std::max( 0, cell.y - 2 - grid_origin_.y );
+        const int y1 = std::min( rows_ - 1, cell.y + 2 - grid_origin_.y );
+        const int x0 = std::max( 0, cell.x - 2 - grid_origin_.x );
+        const int x1 = std::min( cols_ - 1, cell.x + 2 - grid_origin_.x );
+        for( int gy = y0; gy <= y1; ++gy ) {
+            const std::size_t row_off = static_cast<std::size_t>( gy ) * cols_;
+            for( int gx = x0; gx <= x1; ++gx ) {
+                const std::size_t cidx = row_off + gx;
+                if( scratch.visited_cell[cidx] == stamp ) {
+                    continue;
+                }
+                scratch.visited_cell[cidx] = stamp;
+                for( const std::size_t idx : cells_[cidx] ) {
+                    if( scratch.seen_route[idx] != stamp ) {
+                        scratch.seen_route[idx] = stamp;
+                        scratch.candidates.push_back( idx );
+                    }
                 }
             }
         }
     };
+    const point first = divide_xy_round_to_minus_infinity( segment->first, cell_size );
+    const point last = divide_xy_round_to_minus_infinity( segment->second, cell_size );
     collect( first );
     for( const point &cell : line_to( first, last ) ) {
         collect( cell );
     }
-    return result;
+    if( sort_output ) {
+        std::sort( scratch.candidates.begin(), scratch.candidates.end() );
+    }
+}
+
+std::vector<std::size_t> highway_route_index::crossing_candidates( const wide_route &route,
+        const highway_stroke &stroke ) const
+{
+    crossing_scratch scratch;
+    fill_crossing_candidates( route, stroke, scratch );
+    return scratch.candidates;
 }
 
 void transport_atlas::add_segment( const road_segment &segment )
@@ -221,8 +305,157 @@ void transport_atlas::join_highway_gaps()
     }
 }
 
+namespace
+{
+
+void skip_ascii_ws( const char *&p, const char *const end )
+{
+    while( p < end && ( *p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' ) ) {
+        ++p;
+    }
+}
+
+bool parse_signed_int( const char *&p, const char *const end, int &out )
+{
+    skip_ascii_ws( p, end );
+    if( p >= end ) {
+        return false;
+    }
+    bool neg = false;
+    if( *p == '-' ) {
+        neg = true;
+        ++p;
+    }
+    if( p >= end || *p < '0' || *p > '9' ) {
+        return false;
+    }
+    if( *p == '0' && p + 1 < end && p[1] >= '0' && p[1] <= '9' ) {
+        // RFC 8259 forbids leading zeros such as 00 or -01; fall back to JSON parser.
+        return false;
+    }
+    std::uint64_t mag = 0;
+    const std::uint64_t neg_limit =
+        static_cast<std::uint64_t>( std::numeric_limits<int>::max() ) + 1ULL;
+    const std::uint64_t limit = neg
+                                ? neg_limit
+                                : static_cast<std::uint64_t>( std::numeric_limits<int>::max() );
+    while( p < end && *p >= '0' && *p <= '9' ) {
+        const std::uint64_t digit = static_cast<std::uint64_t>( *p - '0' );
+        if( mag > ( limit - digit ) / 10ULL ) {
+            return false;
+        }
+        mag = mag * 10ULL + digit;
+        ++p;
+    }
+    if( neg ) {
+        out = mag == neg_limit ? std::numeric_limits<int>::min() : -static_cast<int>( mag );
+    } else {
+        out = static_cast<int>( mag );
+    }
+    return true;
+}
+
+} // namespace
+
+bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas )
+{
+    std::ifstream input( native_file_path( path.get_unrelative_path() ),
+                         std::ios::binary | std::ios::ate );
+    if( !input ) {
+        return false;
+    }
+    const std::streamoff fsize = input.tellg();
+    if( fsize <= 0 ) {
+        return false;
+    }
+    std::string buf( static_cast<std::size_t>( fsize ), '\0' );
+    input.seekg( 0 );
+    if( !input.read( buf.data(), fsize ) ) {
+        return false;
+    }
+
+    const char *p = buf.data();
+    const char *const end = p + buf.size();
+    skip_ascii_ws( p, end );
+    if( p >= end || *p != '[' ) {
+        return false;
+    }
+    ++p;
+    skip_ascii_ws( p, end );
+
+    std::vector<road_segment> parsed;
+    parsed.reserve( buf.size() / 36 );
+    while( p < end && *p != ']' ) {
+        if( *p != '[' ) {
+            return false;
+        }
+        ++p;
+        std::array<int, 5> vals{};
+        for( std::size_t i = 0; i < vals.size(); ++i ) {
+            if( !parse_signed_int( p, end, vals[i] ) ) {
+                return false;
+            }
+            skip_ascii_ws( p, end );
+            const char expected_sep = ( i + 1 < vals.size() ) ? ',' : ']';
+            if( p >= end || *p != expected_sep ) {
+                return false;
+            }
+            ++p;
+        }
+        if( vals[0] < 0 ) {
+            return false;
+        }
+        parsed.push_back( road_segment{
+            point( vals[1], vals[2] ), point( vals[3], vals[4] ), static_cast<unsigned>( vals[0] ) } );
+        skip_ascii_ws( p, end );
+        if( p < end && *p == ',' ) {
+            ++p;
+            skip_ascii_ws( p, end );
+            if( p >= end || *p == ']' ) {
+                return false;
+            }
+        } else if( p >= end || *p != ']' ) {
+            return false;
+        }
+    }
+    if( p >= end || *p != ']' ) {
+        return false;
+    }
+    ++p;
+    skip_ascii_ws( p, end );
+    if( p != end ) {
+        return false;
+    }
+    atlas.segments.reserve( atlas.segments.size() + parsed.size() );
+    for( const road_segment &segment : parsed ) {
+        atlas.add_segment( segment );
+    }
+    return true;
+}
+
 transport_atlas::transport_atlas()
 {
+    const cata_path raw = PATH_INFO::datadir_path() / "raw";
+    constexpr std::array<const char *, 2> kTransportFiles = {
+        "north_america.transport", "north_america_nyc.transport"
+    };
+    constexpr std::size_t kAvgBytesPerSegment = 36U;
+    std::uintmax_t total_bytes = 0;
+    for( const char *filename : kTransportFiles ) {
+        std::error_code ec;
+        const std::uintmax_t sz = std::filesystem::file_size( ( raw / filename ).get_unrelative_path(),
+                                  ec );
+        if( !ec ) {
+            total_bytes += sz;
+        }
+    }
+    if( total_bytes > 0 ) {
+        const std::size_t est_segments =
+            static_cast<std::size_t>( total_bytes / kAvgBytesPerSegment ) + 1024U;
+        segments.reserve( est_segments );
+        buckets.reserve( std::max<std::size_t>( 4096U, est_segments / 6U ) );
+        endpoint_segments.reserve( est_segments + est_segments / 4U );
+    }
     const auto load_segments = [this]( const JsonValue & value ) {
         for( const JsonValue row : value.get_array() ) {
             const JsonArray entry = row.get_array();
@@ -233,9 +466,12 @@ transport_atlas::transport_atlas()
             add_segment( segment );
         }
     };
-    const cata_path raw = PATH_INFO::datadir_path() / "raw";
-    read_from_file_json( raw / "north_america.transport", load_segments );
-    read_from_file_json( raw / "north_america_nyc.transport", load_segments );
+    for( const char *filename : kTransportFiles ) {
+        const cata_path file_path = raw / filename;
+        if( !load_transport_segments_fast( file_path, *this ) ) {
+            read_from_file_json( file_path, load_segments );
+        }
+    }
     join_highway_gaps();
 }
 
@@ -251,6 +487,25 @@ wide_route mapped_route_from_segment( const road_segment &road )
                          ( road.lanes >= 4 ? highway_alignment( road ) : point::zero );
     return wide_route{ road.begin *road_span + offset, road.end *road_span + offset,
                        road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
+}
+
+bool has_any_road( point from, point to, unsigned minimum_lanes )
+{
+    const transport_atlas &atlas = get_transport_atlas();
+    bool found = false;
+    visit_road_indices( from, to, [&]( std::size_t id ) {
+        if( found ) {
+            return;
+        }
+        const road_segment &segment = atlas.segments[id];
+        const point low = segment.min();
+        const point high = segment.max();
+        if( segment.lanes >= minimum_lanes && low.x <= to.x && low.y <= to.y &&
+            high.x >= from.x && high.y >= from.y ) {
+            found = true;
+        }
+    } );
+    return found;
 }
 
 void visit_roads( point from, point to,

@@ -133,8 +133,13 @@ class item_pocket
                 bool player_edited = false;
         };
 
-        item_pocket() = default;
-        explicit item_pocket( const pocket_data *data ) : data( data ) {}
+        item_pocket();
+        explicit item_pocket( const pocket_data *data );
+        item_pocket( const item_pocket & );
+        item_pocket( item_pocket && ) noexcept;
+        item_pocket &operator=( const item_pocket & );
+        item_pocket &operator=( item_pocket && ) noexcept;
+        ~item_pocket();
 
         bool stacks_with( const item_pocket &rhs, int depth = 0, int maxdepth = 2 ) const;
         bool is_funnel_container( units::volume &bigger_than ) const;
@@ -375,13 +380,15 @@ class item_pocket
 
         // tries to put an item in the pocket. returns false if failure
         ret_val<item *> insert_item( const item &it, bool into_bottom = false,
-                                     bool restack_charges = true, bool ignore_contents = false );
+                                     bool restack_charges = true, bool ignore_contents = false,
+                                     bool already_checked = false );
         /**
          * Loading-only counterpart to insert_item( const item & ).  Moving preserves the
          * serialized item UID instead of creating the fresh UID required for a game-world copy.
          */
         ret_val<item *> insert_item( item &&it, bool into_bottom = false,
-                                     bool restack_charges = true, bool ignore_contents = false );
+                                     bool restack_charges = true, bool ignore_contents = false,
+                                     bool already_checked = false );
         /**
           * adds an item to the pocket with no checks
           * may create a new pocket
@@ -451,17 +458,6 @@ class item_pocket
         bool operator==( const item_pocket &rhs ) const;
 
         favorite_settings settings;
-
-        // Pocket presets functions
-        static void serialize_presets( JsonOut &json );
-        static void deserialize_presets( const JsonArray &ja );
-        static void load_presets();
-        static void add_preset( const item_pocket::favorite_settings &preset );
-        static void save_presets();
-        static std::vector<item_pocket::favorite_settings>::iterator find_preset( const std::string &s );
-        static bool has_preset( const std::string &s );
-        static void delete_preset( std::vector<item_pocket::favorite_settings>::iterator iter );
-        static std::vector<item_pocket::favorite_settings> pocket_presets;
 
         // Set whether rigid items are blocked in the pocket
         void set_no_rigid( const std::set<sub_bodypart_id> &is_no_rigid );

@@ -41,7 +41,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -126,7 +125,8 @@ void ccb::domains::character::regen( Character &char_self,  int rate_multiplier 
 
     // include healing effects
     for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        float healing = char_self.healing_rate_medicine( rest, bp ) * to_turns<int>( 5_minutes );
+        float healing = ccb::domains::character::healing_rate_medicine( char_self,  rest,
+                        bp ) * to_turns<int>( 5_minutes );
         int healing_apply = roll_remainder( char_self.world(),  healing );
         char_self.mod_part_healed_total( bp, healing_apply );
         char_self.heal( bp, healing_apply );
@@ -169,28 +169,28 @@ void Character::update_health()
 {
     // Limit daily_health to [-200, 200].
     // This also sets approximate bounds for the character's health.
-    if( get_daily_health() > 200 ) {
-        set_daily_health( 200 );
-    } else if( get_daily_health() < -200 ) {
-        set_daily_health( -200 );
+    if( ccb::domains::character::get_daily_health( *this ) > 200 ) {
+        ccb::domains::character::set_daily_health( *this,  200 );
+    } else if( ccb::domains::character::get_daily_health( *this ) < -200 ) {
+        ccb::domains::character::set_daily_health( *this,  -200 );
     }
 
     // Active leukocyte breeder will keep your mean health_tally near 100
     int effective_daily_health = enchantment_cache->modify_value(
                                      enchant_vals::mod::EFFECTIVE_HEALTH_MOD, 0 );
     if( effective_daily_health == 0 ) {
-        effective_daily_health = get_daily_health();
+        effective_daily_health = ccb::domains::character::get_daily_health( *this );
     }
 
     if( calendar::once_every( world(), 1_days ) ) {
-        mod_health_tally( effective_daily_health );
-        int mean_daily_health = get_health_tally() / 7;
-        mod_livestyle( mean_daily_health );
-        mod_health_tally( -mean_daily_health );
-        set_daily_health( 0 );
+        ccb::domains::character::mod_health_tally( *this,  effective_daily_health );
+        int mean_daily_health = ccb::domains::character::get_health_tally( *this ) / 7;
+        ccb::domains::character::mod_livestyle( *this,  mean_daily_health );
+        ccb::domains::character::mod_health_tally( *this,  -mean_daily_health );
+        ccb::domains::character::set_daily_health( *this,  0 );
     }
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Lifestyle: %d, Daily health: %d", get_lifestyle(),
-                   get_daily_health() );
+                   ccb::domains::character::get_daily_health( *this ) );
 }
 
 
@@ -291,11 +291,12 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
     return final_rate;
 }
 
-float Character::healing_rate_medicine( float at_rest_quality, const bodypart_id &bp ) const
+float ccb::domains::character::healing_rate_medicine( const Character &char_self,
+        float at_rest_quality, const bodypart_id &bp )
 {
     float rate_medicine = 0.0f;
 
-    for( const auto &elem : *effects ) {
+    for( const auto &elem : char_self.get_effects_map() ) {
         for( const std::pair<const bodypart_id, effect> &i : elem.second ) {
             if( i.first != bp ) {
                 continue;
@@ -314,22 +315,23 @@ float Character::healing_rate_medicine( float at_rest_quality, const bodypart_id
         }
     }
 
-    rate_medicine = enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
+    rate_medicine = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
                     rate_medicine );
     // Sufficiently negative rest quality can completely eliminate your healing, but never turn it negative.
     rate_medicine *= 1.0f + std::max( at_rest_quality, -1.0f );
 
     // Increase healing if character has both effects on this body part.
-    if( has_effect( effect_bandaged, bp ) && has_effect( effect_disinfected, bp ) ) {
+    if( char_self.has_effect( effect_bandaged, bp ) &&
+        char_self.has_effect( effect_disinfected, bp ) ) {
         rate_medicine *= 1.25;
     }
 
-    if( get_lifestyle() > 0.0f ) {
-        rate_medicine *= 1.0f + get_lifestyle() / 200.0f;
+    if( char_self.get_lifestyle() > 0.0f ) {
+        rate_medicine *= 1.0f + char_self.get_lifestyle() / 200.0f;
     } else {
-        rate_medicine *= 1.0f + get_lifestyle() / 400.0f;
+        rate_medicine *= 1.0f + char_self.get_lifestyle() / 400.0f;
     }
-    return _hp_modified_rate( *this, rate_medicine );
+    return _hp_modified_rate( char_self, rate_medicine );
 }
 
 

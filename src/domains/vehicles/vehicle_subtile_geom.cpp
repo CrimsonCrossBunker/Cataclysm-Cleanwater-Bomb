@@ -9,7 +9,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "item.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"

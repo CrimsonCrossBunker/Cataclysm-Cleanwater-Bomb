@@ -1,4 +1,5 @@
 #include "npc_talk_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const mission_type_id mission_TEST_MISSION_FIND_ITEM( "TEST_MISSION_FIND_ITEM" );
 static const mission_type_id mission_TEST_MISSION_GENERIC_REWARD( "TEST_MISSION_GENERIC_REWARD" );
@@ -163,7 +164,7 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
                 }
             } else {
                 REQUIRE( unassigned_snapshot );
-                who.remove_active_mission( *task );
+                ccb::domains::character::remove_active_mission( who,  *task );
                 get_missions().add_existing( *unassigned_snapshot );
                 provider.chatbin.missions = { get_missions().find( unassigned_snapshot->get_id(), true ) };
             }
@@ -351,7 +352,7 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     } );
     auto speaker = std::make_unique<npc>();
     speaker->normalize();
-    ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
+    ccb::domains::character::setID( *( speaker ),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
     mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );

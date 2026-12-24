@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -78,6 +77,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -279,7 +281,7 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
         return false;
     }
     handled_out = true;
-    if( !mons->check_mech_powered() ) {
+    if( !ccb::domains::creatures::check_mech_powered( *mons ) ) {
         ccb::sim::messages::push( char_self.world(),  m_bad,
                                   _( "The %s has dead batteries and will not move its arms." ),
                                   mons->get_name() );
@@ -292,7 +294,7 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
                                   mons->get_name() );
         mattack::smash_specific( mons, &t );
     } else {
-        mons->use_mech_power( 2_kJ );
+        ccb::domains::creatures::use_mech_power( *mons,  2_kJ );
         mons->melee_attack( t );
     }
     char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -mons->type->attack_cost );
@@ -484,7 +486,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         attack = std::make_tuple( force_technique, attack_vector_id::NULL_ID(),
                                   sub_bodypart_str_id::NULL_ID() );
     } else if( allow_special ) {
-        attack = char_self.pick_technique( t, cur_weapon, hit_roll.critical, false, false );
+        attack = ccb::domains::character::pick_technique( char_self,  t, cur_weapon, hit_roll.critical,
+                 false, false );
     } else {
         attack = std::make_tuple( tec_none, attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID() );
     }
@@ -511,7 +514,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
 
     const ma_technique &technique = attack_id.obj();
     if( technique.id != tec_none ) {
-        char_self.perform_technique( technique, t, d, move_cost, cur_weapon );
+        ccb::domains::character::perform_technique( char_self,  technique, t, d, move_cost, cur_weapon );
     }
 
     maybe_learn_melee_style( char_self, player_character );
@@ -532,7 +535,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
                           &target_bp );
         apply_melee_venom_traits( char_self, t, cur_weapon, dealt_special_dam );
 
-        commit.quiet = char_self.is_quiet();
+        commit.quiet = ccb::domains::character::is_quiet( char_self );
         if( !commit.quiet ) {
             commit.noise_volume = char_self.enchantment_cache->modify_value(
                                       enchant_vals::mod::ATTACK_NOISE, 8 );

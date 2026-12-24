@@ -84,6 +84,8 @@ std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime 
         point_abs_omt origin, int width, int height, bool mapped, bool arterials );
 bool controlled_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                             bool city_streets );
+std::vector<unsigned char> controlled_highway_footprint( const ccb::sim::WorldRuntime *world,
+        point_abs_omt origin, int width, int height, bool city_streets );
 bool wide_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                       bool mapped, bool city_streets );
 bool highway_service_connection_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
@@ -104,6 +106,15 @@ oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
 void grade_water_crossing( mapgendata &dat );
 void connect_wide_road_driveways( mapgendata &dat );
+void prewarm_static_atlases();
+void prewarm_static_atlases_async();
+void prefetch_overmap_caches_async( const ccb::sim::WorldRuntime *world,
+                                    point_abs_om target_om, bool city_streets = true );
+void prefetch_overmap_caches_sync( const ccb::sim::WorldRuntime *world,
+                                   point_abs_om target_om, bool city_streets = true );
+void drain_overmap_prefetch( const ccb::sim::WorldRuntime *world );
+bool is_overmap_cache_prefetched( const ccb::sim::WorldRuntime *world, point_abs_om target_om );
+void maybe_prefetch_adjacent_overmap( ccb::sim::WorldRuntime &wr, point_abs_omt player_ompos );
 
 } // namespace north_america
 

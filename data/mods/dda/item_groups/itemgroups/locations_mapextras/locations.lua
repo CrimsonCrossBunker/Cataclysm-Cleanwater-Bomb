@@ -349,6 +349,7 @@ do
     group:item("carver_off", 5)
     group:item("coffeemaker", 5)
     group:item("dehydrator", 5)
+    group:item("food_dryer_cabinet", 2)
     group:item("food_processor", 5)
     group:item("hotplate", 5)
     group:item("multi_cooker", 5)

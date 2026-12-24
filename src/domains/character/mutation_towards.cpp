@@ -12,7 +12,6 @@
 #include "domains/character/bionics.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -25,7 +24,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/map/pathfinding.h"
 #include "domains/items/relic.h"
@@ -81,7 +79,8 @@ bool Character::mutate_towards( std::vector<trait_id> muts, const mutation_categ
     return false;
 }
 
-namespace {
+namespace
+{
 
 enum class mutate_step_result {
     proceed,
@@ -110,7 +109,7 @@ mutate_step_result prune_canceled_mutations_for_target(
     std::vector<trait_id> cancel_recheck = cancel;
 
     for( size_t i = 0; i < cancel.size(); i++ ) {
-        if( !ch.has_permanent_trait( cancel[i] ) ) {
+        if( !ccb::domains::character::has_permanent_trait( ch,  cancel[i] ) ) {
             cancel.erase( cancel.begin() + i );
             i--;
         } else if( !ch.purifiable( cancel[i] ) ) {
@@ -153,7 +152,7 @@ mutate_step_result prune_canceled_mutations_for_target(
 
     //If we still have anything to cancel, we aren't done pruning, but should stop for now
     for( const trait_id &trait : cancel_recheck ) {
-        if( ch.has_permanent_trait( trait ) ) {
+        if( ccb::domains::character::has_permanent_trait( ch,  trait ) ) {
             add_msg_debug( debugmode::DF_MUTATION,
                            "mutate_towards: bailed out on cancel_recheck because of trait %s still existing", trait.c_str() );
             return mutate_step_result::stop_true;
@@ -215,13 +214,13 @@ mutate_step_result check_mutation_bionic_and_threshold_gates(
     }
 
     for( size_t i = 0; !c_has_threshreq && i < threshreq.size(); i++ ) {
-        if( ch.has_permanent_trait( threshreq[i] ) ) {
+        if( ccb::domains::character::has_permanent_trait( ch,  threshreq[i] ) ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: necessary threshold %s found",
                            threshreq[i].c_str() );
             c_has_threshreq = true;
         }
         for( const trait_id &subst : threshreq[i]->threshold_substitutes ) {
-            if( ch.has_permanent_trait( subst ) ) {
+            if( ccb::domains::character::has_permanent_trait( ch,  subst ) ) {
                 add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: substitute threshold %s found",
                                subst.c_str() );
                 if( mdata.strict_threshreq ) {
@@ -257,7 +256,8 @@ mutate_step_result check_mutation_bionic_and_threshold_gates(
             add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin %s level %d, vitamin cost %.1f",
                            mut_vit.c_str(), ch.vitamin_get( mut_vit ), vitamin_cost );
             ch.vitamin_mod( mut_vit, -vitamin_cost );
-            add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin level %d", ch.vitamin_get( mut_vit ) );
+            add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin level %d",
+                           ch.vitamin_get( mut_vit ) );
         } else {
             add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin %s level %d below vitamin cost %d",
                            mut_vit.c_str(), ch.vitamin_get( mut_vit ), vitamin_cost );
@@ -273,7 +273,7 @@ trait_id find_replaced_prereq_mutation( const Character &ch, const trait_id &mut
 {
     trait_id replacing = trait_id::NULL_ID();
     for( const trait_id &elem : prereqs ) {
-        if( ch.has_permanent_trait( elem ) ) {
+        if( ccb::domains::character::has_permanent_trait( ch,  elem ) ) {
             const mutation_branch &p = elem.obj();
             for( size_t j = 0; !replacing && j < p.replacements.size(); j++ ) {
                 if( p.replacements[j] == mut ) {
@@ -474,13 +474,13 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
     }
 
     for( size_t i = 0; ( !c_has_prereq1 ) && i < prereqs1.size(); i++ ) {
-        if( has_permanent_trait( prereqs1[i] ) ) {
+        if( ccb::domains::character::has_permanent_trait( *this,  prereqs1[i] ) ) {
             c_has_prereq1 = true;
         }
     }
 
     for( size_t i = 0; ( !c_has_prereq2 ) && i < prereqs2.size(); i++ ) {
-        if( has_permanent_trait( prereqs2[i] ) ) {
+        if( ccb::domains::character::has_permanent_trait( *this,  prereqs2[i] ) ) {
             c_has_prereq2 = true;
         }
     }

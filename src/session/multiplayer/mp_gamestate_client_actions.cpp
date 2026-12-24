@@ -24,7 +24,8 @@
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_type.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/creature.h"
@@ -44,6 +45,9 @@
 
 #include "domains/combat/sling.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -118,7 +122,7 @@ void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bio
         session.client_firearm = {};
         firearm_view_state &view = session.client_firearm;
         const item *installed = bionic_uid ? bionic_firearm_source( rt.u(),
-            bionic_uid ) : nullptr;
+                                bionic_uid ) : nullptr;
         view.weapon = installed ? installed->uid().get_value() : weapon->uid().get_value();
         view.phase = firearm_view_phase::preparing;
         view.bionic = bionic_uid;

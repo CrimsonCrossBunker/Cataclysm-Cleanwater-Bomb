@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_MONSTER_H
 #define CATA_SRC_MONSTER_H
 
-#include <algorithm>
 #include <bitset>
 #include <climits>
 #include <cstddef>
@@ -43,8 +42,12 @@ enum class mon_trigger : int;
 enum class phase_id : int;
 struct color_grading_mask;
 struct creature_ui;
-struct monster_plan;
 struct mtype;
+
+namespace ccb::domains::creatures
+{
+struct weather_dormancy_access;
+} // namespace ccb::domains::creatures
 
 class mon_special_attack
 {
@@ -88,6 +91,7 @@ class monster : public Creature
 {
         friend struct creature_ui;
         friend class editmap_ui;
+        friend struct ccb::domains::creatures::weather_dormancy_access;
     public:
         monster();
         explicit monster( const mtype_id &id );
@@ -164,16 +168,6 @@ class monster : public Creature
             return uid_;
         }
         void ensure_uid();
-        void initialize_weather_exposure();
-        bool is_weather_frozen() const;
-        bool is_weather_dormant() const;
-        bool is_deep_frozen() const;
-        double frozen_temperature_c() const;
-        void warm_frozen_body( int adjusted_damage );
-        void init_frozen_temperature( double celsius );
-        void refresh_weather_exposure_if_initialized();
-        void inherit_weather_exposure( const monster &source );
-        bool seek_weather_shelter_in_move( map &here, bool can_seek_idle, bool &moved_below );
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept override;
         // Transfer between active and overmap storage without creating a new entity.
         monster copy_for_persistence() const;
@@ -197,8 +191,6 @@ class monster : public Creature
         void refill_udders();
         void spawn( const tripoint_bub_ms &p );
         void spawn( const tripoint_abs_ms &loc );
-        std::vector<material_id> get_absorb_material() const;
-        std::vector<material_id> get_no_absorb_material() const;
         creature_size get_size() const override;
         units::mass get_weight() const override;
         units::mass weight_capacity() const override;
@@ -211,8 +203,6 @@ class monster : public Creature
         int get_eff_per() const override;
         void witness_thievery( item *it ) override;
 
-        float get_mountable_weight_ratio() const;
-
         static std::string speed_description( const Character &ply,
                                               float mon_speed_rating,
                                               bool immobile = false,
@@ -221,7 +211,6 @@ class monster : public Creature
         // Access
         std::string get_name() const override;
         std::string name( unsigned int quantity = 1 ) const; // Returns the monster's formal name
-        std::string name_with_armor() const; // Name, with whatever our armor is called
         // the creature-class versions of the above
         std::string disp_name( bool possessive = false, bool capitalize_first = false ) const override;
         std::string skin_name() const override;
@@ -235,8 +224,6 @@ class monster : public Creature
         const std::string &symbol() const override;
         bool is_symbol_highlighted() const override;
 
-        nc_color color_with_effects() const; // Color with fire, beartrapped, etc.
-
         std::vector<std::string> extended_description() const override;
         // Inverts color if inv==true
         // // Returns true if f is set (see mtype.h)
@@ -249,7 +236,6 @@ class monster : public Creature
         bool can_submerge() const; // MF_AQUATIC or swims() or MF_NO_BREATH, and not MF_ELECTRONIC
         bool can_drown() const;    // MF_AQUATIC or swims() or MF_NO_BREATHE or flies()
         bool can_climb() const;         // climbs() or flies()
-        bool can_climb_vehicle_window( const map &here, const tripoint_bub_ms &p ) const;
         bool digging() const override;  // digs() or can_dig() and diggable terrain
         bool can_dig() const;
         bool digs() const;
@@ -257,32 +243,13 @@ class monster : public Creature
         bool climbs() const;
         bool swims() const;
 
-        /** @returns dig skill. -1 if unable */
-        int dig_skill() const;
-        /** @returns dig modifier. -1 if unable */
-        int get_dig_mod() const;
-
-        /** @returns climb skill. -1 if unable */
-        int climb_skill() const;
-        /** @returns climb modifier. -1 if unable */
-        int get_climb_mod() const;
-
-        /** @returns swim skill. -1 if unable */
-        int swim_skill() const;
-        /** @returns swim modifier. -1 if unable */
-        int get_swim_mod() const;
-
         // Returns false if the monster is stunned, has 0 moves or otherwise wouldn't act this turn
         bool can_act() const;
         int sight_range( float light_level ) const override;
         bool made_of( const material_id &m ) const override; // Returns true if it's made of m
         bool made_of_any( const std::set<material_id> &ms ) const override;
         bool made_of( phase_id p ) const; // Returns true if its phase is p
-
-        bool shearable() const;
         bool is_pet() const;
-        bool is_pet_follow() const;
-        bool has_intelligence() const;
 
         bool avoid_trap( const tripoint_bub_ms &pos, const trap &tr ) const override;
 
@@ -343,30 +310,10 @@ class monster : public Creature
 
         // How good of a target is given creature (checks for visibility)
         float rate_target( Creature &c, float best, bool smart = false ) const;
-        // is it mating season?
-        bool mating_angry() const;
         void prepare_path_search( monster_path_batch &batch, const map &here ) const;
         void plan();
-        void anger_hostile_seen( const monster_plan &mon_plan );
-        void anger_mating_season( const monster_plan &mon_plan );
-        // will change mon_plan::dist
-        void anger_cub_threatened( monster_plan &mon_plan );
         void move(); // Actual movement
         void footsteps( const tripoint_bub_ms &p ); // noise made by movement
-        void shove_vehicle( const tripoint_bub_ms &remote_destination,
-                            const tripoint_bub_ms &nearby_destination ); // shove vehicles out of the way
-
-        // check if the given square could drown a drownable monster
-        bool is_aquatic_danger( const tripoint_bub_ms &at_pos ) const;
-
-        // check if a monster at a position will drown and kill it if necessary
-        // returns true if the monster dies
-        // chance is the one_in( chance ) that the monster will drown
-        bool die_if_drowning( const tripoint_bub_ms &at_pos, int chance = 1 );
-
-        tripoint_bub_ms scent_move();
-        int calc_movecost( const map &here, const tripoint_bub_ms &f,
-                           const tripoint_bub_ms &t, bool force  = false ) const;
 
         bool is_immune_field( const field_type_id &fid ) const override;
         bool check_immunity_data( const field_immunity_data &ft ) const override;
@@ -401,35 +348,7 @@ class monster : public Creature
          */
         bool attack_at( const tripoint_bub_ms &p );
 
-        /**
-         * Try to smash/bash/destroy your way through the terrain at p.
-         *
-         * @return true if we destroyed something, false otherwise.
-         */
-        bool bash_at( const tripoint_bub_ms &p );
-
-        /**
-         * Try to push away whatever occupies p, then step in.
-         * May recurse and try to make the creature at p push further.
-         *
-         * @param p Location of pushed object
-         * @param boost A bonus on the roll to represent a horde pushing from behind
-         * @param depth Number of recursions so far
-         *
-         * @return True if we managed to push something and took its place, false otherwise.
-         */
-        bool push_to( const tripoint_bub_ms &p, int boost, size_t depth );
-
-        /** Returns innate monster bash skill, without calculating additional from helpers */
-        std::map<damage_type_id, int> bash_skill() const;
-        std::map<damage_type_id, int> bash_estimate() const;
-        /** Returns ability of monster and any cooperative helpers to
-         * bash the designated target.  **/
-        std::map<damage_type_id, int> group_bash_skill( const tripoint_bub_ms &target );
-
         void stumble_base( bool is_voluntary );
-        void stumble_voluntary();
-        void stumble_involuntary();
         void knock_back_to( const tripoint_bub_ms &to ) override;
 
         // Combat
@@ -442,7 +361,6 @@ class monster : public Creature
         bool is_on_ground() const override;
         bool is_warm() const override;
         bool in_species( const species_id &spec ) const override;
-        void respond_to_light( float light_level );
 
         bool has_weapon() const override;
         bool is_dead_state() const override; // check if we should be dead or not
@@ -455,8 +373,6 @@ class monster : public Creature
 
         const weakpoint *absorb_hit( const weakpoint_attack &attack, const bodypart_id &bp,
                                      damage_instance &dam, const weakpoint &wp = weakpoint() ) override;
-        // The monster's skill in hitting a weakpoint
-        float weakpoint_skill() const;
 
         bool block_hit( Creature *source, bodypart_id &bp_hit, damage_instance &d ) override;
         bool melee_attack( Creature &target );
@@ -496,13 +412,9 @@ class monster : public Creature
          *  Returns false if movement is stopped. */
         bool move_effects( bool attacking ) override;
 
-        /** Returns a std::string containing effects for descriptions */
-        std::string get_effect_status() const;
-
         float power_rating() const override;
         float speed_rating() const override;
 
-        int get_worn_armor_val( const damage_type_id &dt ) const;
         int  get_armor_type( const damage_type_id &dt, bodypart_id bp ) const override;
 
         float get_hit_base() const override;
@@ -517,8 +429,6 @@ class monster : public Creature
         bool can_attack_high() const override; // Can we attack upper limbs?
         int get_grab_strength() const; // intensity of grabbed effect
 
-        void add_grab( bodypart_str_id bp );
-        void remove_grab( bodypart_str_id bp );
         bool is_grabbing( bodypart_str_id bp ) override;
 
         monster_horde_attraction get_horde_attraction();
@@ -559,36 +469,17 @@ class monster : public Creature
         void reset_stats() override;
 
         void die( map *here, Creature *killer ) override; //this is the die from Creature, it calls kill_mo
-        void drop_items_on_death( map *here, item *corpse ) const;
-        void spawn_dissectables_on_death( item *corpse ) const; //spawn dissectable CBMs into CORPSE pocket
         //spawn monster's inventory without killing it
         void generate_inventory( bool disableDrops = true );
 
         // Other
-        /**
-         * Makes this monster into a fungus version
-         * Returns false if no such monster exists
-         * Returns true if monster is immune or if it got fungalized
-         */
-        bool make_fungus();
         void make_friendly();
-        /** Makes this monster an ally of the given monster. */
-        void make_ally( const monster &z );
         /** Makes this monster a permanent pet without a taming actor. */
         void make_pet();
         /** Makes this monster a pet and notifies taming callbacks and hooks. */
         void make_pet( Character &actor );
         // Add an item to inventory
         void add_item( const item &it );
-
-        /**
-        * Consume UPS from mech battery.
-        * @param amt amount of energy to consume. Is rounded down to kJ precision. Do not use negative values.
-        * @return Actual amount of energy consumed
-        */
-        units::energy use_mech_power( units::energy amt );
-        bool check_mech_powered() const;
-        int mech_str_addition() const;
 
         /**
          * Makes monster react to heard sound
@@ -645,32 +536,6 @@ class monster : public Creature
          */
         std::map<pet_slot_id, cata::value_ptr<item>> custom_pet_equipment;
 
-        const item *get_pet_equipment( const pet_slot_id &slot ) const;
-        item *get_pet_equipment( const pet_slot_id &slot );
-        const item *get_pet_storage() const;
-        item *get_pet_storage();
-        std::vector<const item *> get_pet_storages() const;
-        std::vector<item *> get_pet_storages();
-        const item *find_pet_storage( const item &cargo ) const;
-        item *find_pet_storage( const item &cargo );
-        std::optional<pet_slot_id> get_pet_storage_slot() const;
-        int pet_storage_count() const;
-        bool has_pet_equipment( const pet_slot_id &slot ) const;
-        bool pet_slot_available( const pet_slot_id &slot ) const;
-        bool equip_pet_equipment( const pet_slot_id &slot, const item &equipment );
-        cata::value_ptr<item> remove_pet_equipment( const pet_slot_id &slot );
-        int pet_equipment_mount_threshold_delta() const;
-        double pet_equipment_melee_hit_multiplier() const;
-        double pet_equipment_melee_damage_multiplier() const;
-        double pet_equipment_fear_multiplier() const;
-        double pet_equipment_spook_multiplier() const;
-        double pet_equipment_mounted_move_cost_multiplier() const;
-
-        units::mass get_carried_weight() const;
-        units::mass get_load_weight( const Character *rider = nullptr ) const;
-        units::volume get_carried_volume() const;
-        void move_special_item_to_inv( cata::value_ptr<item> &it );
-
         // DEFINING VALUES
         monster_friendliness friendly;
         int anger = 0;
@@ -684,13 +549,7 @@ class monster : public Creature
         time_point last_weather_update = calendar::before_time_starts;
         time_point last_shelter_search = calendar::before_time_starts; // NOLINT(cata-serialize)
         std::optional<tripoint_abs_ms> weather_shelter; // NOLINT(cata-serialize)
-        bool wants_winter_shelter() const;
-        bool wants_weather_shelter() const;
-        bool is_weather_shelter( const tripoint_bub_ms &p ) const;
-        void disturb_hibernation();
-        void update_weather_exposure( bool force = false );
         int amount_eaten = 0;
-        void recheck_fed_status();
     public:
         // Our faction (species, for most monsters)
         monster_faction faction;
@@ -792,6 +651,31 @@ class monster : public Creature
         bool on_dissector_trap_precheck( map &here, const tripoint_bub_ms &p, bool player_sees ) override;
         void on_lava_trap_burn() override;
         sinkhole_outcome on_sinkhole_trap_escape( map &here, const tripoint_bub_ms &p ) override;
+        void wake_ai_tier( const time_point &until ) noexcept {
+            if( until > ai_wake_until_ ) {
+                ai_wake_until_ = until;
+            }
+        }
+        const time_point &ai_wake_until() const noexcept {
+            return ai_wake_until_;
+        }
+        std::uint8_t ai_deferred_turns() const noexcept {
+            return ai_deferred_turns_;
+        }
+        void set_ai_deferred_turns( const std::uint8_t turns ) noexcept {
+            ai_deferred_turns_ = turns;
+        }
+        void tick_deferred_special_cooldowns( const int turns ) noexcept {
+            if( turns <= 0 ) {
+                return;
+            }
+            for( auto &entry : special_attacks ) {
+                if( entry.second.enabled && entry.second.cooldown > 0 ) {
+                    entry.second.cooldown =
+                        entry.second.cooldown > turns ? entry.second.cooldown - turns : 0;
+                }
+            }
+        }
     private:
         void process_trigger( mon_trigger trig, int amount );
         void process_trigger( mon_trigger trig, const std::function<int()> &amount_func );
@@ -817,17 +701,9 @@ class monster : public Creature
         time_point pathfinding_cd = calendar::before_time_starts;
         time_duration pathfinding_backoff = 2_seconds;
 
-        bool can_pathfind() const {
-            return pathfinding_cd <= calendar::now( world() );
-        }
-        void reset_pathfinding_cd() {
-            pathfinding_cd = calendar::now( world() );
-            pathfinding_backoff = 2_seconds;
-        }
-        void increment_pathfinding_cd() {
-            pathfinding_cd = calendar::now( world() ) + pathfinding_backoff;
-            pathfinding_backoff = std::min( pathfinding_backoff * 2, 10_seconds );
-        }
+        bool can_pathfind() const;
+        void reset_pathfinding_cd();
+        void increment_pathfinding_cd();
 
         /** patrol points for monsters that can pathfind and have a patrol route! **/
         std::vector<tripoint_abs_ms> patrol_route;
@@ -835,9 +711,8 @@ class monster : public Creature
 
         std::bitset<NUM_MEFF> effect_cache;
         int turns_since_target = 0;
-
-        Character *find_dragged_foe();
-        void nursebot_operate( Character *dragged_foe );
+        time_point ai_wake_until_ = calendar::before_time_starts; // NOLINT(cata-serialize)
+        std::uint8_t ai_deferred_turns_ = 0; // NOLINT(cata-serialize)
 
     protected:
         void store( JsonOut &json ) const;

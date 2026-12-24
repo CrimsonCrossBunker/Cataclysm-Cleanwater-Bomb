@@ -43,6 +43,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 
@@ -841,7 +842,8 @@ static void verify_item_encumbrance( const item &i, item::encumber_flags flags, 
     REQUIRE( ccb::domains::items::get_avg_encumber( i,  get_player_character(), flags ) == average );
     for( const bodypart_id &bp : bodyparts_to_check() ) {
         CAPTURE( bp.id() );
-        REQUIRE( ccb::domains::items::get_encumber( i,  get_player_character(), bp, flags ) == expected.at( bp ) );
+        REQUIRE( ccb::domains::items::get_encumber( i,  get_player_character(), bp,
+                 flags ) == expected.at( bp ) );
     }
 }
 
@@ -2874,14 +2876,15 @@ TEST_CASE( "show_available_recipes_with_item_as_an_ingredient", "[iteminfo][reci
 
     const recipe *purtab = &recipe_pur_tablets.obj();
     recipe_subset &known_recipes = const_cast<recipe_subset &>
-                                   ( player_character.get_learned_recipes() );
+                                   ( ccb::domains::character::get_learned_recipes( player_character ) );
     known_recipes.clear();
 
     // FIXME: Factor out of final_info
     std::vector<iteminfo_parts> crafting = { iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES };
 
     GIVEN( "character has a potassium iodide tablet and no skill" ) {
-        player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
+        player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false,
+                false );
         item_location iodine = player_character.i_add( item( itype_iodine ) );
         ccb::domains::character::empty_skills( player_character );
         REQUIRE( !player_character.knows_recipe( purtab ) );

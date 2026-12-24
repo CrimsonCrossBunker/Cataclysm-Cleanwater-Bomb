@@ -202,12 +202,13 @@ void register_character_recurring_hook_impl(
     reg.avatar_only = opts.raw_get<sol::optional<bool>>( "avatar_only" ).value_or( true );
     if( std::any_of( owner->character_recurring_handlers.begin(),
                      owner->character_recurring_handlers.end(),
-                     [&reg]( const runtime::character_recurring_registration & entry ) {
-        return entry.due_variable == reg.due_variable;
-    } ) ) {
+    [&reg]( const runtime::character_recurring_registration & entry ) {
+    return entry.due_variable == reg.due_variable;
+} ) ) {
         throw std::runtime_error( "character recurring state-key collision" );
     }
     owner->character_recurring_handlers.push_back( std::move( reg ) );
+    owner->char_recurring_schedule_cache.clear();
 }
 
 void install_registration_primitives(
@@ -233,7 +234,7 @@ void install_registration_primitives(
         owner->hook_registry->register_define( owner, std::move( def ) );
     } );
     native.set_function( "register_override", [weak]( const std::string & id,
-            const sol::table & spec ) {
+    const sol::table & spec ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.override" );
         HookOverrideSpec ov;
         ov.id = id;
@@ -242,7 +243,7 @@ void install_registration_primitives(
         owner->hook_registry->register_override( owner, std::move( ov ) );
     } );
     native.set_function( "register_wrap", [weak]( const std::string & id,
-            const sol::protected_function & fn ) {
+    const sol::protected_function & fn ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.wrap" );
         HookWrapSpec wr;
         wr.id = id;
@@ -250,7 +251,7 @@ void install_registration_primitives(
         owner->hook_registry->register_wrap( owner, std::move( wr ) );
     } );
     native.set_function( "register_on", [weak]( const std::string & id,
-            const sol::protected_function & fn ) {
+    const sol::protected_function & fn ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.on" );
         HookOnSpec ls;
         ls.id = id;
@@ -271,7 +272,7 @@ void install_registration_primitives(
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.slot_of" );
         const std::optional<std::size_t> slot = owner->hook_registry->slot_of( id );
         return slot ? sol::make_object( s, static_cast<std::int64_t>( *slot ) )
-               : sol::make_object( s, sol::lua_nil );
+        : sol::make_object( s, sol::lua_nil );
     } );
     native.set_function( "max_depth", []() {
         return static_cast<std::int64_t>( max_hook_depth );
@@ -282,64 +283,64 @@ void install_dispatch_primitives(
     sol::table &native, const std::weak_ptr<runtime> &weak )
 {
     native.set_function( "call_slot", [weak]( sol::this_state s, const std::size_t slot_id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) -> sol::variadic_results {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) -> sol::variadic_results {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.call" );
         const std::vector<HookValue> res = owner->hook_registry->call_slot(
-                                               slot_id, *owner, params, read_caller_chain( chain, "hooks.call" ) );
+            slot_id, *owner, params, read_caller_chain( chain, "hooks.call" ) );
         return unmarshal_variadic_results( s, res, *owner );
     } );
     native.set_function( "call_by_id", [weak]( sol::this_state s, const std::string & id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) -> sol::variadic_results {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) -> sol::variadic_results {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.call" );
         const std::size_t slot = resolve_slot_arg( *owner->hook_registry, id, "hooks.call" );
         const std::vector<HookValue> res = owner->hook_registry->call_slot(
-                                               slot, *owner, params, read_caller_chain( chain, "hooks.call" ) );
+            slot, *owner, params, read_caller_chain( chain, "hooks.call" ) );
         return unmarshal_variadic_results( s, res, *owner );
     } );
     native.set_function( "query_slot", [weak]( sol::this_state s, const std::size_t slot_id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) -> sol::variadic_results {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) -> sol::variadic_results {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.query" );
         const std::vector<HookValue> res = owner->hook_registry->query_slot(
-                                               slot_id, *owner, params, read_caller_chain( chain, "hooks.query" ) );
+            slot_id, *owner, params, read_caller_chain( chain, "hooks.query" ) );
         return unmarshal_variadic_results( s, res, *owner );
     } );
     native.set_function( "query_by_id", [weak]( sol::this_state s, const std::string & id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) -> sol::variadic_results {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) -> sol::variadic_results {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.query" );
         const std::size_t slot = resolve_slot_arg( *owner->hook_registry, id, "hooks.query" );
         const std::vector<HookValue> res = owner->hook_registry->query_slot(
-                                               slot, *owner, params, read_caller_chain( chain, "hooks.query" ) );
+            slot, *owner, params, read_caller_chain( chain, "hooks.query" ) );
         return unmarshal_variadic_results( s, res, *owner );
     } );
     native.set_function( "eval_when_slot", [weak]( const std::size_t slot_id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.eval_when" );
         return owner->hook_registry->eval_when_slot(
                    slot_id, *owner, params, read_caller_chain( chain, "hooks.eval_when" ) );
     } );
     native.set_function( "eval_when_by_id", [weak]( const std::string & id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.eval_when" );
         const std::size_t slot = resolve_slot_arg( *owner->hook_registry, id, "hooks.eval_when" );
         return owner->hook_registry->eval_when_slot(
                    slot, *owner, params, read_caller_chain( chain, "hooks.eval_when" ) );
     } );
     native.set_function( "emit_slot", [weak]( const std::size_t slot_id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.emit" );
         owner->hook_registry->emit_slot(
             slot_id, *owner, params, read_caller_chain( chain, "hooks.emit" ) );
     } );
     native.set_function( "emit_by_id", [weak]( const std::string & id,
-            const sol::object & params,
-            const sol::optional<sol::object> &chain ) {
+                         const sol::object & params,
+    const sol::optional<sol::object> &chain ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.emit" );
         const std::size_t slot = resolve_slot_arg( *owner->hook_registry, id, "hooks.emit" );
         owner->hook_registry->emit_slot(
@@ -372,13 +373,13 @@ void install_purity_and_task_primitives(
         return out;
     } );
     native.set_function( "set_entry_depth_sink", [weak]( const sol::optional<sol::protected_function>
-            &fn ) {
+    &fn ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.set_entry_depth_sink" );
         owner->hook_registry->set_entry_depth_sink(
             owner->mod_id, fn.value_or( sol::protected_function{} ) );
     } );
     native.set_function( "throw_depth_error", [weak]( const sol::object & chain_arg,
-            const sol::optional<std::string> &tail ) {
+    const sol::optional<std::string> &tail ) {
         const std::shared_ptr<runtime> owner = require_hook_runtime( weak, "hooks.throw_depth_error" );
         owner->hook_registry->throw_depth_error_for_caller(
             *owner, read_caller_chain( chain_arg, "hooks.throw_depth_error" ), tail.value_or( "" ) );
@@ -387,15 +388,15 @@ void install_purity_and_task_primitives(
         register_character_recurring_hook_impl( weak, opts );
     } );
     native.set_function( "schedule_hook_task", [weak]( const std::int64_t turns,
-            const std::string & hook_id,
-            const sol::optional<sol::object> &args,
-            const sol::optional<sol::table> &opts ) {
+                         const std::string & hook_id,
+                         const sol::optional<sol::object> &args,
+    const sol::optional<sol::table> &opts ) {
         return schedule_hook_task_impl( weak, turns, hook_id, args, opts );
     } );
 
     runtime_api.set_function( "migrate_task_handler", [weak]( const std::string & old_owner,
-            const std::string & old_handler,
-            const sol::optional<sol::object> &fn_obj ) {
+                              const std::string & old_handler,
+    const sol::optional<sol::object> &fn_obj ) {
         const std::shared_ptr<runtime> owner =
             require_hook_runtime( weak, "runtime.migrate_task_handler" );
         if( old_owner.empty() || old_handler.empty() ) {

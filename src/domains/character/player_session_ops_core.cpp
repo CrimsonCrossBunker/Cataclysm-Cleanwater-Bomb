@@ -184,9 +184,9 @@ void control_npc( Character &who, npc &np, const bool debug )
         return;
     }
     npc &shadow = get_shadow_npc( who );
-    who.swap_character( shadow );
+    ccb::domains::character::swap_character( who,  shadow );
     std::swap( shadow, np );
-    who.swap_character( shadow );
+    ccb::domains::character::swap_character( who,  shadow );
 
     transfer_missions_to( np, who );
     get_kill_statistics( who ).take_over( get_kill_statistics( np ) );
@@ -315,9 +315,9 @@ npc &get_shadow_npc( Character &who )
 void export_as_npc( Character &who, const cata_path &path )
 {
     npc &shadow = get_shadow_npc( who );
-    who.swap_character( shadow );
+    ccb::domains::character::swap_character( who,  shadow );
     shadow.export_to( path );
-    who.swap_character( shadow );
+    ccb::domains::character::swap_character( who,  shadow );
 }
 
 teleporter_list &translocators( Character &who )

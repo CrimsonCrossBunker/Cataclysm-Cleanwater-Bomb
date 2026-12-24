@@ -1,6 +1,7 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/session/viewport_presentation_port.h"
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
@@ -31,6 +32,7 @@
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/overmap_map_data_cache.h"
@@ -113,12 +115,18 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
     }
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
+    north_america::drain_overmap_prefetch( &wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     wr.item_wakeups()->clear();
     sw.north_america_world = false;
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    gen_state.loaded_master_generation = 0;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
-        if( name == "next_mission_id" ) {
+        if( name == "save_generation" ) {
+            jsin.read( gen_state.loaded_master_generation );
+        } else if( name == "next_mission_id" ) {
             sw.next_mission_id = jsin.get_int();
         } else if( name == "next_npc_id" ) {
             sw.next_npc_id.deserialize( jsin );
@@ -146,6 +154,9 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
             jsin.read( sw.seed );
         } else if( name == "north_america_world" ) {
             sw.north_america_world = jsin.get_bool();
+            if( sw.north_america_world ) {
+                north_america::prewarm_static_atlases_async();
+            }
         } else if( name == "climate_origin" ) {
             jsin.read( sw.weather.climate_origin );
         } else if( name == "weather" ) {
@@ -220,6 +231,7 @@ void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv
         require_world_save_array( networks, "networks" );
     }
     wr.power_networks()->clear();
+    ccb::domains::savegame::get_save_generation_state( &wr ).loaded_dimension_generation = 0;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "weather" ) {
@@ -230,6 +242,9 @@ void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv
             wr.overmaps()->deserialize_placed_unique_specials( jsin );
         } else if( name == "power_networks" ) {
             wr.power_networks()->deserialize( jsin );
+        } else if( name == "save_generation" ) {
+            jsin.read( ccb::domains::savegame::get_save_generation_state( &wr )
+                       .loaded_dimension_generation );
         }
     }
 }
@@ -415,13 +430,18 @@ void timed_event_manager::unserialize_all( const JsonArray &ja )
 namespace ccb::domains::game
 {
 
-void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+namespace
 {
-    fout << "# version " << savegame_version << std::endl;
+void serialize_master_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
+{
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    JsonOut json( fout, true ); // pretty-print
     json.start_object();
 
+    const std::uint64_t save_gen =
+        ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
+    if( save_gen > 0 ) {
+        json.member( "save_generation", save_gen );
+    }
     json.member( "next_mission_id", sw.next_mission_id );
     json.member( "next_npc_id", sw.next_npc_id );
     json.member( "next_item_uid", wr.next_item_uid() );
@@ -450,12 +470,15 @@ void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     json.end_object();
 }
 
-void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+void serialize_dimension_data_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
 {
-    fout << "# version " << savegame_version << std::endl;
-    JsonOut json( fout, true ); // pretty-print
     json.start_object();
 
+    const std::uint64_t save_gen =
+        ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
+    if( save_gen > 0 ) {
+        json.member( "save_generation", save_gen );
+    }
     json.member( "overmapbuffer" );
     wr.overmaps()->global_state.serialize( json );
 
@@ -466,6 +489,41 @@ void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     wr.power_networks()->serialize( json );
 
     json.end_object();
+}
+} // namespace
+
+void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+{
+    fout << "# version " << savegame_version << std::endl;
+    JsonOut json( fout, true ); // pretty-print
+    serialize_master_body( wr, json );
+}
+
+void serialize_master( ccb::sim::WorldRuntime &wr, std::string &out )
+{
+    out.reserve( 65536U );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+    JsonOut json( out, true ); // pretty-print
+    serialize_master_body( wr, json );
+}
+
+void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+{
+    fout << "# version " << savegame_version << std::endl;
+    JsonOut json( fout, true ); // pretty-print
+    serialize_dimension_data_body( wr, json );
+}
+
+void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::string &out )
+{
+    out.reserve( 65536U );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+    JsonOut json( out, true ); // pretty-print
+    serialize_dimension_data_body( wr, json );
 }
 
 } // namespace ccb::domains::game
@@ -486,7 +544,7 @@ void global_variables::serialize( JsonOut &jsout ) const
 }
 
 void global_variables::load_migrations( ccb::sim::WorldRuntime *const world,
-        const JsonObject &jo, std::string_view )
+                                        const JsonObject &jo, std::string_view )
 {
     const std::string from( jo.get_string( "from" ) );
     const std::string to = jo.has_string( "to" )

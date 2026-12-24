@@ -12,10 +12,10 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/game/sim_world.h"
@@ -28,14 +28,14 @@
 
 static const faction_id faction_no_faction( "no_faction" );
 
-namespace npc_factions
+namespace
 {
-static std::vector<faction_template> all_templates;
-} // namespace npc_factions
+std::vector<faction_template> all_templates;
+} // namespace
 
 std::vector<faction_template> &ccb::domains::registries::faction_template_registry()
 {
-    return npc_factions::all_templates;
+    return all_templates;
 }
 
 faction_template::faction_template()
@@ -65,12 +65,12 @@ faction::faction( const faction_template &templ )
 void faction_template::load( const JsonObject &jsobj )
 {
     faction_template fac( jsobj );
-    npc_factions::all_templates.emplace_back( fac );
+    all_templates.emplace_back( fac );
 }
 
 void faction_template::check_consistency()
 {
-    for( const faction_template &fac : npc_factions::all_templates ) {
+    for( const faction_template &fac : all_templates ) {
         for( const faction_epilogue_data &epi : fac.epilogue_data ) {
             if( !epi.epilogue.is_valid() ) {
                 debugmsg( "There's no snippet with id %s", epi.epilogue.str() );
@@ -81,7 +81,7 @@ void faction_template::check_consistency()
 
 void faction_template::reset()
 {
-    npc_factions::all_templates.clear();
+    all_templates.clear();
 }
 
 std::string faction_template::get_name() const
@@ -231,7 +231,7 @@ void faction::remove_member( const character_id &guy_id )
         }
     }
     if( members.empty() ) {
-        for( const faction_template &elem : npc_factions::all_templates ) {
+        for( const faction_template &elem : all_templates ) {
             // This is a templated base faction - don't delete it, just leave it as zero members for now.
             // Only want to delete dynamically created factions.
             if( elem.id == id ) {
@@ -469,10 +469,9 @@ faction_price_rule const *faction::get_price_rules( item const &it, npc const &g
 
 bool faction::has_relationship( const faction_id &guy_id, npc_factions::relationship flag ) const
 {
-    for( const auto &rel_data : relations ) {
-        if( rel_data.first == guy_id.c_str() ) {
-            return rel_data.second.test( static_cast<size_t>( flag ) );
-        }
+    const auto rel_data = relations.find( std::string_view( guy_id.c_str() ) );
+    if( rel_data != relations.end() ) {
+        return rel_data->second.test( static_cast<size_t>( flag ) );
     }
     return false;
 }
@@ -545,7 +544,7 @@ void faction_manager::create_if_needed()
     if( !factions.empty() ) {
         return;
     }
-    for( const faction_template &fac_temp : npc_factions::all_templates ) {
+    for( const faction_template &fac_temp : all_templates ) {
         faction &fac = factions[fac_temp.id];
         fac = faction( fac_temp );
         fac.bind_world( world() );
@@ -555,7 +554,7 @@ void faction_manager::create_if_needed()
 faction *faction_manager::add_new_faction( const std::string &name_new, const faction_id &id_new,
         const faction_id &template_id )
 {
-    for( const faction_template &fac_temp : npc_factions::all_templates ) {
+    for( const faction_template &fac_temp : all_templates ) {
         if( template_id == fac_temp.id ) {
             faction fac( fac_temp );
             fac.set_name( name_new );
@@ -568,6 +567,34 @@ faction *faction_manager::add_new_faction( const std::string &name_new, const fa
     return nullptr;
 }
 
+static void validate_faction_from_templates( faction &fac, const faction_id &id )
+{
+    if( fac.validated ) {
+        return;
+    }
+    for( const faction_template &fac_temp : all_templates ) {
+        if( fac_temp.id != id ) {
+            continue;
+        }
+        fac.currency = fac_temp.currency;
+        fac.price_rules = fac_temp.price_rules;
+        fac.lone_wolf_faction = fac_temp.lone_wolf_faction;
+        fac.limited_area_claim = fac_temp.limited_area_claim;
+        fac.consumes_food = fac_temp.consumes_food;
+        fac.set_name( fac_temp.get_name() );
+        fac.desc = fac_temp.desc;
+        fac.mon_faction = fac_temp.mon_faction;
+        fac.epilogue_data = fac_temp.epilogue_data;
+        for( const auto &rel_data : fac_temp.relations ) {
+            if( fac.relations.find( rel_data.first ) == fac.relations.end() ) {
+                fac.relations[rel_data.first] = rel_data.second;
+            }
+        }
+        break;
+    }
+    fac.validated = true;
+}
+
 faction *faction_manager::get( const faction_id &id, const bool complain )
 {
     if( id.is_null() ) {
@@ -575,32 +602,11 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
     }
     for( auto &elem : factions ) {
         if( elem.first == id ) {
-            if( !elem.second.validated ) {
-                for( const faction_template &fac_temp : npc_factions::all_templates ) {
-                    if( fac_temp.id == id ) {
-                        elem.second.currency = fac_temp.currency;
-                        elem.second.price_rules = fac_temp.price_rules;
-                        elem.second.lone_wolf_faction = fac_temp.lone_wolf_faction;
-                        elem.second.limited_area_claim = fac_temp.limited_area_claim;
-                        elem.second.consumes_food = fac_temp.consumes_food;
-                        elem.second.set_name( fac_temp.get_name() );
-                        elem.second.desc = fac_temp.desc;
-                        elem.second.mon_faction = fac_temp.mon_faction;
-                        elem.second.epilogue_data = fac_temp.epilogue_data;
-                        for( const auto &rel_data : fac_temp.relations ) {
-                            if( elem.second.relations.find( rel_data.first ) == elem.second.relations.end() ) {
-                                elem.second.relations[rel_data.first] = rel_data.second;
-                            }
-                        }
-                        break;
-                    }
-                }
-                elem.second.validated = true;
-            }
+            validate_faction_from_templates( elem.second, id );
             return &elem.second;
         }
     }
-    for( const faction_template &elem : npc_factions::all_templates ) {
+    for( const faction_template &elem : all_templates ) {
         // id isn't already in factions map, so load in the template.
         if( elem.id == id ) {
             faction &inserted = factions[elem.id];

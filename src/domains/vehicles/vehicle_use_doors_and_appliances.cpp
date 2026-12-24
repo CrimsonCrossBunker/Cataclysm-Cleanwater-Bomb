@@ -19,12 +19,13 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
 #include "domains/map/clzones.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/color.h"
@@ -46,7 +47,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
 #include "activities/player_activity.h"
@@ -80,7 +80,11 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 /**
  * Opens an openable part at the specified index. If it's a multipart, opens
@@ -91,7 +95,8 @@ void ccb::domains::vehicles::interaction::open( vehicle &veh_self,  map &here, i
 {
     vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( VPFLAG_OPENABLE ) ) {
-        debugmsg( "Attempted to open non-openable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
+        debugmsg( "Attempted to open non-openable part %d (%s) on a %s!", part_index, vp.name(),
+                  veh_self.name );
     } else {
         ccb::domains::vehicles::interaction::open_or_close( veh_self,  here, part_index, true );
     }
@@ -106,7 +111,8 @@ void ccb::domains::vehicles::interaction::close( vehicle &veh_self,  map &here, 
 {
     vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( VPFLAG_OPENABLE ) ) {
-        debugmsg( "Attempted to close non-closeable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
+        debugmsg( "Attempted to close non-closeable part %d (%s) on a %s!", part_index, vp.name(),
+                  veh_self.name );
     } else {
         ccb::domains::vehicles::interaction::open_or_close( veh_self,  here, part_index, false );
     }
@@ -121,7 +127,8 @@ void ccb::domains::vehicles::interaction::unlock( vehicle &veh_self,  int part_i
 {
     vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( "LOCKABLE_DOOR" ) ) {
-        debugmsg( "Attempted to unlock non-lockable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
+        debugmsg( "Attempted to unlock non-lockable part %d (%s) on a %s!", part_index, vp.name(),
+                  veh_self.name );
     } else {
         ccb::domains::vehicles::interaction::lock_or_unlock( veh_self,  part_index, false );
     }
@@ -136,7 +143,8 @@ void ccb::domains::vehicles::interaction::lock( vehicle &veh_self,  int part_ind
 {
     vehicle_part &vp = veh_self.part( part_index );
     if( !vp.info().has_flag( "LOCKABLE_DOOR" ) ) {
-        debugmsg( "Attempted to lock non-lockable part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
+        debugmsg( "Attempted to lock non-lockable part %d (%s) on a %s!", part_index, vp.name(),
+                  veh_self.name );
     } else if( vp.open ) {
         debugmsg( "Attempted to lock open part %d (%s) on a %s!", part_index, vp.name(), veh_self.name );
     } else {
@@ -172,17 +180,20 @@ bool is_door_part_chain_clear( const vehicle &veh_self, int partID, Character &w
 }
 } // namespace
 
-bool ccb::domains::vehicles::interaction::can_close( vehicle &veh_self,  int part_index, Character &who )
+bool ccb::domains::vehicles::interaction::can_close( vehicle &veh_self,  int part_index,
+        Character &who )
 {
     part_index = veh_self.get_non_fake_part( part_index );
-    std::vector<std::vector<int>> openable_parts = ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" );
+    std::vector<std::vector<int>> openable_parts =
+                                   ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" );
     if( openable_parts.empty() ) {
         std::vector<int> base_element;
         base_element.push_back( part_index );
         openable_parts.emplace_back( base_element );
     }
     const int pass_part = veh_self.is_subtile() ? veh_self.find_passenger_part( who ) : -1;
-    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : who.world();
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            who.world();
     const creature_tracker *const creatures = wr != nullptr ? wr->creatures() : nullptr;
     for( const std::vector<int> &vec : openable_parts ) {
         for( const int partID : vec ) {
@@ -212,7 +223,8 @@ void ccb::domains::vehicles::interaction::open_all_at( vehicle &veh_self,  map &
  * If it's a multipart, opens or closes all attached parts as well.
  * @param part_index The index in the parts list of the part to open or close.
  */
-void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map &here, const int part_index, const bool opening )
+void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map &here,
+        const int part_index, const bool opening )
 {
     const auto part_open_or_close = [&]( const int parti, const bool opening ) {
         vehicle_part &prt = veh_self.parts.at( parti );
@@ -238,8 +250,13 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_open_or_close( part_index, opening );
     veh_self.insides_dirty = true;
+    if( veh_self.map_cache_revision < UINT64_MAX ) {
+        ++veh_self.map_cache_revision;
+    }
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self );
     const tripoint_abs_ms part_location = veh_self.abs_part_pos( part_index );
-    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            here.world();
     const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;
     if( dist < 20 ) {
         const std::string sound_id = opening ? "vehicle_open" : "vehicle_close";
@@ -260,7 +277,8 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
         }
         sfx::play_variant_sound( wr, sound_id, variant, 100 - dist * 3 );
     }
-    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" ) ) {
+    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,
+            part_index, "OPENABLE" ) ) {
         for( const int &partID : vec ) {
             part_open_or_close( partID, opening );
         }
@@ -277,7 +295,8 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
  * If it's a multipart, locks or unlocks all attached parts as well.
  * @param part_index The index in the parts list of the part to lock or unlock.
  */
-void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  const int part_index, const bool locking )
+void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  const int part_index,
+        const bool locking )
 {
     const auto part_lock_or_unlock = [&]( const int parti, const bool locking ) {
         vehicle_part &prt = veh_self.parts.at( parti );
@@ -290,7 +309,8 @@ void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  co
     };
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_lock_or_unlock( part_index, locking );
-    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "LOCKABLE_DOOR" ) ) {
+    for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,
+            part_index, "LOCKABLE_DOOR" ) ) {
         for( const int &partID : vec ) {
             part_lock_or_unlock( partID, locking );
         }
@@ -299,47 +319,63 @@ void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  co
 
 void ccb::domains::vehicles::interaction::use_autoclave( vehicle &veh_self,  map &here, int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
-void ccb::domains::vehicles::interaction::use_washing_machine( vehicle &veh_self,  map &here, int p )
+void ccb::domains::vehicles::interaction::use_washing_machine( vehicle &veh_self,  map &here,
+        int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
 void ccb::domains::vehicles::interaction::use_dishwasher( vehicle &veh_self,  map &here, int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
 void ccb::domains::vehicles::interaction::use_mws( vehicle &veh_self,  map &here, int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
 void ccb::domains::vehicles::interaction::use_auto_cooker( vehicle &veh_self,  map &here, int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
+}
+
+void ccb::domains::vehicles::interaction::use_auto_dryer( vehicle &veh_self, map &here, int p )
+{
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
 void ccb::domains::vehicles::interaction::use_nl_boiler( vehicle &veh_self,  map &here, int p )
 {
-    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                           here.world() ) {
         use_vehicle_appliance( wr->player(), here, veh_self, p );
     }
 }
 
-void ccb::domains::vehicles::interaction::use_monster_capture( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::use_monster_capture( vehicle &veh_self,  int part,
+        map *here, const tripoint_bub_ms &pos )
 {
     ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
                                        ( here != nullptr ? here->world() : nullptr );
@@ -386,8 +422,8 @@ static void place_carried_furniture( map &here, vehicle_part &part )
 
     const std::optional<ccb::protocol::world_coord> selected_tile =
         ccb::sim::prompts::choose_adjacent_highlight_pred( here,
-            string_format( _( "Select where to place the %s." ), tied_down_furniture->name() ),
-            fail_msg,
+                string_format( _( "Select where to place the %s." ), tied_down_furniture->name() ),
+                fail_msg,
     [&tile_without_furniture_obstruction]( const ccb::protocol::world_coord c ) {
         return tile_without_furniture_obstruction( tripoint_bub_ms( c.x, c.y, c.z ) );
     }, false, false );
@@ -404,8 +440,8 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
 {
     const std::optional<ccb::protocol::world_coord> selected_tile =
         ccb::sim::prompts::choose_adjacent_highlight_pred( here,
-            _( "Select a furniture to load into the vehicle." ),
-            _( "No adjacent furniture." ),
+                _( "Select a furniture to load into the vehicle." ),
+                _( "No adjacent furniture." ),
     [&here]( const ccb::protocol::world_coord c ) {
         return here.has_furn( tripoint_bub_ms( c.x, c.y, c.z ) );
     }, false, true );
@@ -423,10 +459,12 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     const Character &you = here.world()->player();
     // FURNITURE_LIFT_ASSIST gives 5 bonus strength for the lift check
     const int part_lifting_bonus = part.info().has_flag( "FURNITURE_LIFT_ASSIST" ) ? 5 : 0;
-    const int lifting_str_available = ccb::domains::character::get_lift_str( you ) + ccb::domains::character::get_lift_assist( you ) + part_lifting_bonus;
+    const int lifting_str_available = ccb::domains::character::get_lift_str(
+                                          you ) + ccb::domains::character::get_lift_assist( you ) + part_lifting_bonus;
 
     // This handles cranes, the actual "LIFT" quality, and all that. Sure, you can boom crane a freezer onto the back of a truck. Why not.
-    const bool crane_lift = ccb::domains::character::best_nearby_lifting_assist( you ) >= picked_up_furn->mass;
+    const bool crane_lift = ccb::domains::character::best_nearby_lifting_assist(
+                                you ) >= picked_up_furn->mass;
 
     if( picked_up_furn->move_str_req < 0 ) {
         ccb::sim::messages::push( you.world(),  _( "That furniture can't be moved." ) );
@@ -447,7 +485,8 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     part.load_furniture( here, tile_bub );
 }
 
-void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms & )
+void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_self,  int part,
+        map *here, const tripoint_bub_ms & )
 {
     if( !here ) {
         // should never happen!
@@ -479,7 +518,8 @@ void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_se
     ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
 }
 
-void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int part, map *here,
+        const tripoint_bub_ms &pos )
 {
     if( !here || part < 0 || part >= veh_self.part_count() ) {
         debugmsg( "use_harness called on invalid part" );
@@ -491,7 +531,7 @@ void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int p
     }
     Character &who = wr->player();
     if( auto choice = query_vehicle_harness( who, *here, veh_self, here->get_abs( pos ),
-        veh_self.parts[part].get_base().uid().get_value() ) ) {
+                      veh_self.parts[part].get_base().uid().get_value() ) ) {
         if( wr->mp_hooks() == nullptr ||
             !wr->mp_hooks()->client_vehicle_control( *wr, *choice ) ) {
             execute_vehicle_control( who, *here, *choice );
@@ -499,13 +539,15 @@ void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int p
     }
 }
 
-void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_self,  map &here, veh_menu &menu, int part )
+void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_self,  map &here,
+        veh_menu &menu, int part )
 {
     // prevent racking two vehicles with same name on single vehicle
     // @returns true if vehicle already has a vehicle with this name racked
     const auto has_veh_name_racked = [&veh_self]( const std::string & name ) {
         for( const vpart_reference &vpr : veh_self.get_any_parts( "BIKE_RACK_VEH" ) ) {
-            for( const vehicle::unrackable_vehicle &unrackable : ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self,  vpr.part_index() ) ) {
+            for( const vehicle::unrackable_vehicle &unrackable :
+                 ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self,  vpr.part_index() ) ) {
                 if( unrackable.name == name ) {
                     return true;
                 }
@@ -517,19 +559,21 @@ void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_sel
     menu.desc_lines_hint = std::max( 1, menu.desc_lines_hint );
     bool has_rack_actions = false;
 
-    for( const vehicle::rackable_vehicle &rackable : ccb::domains::vehicles::topology::find_vehicles_to_rack( veh_self,  &here,  part ) ) {
+    for( const vehicle::rackable_vehicle &rackable :
+         ccb::domains::vehicles::topology::find_vehicles_to_rack( veh_self,  &here,  part ) ) {
         const bool has_this_name_racked = has_veh_name_racked( rackable.name );
 
         menu.add( string_format( _( "Attach the %s to the rack" ), rackable.name ) )
-            .desc( has_this_name_racked
-                   ? string_format( _( "This vehicle already has '%s' racked.  "
-                                       "Please rename before racking." ), rackable.name )
-                   : "" )
-            .enable( !has_this_name_racked )
-            .hotkey_auto()
-            .skip_locked_check()
+        .desc( has_this_name_racked
+               ? string_format( _( "This vehicle already has '%s' racked.  "
+                                   "Please rename before racking." ), rackable.name )
+               : "" )
+        .enable( !has_this_name_racked )
+        .hotkey_auto()
+        .skip_locked_check()
         .on_submit( [&veh_self, &here, rackable] {
-            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() )
+            {
                 bikerack_racking_activity_actor rack( veh_self, *rackable.veh, rackable.racks );
                 wr->player().assign_activity( rack );
             }
@@ -538,13 +582,15 @@ void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_sel
         has_rack_actions = true;
     }
 
-    for( const vehicle::unrackable_vehicle &unrackable : ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self, 
-             part, /*only_healthy=*/ false ) ) {
+    for( const vehicle::unrackable_vehicle &unrackable :
+         ccb::domains::vehicles::topology::find_vehicles_to_unrack( veh_self,
+                 part, /*only_healthy=*/ false ) ) {
         menu.add( string_format( _( "Remove the %s from the rack" ), unrackable.name ) )
-            .hotkey_auto()
-            .skip_locked_check()
+        .hotkey_auto()
+        .skip_locked_check()
         .on_submit( [&veh_self, &here, unrackable] {
-            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() )
+            {
                 bikerack_unracking_activity_actor unrack( veh_self, unrackable.parts, unrackable.racks );
                 wr->player().assign_activity( unrack );
             }
@@ -555,8 +601,8 @@ void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_sel
 
     if( !has_rack_actions ) {
         menu.add( _( "Bike rack is empty" ) )
-            .desc( _( "Nothing to take off or put on the rack is nearby." ) )
-            .enable( false )
-            .skip_locked_check();
+        .desc( _( "Nothing to take off or put on the rack is nearby." ) )
+        .enable( false )
+        .skip_locked_check();
     }
 }

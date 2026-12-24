@@ -68,16 +68,16 @@ static void clear_stomach( Character &p )
 
 static void set_all_vitamins( int target, Character &p )
 {
-    p.vitamin_set( vitamin_vitC, target );
-    p.vitamin_set( vitamin_iron, target );
-    p.vitamin_set( vitamin_calcium, target );
+    ccb::domains::character::vitamin_set( p,  vitamin_vitC, target );
+    ccb::domains::character::vitamin_set( p,  vitamin_iron, target );
+    ccb::domains::character::vitamin_set( p,  vitamin_calcium, target );
 }
 
 static void reset_daily_vitamins( Character &p )
 {
-    p.reset_daily_vitamin( vitamin_vitC );
-    p.reset_daily_vitamin( vitamin_iron );
-    p.reset_daily_vitamin( vitamin_calcium );
+    ccb::domains::character::reset_daily_vitamin( p,  vitamin_vitC );
+    ccb::domains::character::reset_daily_vitamin( p,  vitamin_iron );
+    ccb::domains::character::reset_daily_vitamin( p,  vitamin_calcium );
 }
 
 // time (in minutes) it takes for the player to feel hungry
@@ -133,10 +133,10 @@ TEST_CASE( "starve_test", "[starve][slow]" )
 
     CAPTURE( ccb::domains::character::metabolic_rate_base( dummy ) );
     CAPTURE( ccb::domains::character::activity_level_str( dummy ) );
-    CAPTURE( dummy.base_height() );
+    CAPTURE( ccb::domains::character::base_height( dummy ) );
     CAPTURE( dummy.get_size() );
     CAPTURE( dummy.height() );
-    CAPTURE( dummy.get_bmi() );
+    CAPTURE( ccb::domains::character::get_bmi( dummy ) );
     CAPTURE( ccb::domains::character::bodyweight( dummy ) );
     CAPTURE( dummy.age() );
     CAPTURE( ccb::domains::character::base_bmr( dummy ) );
@@ -213,7 +213,8 @@ TEST_CASE( "vitamin_equilibrium", "[vitamins]" )
     item f( itype_debug_orange );
 
     // check that 100% of daily vit C is by default 96 units
-    CHECK( ccb::domains::character::compute_effective_nutrients( subject,  f ).get_vitamin( vitamin_vitC ) == 96 );
+    CHECK( ccb::domains::character::compute_effective_nutrients( subject,
+            f ).get_vitamin( vitamin_vitC ) == 96 );
     ccb::domains::character::consume( subject,  f );
 
     pass_time( subject, 1_days );
@@ -264,17 +265,18 @@ TEST_CASE( "vitamin_daily", "[vitamins]" )
     reset_time();
     clear_stomach( subject );
     //  there isn't yet a set_health_tally function, so reset it to 0 like this
-    subject.mod_health_tally( -subject.get_health_tally() );
+    ccb::domains::character::mod_health_tally( subject,
+            -ccb::domains::character::get_health_tally( subject ) );
 
     set_all_vitamins( -100, subject );
     reset_daily_vitamins( subject );
     REQUIRE( subject.vitamin_get( vitamin_vitC ) == -100 );
     REQUIRE( subject.vitamin_get( vitamin_calcium ) == -100 );
     REQUIRE( subject.vitamin_get( vitamin_iron ) == -100 );
-    REQUIRE( subject.get_daily_vitamin( vitamin_vitC ) == 0 );
-    REQUIRE( subject.get_daily_vitamin( vitamin_calcium ) == 0 );
-    REQUIRE( subject.get_daily_vitamin( vitamin_iron ) == 0 );
-    REQUIRE( subject.get_health_tally() == 0 );
+    REQUIRE( ccb::domains::character::get_daily_vitamin( subject,  vitamin_vitC ) == 0 );
+    REQUIRE( ccb::domains::character::get_daily_vitamin( subject,  vitamin_calcium ) == 0 );
+    REQUIRE( ccb::domains::character::get_daily_vitamin( subject,  vitamin_iron ) == 0 );
+    REQUIRE( ccb::domains::character::get_health_tally( subject ) == 0 );
 
     item f( itype_debug_vitamins );
 
@@ -285,19 +287,19 @@ TEST_CASE( "vitamin_daily", "[vitamins]" )
         pass_time( subject, 1_hours );
         hours++;
         // check vitamins to see if health has updated
-        if( subject.get_daily_vitamin( vitamin_vitC ) == 0 &&
-            subject.get_daily_vitamin( vitamin_calcium ) == 0 &&
-            subject.get_daily_vitamin( vitamin_iron ) == 0 ) {
+        if( ccb::domains::character::get_daily_vitamin( subject,  vitamin_vitC ) == 0 &&
+            ccb::domains::character::get_daily_vitamin( subject,  vitamin_calcium ) == 0 &&
+            ccb::domains::character::get_daily_vitamin( subject,  vitamin_iron ) == 0 ) {
             break;
         }
     }
 
     // check if after a day health is up and vitamins are reset
-    CHECK( subject.get_daily_vitamin( vitamin_vitC ) == 0 );
-    CHECK( subject.get_daily_vitamin( vitamin_calcium ) == 0 );
-    CHECK( subject.get_daily_vitamin( vitamin_iron ) == 0 );
+    CHECK( ccb::domains::character::get_daily_vitamin( subject,  vitamin_vitC ) == 0 );
+    CHECK( ccb::domains::character::get_daily_vitamin( subject,  vitamin_calcium ) == 0 );
+    CHECK( ccb::domains::character::get_daily_vitamin( subject,  vitamin_iron ) == 0 );
     // get that vitamin health bonus is up by 6 with maybe a recent reduction on the same timecheck
-    CHECK( subject.get_health_tally() >= 5 );
+    CHECK( ccb::domains::character::get_health_tally( subject ) >= 5 );
 
 }
 
@@ -316,9 +318,9 @@ TEST_CASE( "starve_test_hunger3", "[starve][slow]" )
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     CAPTURE( ccb::domains::character::metabolic_rate_base( dummy ) );
     CAPTURE( ccb::domains::character::activity_level_str( dummy ) );
-    CAPTURE( dummy.base_height() );
+    CAPTURE( ccb::domains::character::base_height( dummy ) );
     CAPTURE( dummy.height() );
-    CAPTURE( dummy.get_bmi() );
+    CAPTURE( ccb::domains::character::get_bmi( dummy ) );
     CAPTURE( ccb::domains::character::bodyweight( dummy ) );
     CAPTURE( dummy.age() );
     CAPTURE( ccb::domains::character::get_bmr( dummy ) );

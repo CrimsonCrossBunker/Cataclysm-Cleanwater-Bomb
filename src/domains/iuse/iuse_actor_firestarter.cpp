@@ -17,7 +17,8 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -64,7 +65,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -101,6 +101,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -139,12 +142,12 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     // checks for fuel are handled by use and the activity, not here
     if( pos == p.pos_bub( *here ) ) {
         const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::target_coord(
-                "iuse_actor::firestarter_pos", _( "Light where?" ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse_actor::firestarter_pos", _( "Light where?" ) ) );
         if( pos_ans && !pos_ans->cancelled && pos_ans->target_coord ) {
             pos = here->get_bub( tripoint_abs_ms(
-                pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
+                                     pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
         } else {
             return start_type::NONE;
         }
@@ -188,8 +191,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( target_is_firewood && !confirmed ) {
         const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
         const ccb::protocol::ChoiceAnswer *const fw_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::firestarter_firewood", prompt_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm( "iuse_actor::firestarter_firewood", prompt_msg ) );
         if( !fw_ans || fw_ans->cancelled || !fw_ans->confirmed ) {
             return start_type::NONE;
         }
@@ -205,10 +208,10 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
                 continue;
             }
             const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::confirm(
-                    "iuse_actor::firestarter_adjacent_container",
-                    _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." ) ) );
+                        world,
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "iuse_actor::firestarter_adjacent_container",
+                            _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." ) ) );
             if( !adj_ans || adj_ans->cancelled || !adj_ans->confirmed ) {
                 return start_type::NONE;
             }
@@ -226,9 +229,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
         const std::string prompt_msg =
             _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
         const ccb::protocol::ChoiceAnswer *const br_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) );
         if( !br_ans || br_ans->cancelled || !br_ans->confirmed ) {
             return start_type::NONE;
         }
@@ -247,14 +250,15 @@ bool firestarter_actor::resolve_firestarter_use( Character *p, map *here,
     const auto context = here->get_context_reference();
     const bool started = firestarter_actor::resolve_start( p, here, pos, st );
     if( started && lifetime && context ) {
-        if( !ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
+        if( !ccb::domains::character::has_unfulfilled_pyromania( *( p ) ) ) {
             p->add_msg_if_player( _( "You successfully light a fire." ) );
         } else {
             if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  4 ) ) {
                 p->add_msg_if_player( m_mixed,
                                       _( "You light a fire, but it isn't enough.  You need to light more." ) );
             } else {
-                ccb::domains::character::fulfill_pyromania_msg( *(p),  _( "You happily light a fire." ), 5, 10, 6_hours, 4_hours );
+                ccb::domains::character::fulfill_pyromania_msg( *( p ),  _( "You happily light a fire." ), 5, 10,
+                        6_hours, 4_hours );
             }
         }
     }
@@ -313,8 +317,8 @@ ret_val<void> firestarter_actor::can_use( const Character &p, const item &it,
         return string_format( "%s %d", unmet_req.first.obj().name, unmet_req.second );
     } );
     return ret_val<void>::make_failure( n_gettext( "You need a tool with %s.",
-            "You need tools with %s.",
-            unmet_reqs.size() ), unmet_reqs_string );
+                                        "You need tools with %s.",
+                                        unmet_reqs.size() ), unmet_reqs_string );
 
     return ret_val<void>::make_success();
 }
@@ -401,10 +405,10 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                who.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse_actor::firestarter_tinder",
-                    _( "Select tinder to use for lighting a fire" ), std::move( opts ) ) );
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse_actor::firestarter_tinder",
+                            _( "Select tinder to use for lighting a fire" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 tinder = candidates[*ans->selected_index];
@@ -460,7 +464,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
     item_location tinder;
     if( it.has_flag( flag_REQUIRES_TINDER ) ) {
         tinder = choices.fire_tinder ? resolve_item_source( *p, *here, *choices.fire_tinder,
-            pickup_range ) : item_location();
+                 pickup_range ) : item_location();
         if( !tinder || !tinder->has_flag( flag_TINDER ) || tinder->count() <= 0 ||
             tinder.get_item() == &it ||
             !tinder->is_owned_by( *p, true ) ) {
@@ -499,7 +503,8 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
                                          "At your skill level, it will take around %d minutes to light a fire.", minutes ),
                               minutes );
     } else if( moves < to_moves<int>( 2_turns ) &&
-               ( st == start_type::KILN || st == start_type::SMOKER || ccb::domains::maps::is_flammable( *(here),  pos ) ) ) {
+               ( st == start_type::KILN || st == start_type::SMOKER ||
+                 ccb::domains::maps::is_flammable( *( here ),  pos ) ) ) {
         // If less than 2 turns, don't start a long action
         if( tinder ) {
             if( tinder->count_by_charges() && tinder->charges > 1 ) {
@@ -523,7 +528,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
         return std::nullopt;
     }
     p->assign_activity( fire_start_activity_actor( here->get_abs( pos ), tool,
-            potential_skill_gain, moves, false, tinder ) );
+                        potential_skill_gain, moves, false, tinder ) );
     // charges to use are handled by the activity
     return 0;
 }
@@ -534,7 +539,8 @@ bool consume_npc_tinder( npc &who, map &here, item &tool )
 {
     item *tinder_item = nullptr;
     who.visit_items( [&tinder_item, &tool]( item * it, item * ) -> VisitResponse {
-        if( it != &tool && it->has_flag( flag_TINDER ) ) {
+        if( it != &tool && it->has_flag( flag_TINDER ) )
+        {
             tinder_item = it;
             return VisitResponse::ABORT;
         }

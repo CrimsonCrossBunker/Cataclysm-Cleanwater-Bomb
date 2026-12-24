@@ -11,6 +11,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <list>
@@ -21,7 +23,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -88,19 +89,18 @@
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -161,10 +161,58 @@
 namespace
 {
 
-static int resolve_headless_choice_local( const std::optional<int> &chosen, const std::vector<ccb::core::ui_prompt_option> &options )
+std::vector<item_pocket::favorite_settings> load_pocket_presets()
 {
-    if( !chosen.has_value() ) { return UILIST_CANCEL; }
-    const bool valid = std::any_of( options.begin(), options.end(), [&chosen]( const ccb::core::ui_prompt_option &opt ) { return opt.enabled && opt.retval == *chosen; } );
+    std::vector<item_pocket::favorite_settings> presets;
+    cata_path file = PATH_INFO::pocket_presets();
+    std::ifstream fin( file.get_unrelative_path(), std::ifstream::in | std::ifstream::binary );
+    if( fin.good() ) {
+        try {
+            JsonValue jsin = json_loader::from_path( file );
+            for( JsonObject jo : jsin.get_array() ) {
+                item_pocket::favorite_settings preset;
+                preset.deserialize( jo );
+                presets.emplace_back( std::move( preset ) );
+            }
+        } catch( const JsonError &e ) {
+            debugmsg( "Error while loading pocket presets: %s", e.what() );
+        }
+    }
+    return presets;
+}
+
+void save_pocket_presets( const std::vector<item_pocket::favorite_settings> &presets )
+{
+    cata_path file = PATH_INFO::pocket_presets();
+    write_to_file( file, [&]( std::ostream & fout ) {
+        JsonOut jout( fout, true );
+        jout.start_array();
+        for( const item_pocket::favorite_settings &preset : presets ) {
+            preset.serialize( jout );
+        }
+        jout.end_array();
+    }, _( "pocket preset configuration" ) );
+}
+
+std::vector<item_pocket::favorite_settings>::iterator find_pocket_preset(
+    std::vector<item_pocket::favorite_settings> &presets, const std::string &name )
+{
+    return std::find_if( presets.begin(), presets.end(),
+    [&name]( const item_pocket::favorite_settings & preset ) {
+        return preset.get_preset_name().value() == name;
+    } );
+}
+
+static int resolve_headless_choice_local( const std::optional<int> &chosen,
+        const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(),
+    options.end(), [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
     return valid ? *chosen : UILIST_CANCEL;
 }
 
@@ -228,8 +276,8 @@ void handle_fav_item( item_pocket *selected_pocket, bool whitelist )
     const std::string remove_prefix = "<color_light_red>-</color> ";
     const std::string add_prefix = "<color_green>+</color> ";
     const cata::flat_set<itype_id> &listed_itypes = whitelist
-        ? selected_pocket->settings.get_item_whitelist()
-        : selected_pocket->settings.get_item_blacklist();
+            ? selected_pocket->settings.get_item_whitelist()
+            : selected_pocket->settings.get_item_blacklist();
     const std::string prompt_title = _( "Select an item from nearby" );
     std::vector<std::pair<itype_id, std::string>> listed_names;
     std::vector<std::pair<itype_id, std::string>> nearby_names;
@@ -256,7 +304,8 @@ void handle_fav_item( item_pocket *selected_pocket, bool whitelist )
         ids.push_back( it.first.str() );
         labels.push_back( add_prefix + it.second );
     }
-    const int selected = choose_pocket_list_option( "item_contents::fav_item", prompt_title, ids, labels );
+    const int selected = choose_pocket_list_option( "item_contents::fav_item", prompt_title, ids,
+                         labels );
     if( selected < 0 || static_cast<size_t>( selected ) >= ids.size() ) {
         return;
     }
@@ -279,8 +328,8 @@ void handle_fav_category( item_pocket *selected_pocket, bool whitelist )
     const std::string remove_prefix = "<color_light_red>-</color> ";
     const std::string add_prefix = "<color_green>+</color> ";
     const cata::flat_set<item_category_id> &listed_cat = whitelist
-        ? selected_pocket->settings.get_category_whitelist()
-        : selected_pocket->settings.get_category_blacklist();
+            ? selected_pocket->settings.get_category_whitelist()
+            : selected_pocket->settings.get_category_blacklist();
     const std::vector<item_category> all_cat =
         ccb::internal::item_sub_split::sorted_pocket_categories( listed_cat );
     std::vector<std::string> ids;
@@ -289,9 +338,11 @@ void handle_fav_category( item_pocket *selected_pocket, bool whitelist )
     labels.reserve( all_cat.size() );
     for( const item_category &cat : all_cat ) {
         ids.push_back( cat.get_id().str() );
-        labels.push_back( ( listed_cat.count( cat.get_id() ) ? remove_prefix : add_prefix ) + cat.name_header() );
+        labels.push_back( ( listed_cat.count( cat.get_id() ) ? remove_prefix : add_prefix ) +
+                          cat.name_header() );
     }
-    const int selected_ret = choose_pocket_list_option( "item_contents::fav_category", std::string(), ids, labels );
+    const int selected_ret = choose_pocket_list_option( "item_contents::fav_category", std::string(),
+                             ids, labels );
     if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < all_cat.size() ) {
         const item_category_id id( all_cat.at( selected_ret ).get_id() );
         if( whitelist ) {
@@ -322,49 +373,54 @@ void handle_fav_save_preset( item_pocket *selected_pocket )
         return;
     }
     const std::string &rval = *entered_name;
-    item_pocket::load_presets();
-    if( item_pocket::has_preset( rval ) ) {
+    std::vector<item_pocket::favorite_settings> presets = load_pocket_presets();
+    const auto existing = find_pocket_preset( presets, rval );
+    if( existing != presets.end() ) {
         const std::string overwrite_msg = _( "Preset already exists, overwrite?" );
         const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
                                             "item_contents::fav_save_preset_overwrite", overwrite_msg );
         if( !( ans ? *ans : query_yn( overwrite_msg ) ) ) {
             return;
         }
-        item_pocket::delete_preset( item_pocket::find_preset( rval ) );
+        presets.erase( existing );
     }
     selected_pocket->settings.set_preset_name( rval );
-    item_pocket::add_preset( selected_pocket->settings );
+    presets.emplace_back( selected_pocket->settings );
+    save_pocket_presets( presets );
 }
 
 void handle_fav_apply_or_del_preset( item_pocket *selected_pocket, bool delete_mode )
 {
-    item_pocket::load_presets();
+    std::vector<item_pocket::favorite_settings> presets = load_pocket_presets();
     std::vector<std::string> names;
-    names.reserve( item_pocket::pocket_presets.size() );
-    for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
+    names.reserve( presets.size() );
+    for( const item_pocket::favorite_settings &preset : presets ) {
         names.push_back( preset.get_preset_name().value() );
     }
-    const std::string hook = delete_mode ? "item_contents::fav_del_preset" : "item_contents::fav_apply_preset";
+    const std::string hook = delete_mode ? "item_contents::fav_del_preset" :
+                             "item_contents::fav_apply_preset";
     const std::string title = delete_mode ? std::string() : _( "Select a preset" );
     const int selected_ret = choose_pocket_list_option( hook, title, names, names );
-    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= item_pocket::pocket_presets.size() ) {
+    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= presets.size() ) {
         return;
     }
     if( !delete_mode ) {
-        selected_pocket->settings = item_pocket::pocket_presets[selected_ret];
+        selected_pocket->settings = presets[selected_ret];
         return;
     }
     const std::string msg = string_format(
                                 _( "Are you sure you wish to delete preset %s?" ),
-                                item_pocket::pocket_presets[selected_ret].get_preset_name().value() );
+                                presets[selected_ret].get_preset_name().value() );
     const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
                                         "item_contents::fav_del_preset_confirm", msg );
     if( ans ? *ans : query_yn( msg ) ) {
-        item_pocket::delete_preset( item_pocket::pocket_presets.begin() + selected_ret );
+        presets.erase( presets.begin() + selected_ret );
+        save_pocket_presets( presets );
     }
 }
 
-bool handle_fav_context_menu( const input_context &ctxt, const std::function<bool( const input_event & )> &dispatch )
+bool handle_fav_context_menu( const input_context &ctxt,
+                              const std::function<bool( const input_event & )> &dispatch )
 {
     static const std::array<std::string, 13> fav_actions = {
         "FAV_MOVE_ITEM", "FAV_ITEM", "FAV_CATEGORY", "FAV_WHITELIST", "FAV_BLACKLIST",
@@ -380,7 +436,8 @@ bool handle_fav_context_menu( const input_context &ctxt, const std::function<boo
         for( const std::string &act : fav_actions ) {
             labels.push_back( ctxt.get_action_name( act ) );
         }
-        cmenu_ret = choose_pocket_list_option( "item_contents::fav_context_menu", prompt_title, ids, labels );
+        cmenu_ret = choose_pocket_list_option( "item_contents::fav_context_menu", prompt_title, ids,
+                                               labels );
     } else {
         uilist cmenu( prompt_title, {} );
         for( size_t idx = 0; idx < fav_actions.size(); ++idx ) {

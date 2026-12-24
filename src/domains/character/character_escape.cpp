@@ -33,6 +33,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 static const character_modifier_id
 character_modifier_grab_break_limb_mod( "grab_break_limb_mod" );
@@ -369,7 +370,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         // Every attempt burns some stamina - maybe some moves?
         ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
         if( ccb::sim::random::ratio( char_self.world(),  escape_chance, grabber_roll ) ) {
-            grabber->remove_grab( eff.get_bp().id() );
+            ccb::domains::creatures::remove_grab( *grabber, eff.get_bp().id() );
             add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
                            eff.get_bp()->name, grabber->name() );
 

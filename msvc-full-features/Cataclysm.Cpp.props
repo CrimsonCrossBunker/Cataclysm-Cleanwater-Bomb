@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
+    <CDDA_LTO Condition="'$(CDDA_LTO)'==''">false</CDDA_LTO>
+    <CDDA_PGO Condition="'$(CDDA_PGO)'==''">Off</CDDA_PGO>
     <_CDDA_USE_CCACHE>false</_CDDA_USE_CCACHE>
-    <_CDDA_USE_CCACHE Condition="'$(CDDA_USE_CCACHE)'!='' And !$(Configuration.StartsWith(Debug))">true</_CDDA_USE_CCACHE>
+    <_CDDA_USE_CCACHE Condition="'$(CDDA_USE_CCACHE)'!='' And !$(Configuration.StartsWith(Debug)) And '$(CDDA_LTO)'!='true' And '$(CDDA_PGO)'=='Off'">true</_CDDA_USE_CCACHE>
   </PropertyGroup>
   <PropertyGroup Condition="$(_CDDA_USE_CCACHE)">
     <UseMultiToolTask>true</UseMultiToolTask>

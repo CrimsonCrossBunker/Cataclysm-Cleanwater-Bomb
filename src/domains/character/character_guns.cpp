@@ -15,7 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "activities/player_activity.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/char_inventory_ops.h"
@@ -312,7 +313,7 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
                             ( wielded && wielded->has_item( mod ) ) || gun.has_item( mod ) );
     if( needs_stow ) {
         if( char_self.is_wielding( mod ) ) {
-            const ret_val<void> can_stow = char_self.can_unwield( mod );
+            const ret_val<void> can_stow = ccb::domains::character::can_unwield( char_self,  mod );
             if( !can_stow.success() ) {
                 char_self.add_msg_if_player( m_info, "%s", can_stow.c_str() );
                 return;
@@ -484,9 +485,10 @@ std::string installation_denial( const Character &who, const item_location &gun,
     if( !compatible.success() ) {
         return compatible.str();
     }
-    if( !who.has_trait( trait_DEBUG_HS ) && !who.meets_requirements( mod, *gun ) ) {
+    if( !who.has_trait( trait_DEBUG_HS ) &&
+        !ccb::domains::character::meets_requirements( who,  mod, *gun ) ) {
         return string_format( _( "Requires at least %s." ),
-                              who.enumerate_unmet_requirements( mod, *gun ) );
+                              ccb::domains::character::enumerate_unmet_requirements( who,  mod, *gun ) );
     }
     if( !who.is_wielding( *gun ) ) {
         const auto wieldable = who.can_wield( *gun );

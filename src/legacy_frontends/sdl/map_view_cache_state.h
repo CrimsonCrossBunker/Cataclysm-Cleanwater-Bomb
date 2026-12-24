@@ -22,6 +22,7 @@ class map_view_cache_state
     private:
         safe_reference<map> source_;
         uint64_t revision_ = 0;
+        int min_z_ = 0;
         character_id observer_;
 };
 

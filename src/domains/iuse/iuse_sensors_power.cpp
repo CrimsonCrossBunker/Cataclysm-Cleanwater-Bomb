@@ -19,7 +19,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -102,6 +103,10 @@
 #include "domains/character/char_health_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {
@@ -155,7 +160,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         { "continuous", _( "Turn continuous scan on" ), true },
     };
     const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
+                world, ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
     const int ch = ( geiger_ans && !geiger_ans->cancelled && geiger_ans->selected_index )
                    ? *geiger_ans->selected_index : -1;
     creature_tracker &creatures = *world->creatures();
@@ -174,16 +179,16 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
                 return std::nullopt;
             }
             const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-                world, ccb::protocol::ChoiceSpec::target_coord(
-                    "iuse::geiger_scan", _( "Scan whom?" ), std::move( scan_hints ) ) );
+                        world, ccb::protocol::ChoiceSpec::target_coord(
+                            "iuse::geiger_scan", _( "Scan whom?" ), std::move( scan_hints ) ) );
             if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
                 return std::nullopt;
             }
             const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-                pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                            pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
             if( pnt == p->pos_bub() ) {
                 p->add_msg_if_player( m_info, _( "Your radiation level: %d mSv (%d mSv from items)" ), p->get_rad(),
-                                      static_cast<int>( ccb::domains::character::get_leak_level( *(p) ) ) );
+                                      static_cast<int>( ccb::domains::character::get_leak_level( *( p ) ) ) );
                 break;
             }
             if( npc *const person_ = creatures.creature_at<npc>( pnt ) ) {
@@ -277,12 +282,13 @@ std::optional<int> iuse::solarpack( Character *p, item *it, const tripoint_bub_m
                   it->typeId().str() );
         return std::nullopt;
     }
-    const bionic_id rem_bid = ccb::domains::character::get_remote_fueled_bionic( *(p) );
+    const bionic_id rem_bid = ccb::domains::character::get_remote_fueled_bionic( *( p ) );
     if( rem_bid.is_empty() ) {  // Cable CBM required
         p->add_msg_if_player(
             _( "You have no cable charging system to plug it into, so you leave it alone." ) );
         return std::nullopt;
-    } else if( !ccb::domains::character::has_active_bionic( *(p),  rem_bid ) ) {  // when OFF it takes no effect
+    } else if( !ccb::domains::character::has_active_bionic( *( p ),
+               rem_bid ) ) { // when OFF it takes no effect
         p->add_msg_if_player( _( "Activate your cable charging system to take advantage of it." ) );
     }
 
@@ -339,8 +345,9 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
 
     // 3 = "_on"
     it->convert( itype_id( it->typeId().str().substr( 0,
-            it->typeId().str().size() - 3 ) ), p ).active = false;
-    ccb::domains::character::process_items( *(p),  &here ); // Process carried items to disconnect any connected cables
+                           it->typeId().str().size() - 3 ) ), p ).active = false;
+    ccb::domains::character::process_items( *( p ),
+                                            &here ); // Process carried items to disconnect any connected cables
     return 0;
 }
 
@@ -358,7 +365,7 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
         p->add_msg_if_player( m_info, _( "You're too exhausted to keep cranking." ) );
         return std::nullopt;
     }
-    item *magazine = ccb::domains::items::magazine_current( *(it) );
+    item *magazine = ccb::domains::items::magazine_current( *( it ) );
     if( magazine && magazine->has_flag( flag_RECHARGE ) ) {
         if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             p->add_msg_if_player( m_bad,
@@ -368,7 +375,7 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
         if( ccb::domains::items::ammo_capacity( *it, ammo_battery, false,
                                                 p->world() ) > it->ammo_remaining() ) {
             p->add_msg_if_player( _( "You start cranking the %s to charge its %s." ), it->tname(),
-                                  ccb::domains::items::magazine_current( *(it) )->tname() );
+                                  ccb::domains::items::magazine_current( *( it ) )->tname() );
             const item_location crank_loc = locate_cutting_tool( *p, *it );
             if( !crank_loc ) {
                 return std::nullopt;
@@ -467,8 +474,8 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         overmapbuffer &omb = *world->overmaps();
         const oter_id &cur_om_ter = omb.ter( p->pos_abs_omt() );
         const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed, cur_om_ter,
-            p->pos_abs(), weather.winddirection,
-            ccb::domains::game::is_sheltered( *world, &here, p->pos_bub() ) );
+                              p->pos_abs(), weather.winddirection,
+                              ccb::domains::game::is_sheltered( *world, &here, p->pos_bub() ) );
 
         p->add_msg_if_player( m_neutral, _( "Wind Speed: %.1f %s." ),
                               convert_velocity( windpower * 100, VU_WIND ),
@@ -476,7 +483,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         p->add_msg_if_player(
             m_neutral, _( "Feels Like: %s." ),
             print_temperature( player_local_temp + get_local_windchill( weatherPoint.temperature,
-                    weatherPoint.humidity, windpower ) ) );
+                               weatherPoint.humidity, windpower ) ) );
         std::string dirstring = get_dirstring( weather.winddirection );
         p->add_msg_if_player( m_neutral, _( "Wind Direction: From the %s." ), dirstring );
     }
@@ -596,13 +603,13 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::directional_hologram", _( "Choose hologram direction." ) ) );
+                world, ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::directional_hologram", _( "Choose hologram direction." ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
     const tripoint_bub_ms pos_bub = here.get_bub( tripoint_abs_ms(
-            pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
+                                        pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
     const tripoint_rel_ms delta = pos_bub - world->player().pos_bub();
 
     monster *const hologram = ccb::domains::game::place_critter_at( *world, mon_hologram, pos_bub );
@@ -625,14 +632,14 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
     map &here = target_map( p );
 
     const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-        here.world(), ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::voltmeter", _( "Check voltage where?" ) ) );
+                here.world(), ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::voltmeter", _( "Check voltage where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
 
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                    pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     const optional_vpart_position vp = here.veh_at( pnt );
 
     if( !vp ) {

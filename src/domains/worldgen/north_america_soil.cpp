@@ -24,6 +24,7 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/regional_climate.h"
 #include "sim/map/map_world_access.h"
+#include "sim/world/opaque_sync.h"
 
 namespace north_america
 {
@@ -160,23 +161,30 @@ soil_atlas load_grid( const char *file )
     return result;
 }
 
-struct ground_atlas {
-    soil_atlas depths = load_grid( "north_america.bedrock" );
-    soil_atlas deposits = load_grid( "north_america.surficial" );
-    soil_atlas wetlands = load_grid( "north_america.wetlands" );
-
-    ground_profile sample( regional_climate::coordinates geo ) const {
-        static constexpr std::array<int, 9> depth_m = { 1, 2, 4, 8, 16, 32, 64, 128, 100000 };
-        const int depth = depths.sample( geo ) - 'A';
-        return { depth >= 0 && depth < static_cast<int>( depth_m.size() ) ? depth_m[depth] : -1,
-                 deposits.sample( geo ), wetlands.sample( geo ) };
-    }
-};
-
-const ground_atlas &get_ground_atlas()
+const soil_atlas &get_bedrock_atlas()
 {
-    static const ground_atlas atlas;
+    static const soil_atlas atlas = load_grid( "north_america.bedrock" );
     return atlas;
+}
+
+const soil_atlas &get_surficial_atlas()
+{
+    static const soil_atlas atlas = load_grid( "north_america.surficial" );
+    return atlas;
+}
+
+const soil_atlas &get_wetlands_atlas()
+{
+    static const soil_atlas atlas = load_grid( "north_america.wetlands" );
+    return atlas;
+}
+
+ground_profile sample_ground_profile( regional_climate::coordinates geo )
+{
+    static constexpr std::array<int, 9> depth_m = { 1, 2, 4, 8, 16, 32, 64, 128, 100000 };
+    const int depth = get_bedrock_atlas().sample( geo ) - 'A';
+    return { depth >= 0 && depth < static_cast<int>( depth_m.size() ) ? depth_m[depth] : -1,
+             get_surficial_atlas().sample( geo ), get_wetlands_atlas().sample( geo ) };
 }
 
 const soil_atlas &get_cropland_atlas()
@@ -202,7 +210,8 @@ const std::vector<crop_detail_region> &crop_detail_regions()
     static const std::vector<crop_detail_region> regions = [] {
         std::vector<crop_detail_region> result;
         read_from_file_optional_json( PATH_INFO::datadir_path() / "raw" / "north_america.crop_detail",
-        [&]( const JsonValue & value ) {
+                                      [&]( const JsonValue & value )
+        {
             const JsonObject root = value.get_object();
             if( root.get_int( "version" ) != 1 ) {
                 root.throw_error( "Unknown North America crop detail atlas version" );
@@ -233,7 +242,47 @@ int detailed_cropland_coverage( point_abs_ms position )
     return is_detailed_crop_class( detail ) || detail == 'P' || detail == 'H' ? 100 : 0;
 }
 
-bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
+void paint_underground_soil_submap( map &m, int zlevel, int smx, int smy,
+                                    bool frozen, bool bedrock, int bedrock_depth_m )
+{
+    static const ter_str_id rock( "t_rock" );
+    static const ter_str_id sediment( "t_soil" );
+    static const ter_str_id frozen_earth( "t_atlas_permafrost" );
+    static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
+    submap *const sm = m.get_submap_at_grid( tripoint_rel_sm( smx, smy, zlevel ) );
+    if( sm != nullptr && sm->is_uniform() ) {
+        const ter_id original = sm->get_ter( point_sm_ms::zero );
+        if( original != rock && original != sediment ) {
+            return;
+        }
+        const bool solid_rock = bedrock_depth_m >= 0 ? bedrock : original == rock;
+        const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
+                              ( bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
+        if( target != original ) {
+            sm->set_all_ter( target, true );
+        }
+        return;
+    }
+    for( int sx = 0; sx < SEEX; ++sx ) {
+        for( int sy = 0; sy < SEEY; ++sy ) {
+            const point_bub_ms pos( smx * SEEX + sx, smy * SEEY + sy );
+            const ter_id original = ccb::domains::maps::ter( m, pos );
+            if( original != rock && original != sediment ) {
+                continue;
+            }
+            // Convert only unexcavated substrate; rooms, tunnels and foundations survive.
+            const bool solid_rock = bedrock_depth_m >= 0 ? bedrock : original == rock;
+            const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
+                                  ( bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
+            if( target != original ) {
+                ccb::domains::maps::ter_set( m, pos, target );
+            }
+        }
+    }
+}
+
+bool apply_underground_soil_column( map &m, point_abs_omt omt_xy, int zlevel,
+                                    point_abs_ms center )
 {
     const ground_profile ground = mapped_ground_at( center );
     const int coverage = permafrost_coverage_at( center );
@@ -241,57 +290,30 @@ bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
         return true;
     }
     // Patch size approximates continuous pockets without consuming the worldgen RNG.
-    const point patch = divide_xy_round_to_minus_infinity( dat.pos().xy().raw(), 8 );
+    const point patch = divide_xy_round_to_minus_infinity( omt_xy.raw(), 8 );
     std::uint32_t hash = ( static_cast<std::uint32_t>( patch.x ) * 3619419497U ) ^
                          ( static_cast<std::uint32_t>( patch.y ) * 19349663U );
     hash ^= hash >> 16;
     hash *= 0x7feb352dU;
     hash ^= hash >> 15;
-    if( raster( dat.pos().xy(), 1, 1 ).front() != terrain::land ) {
+    if( cached_terrain_rect( ccb::sim::map_world( m ), omt_xy, 1, 1 ).front() != terrain::land ) {
         return true;
     }
     const bool frozen = hash % 100 < static_cast<unsigned>( coverage );
     const bool bedrock = ground.bedrock_depth_m >= 0 &&
-                         -dat.zlevel() * 4 >= ground.bedrock_depth_m;
-    static const ter_str_id rock( "t_rock" );
-    static const ter_str_id sediment( "t_soil" );
-    static const ter_str_id frozen_earth( "t_atlas_permafrost" );
-    static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
+                         -zlevel * 4 >= ground.bedrock_depth_m;
     for( int smx = 0; smx < 2; ++smx ) {
         for( int smy = 0; smy < 2; ++smy ) {
-            submap *const sm = dat.m.get_submap_at_grid( tripoint_rel_sm( smx, smy, dat.zlevel() ) );
-            if( sm != nullptr && sm->is_uniform() ) {
-                const ter_id original = sm->get_ter( point_sm_ms::zero );
-                if( original != rock && original != sediment ) {
-                    continue;
-                }
-                const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
-                const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
-                                      ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
-                if( target != original ) {
-                    sm->set_all_ter( target, true );
-                }
-                continue;
-            }
-            for( int sx = 0; sx < SEEX; ++sx ) {
-                for( int sy = 0; sy < SEEY; ++sy ) {
-                    const point_bub_ms pos( smx * SEEX + sx, smy * SEEY + sy );
-                    const ter_id original = ccb::domains::maps::ter( dat.m, pos );
-                    if( original != rock && original != sediment ) {
-                        continue;
-                    }
-                    // Convert only unexcavated substrate; rooms, tunnels and foundations survive.
-                    const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
-                    const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
-                                          ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
-                    if( target != original ) {
-                        ccb::domains::maps::ter_set( dat.m, pos, target );
-                    }
-                }
-            }
+            paint_underground_soil_submap( m, zlevel, smx, smy, frozen, bedrock,
+                                           ground.bedrock_depth_m );
         }
     }
     return true;
+}
+
+bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
+{
+    return apply_underground_soil_column( dat.m, dat.pos().xy(), dat.zlevel(), center );
 }
 
 } // namespace
@@ -299,7 +321,7 @@ bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
 ter_str_id mapped_soil_at( point_abs_ms position )
 {
     const regional_climate::coordinates geo = location( position );
-    const ground_profile ground = get_ground_atlas().sample( geo );
+    const ground_profile ground = sample_ground_profile( geo );
     if( ground.wetland == 'B' || ground.wetland == 'F' ) {
         return ter_str_id( "t_atlas_soil_organic" );
     }
@@ -327,17 +349,16 @@ ter_str_id mapped_soil_at( point_abs_ms position )
 
 ground_profile mapped_ground_at( point_abs_ms position )
 {
-    return get_ground_atlas().sample( location( position ) );
+    return sample_ground_profile( location( position ) );
 }
 
 std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position )
 {
-    const ground_atlas &atlas = get_ground_atlas();
     std::array<ground_sample, 4> result{};
-    const auto samples = atlas.deposits.samples_at( location( position ) );
+    const auto samples = get_surficial_atlas().samples_at( location( position ) );
     for( std::size_t i = 0; i < samples.size(); ++i ) {
         const auto &sample = samples[i];
-        result[i] = { atlas.sample( sample.location ), sample.weight };
+        result[i] = { sample_ground_profile( sample.location ), sample.weight };
     }
     return result;
 }
@@ -405,6 +426,123 @@ int permafrost_coverage_at( point_abs_ms position )
         default:
             return 0;
     }
+}
+
+underground_soil_column prepare_underground_soil_column( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy )
+{
+    underground_soil_column col;
+    if( !active( wr ) ) {
+        return col;
+    }
+    const point_abs_ms center = project_to<coords::ms>( omt_xy ) + point( SEEX, SEEY );
+    const ground_profile ground = mapped_ground_at( center );
+    const int coverage = permafrost_coverage_at( center );
+    if( ground.bedrock_depth_m < 0 && coverage == 0 ) {
+        return col;
+    }
+    const point patch = divide_xy_round_to_minus_infinity( omt_xy.raw(), 8 );
+    std::uint32_t hash = ( static_cast<std::uint32_t>( patch.x ) * 3619419497U ) ^
+                         ( static_cast<std::uint32_t>( patch.y ) * 19349663U );
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    if( cached_terrain_rect( wr, omt_xy, 1, 1 ).front() != terrain::land ) {
+        return col;
+    }
+    col.bedrock_depth_m = ground.bedrock_depth_m;
+    col.frozen = hash % 100 < static_cast<unsigned>( coverage );
+    col.applicable = true;
+    return col;
+}
+
+void place_native_underground_soil_uniform( map &m, int gridz,
+        const underground_soil_column &col )
+{
+    if( gridz >= 0 || !col.applicable ) {
+        return;
+    }
+    const bool bedrock = col.bedrock_depth_m >= 0 && -gridz * 4 >= col.bedrock_depth_m;
+    for( int smx = 0; smx < 2; ++smx ) {
+        for( int smy = 0; smy < 2; ++smy ) {
+            paint_underground_soil_submap( m, gridz, smx, smy, col.frozen, bedrock,
+                                           col.bedrock_depth_m );
+        }
+    }
+}
+
+void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gridz )
+{
+    if( gridz >= 0 || !active( ccb::sim::map_world( m ) ) ) {
+        return;
+    }
+    const underground_soil_column col =
+        prepare_underground_soil_column( ccb::sim::map_world( m ), omt_xy );
+    place_native_underground_soil_uniform( m, gridz, col );
+}
+
+ter_str_id resolve_native_underground_soil_uniform( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy, int gridz, const ter_str_id &original )
+{
+    static const ter_str_id rock( "t_rock" );
+    static const ter_str_id sediment( "t_soil" );
+    static const ter_str_id frozen_earth( "t_atlas_permafrost" );
+    static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
+    if( gridz >= 0 || !active( wr ) || ( original != rock && original != sediment ) ) {
+        return original;
+    }
+    const point_abs_ms center = project_to<coords::ms>( omt_xy ) + point( SEEX, SEEY );
+    const ground_profile ground = mapped_ground_at( center );
+    const int coverage = permafrost_coverage_at( center );
+    if( ground.bedrock_depth_m < 0 && coverage == 0 ) {
+        return original;
+    }
+    const point patch = divide_xy_round_to_minus_infinity( omt_xy.raw(), 8 );
+    std::uint32_t hash = ( static_cast<std::uint32_t>( patch.x ) * 3619419497U ) ^
+                         ( static_cast<std::uint32_t>( patch.y ) * 19349663U );
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    if( cached_terrain_rect( wr, omt_xy, 1, 1 ).front() !=
+        terrain::land ) {
+        return original;
+    }
+    const bool frozen = hash % 100 < static_cast<unsigned>( coverage );
+    const bool bedrock = ground.bedrock_depth_m >= 0 &&
+                         -gridz * 4 >= ground.bedrock_depth_m;
+    const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
+    return frozen ? ( solid_rock ? frozen_rock : frozen_earth ) :
+           ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ) : original );
+}
+
+void prewarm_soil_atlases()
+{
+    ( void )get_bedrock_atlas();
+    ( void )get_surficial_atlas();
+    ( void )get_wetlands_atlas();
+    ( void )mapped_soil_at( point_abs_ms::zero );
+    ( void )permafrost_coverage_at( point_abs_ms::zero );
+    ( void )cropland_coverage_at( point_abs_ms::zero );
+    ( void )detailed_cropland_class_at( point_abs_omt::zero );
+}
+
+void prewarm_soil_atlases_async()
+{
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )get_bedrock_atlas();
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )get_surficial_atlas();
+        ( void )mapped_soil_at( point_abs_ms::zero );
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )get_wetlands_atlas();
+        ( void )detailed_cropland_class_at( point_abs_omt::zero );
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )permafrost_coverage_at( point_abs_ms::zero );
+        ( void )cropland_coverage_at( point_abs_ms::zero );
+    } );
 }
 
 void place_native_soil( mapgendata &dat )
@@ -481,7 +619,7 @@ crop_soil_properties crop_soil_at( ter_id terrain )
         }
     };
     const std::string_view texture = id.substr( soil_prefix.size(),
-        id.size() - soil_prefix.size() - form->first.size() );
+                                     id.size() - soil_prefix.size() - form->first.size() );
     for( const auto &[name, properties] : profiles ) {
         if( texture == name ) {
             return properties;

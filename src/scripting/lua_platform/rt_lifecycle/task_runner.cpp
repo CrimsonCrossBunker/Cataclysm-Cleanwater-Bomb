@@ -53,6 +53,7 @@
 #include "domains/systems/enums.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_state.h"
@@ -71,6 +72,9 @@
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform
 {
@@ -98,9 +102,10 @@ void retire_invalid_tasks( runtime &owner )
             task.owner_mod_id = owner.mod_id;
         }
         if( task.owner_mod_id != owner.mod_id ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                        << " because its owner Mod does not match runtime '"
-                                        << owner.mod_id << "'";
+            detail::report_lua_error( owner, task.handler_id, "task_retire",
+                                      "Discarding task " + std::to_string( task.id ) +
+                                      " because owner Mod '" + task.owner_mod_id +
+                                      "' does not match runtime '" + owner.mod_id + "'" );
             retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
@@ -110,8 +115,9 @@ void retire_invalid_tasks( runtime &owner )
             static_cast<int>( task.actor_monster_uid.has_value() ) +
             static_cast<int>( task.actor_vehicle_uid.has_value() );
         if( actor_identity_count > 1 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                        << " because it has multiple actor identities";
+            detail::report_lua_error( owner, task.handler_id, "task_retire",
+                                      "Discarding task " + std::to_string( task.id ) +
+                                      " because it has multiple actor identities" );
             retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
@@ -138,7 +144,7 @@ void retire_invalid_tasks( runtime &owner )
     if( !retired_task_keys.empty() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-                               [&retired_task_keys]( const persistent_task & task ) {
+        [&retired_task_keys]( const persistent_task & task ) {
             return retired_task_keys.count( { task.owner, task.id } ) != 0;
         } ), owner.tasks.end() );
         ccb::sim::messages::push(
@@ -170,9 +176,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( !actor_item ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_item_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Item task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Item task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_item_task_retry_turns;
@@ -192,9 +198,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( !actor_monster ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_monster_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Monster task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Monster task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_monster_task_retry_turns;
@@ -214,9 +220,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( actor_vehicle == nullptr ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_vehicle_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Vehicle task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Vehicle task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_vehicle_task_retry_turns;
@@ -297,9 +303,9 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
     if( participant_missing ) {
         if( now > std::numeric_limits<std::int64_t>::max() -
             persistent_participant_task_retry_turns ) {
-            DebugLog( D_ERROR, D_MAIN )
-                    << "Stopping Lua-first participant task " << dispatch_task.id
-                    << " because its retry due turn would overflow";
+            detail::report_lua_error( owner, dispatch_task.handler_id, "task",
+                                      "Stopping participant task " + std::to_string( dispatch_task.id ) +
+                                      " because its retry due turn would overflow" );
         } else {
             dispatch_task.due_turn = now + persistent_participant_task_retry_turns;
             owner.tasks.push_back( std::move( dispatch_task ) );
@@ -317,9 +323,9 @@ std::optional<std::int64_t> schedule_recurring_next_turn(
         return std::nullopt;
     }
     if( now > std::numeric_limits<std::int64_t>::max() - task.interval_turns ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Stopping Lua-first recurring task " << task.id
-                << " because its next due turn would overflow";
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Stopping recurring task " + std::to_string( task.id ) +
+                                  " because its next due turn would overflow" );
         return std::nullopt;
     }
     persistent_task next = dispatch_task;
@@ -390,7 +396,7 @@ sol::table build_task_dispatch_payload(
 void dispatch_due_task( runtime &owner, const persistent_task &task, const std::int64_t now )
 {
     const auto pending = std::find_if( owner.tasks.begin(), owner.tasks.end(),
-                                       [&task]( const persistent_task & candidate ) {
+    [&task]( const persistent_task & candidate ) {
         return candidate.id == task.id && candidate.owner == task.owner;
     } );
     if( pending == owner.tasks.end() ) {
@@ -399,18 +405,17 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
     owner.tasks.erase( pending );
     const auto handler = owner.handlers.find( task.handler_id );
     if( handler == owner.handlers.end() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                    << " for missing handler '" << owner.mod_id
-                                    << ":" << task.handler_id << "'";
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Discarding task " + std::to_string( task.id ) +
+                                  " for missing handler" );
         return;
     }
     if( handler->second.payload_version != task.payload_version ) {
-        // Invalid tasks are retired before due selection.  Keep this
-        // guard for corrupted in-memory input copied into the due list.
-        DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                    << " because payload version "
-                                    << task.payload_version << " does not match handler version "
-                                    << handler->second.payload_version;
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Discarding task " + std::to_string( task.id ) +
+                                  " because payload version " + std::to_string( task.payload_version ) +
+                                  " does not match handler version " +
+                                  std::to_string( handler->second.payload_version ) );
         return;
     }
     const auto state_id = task.state_character_id ? task.state_character_id :
@@ -466,7 +471,8 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
                              owner, task, now, next_due_turn,
                              std::move( participant_handles ), actor_handle );
     sol::protected_function callback = handler->second.callback;
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( owner, task.handler_id, result,
                                "task " + std::to_string( task.id ) +
@@ -476,7 +482,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
                result.get_type() == sol::type::boolean && !result.get<bool>() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-                               [&task]( const persistent_task & candidate ) {
+        [&task]( const persistent_task & candidate ) {
             return candidate.id == task.id && candidate.owner == task.owner;
         } ), owner.tasks.end() );
     }
@@ -504,12 +510,38 @@ void runtime_process_tasks()
             }
         }
         std::sort( due.begin(), due.end(), []( const persistent_task & lhs,
-                                               const persistent_task & rhs ) {
+        const persistent_task & rhs ) {
             return std::tie( lhs.due_turn, lhs.id ) < std::tie( rhs.due_turn, rhs.id );
         } );
         for( const persistent_task &task : due ) {
             dispatch_due_task( *owner, task, now );
         }
+    }
+}
+
+void runtime_step_incremental_gc()
+{
+    constexpr int step_kb = 8;
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( !owner || !owner->world_is_ready || !owner->lua || owner->callback_depth != 0 ) {
+            continue;
+        }
+        lua_State *const lua = owner->lua->lua_state();
+        if( !owner->gc_inc_configured ) {
+            lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+            owner->gc_inc_configured = true;
+            owner->gc_cycle_pending = true;
+        }
+        const std::size_t cur_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
+        if( cur_bytes <= owner->last_gc_mem_bytes && !owner->gc_cycle_pending ) {
+            continue;
+        }
+        owner->gc_cycle_pending = ( lua_gc( lua, LUA_GCSTEP, step_kb ) == 0 );
+        owner->last_gc_mem_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
     }
 }
 

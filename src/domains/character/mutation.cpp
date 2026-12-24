@@ -28,7 +28,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/map/pathfinding.h"
 #include "domains/items/relic.h"
@@ -83,12 +82,13 @@ bool Character::has_trait( const trait_id &b ) const
     return false;
 }
 
-bool Character::has_permanent_trait( const trait_id &b ) const
+bool ccb::domains::character::has_permanent_trait( const Character &char_self,  const trait_id &b )
 {
-    return body_state_.my_mutations.count( b );
+    return char_self.body_state().my_mutations.count( b );
 }
 
-bool ccb::domains::character::has_trait_variant( const Character &char_self,  const trait_and_var &test )
+bool ccb::domains::character::has_trait_variant( const Character &char_self,
+        const trait_and_var &test )
 {
     auto mutit = char_self.body_state().cached_mutations.find( test.trait );
     if( mutit != char_self.body_state().cached_mutations.end() ) {
@@ -102,32 +102,43 @@ bool ccb::domains::character::has_trait_variant( const Character &char_self,  co
     return false;
 }
 
-bool ccb::domains::character::has_trait_flag( const Character &char_self,  const json_character_flag &b )
+bool ccb::domains::character::has_trait_flag( const Character &char_self,
+        const json_character_flag &b )
 {
-    auto iter = char_self.body_state().trait_flag_cache.find( b );
-    if( iter != char_self.body_state().trait_flag_cache.end() ) {
+    const auto &mutations = char_self.body_state().cached_mutations;
+    if( mutations.empty() ) {
+        return false;
+    }
+    auto &cache = char_self.body_state().trait_flag_cache;
+    const auto iter = cache.find( b );
+    if( iter != cache.end() ) {
         return iter->second;
     }
 
-    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
-        const mutation_branch &mut_data = mut.obj();
+    for( const std::pair<const trait_id, Character::trait_data> &entry : mutations ) {
+        if( entry.second.corrupted != 0 ) {
+            continue;
+        }
+        const mutation_branch &mut_data = entry.first.obj();
         if( mut_data.flags.count( b ) > 0 ) {
-            char_self.body_state().trait_flag_cache[b] = true;
+            cache[b] = true;
             return true;
-        } else if( mut_data.activated ) {
-            if( ( mut_data.active_flags.count( b ) > 0 && char_self.has_active_mutation( mut ) ) ||
-                ( mut_data.inactive_flags.count( b ) > 0 && !char_self.has_active_mutation( mut ) ) ) {
-                char_self.body_state().trait_flag_cache[b] = true;
+        }
+        if( mut_data.activated ) {
+            if( ( mut_data.active_flags.count( b ) > 0 && entry.second.powered ) ||
+                ( mut_data.inactive_flags.count( b ) > 0 && !entry.second.powered ) ) {
+                cache[b] = true;
                 return true;
             }
         }
     }
 
-    char_self.body_state().trait_flag_cache[b] = false;
+    cache[b] = false;
     return false;
 }
 
-int ccb::domains::character::count_trait_flag( const Character &char_self,  const json_character_flag &b )
+int ccb::domains::character::count_trait_flag( const Character &char_self,
+        const json_character_flag &b )
 {
     int ret = 0;
     // UGLY, SLOW, should be cached as my_mutation_flags or something
@@ -152,7 +163,8 @@ bool Character::has_base_trait( const trait_id &b ) const
     return body_state_.my_traits.find( b ) != body_state_.my_traits.end();
 }
 
-int ccb::domains::character::get_instability_per_category( const Character &char_self,  const mutation_category_id &categ )
+int ccb::domains::character::get_instability_per_category( const Character &char_self,
+        const mutation_category_id &categ )
 {
     int mut_count = 0;
     bool robust = char_self.has_flag( json_flag_ROBUST_GENETIC );
@@ -180,33 +192,39 @@ int ccb::domains::character::get_instability_per_category( const Character &char
             }
         }
     }
-    mut_count = char_self.enchantment_cache->modify_value( enchant_vals::mod::MUT_INSTABILITY_MOD, mut_count );
+    mut_count = char_self.enchantment_cache->modify_value( enchant_vals::mod::MUT_INSTABILITY_MOD,
+                mut_count );
     mut_count = std::max( mut_count, 0 );
     return mut_count;
 }
 
-int Character::get_total_in_category( const mutation_category_id &categ,
-                                      enum mut_count_type count_type ) const
+int ccb::domains::character::get_total_in_category( const Character &char_self,
+        const mutation_category_id &categ,
+        enum mut_count_type count_type )
 {
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( *this,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ,
+                                 count_type );
     return list.size();
 
 }
 
-int Character::get_total_in_category_char_has( const mutation_category_id &categ,
-        enum mut_count_type count_type ) const
+int ccb::domains::character::get_total_in_category_char_has( const Character &char_self,
+        const mutation_category_id &categ,
+        enum mut_count_type count_type )
 {
     int mut_count = 0;
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( *this,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ,
+                                 count_type );
     for( const trait_id mut : list ) {
-        if( has_permanent_trait( mut ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self, mut ) ) {
             mut_count++;
         }
     }
     return mut_count;
 }
 
-std::vector<trait_id> ccb::domains::character::get_in_category( const Character & /*char_self*/, const mutation_category_id &categ,
+std::vector<trait_id> ccb::domains::character::get_in_category( const Character & /*char_self*/,
+        const mutation_category_id &categ,
         enum mut_count_type count_type )
 {
     std::vector<trait_id> list;
@@ -263,7 +281,8 @@ void Character::toggle_trait( const trait_id &trait_, const std::string &var_ )
     }
 }
 
-void ccb::domains::character::set_mutation_unsafe( Character &char_self,  const trait_id &trait, const mutation_variant *variant )
+void ccb::domains::character::set_mutation_unsafe( Character &char_self,  const trait_id &trait,
+        const mutation_variant *variant )
 {
     const auto iter = char_self.body_state().my_mutations.find( trait );
     if( iter != char_self.body_state().my_mutations.end() ) {
@@ -289,7 +308,8 @@ void ccb::domains::character::do_mutation_updates( Character &char_self )
     char_self.calc_encumbrance();
 }
 
-void ccb::domains::character::set_mutations( Character &char_self,  const std::vector<trait_id> &traits )
+void ccb::domains::character::set_mutations( Character &char_self,
+        const std::vector<trait_id> &traits )
 {
     for( const trait_id &trait : traits ) {
         ccb::domains::character::set_mutation_unsafe( char_self,  trait );
@@ -301,15 +321,16 @@ void Character::set_mutation( const trait_id &trait, const mutation_variant *var
     ccb::domains::character::set_mutation_unsafe( *this,  trait, variant );
 }
 
-void Character::set_mut_variant( const trait_id &trait, const mutation_variant *variant )
+void ccb::domains::character::set_mut_variant( Character &char_self,  const trait_id &trait,
+        const mutation_variant *variant )
 {
-    auto mutit = body_state_.cached_mutations.find( trait );
-    if( mutit != body_state_.cached_mutations.end() ) {
+    auto mutit = char_self.body_state().cached_mutations.find( trait );
+    if( mutit != char_self.body_state().cached_mutations.end() ) {
         mutit->second.variant = variant;
-        if( body_state_.my_mutations.count( trait ) ) {
-            body_state_.my_mutations[trait].variant = variant;
+        if( char_self.body_state().my_mutations.count( trait ) ) {
+            char_self.body_state().my_mutations[trait].variant = variant;
         }
-        body_state_.trait_flag_cache.clear();
+        char_self.body_state().trait_flag_cache.clear();
     }
 }
 
@@ -328,7 +349,8 @@ void Character::unset_mutation( const trait_id &trait_ )
     }
     const mutation_branch &mut = *trait;
     body_state_.my_mutations.erase( iter );
-    auto exists = find( body_state_.old_mutation_cache->mutations.begin(), body_state_.old_mutation_cache->mutations.end(),
+    auto exists = find( body_state_.old_mutation_cache->mutations.begin(),
+                        body_state_.old_mutation_cache->mutations.end(),
                         trait_ );
     if( exists == body_state_.old_mutation_cache->mutations.end() ) {
         body_state_.cached_mutations.erase( trait_ );
@@ -343,8 +365,9 @@ void Character::unset_mutation( const trait_id &trait_ )
     }
 }
 
-void ccb::domains::character::switch_mutations( Character &char_self,  const trait_id &switched, const trait_id &target,
-                                  bool start_powered, bool safe )
+void ccb::domains::character::switch_mutations( Character &char_self,  const trait_id &switched,
+        const trait_id &target,
+        bool start_powered, bool safe )
 {
     // Always lose the transformed trait
     char_self.unset_mutation( switched );
@@ -359,20 +382,20 @@ void ccb::domains::character::switch_mutations( Character &char_self,  const tra
     char_self.body_state().trait_flag_cache.clear();
 }
 
-bool Character::can_power_mutation( const trait_id &mut ) const
+bool ccb::domains::character::can_power_mutation( const Character &char_self,  const trait_id &mut )
 {
-    bool hunger = mut->hunger && get_kcal_percent() < 0.5f;
-    bool thirst = mut->thirst && get_thirst() >= 260;
-    bool sleepiness = mut->sleepiness && get_sleepiness() >= sleepiness_levels::EXHAUSTED;
-    bool mana = mut->mana && progression_.magic->available_mana() <= mut->cost;
-    bool stamina = mut->stamina && get_stamina() <= mut->cost;
+    bool hunger = mut->hunger && char_self.get_kcal_percent() < 0.5f;
+    bool thirst = mut->thirst && char_self.get_thirst() >= 260;
+    bool sleepiness = mut->sleepiness && char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED;
+    bool mana = mut->mana && char_self.progression().magic->available_mana() <= mut->cost;
+    bool stamina = mut->stamina && char_self.get_stamina() <= mut->cost;
 
     return !hunger && !sleepiness && !thirst && !mana && !stamina;
 }
 
 void ccb::domains::character::mutation_reflex_trigger( Character &char_self,  const trait_id &mut )
 {
-    if( mut->trigger_list.empty() || !char_self.can_power_mutation( mut ) ) {
+    if( mut->trigger_list.empty() || !ccb::domains::character::can_power_mutation( char_self,  mut ) ) {
         return;
     }
 
@@ -430,13 +453,15 @@ bool mutation_branch::conflicts_with_item( const item &it ) const
     }
 
     for( const bodypart_str_id &bp : restricts_gear ) {
-        if( ccb::domains::items::covers( it,  bp.id() ) && ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) &&
+            ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
             return true;
         }
     }
 
     for( const sub_bodypart_str_id &bp : restricts_gear_subparts ) {
-        if( ccb::domains::items::covers( it,  bp.id() ) && ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) &&
+            ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
             return true;
         }
     }
@@ -447,13 +472,15 @@ bool mutation_branch::conflicts_with_item( const item &it ) const
 bool mutation_branch::conflicts_with_item_rigid( const item &it ) const
 {
     for( const bodypart_str_id &bp : remove_rigid ) {
-        if( ccb::domains::items::covers( it,  bp.id() ) && ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) &&
+            ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
             return true;
         }
     }
 
     for( const sub_bodypart_str_id &bp : remove_rigid_subparts ) {
-        if( ccb::domains::items::covers( it,  bp.id() ) && ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) &&
+            ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
             return true;
         }
     }
@@ -468,7 +495,8 @@ bool mutation_branch::conflicts_with_item_rigid( const item &it ) const
 
         item tmparmor = item( integrated );
         for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( tmparmor ) ) {
-            if( ccb::domains::items::is_bp_rigid( tmparmor,  sbp ) && ccb::domains::items::covers( it,  sbp ) && ccb::domains::items::is_bp_rigid( it,  sbp ) ) {
+            if( ccb::domains::items::is_bp_rigid( tmparmor,  sbp ) && ccb::domains::items::covers( it,  sbp ) &&
+                ccb::domains::items::is_bp_rigid( it,  sbp ) ) {
                 return true;
             }
         }

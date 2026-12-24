@@ -46,6 +46,7 @@
     #include "sdl/sdl_allocator.h"
 #endif
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #if defined(__ANDROID__)
@@ -56,6 +57,9 @@
 #include "domains/systems/color.h"
 #include "domains/systems/compatibility.h"
 #include "domains/systems/coordinates.h"
+#include "domains/savegame/async_save_writer.h"
+#include "legacy_frontends/input/pending_teleport.h"
+#include "session/async_save_writer_backend.h"
 #include "domains/systems/crash.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
@@ -74,12 +78,23 @@
 #include "domains/game/init.h"
 #include "legacy_frontends/input/input.h"
 #include "session/input_replay.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "session/sim_thread_runner.h"
+#include "sim/session/sim_ui_marshal_port.h"
+#include "sim/session/viewport_presentation_port.h"
+#if defined(TILES)
+    #include "legacy_frontends/menus/ui_manager.h"
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 #include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapsharing.h"
 #include "domains/systems/memory_fast.h"
@@ -183,6 +198,9 @@ namespace
 #endif
     if( g ) {
         cata_mp::mp_on_world_exit();
+        if( !ccb::domains::savegame::flush_async_saves( &g->runtime() ) ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Failed to flush pending async saves during shutdown.";
+        }
     }
     // exit() below runs static destructors without unwinding main()'s stack,
     // so the json_member_reporting_guard RAII object never fires. Disable the
@@ -190,12 +208,17 @@ namespace
     // during static destruction.
     dev_bridge::stop();
     Json::globally_report_unvisited_members( false );
+    if( g ) {
+        overmap_buffer.clear();
+        MAPBUFFER.clear();
+    }
     deinitDebug();
 
     // Flush & close any open input replay log before the process tears down.
     input_replay::finish();
 
     g.reset();
+    json_loader::clear_caches();
 
     ccb::legacy_frontends::menus::shutdown_curses_interface_bridge();
 
@@ -1025,6 +1048,7 @@ void load_static_game_data( const cli_opts &cli )
             const bool valid = g->check_mod_data( mods ) && !debug_has_error_been_observed();
             // Destroy live game objects before the static data registries.
             g.reset();
+            json_loader::clear_caches();
             exit( valid ? 0 : 1 );
         }
     } catch( const std::exception &err ) {
@@ -1181,8 +1205,39 @@ bool write_replay_report( const std::string &path, const replay_run_result &resu
     }
 }
 
+#if defined(TILES)
+ccb::session::SimThreadStats run_sim_thread_session(
+    replay_run_result &replay_result,
+    const std::chrono::microseconds frame_period,
+    const cata_default_random_engine &fallback_rng_snapshot )
+{
+    try {
+        return ccb::session::run_with_sim_thread(
+        [ &, fallback_rng_snapshot]() {
+            ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
+            if( input_replay::is_replaying() ) {
+                run_replay_turns( replay_result );
+            } else {
+                while( !g->do_turn() ) {}
+            }
+        },
+        []( bool & rendered ) {
+            rendered = present_published_gameplay_frame_from_ui_loop();
+        },
+        frame_period,
+        []() {
+            pump_top_level_gameplay_input_from_ui_loop();
+        } );
+    } catch( const ccb::sim::session::ProcessQuitRequested & ) {
+        ccb::sim::session::request_process_quit();
+        return ccb::session::SimThreadStats{};
+    }
+}
+#endif
+
 void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
 {
+    ccb::sim::session::clear_process_quit_requested();
     main_menu::queued_world_to_load = std::move( cli.world );
 
     while( true ) {
@@ -1190,11 +1245,52 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         if( !menu.opening_screen() ) {
             break;
         }
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
 
         ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
         dev_bridge::scoped_in_world bridge_world_guard( g != nullptr ? &g->runtime() : nullptr );
         get_event_bus().send<event_type::game_begin>( getVersionString() );
-        if( input_replay::is_replaying() ) {
+        const bool use_sim_thread =
+            ccb::session::sim_thread_enabled_from_env() && !test_mode && g != nullptr &&
+            ccb::legacy_frontends::is_tileset_render_active() &&
+            !cata_mp::is_session_active( g->multiplayer_session() );
+        if( use_sim_thread ) {
+#if defined(TILES)
+            {
+                restore_on_out_of_scope restore_should_draw( g->should_draw );
+                g->should_draw = false;
+                ui_manager::redraw();
+            }
+            init_gameplay_viewport_geometry_for_sim_thread();
+            ccb::frame_profiler::profiler().pin_owner_thread_current();
+            on_out_of_scope unpin_profiler( []() {
+                ccb::sim::session::set_time_slowed_hint( false );
+                ccb::frame_profiler::profiler().unpin_owner_thread();
+            } );
+            const int64_t period_ms = ccb::frame_clock::target_frame_period_ms();
+            const std::chrono::microseconds frame_period(
+                period_ms > 0 ? period_ms * 1000 : 16667 );
+            const cata_default_random_engine fallback_rng_snapshot =
+                ccb::sim::random::engine( nullptr );
+            const ccb::session::SimThreadStats stats =
+                run_sim_thread_session( replay_result, frame_period, fallback_rng_snapshot );
+            DebugLog( D_INFO, D_MAIN )
+                    << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
+                    << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
+                    << " sync_ui_calls=" << stats.sync_ui_calls
+                    << " ui_sync_blocked_ms=" << ( static_cast<double>( stats.ui_sync_call_total_us ) / 1000.0 )
+                    << " ui_sync_max_ms=" << ( static_cast<double>( stats.ui_sync_call_max_us ) / 1000.0 )
+                    << " top_level_inputs_queued=" << stats.top_level_inputs_queued
+                    << " walk_frames_jitter_ms=" << stats.ui_frame_jitter_ms
+                    << " async_ui_tasks=" << stats.async_ui_tasks;
+#else
+            if( input_replay::is_replaying() ) {
+                run_replay_turns( replay_result );
+            } else {
+                while( !g->do_turn() ) {}
+            }
+#endif
+        } else if( input_replay::is_replaying() ) {
             run_replay_turns( replay_result );
         } else {
             while( !g->do_turn() ) {}
@@ -1205,6 +1301,14 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 #endif
         cata::lua_platform::shutdown();
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
+        if( ccb::sim::session::is_process_quit_requested() ) {
+            if( g ) {
+                ( void )ccb::domains::savegame::flush_async_saves( &g->runtime() );
+            }
+            dev_bridge::stop();
+            return;
+        }
         // do_turn returned true: the game ended (e.g. the recording's own
         // save/quit ran). Under replay there is no interactive user to drive the
         // main menu, so exit instead of looping back into opening_screen() and
@@ -1238,9 +1342,9 @@ int main( int argc, const char *argv[] )
 #endif
 
     on_out_of_scope json_member_reporting_guard{ [] {
-        // Disable reporting unvisited members if stack unwinding leaves main early.
-        Json::globally_report_unvisited_members( false );
-    } };
+            // Disable reporting unvisited members if stack unwinding leaves main early.
+            Json::globally_report_unvisited_members( false );
+        } };
 
     initialize_platform_output();
     initialize_default_paths();
@@ -1312,9 +1416,9 @@ int main( int argc, const char *argv[] )
         std::error_code report_error;
         std::error_code input_error;
         const std::filesystem::path report_path = std::filesystem::weakly_canonical(
-                std::filesystem::u8path( cli.replay_report ), report_error );
+                    std::filesystem::u8path( cli.replay_report ), report_error );
         const std::filesystem::path input_path = std::filesystem::weakly_canonical(
-                std::filesystem::u8path( cli.replay_play ), input_error );
+                    std::filesystem::u8path( cli.replay_play ), input_error );
         if( report_error || input_error || report_path == input_path ) {
             std::cerr << "Replay report must not overwrite the recording\n";
             close_game( EXIT_FAILURE );
@@ -1369,10 +1473,11 @@ int main( int argc, const char *argv[] )
     }
 
     DynamicDataLoader::get_instance().bind_options( &get_options() );
+    ccb::session::ensure_async_save_writer_backend_registered();
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
-        world_generator.get(), &get_zone_manager(), &get_options() );
+                                         world_generator.get(), &get_zone_manager(), &get_options() );
     bind_legacy_world_clock( initial_game->runtime() );
     g = std::move( initial_game );
 

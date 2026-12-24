@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 #include "domains/items/item_reload.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -35,8 +37,8 @@ std::optional<bool> invoke_behavior_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first behavior condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "behavior_condition",
+                                  "Lua-first behavior condition unavailable" );
         return std::nullopt;
     }
 
@@ -55,15 +57,15 @@ std::optional<bool> invoke_behavior_condition_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first behavior condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "behavior_condition",
+                                  "Lua-first behavior condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -79,8 +81,8 @@ std::optional<bool> invoke_shopkeeper_whitelist_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first shopkeeper whitelist unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "shopkeeper_whitelist",
+                                  "Lua-first shopkeeper whitelist unavailable" );
         return std::nullopt;
     }
 
@@ -107,15 +109,15 @@ std::optional<bool> invoke_shopkeeper_whitelist_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first shopkeeper whitelist '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "shopkeeper_whitelist",
+                                  "Lua-first shopkeeper whitelist must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -132,8 +134,8 @@ std::optional<double> invoke_behavior_score_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first behavior score unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "behavior_score",
+                                  "Lua-first behavior score unavailable" );
         return std::nullopt;
     }
 
@@ -152,23 +154,22 @@ std::optional<double> invoke_behavior_score_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first behavior score '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one finite number";
+        detail::report_lua_error( *owner, handler_id, "behavior_score",
+                                  "Lua-first behavior score must return exactly one finite number" );
         return std::nullopt;
     }
     const double value = result.get<double>();
     if( !std::isfinite( value ) ||
         std::abs( value ) > std::numeric_limits<float>::max() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first behavior score '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned a value outside the native float range";
+        detail::report_lua_error( *owner, handler_id, "behavior_score",
+                                  "Lua-first behavior score returned a value outside the native float range" );
         return std::nullopt;
     }
     return value;
@@ -184,8 +185,8 @@ std::optional<bool> invoke_monster_attack_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster attack unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "monster_attack",
+                                  "Lua-first monster attack unavailable" );
         return std::nullopt;
     }
 
@@ -203,15 +204,15 @@ std::optional<bool> invoke_monster_attack_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster attack '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "monster_attack",
+                                  "Lua-first monster attack must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -227,14 +228,15 @@ void invoke_monster_attack_result_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster attack result runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "monster_attack_result",
+                                  "Lua-first monster attack result runtime unavailable",
+                                  {}, attacker.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster attack result handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "monster_attack_result",
+                                  "Lua-first monster attack result handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -248,7 +250,8 @@ void invoke_monster_attack_result_handler(
     payload["total_damage"] = total_damage;
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -264,14 +267,15 @@ void invoke_monster_death_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster death runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "monster_death",
+                                  "Lua-first monster death runtime unavailable",
+                                  {}, monster.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster death handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "monster_death",
+                                  "Lua-first monster death handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -293,7 +297,7 @@ void invoke_monster_death_handler(
     }
     // Keep reads scoped to this invocation, without making a dead GameHandle live.
     const std::shared_ptr<safe_reference<Creature>> variable_source =
-        std::make_shared<safe_reference<Creature>>( monster.get_safe_reference() );
+                std::make_shared<safe_reference<Creature>>( monster.get_safe_reference() );
     payload.set_function( "get_number",
                           [source = std::weak_ptr<safe_reference<Creature>>( variable_source )](
     const std::string & key ) -> std::optional<double> {
@@ -308,7 +312,8 @@ void invoke_monster_death_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -324,14 +329,15 @@ std::optional<bool> invoke_npc_death_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first NPC death runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "npc_death",
+                                  "Lua-first NPC death runtime unavailable",
+                                  {}, subject.world() );
         return false;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first NPC death handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "npc_death",
+                                  "Lua-first NPC death handler unavailable" );
         return false;
     }
     sol::table payload = owner->lua->create_table();
@@ -377,7 +383,8 @@ std::optional<bool> invoke_npc_death_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return false;
@@ -386,9 +393,8 @@ std::optional<bool> invoke_npc_death_handler(
         return true;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first NPC death handler '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return a boolean or nil";
+        detail::report_lua_error( *owner, handler_id, "npc_death",
+                                  "Lua-first NPC death handler must return a boolean or nil" );
         return false;
     }
     return result.get<bool>();
@@ -404,14 +410,15 @@ void invoke_examine_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first examine runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "examine",
+                                  "Lua-first examine runtime unavailable",
+                                  {}, character.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first examine handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "examine",
+                                  "Lua-first examine handler unavailable" );
         return;
     }
     const ccb::sim::WorldRuntime *const world =
@@ -435,7 +442,8 @@ void invoke_examine_handler(
     payload["position"] = std::move( point );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -454,8 +462,8 @@ std::optional<bool> invoke_mortar_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mortar condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "mortar_condition",
+                                  "Lua-first mortar condition unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -464,15 +472,15 @@ std::optional<bool> invoke_mortar_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mortar condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "mortar_condition",
+                                  "Lua-first mortar condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -491,8 +499,8 @@ std::optional<double> invoke_mortar_number_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mortar numeric handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "mortar_numeric",
+                                  "Lua-first mortar numeric handler unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -501,22 +509,21 @@ std::optional<double> invoke_mortar_number_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mortar numeric handler '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return one finite number";
+        detail::report_lua_error( *owner, handler_id, "mortar_numeric",
+                                  "Lua-first mortar numeric handler must return one finite number" );
         return std::nullopt;
     }
     const double value = result.get<double>();
     if( !std::isfinite( value ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mortar numeric handler '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned a non-finite number";
+        detail::report_lua_error( *owner, handler_id, "mortar_numeric",
+                                  "Lua-first mortar numeric handler returned a non-finite number" );
         return std::nullopt;
     }
     return value;
@@ -535,8 +542,8 @@ std::optional<bool> invoke_monster_revive_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster revive condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "monster_revive",
+                                  "Lua-first monster revive condition unavailable" );
         return std::nullopt;
     }
     sol::table payload = owner->lua->create_table();
@@ -552,15 +559,15 @@ std::optional<bool> invoke_monster_revive_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first monster revive condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "monster_revive",
+                                  "Lua-first monster revive condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();

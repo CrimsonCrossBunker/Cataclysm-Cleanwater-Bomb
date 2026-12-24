@@ -369,6 +369,8 @@ class zone_manager
         int num_personal_zones = 0; // NOLINT(cata-serialize)
         // when true, personal zones' cached_shift is not updated by cache_data/cache_avatar_location
         bool personal_shift_frozen = false; // NOLINT(cata-serialize)
+        bool vzones_dirty_ = true; // NOLINT(cata-serialize)
+        tripoint_abs_sm cached_vzones_abs_sub_ = tripoint_abs_sm::invalid; // NOLINT(cata-serialize)
 
         // NOLINTNEXTLINE(cata-serialize)
         std::unordered_map < std::string, std::unordered_set < tripoint_abs_ms>> area_cache;
@@ -454,7 +456,11 @@ class zone_manager
         void cache_avatar_location();
         void freeze_personal_shift();
         void unfreeze_personal_shift();
+        void mark_vzones_dirty() noexcept {
+            vzones_dirty_ = true;
+        }
         void cache_vzones( map *pmap = nullptr );
+        void cache_vzones_if_dirty( map *pmap = nullptr );
         bool has( const zone_type_id &type, const tripoint_abs_ms &where,
                   const faction_id &fac = your_fac, const zone_query_context *query = nullptr ) const;
         bool has_terrain( const zone_type_id &type, const tripoint_abs_ms &where,

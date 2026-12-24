@@ -1,5 +1,8 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/items/items_internal.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -63,8 +66,8 @@ std::optional<game_handle_error> build_item_query_root(
 {
     resolved_item_holder resolved;
     if( const std::optional<game_handle_error> error = resolve_item_holder(
-            descriptor, runtime_generation, world_generation,
-            nullptr, resolved ) ) {
+                descriptor, runtime_generation, world_generation,
+                nullptr, resolved ) ) {
         return error;
     }
     result = {};

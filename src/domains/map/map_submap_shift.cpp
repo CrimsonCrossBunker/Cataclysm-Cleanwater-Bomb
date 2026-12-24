@@ -3,7 +3,9 @@
 #include <cstdlib>
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/items/item_contents.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/worldgen/north_america_elevation.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
@@ -110,6 +112,7 @@ void reset_caches_for_shift( map &map_self, const int zmin, const int zmax, cons
             shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_ter, sp );
         }
     }
+    map_self.cache_state().bump_memory_dirty_revision();
 }
 
 double slow_turn_threshold_ms()
@@ -269,7 +272,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     }
     prof.mark( prof.copy_ms );
 
-    ccb::domains::maps::rebuild_vehicle_level_caches( *this );
+    ccb::domains::maps::rebuild_vehicle_level_caches( *this, /*notify_moved=*/false );
     prof.mark( prof.veh_cache_ms );
 
     if( !support_cache_dirty.empty() ) {
@@ -346,11 +349,8 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     const bool already_active = regions && regions->loaded_elsewhere( *this, abs_sub.xy() + grid );
     const tripoint_bub_ms origin = rebase_bub( project_to<coords::ms>( grid ) );
     if( already_active || ccb::internal::map_split::is_replica_window( *this ) ) {
-        if( tmpsub->is_uniform() ) {
-            const ter_t &ter = tmpsub->get_ter( point_sm_ms::zero ).obj();
-            if( ter.emissions.empty() && ter.trap == tr_null ) {
-                return;
-            }
+        if( ( tmpsub->get_actualize_feature_mask() & ccb::domains::maps::SMF_INDEX_LOCATION_MASK ) == 0 ) {
+            return;
         }
         // Only the authoritative simulation owner catches up a submap.
         for( int x = 0; x < SEEX; ++x ) {
@@ -368,12 +368,23 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     }
 
     for( const std::unique_ptr<vehicle> &veh : tmpsub->vehicles ) {
-        // spill out items too large, MIGRATION pockets etc from vehicle parts
-        for( const vpart_reference &vp : veh->get_all_parts() ) {
-            const item &base_const = vp.part().get_base();
-            ccb::domains::items::overflow( const_cast<item &>( base_const ),  *this, vp.pos_bub( *this ) );
+        if( !veh->actualize_overflow_checked ) {
+            // spill out items too large, MIGRATION pockets etc from vehicle parts
+            bool any_checked = false;
+            for( const vpart_reference &vp : veh->get_all_parts() ) {
+                const item &base_const = vp.part().get_base();
+                if( !base_const.get_contents().empty() ||
+                    base_const.get_contents().has_pocket_type( pocket_type::MIGRATION ) ) {
+                    ccb::domains::items::overflow(
+                        const_cast<item &>( base_const ), *this, vp.pos_bub( *this ) );
+                    any_checked = true;
+                }
+            }
+            if( any_checked || veh->insides_dirty || veh->relative_parts.empty() ) {
+                veh->refresh();
+            }
+            veh->actualize_overflow_checked = true;
         }
-        veh->refresh( );
     }
 
     const time_duration time_since_last_actualize = calendar::now( world() ) - tmpsub->last_touched;
@@ -391,39 +402,43 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     }
     const bool has_elapsed = time_since_last_actualize > 0_turns;
     const bool has_fields = tmpsub->field_count > 0;
-    for( int x = 0; x < SEEX; x++ ) {
-        for( int y = 0; y < SEEY; y++ ) {
-            const point_sm_ms local( x, y );
-            const tripoint_bub_ms pnt = origin + local.raw();
-            const ter_id tid = tmpsub->get_ter( local );
-            const ter_t &ter = tid.obj();
-            const furn_id fid = tmpsub->get_furn( local );
-            const furn_t &furn = *fid;
-            if( fid != furn_str_id::NULL_ID() ) {
-                smoking_rack::reconcile( *this, pnt );
-            }
-            index_submap_location( *tmpsub, local, pnt );
-            if( do_funnels && ( ter.trap != tr_null || tmpsub->get_trap( local ) != tr_null ) ) {
-                ccb::domains::maps::fill_funnels( *this,  pnt, tmpsub->last_touched );
-            }
-            if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
-                ccb::domains::maps::grow_plant( *this,  pnt );
-            }
-            if( ter.terrain_growth ) {
-                ccb::domains::maps::grow_terrain_plant( *this,  pnt );
-            }
-            if( ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
-                ccb::domains::maps::restock_fruits( *this,  pnt, time_since_last_actualize );
-            }
-            if( has_elapsed && tid == ter_t_tree_maple_tapped ) {
-                ccb::domains::maps::produce_sap( *this,  pnt, time_since_last_actualize );
-            }
-            if( has_elapsed && tmpsub->get_radiation( local ) > 0 ) {
-                ccb::domains::maps::rad_scorch( *this,  pnt, time_since_last_actualize );
-            }
-            if( has_elapsed && has_fields &&
-                std::as_const( *tmpsub ).get_field( local ).field_count() > 0 ) {
-                ccb::domains::maps::decay_cosmetic_fields( *this,  pnt, time_since_last_actualize );
+    const std::uint16_t feature_mask = tmpsub->get_actualize_feature_mask();
+    if( ( feature_mask & ccb::domains::maps::SMF_ACTUALIZE_TILE_SCAN_MASK ) != 0 ||
+        ( has_elapsed && has_fields ) ) {
+        for( int x = 0; x < SEEX; x++ ) {
+            for( int y = 0; y < SEEY; y++ ) {
+                const point_sm_ms local( x, y );
+                const tripoint_bub_ms pnt = origin + local.raw();
+                const ter_id tid = tmpsub->get_ter( local );
+                const ter_t &ter = tid.obj();
+                const furn_id fid = tmpsub->get_furn( local );
+                const furn_t &furn = *fid;
+                if( ( furn.actualize_feature_mask & ccb::domains::maps::SMF_FURN_SMOKING_RACK ) != 0 ) {
+                    smoking_rack::reconcile( *this, pnt );
+                }
+                index_submap_location( *tmpsub, local, pnt );
+                if( do_funnels && ( ter.trap != tr_null || tmpsub->get_trap( local ) != tr_null ) ) {
+                    ccb::domains::maps::fill_funnels( *this,  pnt, tmpsub->last_touched );
+                }
+                if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+                    ccb::domains::maps::grow_plant( *this,  pnt );
+                }
+                if( ter.terrain_growth ) {
+                    ccb::domains::maps::grow_terrain_plant( *this,  pnt );
+                }
+                if( ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
+                    ccb::domains::maps::restock_fruits( *this,  pnt, time_since_last_actualize );
+                }
+                if( has_elapsed && tid == ter_t_tree_maple_tapped ) {
+                    ccb::domains::maps::produce_sap( *this,  pnt, time_since_last_actualize );
+                }
+                if( has_elapsed && tmpsub->get_radiation( local ) > 0 ) {
+                    ccb::domains::maps::rad_scorch( *this,  pnt, time_since_last_actualize );
+                }
+                if( has_elapsed && has_fields &&
+                    std::as_const( *tmpsub ).get_field( local ).field_count() > 0 ) {
+                    ccb::domains::maps::decay_cosmetic_fields( *this,  pnt, time_since_last_actualize );
+                }
             }
         }
     }
@@ -462,6 +477,10 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
     if( check_tree_tops && sub_below == nullptr ) {
         debugmsg( "Tried to add tree tops to sm at %d,%d,%d, but sm below doesn't exist",
                   grid.x(), grid.y(), grid.z() );
+        return;
+    }
+
+    if( sub_here->is_deferred_mapgen() || ( check_tree_tops && sub_below->is_deferred_mapgen() ) ) {
         return;
     }
 
@@ -524,7 +543,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
         return;
     }
     overmapbuffer &omb = *world()->overmaps();
-    std::shared_ptr<map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
+    std::shared_ptr<const map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
     if( !const_summary ) {
         return;
     }

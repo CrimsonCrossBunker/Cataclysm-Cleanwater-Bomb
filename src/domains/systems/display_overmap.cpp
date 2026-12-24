@@ -48,6 +48,9 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 
 static const itype_id fuel_type_battery( "battery" );
@@ -125,7 +128,7 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
         vel_text = string_format( "%s < %s %s", three_digit_display( target ),
                                   three_digit_display( current ), velocity_units( VU_VEHICLE ) );
 
-        const float strain = ccb::domains::vehicles::kinematics::strain( *(veh),  here );
+        const float strain = ccb::domains::vehicles::kinematics::strain( *( veh ),  here );
         if( strain <= 0 ) {
             vel_color = c_light_blue;
         } else if( strain <= 0.2 ) {
@@ -157,10 +160,10 @@ std::pair<std::string, nc_color> display::vehicle_fuel_percent_text_color( const
         // FIXME: Move this to a vehicle helper function like get_active_engine
         for( const int p : veh->engines ) {
             const vehicle_part &vp = veh->part( p );
-            if( ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp )
-                && !ccb::domains::vehicles::fuel::is_perpetual_type( *(veh),  vp )
-                && !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_battery )
-                && !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_muscle ) ) {
+            if( ccb::domains::vehicles::fuel::is_engine_on( *( veh ),  vp )
+                && !ccb::domains::vehicles::fuel::is_perpetual_type( *( veh ),  vp )
+                && !ccb::domains::vehicles::fuel::is_engine_type( *( veh ),  vp, fuel_type_battery )
+                && !ccb::domains::vehicles::fuel::is_engine_type( *( veh ),  vp, fuel_type_muscle ) ) {
                 // Get the fuel type of the first engine that is turned on
                 fuel_type = vp.fuel_current();
             }
@@ -218,7 +221,7 @@ std::pair<std::string, nc_color> display::move_count_and_mode_text_color( const 
 {
     std::pair<std::string, nc_color> mode_pair = display::move_mode_letter_color( u );
     std::string count_and_mode = string_format( "%d(%s)", ccb::domains::character::movecounter( u ),
-                                                mode_pair.first );
+                                 mode_pair.first );
     return std::make_pair( count_and_mode, mode_pair.second );
 }
 
@@ -673,8 +676,8 @@ std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
     weather_manager &weather = *wr->weather();
     const map *const here = wr->active_map_context() != nullptr ? &wr->current_map() : nullptr;
     double windpower = get_local_windpower( here, weather.windspeed,
-                       wr->overmaps()->ter( u.pos_abs_omt() ), u.pos_abs(), weather.winddirection,
-                       ccb::domains::game::is_sheltered( *wr, u.pos_bub() ) );
+                                            wr->overmaps()->ter( u.pos_abs_omt() ), u.pos_abs(), weather.winddirection,
+                                            ccb::domains::game::is_sheltered( *wr, u.pos_bub() ) );
 
     // Wind descriptor followed by a directional arrow
     const std::string wind_text = get_wind_desc( windpower ) + " " + get_wind_arrow(

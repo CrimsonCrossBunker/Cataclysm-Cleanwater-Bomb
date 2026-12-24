@@ -37,6 +37,7 @@
 #include "domains/systems/rng.h"
 
 #include "domains/character/mutation_data_internal.h"
+#include "domains/npc/npc_types.h"
 
 using trait_reader = string_id_reader<::mutation_branch>;
 using flag_reader = string_id_reader<::json_flag>;
@@ -152,7 +153,8 @@ bool mut_personality_score::load( const JsonObject &jsobj, std::string_view memb
 void reflex_activation_data::load( const JsonObject &jsobj )
 {
     if( jsobj.has_member( "condition" ) ) {
-        jsobj.throw_error_at( "condition", "Mutation reflex JSON conditions are retired; use Lua reflex handlers" );
+        jsobj.throw_error_at( "condition",
+                              "Mutation reflex JSON conditions are retired; use Lua reflex handlers" );
     }
     trigger = []( const const_dialogue & ) {
         return false;
@@ -262,7 +264,8 @@ void load_mutation_relations_and_effects( mutation_branch &mut, const JsonObject
     optional( jo, mut.was_loaded, "types", mut.types, string_reader{} );
 
     for( JsonArray pair : jo.get_array( "moncams" ) ) {
-        mut.moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ), pair.get_int( 1 ) ) );
+        mut.moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ),
+                            pair.get_int( 1 ) ) );
     }
 
 

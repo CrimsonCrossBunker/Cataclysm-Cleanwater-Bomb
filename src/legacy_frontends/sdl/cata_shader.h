@@ -316,6 +316,9 @@ class variant_pass
         bool available() const {
             return probed_ok_ && !session_disabled_;
         }
+        uint64_t state_switch_count() const {
+            return state_switch_count_;
+        }
         // probe loads tint.frag with every other variant, so the tint path is
         // available exactly when the pass is
         bool tint_available() const {
@@ -503,6 +506,7 @@ class variant_pass
         bool session_disabled_ = false;
         bool boundary_lost_ = false;
         bool shader_fault_ = false;
+        uint64_t state_switch_count_ = 0;
 };
 
 } // namespace cata_shader

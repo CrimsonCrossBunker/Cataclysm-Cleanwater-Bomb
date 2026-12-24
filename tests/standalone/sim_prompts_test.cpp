@@ -323,7 +323,7 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
             return std::nullopt;
         }
         std::optional<std::pair<world_coord, world_coord>> choose_scripting_area(
-            const world_coord & /*c*/, const std::string & /*m*/, const bool /*v*/ ) override {
+        const world_coord & /*c*/, const std::string & /*m*/, const bool /*v*/ ) override {
             return std::nullopt;
         }
         std::optional<world_coord> choose_scripting_overmap_point(
@@ -385,7 +385,7 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
         }
         bool run_platform_canvas_window_ui(
             const std::string &, int, int, bool, const std::string &,
-            const ScriptingCanvasFrameCallback & ) override {
+            const ScriptingCanvasFrameCallback &, int ) override {
             return true;
         }
         void presentation_notice_ui( const char * /*s*/, const std::string & /*m*/ ) override {}

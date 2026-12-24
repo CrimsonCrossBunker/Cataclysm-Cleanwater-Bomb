@@ -1,5 +1,6 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 
 #include <stdexcept>
 
@@ -32,6 +33,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_battery( "battery" );
 
@@ -155,8 +158,9 @@ int heat_activity_actor::get_available_heater( Character &p, item_location &loc 
     const map &here = target_map( p );
 
     int available_heater = 0;
-    if( !ccb::domains::items::has_no_links( *(loc) ) ) {
-        available_heater = ccb::domains::items::link( *(loc) ).t_veh->connected_battery_power_level( here ).first;
+    if( !ccb::domains::items::has_no_links( *( loc ) ) ) {
+        available_heater = ccb::domains::items::link( *( loc ) ).t_veh->connected_battery_power_level(
+                               here ).first;
     } else if( !loc->has_flag( flag_USE_UPS ) ) {
         available_heater = loc->ammo_remaining( );
     } else if( loc->has_flag( flag_USE_UPS ) ) {
@@ -307,7 +311,7 @@ bool fire_start_activity_actor::validate( Character &who )
     if( resolve_item_source( who, here, *owned_target->tool_source, pickup_range ) != fire_starter ) {
         return false;
     }
-    const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
+    const item *tool = ccb::domains::items::get_usable_item( *( fire_starter ),  "firestarter" );
     const use_function *use = tool ? tool->get_use( "firestarter" ) : nullptr;
     const iuse_actor *fire = use ? use->get_actor_ptr() : nullptr;
     if( !fire || !fire->is_firestarter() ||
@@ -376,7 +380,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         }
     }
 
-    const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
+    const item *tool = ccb::domains::items::get_usable_item( *( fire_starter ),  "firestarter" );
     if( tool->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
         if( !tinder_source && !selected_tinder &&
             who.world() != nullptr && &who == who.world()->primary_character() &&
@@ -423,7 +427,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         who.cancel_activity();
         return;
     }
-    tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
+    tool = ccb::domains::items::get_usable_item( *( fire_starter ),  "firestarter" );
     const iuse_actor *fire = tool->get_use( "firestarter" )->get_actor_ptr();
     const float light = fire->light_mod( &here, who.pos_bub( here ) );
     who.mod_moves( -who.get_moves() );
@@ -462,7 +466,8 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
     }
     item_location tool = fire_starter;
     const int skill_gain = potential_skill_gain;
-    if( ccb::domains::items::get_usable_item( *(tool),  "firestarter" )->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
+    if( ccb::domains::items::get_usable_item( *( tool ),
+            "firestarter" )->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
         act.set_to_null();
         return;
     }
@@ -470,7 +475,7 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
     const auto context = here.get_context_reference();
     act.set_to_null();
     const uint64_t generation = act.identity_generation();
-    ccb::domains::items::activation_consume( *(tool),  1, tool.pos_bub( here ), &who );
+    ccb::domains::items::activation_consume( *( tool ),  1, tool.pos_bub( here ), &who );
     if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
         return;
     }

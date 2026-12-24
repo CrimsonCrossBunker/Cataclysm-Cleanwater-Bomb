@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -76,7 +75,6 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "domains/items/inventory.h"
 #include "legacy_frontends/menus/inventory_ui.h"
-#include "item.h"
 #include "domains/items/item_action.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
@@ -89,18 +87,15 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -585,7 +580,8 @@ void user_interface::show_imgui()
 
     while( true ) {
         const rule_list &rules = tabs[selected_tab].new_rules;
-        selected_row = rules.empty() ? 0 : std::clamp( selected_row, 0, static_cast<int>( rules.size() ) - 1 );
+        selected_row = rules.empty() ? 0 : std::clamp( selected_row, 0,
+                       static_cast<int>( rules.size() ) - 1 );
         viewer.set_snapshot( build_autopickup_snapshot( title, tabs, selected_tab, selected_row ) );
         ui_manager::redraw();
 
@@ -596,7 +592,8 @@ void user_interface::show_imgui()
             }
             continue;
         }
-        if( !handle_autopickup_imgui_action( *ui_action, tabs, selected_tab, selected_row, bStuffChanged ) ) {
+        if( !handle_autopickup_imgui_action( *ui_action, tabs, selected_tab, selected_row,
+                                             bStuffChanged ) ) {
             break;
         }
     }

@@ -1,4 +1,6 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 
 namespace debug_menu
 {
@@ -336,7 +338,8 @@ bool handle_debug_spells_action( const std::string &action, Character &character
     }
     if( action == "LEFT" || action == "RIGHT" || action == "CONFIRM" || action == "UNLEARN_SPELL" ) {
         int &spell_level = std::get<1>( *spells_relative[spell_selected] );
-        const int max_lv = static_cast<int>( std::get<0>( *spells_relative[spell_selected] ).max_level.evaluate( d ) );
+        const int max_lv = static_cast<int>( std::get<0>
+                                             ( *spells_relative[spell_selected] ).max_level.evaluate( d ) );
         if( action == "LEFT" ) {
             spell_level = std::max( -1, spell_level - 1 );
         } else if( action == "RIGHT" ) {
@@ -387,8 +390,8 @@ void spell_description(
 
     // Class: Spell Class
     description << string_format( _( "Class: %1$s" ), colorize( spl.spell_class() == trait_NONE ?
-            _( "Classless" ) : chrc.mutation_name( spl.spell_class() ),
-            yellow ) ) << "\n";
+                                  _( "Classless" ) : chrc.mutation_name( spl.spell_class() ),
+                                  yellow ) ) << "\n";
 
     // Spell description
     description << spl.description() << '\n';
@@ -427,7 +430,7 @@ void spell_description(
                     to_string( time_duration::from_moves( spl.casting_time( chrc ) ) ),
                     spl.casting_time_encumbered( chrc ) ? impeded : "",
                     to_string( time_duration::from_moves( std::get<0>( spl_data ).base_casting_time.evaluate(
-                                d ) ) ) ) << '\n';
+                                   d ) ) ) ) << '\n';
 
     const std::string targets = spl.is_valid_target( spell_target::none ) ?
                                 _( "self" ) : spl.enumerate_targets();
@@ -460,11 +463,11 @@ void spell_description(
     if( spl.has_components() ) {
         if( !spl.components().get_components().empty() ) {
             print_vec_string( spl.components().get_folded_components_list( &chrc, width - 2, gray,
-                    chrc.crafting_inventory(), return_true<item> ) );
+                              chrc.crafting_inventory(), return_true<item> ) );
         }
         if( !( spl.components().get_tools().empty() && spl.components().get_qualities().empty() ) ) {
             print_vec_string( spl.components().get_folded_tools_list( &chrc, width - 2, gray,
-                    chrc.crafting_inventory() ) );
+                              chrc.crafting_inventory() ) );
         }
     }
 

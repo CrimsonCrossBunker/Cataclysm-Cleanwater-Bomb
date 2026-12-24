@@ -53,6 +53,12 @@ void set_reserved_playback_rate( sfx::channel slot, float rate );
 int  get_reserved_volume( sfx::channel slot );
 void set_reserved_position( sfx::channel slot, int angle_deg, int distance );
 
+// Lock-free atomic state mirrors updated on the UI/audio-control thread so
+// the simulation thread can query reserved-channel state without blocking.
+bool is_reserved_playing_cached( sfx::channel slot ) noexcept;
+bool is_reserved_fading_out_cached( sfx::channel slot ) noexcept;
+int  get_reserved_volume_cached( sfx::channel slot ) noexcept;
+
 using bool_predicate = bool ( * )();
 void set_slow_time_predicate( bool_predicate fn );
 

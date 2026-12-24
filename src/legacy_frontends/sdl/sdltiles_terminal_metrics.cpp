@@ -8,8 +8,11 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 #include "domains/systems/cached_options.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color_loader.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/game_constants.h"
@@ -25,6 +28,7 @@
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/font_loader.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
 #endif
@@ -36,6 +40,121 @@
 #endif
 
 using namespace sdltiles_shared;
+
+namespace
+{
+
+void prewarm_untextured_geometry_pipelines( const SDL_Renderer_Ptr &target_renderer )
+{
+    if( !target_renderer || IsRendererSoftware( target_renderer ) ||
+        renderer_coordinator.should_abort_frame() ) {
+        return;
+    }
+    SDL_Texture_Ptr warmup_target = CreateTexture( target_renderer, SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_TARGET, 4, 4 );
+    if( !warmup_target ) {
+        return;
+    }
+    scoped_render_target target_scope( target_renderer, warmup_target.get(),
+                                       shared_variant_pass_or_null() );
+    if( !target_scope.is_valid() ) {
+        drain_renderer_recovery();
+        return;
+    }
+    SDL_BlendMode prior_blend = SDL_BLENDMODE_NONE;
+    GetRenderDrawBlendMode( target_renderer, prior_blend );
+    on_out_of_scope restore_blend( [&target_renderer, prior_blend]() {
+        SetRenderDrawBlendMode( target_renderer, prior_blend );
+    } );
+    quad_batch batch;
+    batch.append_quad( 0.0f, 0.0f, 1.0f, 1.0f, SDL_FColor{ 0.0f, 0.0f, 0.0f, 1.0f } );
+    for( const SDL_BlendMode mode : {
+             SDL_BLENDMODE_NONE, SDL_BLENDMODE_BLEND
+         } ) {
+        SetRenderDrawBlendMode( target_renderer, mode );
+        render_quad_batch( target_renderer, batch );
+    }
+    SDL_FlushRenderer( target_renderer.get() );
+    if( !target_scope.restore() ) {
+        drain_renderer_recovery();
+    }
+}
+
+std::vector<std::string> collect_ui_non_ascii_glyphs()
+{
+    static constexpr std::size_t kMaxPrewarmGlyphs = 256U;
+    const std::vector<std::string> labels = {
+        _( "Weight" ), _( "Moves" ), _( "Health" ), _( "Focus" ), _( "Stamina" ),
+        _( "Safe" ), _( "Weather" ), _( "Wind" ), _( "Sound" ), _( "Speed" ),
+        _( "Hunger" ), _( "Thirst" ), _( "Fatigue" ), _( "Weariness" ), _( "Pain" ),
+        _( "Morale" ), _( "Head" ), _( "Torso" ), _( "L Arm" ), _( "R Arm" ),
+        _( "L Leg" ), _( "R Leg" ), _( "Power" ), _( "Turn" ), _( "Time" ),
+        _( "Temp" ), _( "Light" ), _( "Vehicle" ), _( "Fuel" ), _( "Battery" ),
+        _( "North" ), _( "South" ), _( "East" ), _( "West" ), _( "Press ? for help" )
+    };
+    std::unordered_set<std::string> seen;
+    std::vector<std::string> out;
+    out.reserve( 128U );
+    for( const std::string &label : labels ) {
+        std::size_t i = 0;
+        while( i < label.size() && out.size() < kMaxPrewarmGlyphs ) {
+            const unsigned char lead = static_cast<unsigned char>( label[i] );
+            const std::size_t len = ( lead < 0x80U ) ? 1U :
+                                    ( ( lead & 0xE0U ) == 0xC0U ) ? 2U :
+                                    ( ( lead & 0xF0U ) == 0xE0U ) ? 3U :
+                                    ( ( lead & 0xF8U ) == 0xF0U ) ? 4U : 1U;
+            if( len > 1U && i + len <= label.size() ) {
+                std::string glyph = label.substr( i, len );
+                if( seen.insert( glyph ).second ) {
+                    out.push_back( std::move( glyph ) );
+                }
+            }
+            i += len;
+        }
+        if( out.size() >= kMaxPrewarmGlyphs ) {
+            break;
+        }
+    }
+    return out;
+}
+
+void prewarm_all_fonts( const SDL_Renderer_Ptr &target_renderer )
+{
+    if( !target_renderer ) {
+        return;
+    }
+    const std::vector<std::string> ui_glyphs = collect_ui_non_ascii_glyphs();
+    std::unordered_set<Font *> warmed;
+    for( const Font_Ptr *const fp : {
+             &font, &gui_font, &map_font, &overmap_font
+         } ) {
+        if( fp == nullptr || !*fp ) {
+            continue;
+        }
+        Font *const raw = fp->get();
+        if( !warmed.insert( raw ).second ) {
+            continue;
+        }
+        raw->prewarm_ascii( target_renderer );
+        if( !ui_glyphs.empty() ) {
+            raw->prewarm_glyphs( target_renderer, ui_glyphs );
+        }
+    }
+}
+
+} // namespace
+
+void sdltiles_shared::prewarm_renderer_resources()
+{
+    if( test_mode || !renderer ) {
+        return;
+    }
+    if( tilecontext ) {
+        tilecontext->prewarm_smooth_lighting();
+    }
+    prewarm_all_fonts( renderer );
+    prewarm_untextured_geometry_pipelines( renderer );
+}
 
 namespace
 {
@@ -298,7 +417,7 @@ void resize_term( const int cell_w, const int cell_h )
     renderer_coordinator.notify_resize();
 #else
     const point logical = window_size_for_pixels( point { cell_w *fontwidth * scaling_factor,
-        cell_h *fontheight * scaling_factor
+                          cell_h *fontheight *scaling_factor
                                                         } );
     SetWindowSize( sdltiles_shared::window.get(), logical.x, logical.y );
     renderer_coordinator.notify_resize();
@@ -312,7 +431,7 @@ void toggle_fullscreen_window()
 #endif
     static point restore_size = window_size_for_pixels( point {
         get_option<int>( "TERMINAL_X" ) * fontwidth * scaling_factor,
-        get_option<int>( "TERMINAL_Y" ) * fontheight * scaling_factor
+        get_option<int>( "TERMINAL_Y" ) * fontheight *scaling_factor
     } );
 
     if( fullscreen ) {
@@ -323,7 +442,7 @@ void toggle_fullscreen_window()
         RestoreWindow( sdltiles_shared::window.get() );
         SetWindowSize( sdltiles_shared::window.get(), restore_size.x, restore_size.y );
         const point minimum = window_size_for_pixels( point{ fontwidth *EVEN_MINIMUM_TERM_WIDTH * scaling_factor,
-            fontheight *EVEN_MINIMUM_TERM_HEIGHT * scaling_factor } );
+                              fontheight *EVEN_MINIMUM_TERM_HEIGHT * scaling_factor } );
         SetWindowMinimumSize( sdltiles_shared::window.get(), minimum.x, minimum.y );
     } else {
         restore_size = point{ WindowWidth, WindowHeight };
@@ -386,13 +505,13 @@ void catacurses::init_interface()
 #endif
 
     font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.fontwidth, fl.fontheight,
-        windowsPalette, fl.typeface, fl.fontsize, fl.fontblending );
+            windowsPalette, fl.typeface, fl.fontsize, fl.fontblending );
     gui_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.fontwidth, fl.fontheight,
-        windowsPalette, fl.gui_typeface, fl.fontsize, fl.fontblending );
+               windowsPalette, fl.gui_typeface, fl.fontsize, fl.fontblending );
     map_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.map_fontwidth,
-        fl.map_fontheight, windowsPalette, fl.map_typeface, fl.map_fontsize, fl.fontblending );
+               fl.map_fontheight, windowsPalette, fl.map_typeface, fl.map_fontsize, fl.fontblending );
     overmap_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.overmap_fontwidth,
-        fl.overmap_fontheight, windowsPalette, fl.overmap_typeface, fl.overmap_fontsize, fl.fontblending );
+                   fl.overmap_fontheight, windowsPalette, fl.overmap_typeface, fl.overmap_fontsize, fl.fontblending );
     stdscr = newwin( get_terminal_height(), get_terminal_width(), point::zero );
     ccb::domains::systems::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
     imclient->load_fonts( gui_font, font, windowsPalette, fl.gui_typeface, fl.typeface );
@@ -421,6 +540,9 @@ void load_tileset()
         overmap_tilecontext->load_tileset( get_option<std::string>( "OVERMAP_TILES" ),
                                            false, false, true, true );
         overmap_tilecontext->do_tile_loading_report();
+    }
+    if( !test_mode ) {
+        prewarm_renderer_resources();
     }
 }
 
@@ -460,17 +582,42 @@ void rescale_tileset( int size )
     const bool context_switched = prev_ctx != nullptr && tilecontext.get() != prev_ctx;
     if( !context_switched && !test_mode && get_option<bool>( "ANIMATIONS" ) &&
         get_option<bool>( "SMOOTH_ZOOM" ) && smooth_terrain_zoom_initialized() ) {
+        const int prev_scale = static_cast<int>( std::lround( smooth_terrain_zoom_current() ) );
         smooth_terrain_zoom_set_target( size, /*snap=*/false );
         tilecontext->set_draw_scale_exact( smooth_terrain_zoom_current() );
         if( g ) {
             g->invalidate_main_ui_adaptor();
+        }
+        if( size < prev_scale ) {
+            ccb::sim::session::request_snapshot_refresh_from_ui();
         }
         return;
     }
     smooth_terrain_zoom_set_target( size, /*snap=*/true );
     tilecontext->set_draw_scale( size );
     if( g ) {
+        const int tile_w = tilecontext->get_tile_width();
+        const int tile_h = tilecontext->get_tile_height();
+        if( font && tile_w > 0 && tile_h > 0 ) {
+            const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
+            const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
+            if( width > 0 && height > 0 ) {
+                TERRAIN_WINDOW_WIDTH = width / tile_w;
+                TERRAIN_WINDOW_HEIGHT = height / tile_h;
+                POSX = TERRAIN_WINDOW_WIDTH / 2;
+                POSY = TERRAIN_WINDOW_HEIGHT / 2;
+                const cata_cursesport::WINDOW *const win =
+                    game_windows( *g ).w_terrain.get<cata_cursesport::WINDOW>();
+                const ccb::session::RenderViewportGeometry prev_vp =
+                    tilecontext->latest_viewport_geometry();
+                const point dest = win != nullptr
+                                   ? point( win->pos.x * fontwidth, win->pos.y * fontheight )
+                                   : point( prev_vp.dest_x, prev_vp.dest_y );
+                tilecontext->publish_viewport_geometry( dest, width, height );
+            }
+        }
         g->mark_main_ui_adaptor_resize();
+        ccb::sim::session::request_snapshot_refresh_from_ui();
     }
 }
 
@@ -595,7 +742,7 @@ bool save_screenshot( const std::string &file_path )
                       "save_screenshot: cannot read data from SDL_Renderer." ) ) {
         return false;
     }
-    if( printErrorIf( IMG_SavePNG( surface.get(), file_path.c_str() ) != 0,
+    if( printErrorIf( !IMG_SavePNG( surface.get(), file_path.c_str() ),
                       std::string( "save_screenshot: cannot save screenshot file: " + file_path ).c_str() ) ) {
         return false;
     }

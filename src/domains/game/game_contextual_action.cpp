@@ -3,7 +3,10 @@
 #include <optional>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -30,6 +33,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
 #include "domains/movement/vertical_movement.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -107,16 +111,18 @@ void execute_contextual_action( ccb::sim::WorldRuntime &wr, const action_id acti
     }
 }
 
-int apply_desired_move_mode_before_action( ccb::sim::WorldRuntime &wr, const bool is_move_mode_action )
+int apply_desired_move_mode_before_action( ccb::sim::WorldRuntime &wr,
+        const bool is_move_mode_action )
 {
     Character &player_character = wr.u();
     int desired_move_mode_cost = 0;
     if( ccb::domains::character::is_waiting_to_change_mode_mode( player_character ) &&
         !is_move_mode_action ) {
-        const move_mode_id desired_move = player_character.get_desired_move_mode();
-        if( player_character.can_switch_to( desired_move ) ) {
-            desired_move_mode_cost = player_character.move_mode_switch_cost(
-                                         player_character.body_state().move_mode, desired_move );
+        const move_mode_id desired_move = ccb::domains::character::get_desired_move_mode(
+                                              player_character );
+        if( ccb::domains::character::can_switch_to( player_character,  desired_move ) ) {
+            desired_move_mode_cost = ccb::domains::character::move_mode_switch_cost( player_character,
+                                     player_character.body_state().move_mode, desired_move );
             player_character.set_movement_mode( desired_move );
             if( player_character.body_state().move_mode == desired_move ) {
                 player_character.mod_moves( -desired_move_mode_cost );
@@ -244,7 +250,7 @@ void consume_avatar_moves_for_mp_dispatch( Character &who )
 }
 
 void post_avatar_walk_effects( ccb::sim::WorldRuntime &wr, const int pre_walk_moves,
-                             const int desired_move_mode_cost, const item_location &weapon )
+                               const int desired_move_mode_cost, const item_location &weapon )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     Character &player_character = sw.u;

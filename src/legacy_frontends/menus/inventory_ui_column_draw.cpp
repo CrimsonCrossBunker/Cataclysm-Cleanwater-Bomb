@@ -13,14 +13,12 @@
 #include <tuple>
 #include <unordered_set>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
-#include "domains/character/character.h"
 #include "domains/character/character_attire.h"
 #include "domains/items/contents_change_handler.h"
 #include "domains/map/cuboid_rectangle.h"
@@ -35,7 +33,6 @@
 #include "legacy_frontends/input/input.h"
 #include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
-#include "item.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
@@ -47,7 +44,6 @@
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
@@ -73,7 +69,6 @@
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -116,12 +111,14 @@ void inventory_column::collate()
             if( e->is_item() && e->get_category_ptr() == outer->get_category_ptr() &&
                 e->any_item()->is_favorite == outer->any_item()->is_favorite &&
                 e->any_item()->typeId() == outer->any_item()->typeId() &&
-                std::min( 0, ccb::domains::items::link_length( *(e->any_item()) ) ) == std::min( 0, ccb::domains::items::link_length( *(outer->any_item()) ) ) &&
-                ccb::domains::items::max_link_length( *(e->any_item()) ) == ccb::domains::items::max_link_length( *(outer->any_item()) ) &&
+                std::min( 0, ccb::domains::items::link_length( *( e->any_item() ) ) ) == std::min( 0,
+                        ccb::domains::items::link_length( *( outer->any_item() ) ) ) &&
+                ccb::domains::items::max_link_length( *( e->any_item() ) ) == ccb::domains::items::max_link_length(
+                    *( outer->any_item() ) ) &&
                 ( !indent_entries() ||
                   e->any_item().parent_item() == outer->any_item().parent_item() ) &&
                 ( e->is_collation_header() || !e->chevron ) &&
-                ccb::domains::items::is_same_relic( *(e->any_item()),  *outer->any_item() ) ) {
+                ccb::domains::items::is_same_relic( *( e->any_item() ),  *outer->any_item() ) ) {
 
                 if( !outer->is_collated() ) {
                     outer->collation_meta = std::make_shared<collation_meta_t>(

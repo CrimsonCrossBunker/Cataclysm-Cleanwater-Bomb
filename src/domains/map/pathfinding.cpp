@@ -35,6 +35,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/map/map.h"
 
 class field;
 

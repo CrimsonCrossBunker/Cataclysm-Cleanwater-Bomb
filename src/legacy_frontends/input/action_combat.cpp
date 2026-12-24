@@ -33,7 +33,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -81,7 +80,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_world_session.h"

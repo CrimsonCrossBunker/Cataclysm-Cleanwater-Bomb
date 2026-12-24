@@ -61,6 +61,7 @@ struct frame_slot {
     std::array<uint64_t, OVERMAP_LAYERS> light_generations{};
     bool light_tint = true;
     float light_vision_threshold = -1.0f;
+    int light_z_origin = 0;
     SDL_GPUBuffer *instance_vb = nullptr;
     size_t instance_vb_size = 0;
     SDL_GPUTransferBuffer *instance_tb = nullptr;

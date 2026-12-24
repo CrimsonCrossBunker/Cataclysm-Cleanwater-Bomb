@@ -31,7 +31,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"

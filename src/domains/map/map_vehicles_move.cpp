@@ -2,11 +2,19 @@
 
 #include <chrono>
 
+#include "sim/world/world_session_hooks.h"
+#include "sim/session/sim_ui_marshal_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/event_bus.h"
+#include "sim/vehicles/vehicle_ops.h"
+#include "sim/world/world_mutation_log.h"
+#include "domains/map/clzones.h"
+#include "domains/map/power_network.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_types.h"
 #include "domains/worldgen/north_america_elevation.h"
@@ -15,6 +23,15 @@
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
+
+#include "domains/game/world_ops.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+static const damage_type_id damage_bash( "bash" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_grass( "t_grass" );
 
 namespace
 {
@@ -56,170 +73,55 @@ bool has_pending_nearby_vehicle_motion( map &map_self, const Character &u,
 } // namespace
 
 
-void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
-        const map_simulation_regions *regions,
-        std::unordered_set<vehicle *> &resolved )
+namespace
 {
-    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
-
-    // Build set of in-bubble vehicles for fast membership check
-    std::unordered_set<vehicle *> in_bubble;
-    for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = map_self.get_cache_lazy( zlev );
-        if( !cache ) {
-            continue;
-        }
-        in_bubble.insert( cache->vehicle_list.begin(), cache->vehicle_list.end() );
-    }
-
-    if( map_self.world() == nullptr || map_self.world()->power_networks() == nullptr ) {
-        return;
-    }
-    power_network_manager &pnm = *map_self.world()->power_networks();
-    const auto is_loaded = [&]( vehicle * veh ) {
-        return regions ? regions->owner_at( veh->sm_pos ) != nullptr : in_bubble.count( veh ) != 0;
-    };
-
-    std::vector<vehicle *> ordered_in_bubble( in_bubble.begin(), in_bubble.end() );
-    std::sort( ordered_in_bubble.begin(), ordered_in_bubble.end(),
-    []( const vehicle * a, const vehicle * b ) {
-        return a->pos_abs() < b->pos_abs();
-    } );
-    for( vehicle *veh : ordered_in_bubble ) {
-        if( resolved.count( veh ) ) {
-            continue;
-        }
-        std::map<vehicle *, float> grid = ccb::domains::vehicles::power_grid::search_connected_vehicles( *
-                                          ( veh ),  map_self );
-        bool has_off_map_renewables = false;
-        for( const auto &[grid_veh, loss] : grid ) {
-            resolved.insert( grid_veh );
-            if( !is_loaded( grid_veh ) &&
-                ( !grid_veh->solar_panels.empty() ||
-                  !grid_veh->wind_turbines.empty() ||
-                  !grid_veh->water_wheels.empty() ) ) {
-                has_off_map_renewables = true;
-            }
-        }
-
-        // Record every grid in the power network manager
-        pnm.add_grid( veh, grid );
-
-        if( !has_off_map_renewables ) {
-            continue;
-        }
-        // Process each off-map source individually so charge_battery()
-        // computes the correct cable loss path from that source.
-        for( const auto &[grid_veh, loss] : grid ) {
-            if( is_loaded( grid_veh ) ) {
-                continue;
-            }
-            int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *( grid_veh ),
-                         calendar::now( map_self.world() ) );
-            if( energy > 0 ) {
-                ccb::domains::vehicles::power_grid::charge_battery( *( grid_veh ),  map_self, energy );
-            }
-        }
-    }
-}
-
-void ccb::domains::maps::vehmove( map &map_self )
+std::vector<safe_reference<vehicle>> collect_active_vehicle_candidates(
+                                      map &map_self, const int minz, const int maxz )
 {
-    CATA_PROFILE_SCOPE();
-    ccb::domains::maps::move_vehicles( map_self,  nullptr );
-    ccb::domains::maps::idle_vehicles( map_self,  nullptr, nullptr );
-    std::unordered_set<vehicle *> resolved;
-    ccb::sim::WorldRuntime *const rt = map_self.world();
-    if( rt != nullptr && rt->power_networks() != nullptr ) {
-        power_network_manager &power = *rt->power_networks();
-        power.begin_rebuild();
-        ccb::domains::maps::resolve_off_map_grid_generation( map_self, nullptr, resolved );
-        power.finish_rebuild();
-    }
-    resolved.clear();
-    ccb::domains::maps::resolve_appliance_grid_power( map_self, resolved );
-    if( rt != nullptr && rt->zones() != nullptr ) {
-        rt->zones()->cache_vzones( &map_self );
-    }
-}
-
-
-void ccb::domains::maps::vehmove( map &map_self,
-                                  const std::vector<std::reference_wrapper<map>> &views,
-                                  const map_simulation_regions &regions )
-{
-    CATA_PROFILE_SCOPE();
-    std::unordered_set<int64_t> advanced;
-    for( map &view : views ) {
-        const swap_map context( view );
-        ccb::domains::maps::move_vehicles( view, &advanced );
-    }
-    std::vector<safe_reference<vehicle>> dirty;
-    for( map &view : views ) {
-        for( vehicle *veh : view.dirty_vehicle_list ) {
-            dirty.push_back( veh->get_safe_reference() );
-        }
-        view.dirty_vehicle_list.clear();
-    }
-    ccb::sim::WorldRuntime *const rt = map_self.world();
-    std::unordered_set<vehicle *> cleaned;
-    if( rt != nullptr && rt->mp_hooks() != nullptr ) {
-        const auto *hooks = rt->mp_hooks();
-        for( const auto &candidate : dirty ) {
-            if( vehicle *const veh = candidate.get(); veh && cleaned.insert( veh ).second ) {
-                const ccb::protocol::world_coord sm_wc{
-                    veh->sm_pos.x(), veh->sm_pos.y(), veh->sm_pos.z() };
-                if( map *const owner = hooks->loaded_map_at_sm( *rt, map_self, sm_wc ) ) {
-                    const swap_map context( *owner );
-                    ccb::domains::vehicles::topology::part_removal_cleanup( *( veh ), *owner );
-                }
-            }
-        }
-    }
-    advanced.clear();
-    for( map &view : views ) {
-        const swap_map context( view );
-        ccb::domains::maps::idle_vehicles( view, &advanced, &regions );
-    }
-    std::unordered_set<vehicle *> resolved;
-    if( rt != nullptr && rt->power_networks() != nullptr ) {
-        power_network_manager &power = *rt->power_networks();
-        power.begin_rebuild();
-        for( map &view : views ) {
-            const swap_map context( view );
-            ccb::domains::maps::resolve_off_map_grid_generation( view, &regions, resolved );
-        }
-        power.finish_rebuild();
-    }
-    resolved.clear();
-    for( map &view : views ) {
-        const swap_map context( view );
-        ccb::domains::maps::resolve_appliance_grid_power( view, resolved );
-    }
-    if( rt != nullptr && rt->zones() != nullptr ) {
-        rt->zones()->cache_vzones( &map_self );
-    }
-}
-
-
-void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced )
-{
-    // give vehicles movement points
-    std::vector<safe_reference<vehicle>> vehicle_list;
-    std::unordered_set<int64_t> assigned;
-    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     std::vector<safe_reference<vehicle>> candidates;
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
         level_cache *cache_lazy = map_self.get_cache_lazy( zlev );
         if( !cache_lazy ) {
             continue;
         }
+        std::vector<vehicle *> to_wake;
         for( vehicle *veh : cache_lazy->vehicle_list ) {
+            if( veh != nullptr &&
+                ( veh->sim_sleeping || cache_lazy->active_vehicle_list.count( veh ) == 0 ) &&
+                ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
+                to_wake.push_back( veh );
+            }
+        }
+        for( vehicle *veh : to_wake ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+        }
+        std::vector<vehicle *> active_ordered(
+            cache_lazy->active_vehicle_list.begin(), cache_lazy->active_vehicle_list.end() );
+        std::sort( active_ordered.begin(), active_ordered.end(),
+                   ccb::domains::vehicles::sleep::vehicle_deterministic_less );
+        for( vehicle *veh : active_ordered ) {
             candidates.push_back( veh->get_safe_reference() );
         }
     }
+    std::sort( candidates.begin(), candidates.end(),
+    []( const safe_reference<vehicle> &a, const safe_reference<vehicle> &b ) {
+        return ccb::domains::vehicles::sleep::vehicle_deterministic_less( a.get(), b.get() );
+    } );
+    return candidates;
+}
+} // namespace
+
+void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced )
+{
+    map_self.cache_state().last_veh_substep_attempts = 0;
+    map_self.cache_state().last_veh_substep_paces = 0;
+    // give vehicles movement points
+    std::vector<safe_reference<vehicle>> vehicle_list;
+    std::unordered_set<int64_t> assigned;
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
+    std::vector<safe_reference<vehicle>> candidates =
+                                          collect_active_vehicle_candidates( map_self, minz, maxz );
     for( const safe_reference<vehicle> &candidate : candidates ) {
         vehicle *const veh = candidate.get();
         if( !veh ) {
@@ -271,87 +173,36 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
         Character *const u =
             map_self.world() != nullptr ? map_self.world()->primary_character() : nullptr;
         if( !advanced && vehicle_stepped && u != nullptr && !u->mind().activity &&
-            !u->in_sleep_state() && has_pending_nearby_vehicle_motion( map_self, *u, vehicle_list ) ) {
-            if( ccb::sim::session::present_vehicle_substep( paced_step++, true ) ) {
+            !u->in_sleep_state() ) {
+            const bool can_pace = ccb::sim::session::can_pace_vehicle_substep( paced_step );
+            const bool any_moving = has_pending_nearby_vehicle_motion( map_self, *u, vehicle_list );
+            const bool more = can_pace && any_moving;
+            if( more ) {
+                ++map_self.cache_state().last_veh_substep_attempts;
+            }
+            if( more && ccb::sim::session::present_vehicle_substep( paced_step++, more ) ) {
+                ++map_self.cache_state().last_veh_substep_paces;
                 last_mid_redraw = std::chrono::steady_clock::now();
             } else if( count > 0 &&
                        std::chrono::steady_clock::now() - last_mid_redraw >= std::chrono::milliseconds( 40 ) ) {
-                ccb::sim::session::invalidate_main_ui();
-                ccb::sim::session::redraw_viewport();
-                handle_key_blocking_activity();
+                if( ccb::sim::session::on_sim_thread() ) {
+                    ccb::sim::session::invalidate_main_ui();
+                    if( ccb::sim::session::consume_key_interrupt_from_sim() ) {
+                        handle_key_blocking_activity();
+                    }
+                } else {
+                    ccb::sim::session::invalidate_main_ui();
+                    ccb::sim::session::redraw_viewport();
+                    handle_key_blocking_activity();
+                }
                 last_mid_redraw = std::chrono::steady_clock::now();
             }
         }
     }
     if( !advanced ) {
-        ccb::domains::maps::clean_vehicle_parts( map_self,  vehicle_list );
+        ccb::domains::maps::clean_vehicle_parts( map_self, vehicle_list, /*only_listed_vehicles=*/false );
     }
 }
-
-
-void ccb::domains::maps::clean_vehicle_parts( map &map_self,
-        const std::vector<safe_reference<vehicle>> &vehicles )
-{
-    // Cleanup may destroy a vehicle and mutate the dirty set.
-    auto temp = map_self.dirty_vehicle_list;
-    for( vehicle * const &elem : temp ) {
-        auto same_ptr = [ elem ]( const safe_reference<vehicle> &tgt ) {
-            return elem == tgt.get();
-        };
-        if( map_self.dirty_vehicle_list.count( elem ) &&
-            std::find_if( vehicles.begin(), vehicles.end(), same_ptr ) != vehicles.end() ) {
-            map_self.dirty_vehicle_list.erase( elem );
-            ccb::domains::vehicles::topology::part_removal_cleanup( *( elem ),  map_self );
-        }
-    }
-    map_self.dirty_vehicle_list.clear();
-}
-
-
-void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced,
-                                        const map_simulation_regions *regions )
-{
-    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
-    std::map<vehicle *, bool> vehs; // value true means in on map
-    std::unordered_set<vehicle *> connected_vehs;
-    for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = map_self.get_cache_lazy( zlev );
-        if( !cache ) {
-            continue;
-        }
-        for( vehicle *veh : cache->vehicle_list ) {
-            if( regions && !regions->owns( map_self, veh->sm_pos ) ) {
-                continue;
-            }
-            vehs[veh] = true; // force on map vehicles to true
-            ccb::domains::vehicles::power_grid::get_connected_vehicles( *( veh ),  map_self, connected_vehs );
-        }
-    }
-    std::vector<vehicle *> ordered_connected( connected_vehs.begin(), connected_vehs.end() );
-    std::sort( ordered_connected.begin(), ordered_connected.end(),
-    []( const vehicle * a, const vehicle * b ) {
-        return a->pos_abs() < b->pos_abs();
-    } );
-    for( vehicle *connected_veh : ordered_connected ) {
-        if( !regions || !regions->owner_at( connected_veh->sm_pos ) ) {
-            vehs.emplace( connected_veh, false ); // add with 'false' if does not exist (off map)
-        }
-    }
-    for( const std::pair<vehicle *const, bool> &veh_pair : vehs ) {
-        if( advanced ) {
-            veh_pair.first->ensure_uid();
-            if( !advanced->insert( veh_pair.first->uid().get_value() ).second ) {
-                continue;
-            }
-        }
-        veh_pair.first->process_effects();
-        veh_pair.first->recalculate_enchantment_cache();
-        ccb::domains::vehicles::kinematics::idle( *( veh_pair.first ),
-                map_self, /* on_map = */ veh_pair.second );
-    }
-}
-
 
 bool ccb::domains::maps::vehproceed( map &map_self,
                                      std::vector<safe_reference<vehicle>> &vehicle_list,

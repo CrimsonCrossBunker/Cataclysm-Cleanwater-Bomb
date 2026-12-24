@@ -219,6 +219,7 @@ void create_slot_scene_data_targets( frame_slot &slot )
     slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
     slot.light_tint = true;
     slot.light_vision_threshold = -1.0f;
+    slot.light_z_origin = 0;
 
     ci.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
     ci.width = MAPSIZE_X;

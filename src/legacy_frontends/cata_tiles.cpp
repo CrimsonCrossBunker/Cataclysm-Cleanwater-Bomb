@@ -15,6 +15,7 @@
 #include "legacy_frontends/render3d/render3d.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 cata_shader::variant_kind compute_variant_kind( lit_level ll, bool use_nv_tiles )
@@ -62,6 +63,7 @@ cata_tiles::cata_tiles( const SDL_Renderer_Ptr &renderer, const GeometryRenderer
     minimap( renderer, geometry )
 {
     cata_assert( renderer );
+    snapshot_producer_ = std::make_unique<render_world_snapshot_producer>();
     tile_height = 0;
     tile_width = 0;
     in_animation = false;

@@ -1,6 +1,8 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/creatures/monster.h"
 
 static const itype_id itype_car_key_fob( "car_key_fob" );
 static const species_id species_ZOMBIE( "ZOMBIE" );

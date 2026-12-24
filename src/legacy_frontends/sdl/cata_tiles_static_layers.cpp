@@ -13,7 +13,6 @@
 
 #include "avatar.h"
 #include "domains/character/player_session_state.h"
-#include "domains/map/map.h"
 #include "domains/map/map_memory.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/mapdata.h"
@@ -22,6 +21,7 @@
 #include "domains/systems/color.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/type_id.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -69,7 +69,7 @@ const texture *apply_color_grading_with_guard( const SDL_Renderer_Ptr &renderer,
         const texture *sprite_tex, const std::string &filter = "" )
 {
     if( const texture *graded = ts.get_color_graded_tile( renderer, sprite_index, mask, sprite_tex,
-            filter ) ) {
+                                filter ) ) {
         return graded;
     }
     if( renderer_boundary_recovery_pending() || display_buffer_scope_recovery_pending() ) {
@@ -332,9 +332,10 @@ bool cata_tiles::draw_sprite_at(
 #if defined(_WIN32) && defined(CROSS_LINUX)
     d3d_adjustment = direct3d_mode;
 #endif
-    const sprite_asset_binding binding{ renderer, sprite_tex,
-                                        command.gray_overlay ? tileset_ptr->get_silhouette_tile( sprite_index ) : nullptr,
-                                        d3d_adjustment };
+    const sprite_asset_binding binding { renderer, sprite_tex,
+                                         command.gray_overlay ? tileset_ptr->get_silhouette_tile( sprite_index ) : nullptr,
+                                         d3d_adjustment
+                                       };
     if( !frame.submit( command, binding, tileset_ptr, height_3d ) ) {
         return false;
     }
@@ -405,26 +406,50 @@ bool cata_tiles::apply_vision_effects( const tripoint_bub_ms &pos,
 
 const memorized_tile &cata_tiles::get_terrain_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
-    return !mt.get_ter_id().empty() ? mt : mm_submap::default_tile;
+    if( active_snapshot_ != nullptr ) {
+        const tripoint_bub_ms bp( p.x() - active_snapshot_->header.abs_ms_origin.x(),
+                                  p.y() - active_snapshot_->header.abs_ms_origin.y(), p.z() );
+        if( const memorized_tile *const mt = active_snapshot_->find_memory_tile( bp ) ) {
+            return !mt->get_ter_id().empty() ? *mt : mm_submap::default_tile;
+        }
+    }
+    return mm_submap::default_tile;
 }
 
 const memorized_tile &cata_tiles::get_furniture_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
-    return string_starts_with( mt.get_dec_id(), "f_" ) ? mt : mm_submap::default_tile;
+    if( active_snapshot_ != nullptr ) {
+        const tripoint_bub_ms bp( p.x() - active_snapshot_->header.abs_ms_origin.x(),
+                                  p.y() - active_snapshot_->header.abs_ms_origin.y(), p.z() );
+        if( const memorized_tile *const mt = active_snapshot_->find_memory_tile( bp ) ) {
+            return string_starts_with( mt->get_dec_id(), "f_" ) ? *mt : mm_submap::default_tile;
+        }
+    }
+    return mm_submap::default_tile;
 }
 
 const memorized_tile &cata_tiles::get_trap_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
-    return string_starts_with( mt.get_dec_id(), "tr_" ) ? mt : mm_submap::default_tile;
+    if( active_snapshot_ != nullptr ) {
+        const tripoint_bub_ms bp( p.x() - active_snapshot_->header.abs_ms_origin.x(),
+                                  p.y() - active_snapshot_->header.abs_ms_origin.y(), p.z() );
+        if( const memorized_tile *const mt = active_snapshot_->find_memory_tile( bp ) ) {
+            return string_starts_with( mt->get_dec_id(), "tr_" ) ? *mt : mm_submap::default_tile;
+        }
+    }
+    return mm_submap::default_tile;
 }
 
 const memorized_tile &cata_tiles::get_vpart_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
-    return string_starts_with( mt.get_dec_id(), "vp_" ) ? mt : mm_submap::default_tile;
+    if( active_snapshot_ != nullptr ) {
+        const tripoint_bub_ms bp( p.x() - active_snapshot_->header.abs_ms_origin.x(),
+                                  p.y() - active_snapshot_->header.abs_ms_origin.y(), p.z() );
+        if( const memorized_tile *const mt = active_snapshot_->find_memory_tile( bp ) ) {
+            return string_starts_with( mt->get_dec_id(), "vp_" ) ? *mt : mm_submap::default_tile;
+        }
+    }
+    return mm_submap::default_tile;
 }
 
 void cata_tiles::draw_square_below( const point_bub_ms &p, const nc_color &col,
@@ -473,32 +498,95 @@ bool cata_tiles::draw_layer_view( const tile_layer_view &view, int &height_3d )
 bool cata_tiles::draw_terrain( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
                                const std::array<bool, 5> &invisible )
 {
-    const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
-    const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          ccb::domains::maps::observer_z_range( get_map(), get_avatar() ) == 0 };
-    return capture_terrain_layer( get_map(), get_avatar(), input, terrain_override, *layer_capture_ ) &&
-           draw_layer_view( *layer_capture_, height_3d );
+    const render_world_snapshot &snap = *active_snapshot_;
+    if( const render_tile_override_views *const ov = snap.find_override_views( p );
+        ov != nullptr && ov->terrain.has_value() ) {
+        return draw_layer_view( *ov->terrain, height_3d );
+    }
+    if( !invisible[0] ) {
+        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( m_cur_tile->var );
+        if( !cap.ter_content ) {
+            return false;
+        }
+        const std::string &tname = cap.ter_content.id().str();
+        if( snap.header.observer_z_range == 0 && tname == "t_open_air" ) {
+            return false;
+        }
+        layer_capture_->assign( tname, TILE_CATEGORY::TERRAIN, std::string{}, p,
+                                cap.ter_content_subtile, cap.ter_content_rotation, ll,
+                                nv_goggles_activated, snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    if( const memorized_tile *const mt = snap.find_memory_tile( p );
+        mt != nullptr && !mt->get_ter_id().empty() ) {
+        if( snap.header.observer_z_range == 0 && mt->get_ter_id() == "t_open_air" ) {
+            return false;
+        }
+        layer_capture_->assign( mt->get_ter_id(), TILE_CATEGORY::TERRAIN, std::string{}, p,
+                                mt->get_ter_subtile(), mt->get_ter_rotation(),
+                                lit_level::MEMORIZED, nv_goggles_activated,
+                                snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    return false;
 }
 
 bool cata_tiles::draw_furniture( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
                                  const std::array<bool, 5> &invisible )
 {
-    const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
-    const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          ccb::domains::maps::observer_z_range( get_map(), get_avatar() ) == 0 };
-    return capture_furniture_layer( get_map(), get_avatar(), input, furniture_override,
-                                    *layer_capture_ ) &&
-           draw_layer_view( *layer_capture_, height_3d );
+    const render_world_snapshot &snap = *active_snapshot_;
+    if( const render_tile_override_views *const ov = snap.find_override_views( p );
+        ov != nullptr && ov->furniture.has_value() ) {
+        return draw_layer_view( *ov->furniture, height_3d );
+    }
+    if( !invisible[0] ) {
+        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( m_cur_tile->var );
+        if( !cap.furn_content ) {
+            return false;
+        }
+        layer_capture_->assign( cap.furn_content.id().str(), TILE_CATEGORY::FURNITURE, std::string{},
+                                p, cap.furn_content_subtile, cap.furn_content_rotation, ll,
+                                nv_goggles_activated, snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    if( const memorized_tile *const mt = snap.find_memory_tile( p );
+        mt != nullptr && string_starts_with( mt->get_dec_id(), "f_" ) ) {
+        layer_capture_->assign( mt->get_dec_id(), TILE_CATEGORY::FURNITURE, std::string{}, p,
+                                mt->get_dec_subtile(), mt->get_dec_rotation(),
+                                lit_level::MEMORIZED, nv_goggles_activated,
+                                snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    return false;
 }
 
 bool cata_tiles::draw_trap( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
                             const std::array<bool, 5> &invisible )
 {
-    const tile_render_info::sprite &cached = std::get<tile_render_info::sprite>( m_cur_tile->var );
-    const tile_layer_capture_input input{ p, ll, invisible, cached, nv_goggles_activated,
-                                          ccb::domains::maps::observer_z_range( get_map(), get_avatar() ) == 0 };
-    return capture_trap_layer( get_map(), get_avatar(), input, trap_override, *layer_capture_ ) &&
-           draw_layer_view( *layer_capture_, height_3d );
+    const render_world_snapshot &snap = *active_snapshot_;
+    if( const render_tile_override_views *const ov = snap.find_override_views( p );
+        ov != nullptr && ov->trap.has_value() ) {
+        return draw_layer_view( *ov->trap, height_3d );
+    }
+    if( !invisible[0] ) {
+        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( m_cur_tile->var );
+        if( !cap.trap_content ) {
+            return false;
+        }
+        layer_capture_->assign( cap.trap_content.id().str(), TILE_CATEGORY::TRAP, std::string{}, p,
+                                cap.trap_content_subtile, cap.trap_content_rotation, ll,
+                                nv_goggles_activated, snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    if( const memorized_tile *const mt = snap.find_memory_tile( p );
+        mt != nullptr && string_starts_with( mt->get_dec_id(), "tr_" ) ) {
+        layer_capture_->assign( mt->get_dec_id(), TILE_CATEGORY::TRAP, std::string{}, p,
+                                mt->get_dec_subtile(), mt->get_dec_rotation(),
+                                lit_level::MEMORIZED, nv_goggles_activated,
+                                snap.header.abs_pos( p ) );
+        return draw_layer_view( *layer_capture_, height_3d );
+    }
+    return false;
 }
 
 bool cata_tiles::draw_part_con( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
@@ -517,18 +605,20 @@ bool cata_tiles::draw_part_con( const tripoint_bub_ms &p, const lit_level ll, in
 bool cata_tiles::draw_graffiti( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
                                 const std::array<bool, 5> &invisible )
 {
-    map &here = get_map();
-    const auto override = graffiti_override.find( p );
-    const bool overridden = override != graffiti_override.end();
+    const render_world_snapshot &snap = *active_snapshot_;
+    const auto &graf_ov = snap.graffiti_overrides();
+    const auto override = graf_ov.find( p );
+    const bool overridden = override != graf_ov.end();
     std::string graffiti_text;
     int rotation = 0;
     lit_level lit = ll;
     if( overridden ) {
-        if( !override->second ) {
+        const render_tile_override_views *const ov = snap.find_override_views( p );
+        if( ov == nullptr || !ov->has_graffiti_override ) {
             return false;
         }
-        graffiti_text = ccb::domains::maps::graffiti_at( here, p );
-        rotation = here.passable( p ) ? 1 : 0;
+        graffiti_text = ov->graffiti_text;
+        rotation = ov->graffiti_rotation;
         lit = lit_level::LIT;
     } else {
         const tile_render_info::sprite &cap =
@@ -545,7 +635,7 @@ bool cata_tiles::draw_graffiti( const tripoint_bub_ms &p, const lit_level ll, in
     }
     const std::string tile = "graffiti_" +
                              to_upper_case( string_replace( remove_punctuations( graffiti_text ), " ",
-                                     "_" ) ).substr( 0, 32 );
+                                            "_" ) ).substr( 0, 32 );
     return draw_from_id_string( tileset_ptr->find_tile_type( tile ) ? tile : "graffiti",
                                 TILE_CATEGORY::NONE, empty_string, p, 0, rotation, lit, false, height_3d );
 }

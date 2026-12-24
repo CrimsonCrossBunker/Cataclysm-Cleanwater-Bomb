@@ -4,6 +4,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 nc_color npc::basic_symbol_color() const
 {

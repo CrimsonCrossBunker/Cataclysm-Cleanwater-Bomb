@@ -186,26 +186,29 @@ bool overmap_matches_location_near(
         return false;
     }
     const bool in_base_z = origin.z() >= -OVERMAP_DEPTH && origin.z() <= OVERMAP_HEIGHT;
-    if( location_id == "FACTION_CAMP_START" && !in_base_z ) {
+    const bool is_camp_any = location_id == "FACTION_CAMP_ANY";
+    const bool is_camp_start = location_id == "FACTION_CAMP_START";
+    if( is_camp_start && !in_base_z ) {
         return false;
     }
-    const std::optional<mapgen_arguments> *const arguments =
-        location_id == "FACTION_CAMP_START" ? omb->mapgen_args( origin ) : nullptr;
+    const std::optional<mapgen_arguments> *const origin_args =
+        is_camp_start ? omb->mapgen_args( origin ) : nullptr;
     for( const tripoint_abs_omt &curr_pos : points_in_radius( origin, radius ) ) {
-        const oter_id &terrain = omb->ter( curr_pos );
-        const std::string &terrain_id = terrain.id().str();
-
-        if( location_id == "FACTION_CAMP_ANY" ) {
+        const oter_id &terrain = omb->ter_existing( curr_pos );
+        if( terrain.id().is_null() ) {
+            continue;
+        }
+        if( is_camp_any ) {
             if( omb->find_camp( curr_pos.xy() ) ) {
                 return true;
             }
             // Preserve the native condition's legacy camp-terrain fallback.
-            if( terrain_id.find( "faction_base_camp" ) != std::string::npos ) {
+            if( terrain.id().str().find( "faction_base_camp" ) != std::string::npos ) {
                 return true;
             }
-        } else if( ( location_id == "FACTION_CAMP_START" &&
+        } else if( ( is_camp_start &&
                      !recipe_group::get_recipes_by_id(
-                         "all_faction_base_types", terrain, arguments ).empty() ) ||
+                         "all_faction_base_types", terrain, origin_args ).empty() ) ||
                    oter_no_dir_or_connections( terrain ) == location_id ) {
             return true;
         }
@@ -231,9 +234,9 @@ bool overmap_is_camp(
     if( !include_legacy_terrain ) {
         return false;
     }
-    return omb->ter(
-               native_position ).id().str().find(
-               "faction_base_camp" ) != std::string::npos;
+    const oter_id &terrain = omb->ter_existing( native_position );
+    return !terrain.id().is_null() &&
+           terrain.id().str().find( "faction_base_camp" ) != std::string::npos;
 }
 
 bool overmap_is_camp_start(

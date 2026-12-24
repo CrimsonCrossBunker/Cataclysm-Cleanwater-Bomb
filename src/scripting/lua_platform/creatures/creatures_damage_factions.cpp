@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -26,7 +28,7 @@ sol::table damage_character(
             "services.characters.damage amount must be finite and within -1000000..1000000" );
     }
     const character_damage_options options = read_character_damage_options(
-            requested_options );
+                requested_options );
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character(
@@ -108,7 +110,7 @@ sol::table damage_creature(
             "-1000000..1000000" );
     }
     const character_damage_options options = read_character_damage_options(
-            requested_options, std::string( api_name ), true );
+                requested_options, std::string( api_name ), true );
     sol::state_view state( lua );
     const native_handle_result<Creature> resolved_target =
         target_handle.resolve_creature( runtime_generation, world_generation );
@@ -351,7 +353,7 @@ sol::table set_character_movement_mode(
         return make_game_error_result( state, *error );
     }
     const move_mode_id mode( requested_mode.value() );
-    if( !character->can_switch_to( mode ) ) {
+    if( !ccb::domains::character::can_switch_to( *character,  mode ) ) {
         return make_game_error_result(
         state, {
             "unavailable",

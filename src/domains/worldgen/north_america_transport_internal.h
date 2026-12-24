@@ -23,6 +23,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_transport.h"
+#include "sim/world/opaque_sync.h"
 #include "domains/worldgen/overmap_structures.h"
 
 class mapgendata;
@@ -102,20 +103,36 @@ struct marking_adjustment {
 class highway_route_index
 {
     public:
+        struct crossing_scratch {
+            std::vector<std::uint32_t> visited_cell;
+            std::vector<std::uint32_t> seen_route;
+            std::uint32_t stamp = 0;
+            std::vector<std::size_t> candidates;
+        };
+
         static constexpr int cell_size = 64;
         std::vector<highway_stroke> strokes;
 
         highway_route_index( const std::vector<wide_route> &routes, point low, point high,
                              int radius = 0 );
 
+        void append_routes( const std::vector<wide_route> &routes, std::size_t first_idx );
         const std::vector<std::size_t> &nearby_routes( point position ) const;
-        std::set<std::size_t> crossing_candidates( const wide_route &route,
+        void fill_crossing_candidates( const wide_route &route, const highway_stroke &stroke,
+                                       crossing_scratch &scratch, bool sort_output = true ) const;
+        std::vector<std::size_t> crossing_candidates( const wide_route &route,
                 const highway_stroke &stroke ) const;
 
     private:
+        void insert_route( const wide_route &route, const highway_stroke &stroke, std::size_t idx );
+
         point low_;
         point high_;
-        std::unordered_map<point, std::vector<std::size_t>> cells_;
+        int radius_ = 0;
+        point grid_origin_;
+        int cols_ = 0;
+        int rows_ = 0;
+        std::vector<std::vector<std::size_t>> cells_;
 };
 
 struct transport_atlas {
@@ -294,21 +311,41 @@ struct planned_crosswalk {
 
 using crossing_plans = std::vector<std::optional<planned_crosswalk>>;
 
+struct PrefetchState;
+
 struct TransportWorldCache {
+    ccb::sim::OpaqueMutex mutex;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> highway_footprint;
+    lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> grounded_controlled_highway;
     lru_cache<point, std::shared_ptr<const std::vector<terrain>>> atlas_terrain;
-    lru_cache<point_abs_omt, std::shared_ptr<const shore_entry>> atlas_shore;
+    lru_cache<tripoint, std::shared_ptr<const std::vector<road_cell>>> road_network_chunks;
+    lru_cache<tripoint, std::shared_ptr<const shore_entry>> atlas_shore;
     lru_cache<std::uint64_t, mapped_water_component_owner> water_components;
     lru_cache<tripoint, bridge_span_owner> highway_plans;
     lru_cache<tripoint, bridge_span_owner> wide_bridge_spans;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> building_blocked;
     lru_cache<std::string, std::shared_ptr<const crossing_plans>> crosswalk_layouts;
-    lru_cache<point_abs_omt, double> crossing_heights;
+    lru_cache<tripoint, double> crossing_heights;
+    std::shared_ptr<PrefetchState> prefetch_state;
+
+    template<typename Cache, typename Key, typename Val>
+    Val get_locked( Cache &cache, const Key &key, const Val &fallback ) {
+        ccb::sim::OpaqueLock lock( mutex );
+        return cache.get( key, fallback );
+    }
+
+    template<typename Cache, typename Key, typename Val>
+    void insert_locked( Cache &cache, std::size_t capacity, const Key &key, const Val &value ) {
+        ccb::sim::OpaqueLock lock( mutex );
+        cache.insert( capacity, key, value );
+    }
 };
 
 TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *world );
 std::uint32_t street_hash( std::uint32_t value );
 const transport_atlas &get_transport_atlas();
+bool has_any_road( point from, point to, unsigned minimum_lanes = 0 );
+bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas );
 int highway_half_width( unsigned lanes );
 highway_stroke make_highway_stroke( const wide_route &segment );
 point highway_alignment( const road_segment &route );
@@ -359,6 +396,11 @@ void visit_wide_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origi
                         int height, bool mapped, bool arterials, bool use_placed_streets,
                         const std::function<void( const wide_route & )> &visit,
                         bool connections = true );
+void emit_arterial_routes_from_network( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+                                        int width, int height,
+                                        const std::vector<road_cell> &network,
+                                        bool use_placed_streets,
+                                        const std::function<void( const wide_route & )> &visit );
 void visit_local_road_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
                               int width, int height, bool mapped, bool arterials,
                               bool use_placed_streets,
@@ -369,7 +411,11 @@ std::vector<wide_route> highway_connection_routes( const ccb::sim::WorldRuntime 
         point_abs_omt origin, int width, int height, bool city_streets );
 unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                                     bool mapped, bool city_streets, bool controlled_only );
+std::vector<unsigned char> highway_footprint_rect_raw( const ccb::sim::WorldRuntime *world,
+        point_abs_omt origin, int width, int height, bool mapped, bool city_streets );
 terrain atlas_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
+std::vector<terrain> atlas_terrain_rect( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+        int width, int height );
 bool atlas_shore_wet_at( const ccb::sim::WorldRuntime *world, point sample );
 bool is_highway_omt( const oter_id &omt );
 
@@ -382,6 +428,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry();
 bool is_viaduct_underpass( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                            const oter_id &ground );
 bool grounded_controlled_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
+void fill_grounded_controlled_highway_rect( const ccb::sim::WorldRuntime *world,
+        point_abs_omt origin, int width, int height, std::vector<unsigned char> &out );
 bool spans_obb_overlap( const wide_bridge_span &a, const wide_bridge_span &b, double pad = 0.0 );
 bool span_conflicts_viaducts( const urban_viaduct_registry &viaduct_reg,
                               const wide_bridge_span &span, double pad = 0.0 );
@@ -422,7 +470,8 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
                              const std::function<bool( point )> &dry,
                              std::map<point, wide_route> &service_routes );
 void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
-                                   const highway_route_index &initial_highways,
+                                   const highway_route_index &route_index,
+                                   const std::vector<std::vector<std::size_t>> &cands_per_route,
                                    const urban_viaduct_registry &viaduct_reg,
                                    const std::function<bool( point )> &dry,
                                    std::map<std::size_t, std::vector<exit_candidate>> &city_exits );
@@ -451,7 +500,7 @@ std::vector<point> rural_ramp_road( const ccb::sim::WorldRuntime *world, point t
                                     const std::vector<road_cell> &network,
                                     const std::vector<terrain> &water );
 void build_overpass_ramps_and_services( const ccb::sim::WorldRuntime *world,
-                                        point_abs_omt origin, int side,
+                                        point_abs_omt bucket, point_abs_omt origin, int side,
                                         const std::vector<road_cell> &network,
                                         const std::vector<terrain> &water,
                                         const std::map<point, wide_route> &service_routes,

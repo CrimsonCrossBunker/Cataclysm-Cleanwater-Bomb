@@ -21,6 +21,7 @@
 #include "domains/systems/debug.h"
 #include "domains/items/item_location.h"
 #include "scripting/lua_platform/hook_registry.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_achievements.h"
 #include "scripting/lua_platform/lua_platform_activities.h"
 #include "scripting/lua_platform/lua_platform_addictions.h"
@@ -516,34 +517,32 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
 {
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
+        detail::report_lua_error( mod_id, handler_id, "item_use",
+                                  "runtime is not ready", {}, nullptr, character == nullptr );
         if( character != nullptr ) {
             character->add_msg_if_player(
                 to_translation( "Lua-first Mod runtime is not ready." ).translated() );
-        } else {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first item handler '" << mod_id << ':'
-                                        << handler_id << "' runtime is not ready";
         }
         return std::nullopt;
     }
     if( owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first item handler recursion limit reached for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler recursion limit reached" );
         return std::nullopt;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() ) {
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler is no longer registered", {}, character == nullptr );
         if( character != nullptr ) {
             character->add_msg_if_player(
                 to_translation( "Lua-first item handler is no longer registered." ).translated() );
-        } else {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first item handler '" << mod_id << ':'
-                                        << handler_id << "' is no longer registered";
         }
         return std::nullopt;
     }
     if( character == nullptr && here == nullptr ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first item handler '" << mod_id << ':'
-                                    << handler_id << "' has no native map context";
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler has no native map context" );
         return std::nullopt;
     }
     auto context = std::make_shared<use_context_data>();
@@ -551,8 +550,8 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
                                   item_location( *character, &used_item ) :
                                   item_location( map_cursor( here, position ), &used_item );
     if( character == nullptr && !context->used_item_location ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first item handler '" << mod_id << ':'
-                                    << handler_id << "' has no native item location";
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler has no native item location" );
         return std::nullopt;
     }
     context->position = position;
@@ -569,9 +568,10 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
     use_context_lease context_lease( *context );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, character );
-    const sol::protected_function_result result = callback( context );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( callback, context );
     if( !result.valid() ) {
-        report_callback_error( *owner, handler_id, result );
+        detail::report_lua_error_from_result( *owner, handler_id, "item_use", result );
         return std::nullopt;
     }
     if( result.return_count() == 0 ) {
@@ -582,17 +582,15 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
         return std::nullopt;
     }
     if( returned.get_type() != sol::type::number || !returned.is<lua_Integer>() ) {
-        ccb::sim::messages::push(
-            owner->world_runtime, m_bad,
-            to_translation( "Lua-first item handler must return an integer or nil." ).translated() );
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler must return an integer or nil" );
         return std::nullopt;
     }
     const lua_Integer native_result = returned.as<lua_Integer>();
     if( native_result < std::numeric_limits<int>::min() ||
         native_result > std::numeric_limits<int>::max() ) {
-        ccb::sim::messages::push(
-            owner->world_runtime, m_bad,
-            to_translation( "Lua-first item handler result is outside the native range." ).translated() );
+        detail::report_lua_error( *owner, handler_id, "item_use",
+                                  "item handler result is outside the native range" );
         return std::nullopt;
     }
     if( native_result != 0 ) {
@@ -620,14 +618,14 @@ std::optional<bool> invoke_computer_access_handler(
     const std::string handler_id = terminal.platform_access_handler();
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first computer runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "computer",
+                                  "computer runtime unavailable" );
         return false;
     }
     const auto handler = owner->handlers.find( handler_id );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first computer handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "computer",
+                                  "computer handler unavailable" );
         return false;
     }
 
@@ -639,18 +637,18 @@ std::optional<bool> invoke_computer_access_handler(
     computer_access_context_lease lease( *context );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( context );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( callback, context );
     if( !result.valid() ) {
-        report_callback_error( *owner, handler_id, result );
+        detail::report_lua_error_from_result( *owner, handler_id, "computer", result );
         return false;
     }
     if( result.return_count() == 0 || result.get_type() == sol::type::nil ) {
         return false;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first computer handler '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return nil or exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "computer",
+                                  "computer handler must return nil or exactly one boolean" );
         return false;
     }
     const bool allowed = result.get<bool>();

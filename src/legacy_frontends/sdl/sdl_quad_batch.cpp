@@ -12,23 +12,40 @@ SDL_FColor to_fcolor( const SDL_Color &color )
     return SDL_FColor{ color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f };
 }
 
+void quad_batch::append_four( const SDL_FPoint &p0, const SDL_FPoint &p1, const SDL_FPoint &p2,
+                              const SDL_FPoint &p3, const SDL_FColor &color,
+                              const float u0, const float v0, const float u1, const float v1 )
+{
+    const int base = vertex_count();
+    vertices_.push_back( SDL_Vertex{ p0, color, SDL_FPoint{ u0, v0 } } );
+    vertices_.push_back( SDL_Vertex{ p1, color, SDL_FPoint{ u1, v0 } } );
+    vertices_.push_back( SDL_Vertex{ p2, color, SDL_FPoint{ u1, v1 } } );
+    vertices_.push_back( SDL_Vertex{ p3, color, SDL_FPoint{ u0, v1 } } );
+    const int quad_indices[6] = { base, base + 1, base + 2, base, base + 2, base + 3 };
+    indices_.insert( indices_.end(), std::begin( quad_indices ), std::end( quad_indices ) );
+}
+
 void quad_batch::append( const float x, const float y, const float w, const float h,
                          const SDL_FColor &color, const float u0, const float v0,
                          const float u1, const float v1 )
 {
-    const int base = vertex_count();
-    vertices_.push_back( SDL_Vertex{ SDL_FPoint{ x, y }, color, SDL_FPoint{ u0, v0 } } );
-    vertices_.push_back( SDL_Vertex{ SDL_FPoint{ x + w, y }, color, SDL_FPoint{ u1, v0 } } );
-    vertices_.push_back( SDL_Vertex{ SDL_FPoint{ x + w, y + h }, color, SDL_FPoint{ u1, v1 } } );
-    vertices_.push_back( SDL_Vertex{ SDL_FPoint{ x, y + h }, color, SDL_FPoint{ u0, v1 } } );
-    const int quad_indices[6] = { base, base + 1, base + 2, base, base + 2, base + 3 };
-    indices_.insert( indices_.end(), std::begin( quad_indices ), std::end( quad_indices ) );
+    append_four( SDL_FPoint{ x, y }, SDL_FPoint{ x + w, y },
+                 SDL_FPoint{ x + w, y + h }, SDL_FPoint{ x, y + h },
+                 color, u0, v0, u1, v1 );
 }
 
 void quad_batch::append_quad( const float x, const float y, const float w, const float h,
                               const SDL_FColor &color )
 {
     append( x, y, w, h, color, 0.0f, 0.0f, 0.0f, 0.0f );
+}
+
+void quad_batch::append_diamond( const float x, const float y, const float w, const float h,
+                                 const SDL_FColor &color )
+{
+    append_four( SDL_FPoint{ x + w * 0.5f, y }, SDL_FPoint{ x + w, y + h * 0.5f },
+                 SDL_FPoint{ x + w * 0.5f, y + h }, SDL_FPoint{ x, y + h * 0.5f },
+                 color, 0.0f, 0.0f, 0.0f, 0.0f );
 }
 
 void quad_batch::append_textured_quad( const SDL_Rect &dst, const SDL_Rect &src,
@@ -41,6 +58,17 @@ void quad_batch::append_textured_quad( const SDL_Rect &dst, const SDL_Rect &src,
             static_cast<float>( src.x ) / tex_w, static_cast<float>( src.y ) / tex_h,
             static_cast<float>( src.x + src.w ) / tex_w,
             static_cast<float>( src.y + src.h ) / tex_h );
+}
+
+void quad_batch::append_textured_diamond( const float x, const float y, const float w,
+        const float h, const SDL_Rect &src, const int tex_w, const int tex_h,
+        const SDL_FColor &color )
+{
+    append_four( SDL_FPoint{ x + w * 0.5f, y }, SDL_FPoint{ x + w, y + h * 0.5f },
+                 SDL_FPoint{ x + w * 0.5f, y + h }, SDL_FPoint{ x, y + h * 0.5f }, color,
+                 static_cast<float>( src.x ) / tex_w, static_cast<float>( src.y ) / tex_h,
+                 static_cast<float>( src.x + src.w ) / tex_w,
+                 static_cast<float>( src.y + src.h ) / tex_h );
 }
 
 void quad_batch::clear()

@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -7,6 +10,7 @@
 #include "domains/systems/profession.h"
 #include "domains/systems/scenario.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -79,8 +83,8 @@ std::optional<bool> invoke_shop_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first shop policy unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "shop_policy",
+                                  "Lua-first shop policy unavailable" );
         return std::nullopt;
     }
 
@@ -102,15 +106,15 @@ std::optional<bool> invoke_shop_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first shop policy '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "shop_policy",
+                                  "Lua-first shop policy must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -144,8 +148,8 @@ void invoke_overmap_terrain_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first overmap terrain policy unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "overmap_terrain",
+                                      "Lua-first overmap terrain policy unavailable" );
             return;
         }
         sol::table payload = owner->lua->create_table();
@@ -165,15 +169,16 @@ void invoke_overmap_terrain_handler(
         add_position( "new_position", new_position );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
         return;
     }
     if( bound_entry ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first overmap terrain handler owner is unavailable for '"
-                                    << entry->mod_id << ':' << entry->handler_id << "'";
+        detail::report_lua_error( entry->mod_id, entry->handler_id, "overmap_terrain",
+                                  "Lua-first overmap terrain handler owner is unavailable" );
     }
 }
 
@@ -204,6 +209,18 @@ sol::table overmap_special_handler_payload(
 
 } // namespace
 
+bool has_overmap_special_handlers()
+{
+    for( auto iterator = detail::active_runtime_values().rbegin();
+         iterator != detail::active_runtime_values().rend(); ++iterator ) {
+        const std::shared_ptr<runtime> &owner = *iterator;
+        if( owner && owner->content.has_overmap_special_handlers() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<bool> invoke_overmap_special_condition_handler(
     const std::string_view special_id, const tripoint_abs_omt &position,
     const int rotation, const std::string_view city_name, const int city_size,
@@ -228,8 +245,8 @@ std::optional<bool> invoke_overmap_special_condition_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first overmap-special condition unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "overmap_special_condition",
+                                      "Lua-first overmap-special condition unavailable" );
             return false;
         }
         sol::table payload = overmap_special_handler_payload(
@@ -237,15 +254,15 @@ std::optional<bool> invoke_overmap_special_condition_handler(
                                  city_name, city_size, city_population );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first overmap-special condition '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return exactly one boolean";
+            detail::report_lua_error( *owner, handler_id, "overmap_special_condition",
+                                      "Lua-first overmap-special condition must return exactly one boolean" );
             return false;
         }
         return result.get<bool>();
@@ -274,8 +291,8 @@ void invoke_overmap_special_placement_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first overmap-special placement unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "overmap_special_placement",
+                                      "Lua-first overmap-special placement unavailable" );
             return;
         }
         sol::table payload = overmap_special_handler_payload(
@@ -283,7 +300,8 @@ void invoke_overmap_special_placement_handler(
                                  city_name, city_size, city_population );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -311,8 +329,8 @@ void invoke_vehicle_part_activation_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first vehicle-part activation unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "vehicle_part_activation",
+                                      "Lua-first vehicle-part activation unavailable" );
             return;
         }
 
@@ -335,7 +353,8 @@ void invoke_vehicle_part_activation_handler(
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -350,16 +369,15 @@ void invoke_character_start_handler(
 {
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first " << kind
-                                    << " start runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "character_start",
+                                  "Lua-first " + std::string( kind ) + " start runtime unavailable",
+                                  {}, character.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first " << kind
-                                    << " start handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "character_start",
+                                  "Lua-first " + std::string( kind ) + " start handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -367,7 +385,7 @@ void invoke_character_start_handler(
     payload["definition_id"] = std::string( definition_id );
     payload["character"] = platform_creature_handle( *owner, character );
     payload["is_avatar"] = character.script_actor_kind() == "avatar";
-    if( const profession *selected = character.get_profession() ) {
+    if( const profession *selected = ccb::domains::character::get_profession( character ) ) {
         payload["profession_id"] = selected->ident().str();
     } else {
         payload["profession_id"] = sol::lua_nil;
@@ -381,7 +399,8 @@ void invoke_character_start_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -396,14 +415,15 @@ void invoke_recipe_completion_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first recipe completion runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "recipe_completion",
+                                  "Lua-first recipe completion runtime unavailable",
+                                  {}, character.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first recipe completion handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "recipe_completion",
+                                  "Lua-first recipe completion handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -412,7 +432,8 @@ void invoke_recipe_completion_handler(
     payload["batch"] = batch;
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -428,14 +449,15 @@ std::optional<bool> invoke_trap_trigger_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first trap runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "trap_trigger",
+                                  "Lua-first trap runtime unavailable",
+                                  {}, creature != nullptr ? creature->world() : nullptr );
         return false;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first trap handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "trap_trigger",
+                                  "Lua-first trap handler unavailable" );
         return false;
     }
     sol::table payload = owner->lua->create_table();
@@ -460,7 +482,8 @@ std::optional<bool> invoke_trap_trigger_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return false;
@@ -473,8 +496,8 @@ std::optional<bool> invoke_trap_trigger_handler(
         return false;
     }
     if( returned.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first trap handler '" << mod_id << ':'
-                                    << handler_id << "' must return nil or one boolean";
+        detail::report_lua_error( *owner, handler_id, "trap_trigger",
+                                  "Lua-first trap handler must return nil or one boolean" );
         return false;
     }
     return returned.as<bool>();
@@ -519,9 +542,8 @@ void invoke_plant_lifecycle_handlers(
             }
             const auto handler = owner->handlers.find( handler_id );
             if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Lua-first plant lifecycle handler unavailable for '"
-                        << owner->mod_id << ':' << handler_id << "'";
+                detail::report_lua_error( *owner, handler_id, "plant_lifecycle",
+                                          "Lua-first plant lifecycle handler unavailable" );
                 return;
             }
             sol::table payload = owner->lua->create_table();
@@ -553,7 +575,8 @@ void invoke_plant_lifecycle_handlers(
             payload["numbers"] = std::move( numbers );
             sol::protected_function callback = handler->second.callback;
             callback_scope scope( *owner, &character );
-            const sol::protected_function_result result = callback( payload );
+            const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                    payload );
             if( !result.valid() ) {
                 report_callback_error( *owner, handler_id, result );
             }

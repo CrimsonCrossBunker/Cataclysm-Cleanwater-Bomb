@@ -63,6 +63,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const json_character_flag
 json_flag_BLOCK_SUPERNATURAL_HEALING( "BLOCK_SUPERNATURAL_HEALING" );
@@ -307,7 +309,7 @@ namespace ccb::internal::magic_spell_effect_split
 {
 
 void damage_targets( const spell &sp, Creature &caster,
-                            const std::set<tripoint_bub_ms> &targets )
+                     const std::set<tripoint_bub_ms> &targets )
 {
     map &here = ccb::internal::magic_spell_effect_split::target_map( &caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
@@ -328,7 +330,8 @@ void damage_targets( const spell &sp, Creature &caster,
         }
         sp.make_sound( target, caster );
         sp.create_field( target, caster );
-        if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) && ccb::domains::maps::is_flammable( here,  target ) ) {
+        if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) &&
+            ccb::domains::maps::is_flammable( here,  target ) ) {
             here.add_field( target, fd_fire, 1, 10_minutes );
 
             Character &player_character = wr->player();
@@ -370,7 +373,8 @@ void damage_targets( const spell &sp, Creature &caster,
 
 void spell_effect::attack( const spell &sp, Creature &caster, const tripoint_bub_ms &epicenter )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, epicenter, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, epicenter, caster );
     ccb::internal::magic_spell_effect_split::damage_targets( sp, caster, area );
     if( sp.has_flag( spell_flag::SWAP_POS ) ) {
         swap_pos( caster, epicenter );
@@ -384,7 +388,7 @@ void spell_effect::attack( const spell &sp, Creature &caster, const tripoint_bub
             }
             // the bash already makes noise, so no need for spell::make_sound()
             ccb::domains::maps::bash( here,  potential_target, sp.damage( caster ) * bash_scaling,
-                       sp.has_flag( spell_flag::SILENT ) );
+                                      sp.has_flag( spell_flag::SILENT ) );
         }
     }
 }
@@ -456,7 +460,8 @@ void spell_effect::targeted_polymorph( const spell &sp, Creature &caster,
 
 void spell_effect::translocate( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    caster.translocate( ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster ) );
+    caster.translocate( ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target,
+                        caster ) );
 }
 
 void spell_effect::none( const spell &sp, Creature &, const tripoint_bub_ms & )
@@ -468,7 +473,8 @@ void spell_effect::transform_blast( const spell &sp, Creature &caster,
                                     const tripoint_bub_ms &target )
 {
     ter_furn_transform_id transform( sp.effect_data() );
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     for( const tripoint_bub_ms &location : area ) {
         if( ccb::sim::random::chance( caster.world(),  sp.damage( caster ) ) ) {
             transform->transform( ccb::internal::magic_spell_effect_split::target_map( &caster ), location );
@@ -483,7 +489,8 @@ void spell_effect::noise( const spell &sp, Creature &caster, const tripoint_bub_
 
 void spell_effect::vomit( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;
@@ -517,7 +524,8 @@ void spell_effect::explosion( const spell &sp, Creature &caster, const tripoint_
     // Carry the spell's modern explosion-light recipe into the blast, if it named
     // one; empty leaves the built-in default_blast visual (unchanged behaviour).
     data.light_effect = sp.explosion_light_id();
-    explosion_handler::explosion( &caster, &ccb::internal::magic_spell_effect_split::target_map( &caster ), target, data );
+    explosion_handler::explosion( &caster,
+                                  &ccb::internal::magic_spell_effect_split::target_map( &caster ), target, data );
 }
 
 void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
@@ -533,7 +541,8 @@ void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::mod_moves( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;

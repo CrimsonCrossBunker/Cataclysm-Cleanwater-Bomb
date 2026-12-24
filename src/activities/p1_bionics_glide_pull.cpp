@@ -8,7 +8,8 @@
 #include <optional>
 #include <stdexcept>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/crafting/butchery_requirements.h"
@@ -62,6 +63,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -214,8 +216,8 @@ bool perform_bionic_operation_midpoint( bionic_operation_guard &guard, Character
         if( std::optional<bionic *> bio = who.find_bionic_by_type( upbid ) ) {
             upbio_uid = ( *bio )->get_uid();
         }
-        who.perform_install( bid, upbio_uid, difficulty, result, skill,
-                             installer_name, bid->canceled_mutations, actor_pos, source_item );
+        ccb::domains::character::perform_install( who,  bid, upbio_uid, difficulty, result, skill,
+                installer_name, bid->canceled_mutations, actor_pos, source_item );
         return guard.is_expected();
     }
     debugmsg( _( "%s is not a valid bionic_id" ), bid.c_str() );
@@ -345,18 +347,20 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
     if( autodoc ) {
         if( result > 0 ) {
             ccb::sim::messages::push( who.world(),  m_good,
-                     _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
-            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
-                    actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
+                                      _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
+            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius(
+                        here,
+                        actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
             sounds::sound( who.world(), autodocs.front(), 10, sounds::sound_t::music,
                            _( "a short upbeat jingle: \"Operation successful\"" ), true,
                            "Autodoc",
                            "success" );
         } else {
             ccb::sim::messages::push( who.world(),  m_bad,
-                     _( "The Autodoc jerks back to its resting position after failing the operation." ) );
-            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
-                    actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
+                                      _( "The Autodoc jerks back to its resting position after failing the operation." ) );
+            const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius(
+                        here,
+                        actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
             sounds::sound( who.world(), autodocs.front(), 10, sounds::sound_t::music,
                            _( "a sad beeping noise: \"Operation failed\"" ), true,
                            "Autodoc",
@@ -365,10 +369,10 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
     } else {
         if( result > 0 ) {
             ccb::sim::messages::push( who.world(),  m_good,
-                     _( "The operation is a success." ) );
+                                      _( "The operation is a success." ) );
         } else {
             ccb::sim::messages::push( who.world(),  m_bad,
-                     _( "The operation is a failure." ) );
+                                      _( "The operation is a failure." ) );
         }
     }
     who.remove_effect( effect_under_operation );

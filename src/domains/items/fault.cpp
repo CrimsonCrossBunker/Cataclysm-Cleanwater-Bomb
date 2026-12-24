@@ -12,7 +12,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "item.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/rng.h"
 #include "domains/items/item_crafting_ops.h"

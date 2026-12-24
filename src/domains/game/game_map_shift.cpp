@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/map/map_lazy_z.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_session_state.h"
 
@@ -15,7 +17,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
@@ -69,12 +70,12 @@
 #include "domains/missions/mission.h"
 #include "domains/creatures/monexamine.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/monstergenerator.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/npc/npctrade.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap.h"
@@ -115,6 +116,10 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace ccb::domains::game
 {
@@ -160,6 +165,7 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
             if( !skip ) {
                 ( *it )->on_unload();
                 it = sw.critter_tracker->active_npc.erase( it );
+                sw.critter_tracker->bump_npc_revision();
             } else {
                 if( const npc_ptr ptr = old_om.erase_npc( ( *it++ )->getID() ) ) {
                     out.moving_npcs.push_back( ptr );
@@ -190,7 +196,9 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
         out.vehicle_ref = ccb::domains::maps::detach_vehicle( here, veh );
     }
     // Make sure we don't mess up savedata if for some reason maps can't be saved
-    if( !save_maps( wr ) || !save_dimension_data( wr ) ) {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ||
+        !save_maps( wr ) || !save_dimension_data( wr ) ||
+        !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         return false;
     }
     bool saved_memory = false;
@@ -219,6 +227,11 @@ bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_des
                           const std::optional<tripoint_bub_ms> item_travellers_location,
                           vehicle *veh )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        ccb::sim::messages::push( &wr, m_warning,
+                                  _( "Could not flush pending saves before dimension travel." ) );
+        return false;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return false;
@@ -334,6 +347,8 @@ bool vertical_shift( ccb::sim::WorldRuntime &wr, const int z_after )
     sw.scent.reset();
 
     const int z_before = sw.u.posz();
+    ccb::domains::maps::materialize_deferred_around_focus(
+        here, tripoint_bub_ms( sw.u.pos_bub( here ).xy(), z_after ), 2, true );
     sw.u.move_to( tripoint_abs_ms( sw.u.pos_abs().xy(), z_after ) );
 
     // Shift the map itself
@@ -424,18 +439,11 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     const int y_lo = base.y() - ( shift.y() < 0 ? distance : 0 );
     const int y_hi = base.y() + MAPSIZE - 1 + ( shift.y() > 0 ? distance : 0 );
 
-    // Restrict the z-sweep to the player's own z-level. Measurement showed that
-    // sweeping a few levels around the player queued ~92% non-existent quads
-    // (empty sky above, unexplored deep underground below): the worker then burned
-    // its time on file_exist checks for dead z-levels while the one live leading
-    // edge we are about to cross waited behind them in the queue, so the
-    // synchronous read still hit on the boundary frame. Horizontal crossings keep
-    // the player's z fixed, so queuing only that level lets the worker reach the
-    // real edge immediately. Cost: a z-change (stairs) gets no prefetch, but that
-    // is rare and one level at a time. Widen this if vertical travel needs it.
-    constexpr int Z_RADIUS = 0;
-    const int z_lo = std::max( here.min_z(), player_z - Z_RADIUS );
-    const int z_hi = std::min( here.max_z(), player_z + Z_RADIUS );
+    // Restrict prefetch to quads that actually exist on disk (via cached archive listing)
+    // and are not yet resident in memory, so we fetch saved town upper/basement floors
+    // asynchronously without wasting worker I/O probing empty sky or deep rock layers.
+    const int z_lo = here.supports_zlevels() ? here.min_z() : player_z;
+    const int z_hi = here.supports_zlevels() ? here.max_z() : player_z;
 
     // Free any previously buffered quads the player has now moved away from, so a
     // turn or reversal doesn't leave a stale frontier pinned in memory and the
@@ -447,10 +455,10 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     mb.prefetch_evict_beyond( center_omt, ( evict_dist_sm + 1 ) / 2 );
 
     // Collect unique OMT quads (2x2 submaps share one .map file) outside the bubble,
-    // each tagged with its submap-distance from the player so nearer edges are read
-    // first.
+    // prioritizing nearer edges and the player's current z-level first.
     std::map<tripoint_abs_omt, int> quads;
     for( int z = z_lo; z <= z_hi; z++ ) {
+        const int z_penalty = std::abs( z - player_z );
         for( int sx = x_lo; sx <= x_hi; sx++ ) {
             for( int sy = y_lo; sy <= y_hi; sy++ ) {
                 // Skip submaps already inside the bubble; only prefetch new edges.
@@ -459,17 +467,19 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
                 if( inside_x && inside_y ) {
                     continue;
                 }
-                const tripoint_abs_omt om =
-                    project_to<coords::omt>( tripoint_abs_sm{ sx, sy, z } );
-                const int dist = std::max( std::abs( sx - center.x() ),
-                                           std::abs( sy - center.y() ) );
-                // Keep the smallest distance seen for this quad (a quad spans 2x2
-                // submaps, so several submaps map to it).
+                const tripoint_abs_sm sm_pos{ sx, sy, z };
+                if( mb.get_submap_if_loaded( sm_pos ) != nullptr ||
+                    !mb.submap_exists_approx( sm_pos ) ) {
+                    continue;
+                }
+                const tripoint_abs_omt om = project_to<coords::omt>( sm_pos );
+                const int priority = std::max( std::abs( sx - center.x() ),
+                                               std::abs( sy - center.y() ) ) * 4 + z_penalty;
                 const auto it = quads.find( om );
                 if( it == quads.end() ) {
-                    quads.emplace( om, dist );
-                } else if( dist < it->second ) {
-                    it->second = dist;
+                    quads.emplace( om, priority );
+                } else if( priority < it->second ) {
+                    it->second = priority;
                 }
             }
         }
@@ -503,11 +513,13 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
 struct UpdateMapProfiler {
+    ccb::sim::WorldRuntime &wr_;
     double slow_ms = slow_turn_threshold_ms();
     std::chrono::steady_clock::time_point started;
     std::chrono::steady_clock::time_point stage_start;
@@ -517,9 +529,9 @@ struct UpdateMapProfiler {
     double spawn_ms = 0.0;
     double om_seen_ms = 0.0;
 
-    UpdateMapProfiler() {
+    explicit UpdateMapProfiler( ccb::sim::WorldRuntime &wr )
+        : wr_( wr ), started( std::chrono::steady_clock::now() ) {
         if( slow_ms > 0.0 ) {
-            started = std::chrono::steady_clock::now();
             stage_start = started;
         }
     }
@@ -531,12 +543,10 @@ struct UpdateMapProfiler {
         }
     }
     ~UpdateMapProfiler() {
-        if( slow_ms <= 0.0 ) {
-            return;
-        }
         const double total_ms = std::chrono::duration<double, std::milli>(
                                     std::chrono::steady_clock::now() - started ).count();
-        if( total_ms < slow_ms ) {
+        wr_.transient_state().turn_map_shift_gen_ms += total_ms;
+        if( slow_ms <= 0.0 || total_ms < slow_ms ) {
             return;
         }
         DebugLog( D_WARNING, D_MAIN )
@@ -614,7 +624,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     }
 
     // this handles loading/unloading submaps that have scrolled on or off the viewport
-    UpdateMapProfiler prof;
+    UpdateMapProfiler prof( wr );
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr ) && here.is_reality_bubble();
     shift_map_submaps( wr, here, hooks, shift );
@@ -649,6 +659,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
             //Remove the npc from the active list. It remains in the overmap list.
             actor.on_unload();
             it = sw.critter_tracker->active_npc.erase( it );
+            sw.critter_tracker->bump_npc_revision();
         } else {
             ++it;
         }
@@ -660,6 +671,8 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     // m.get_abs_sub().z should later be removed, when there is no longer such a thing
     // as "current z-level"
     sw.u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
+    ccb::domains::maps::materialize_deferred_around_focus(
+        here, sw.u.pos_bub( here ), 1, false );
 
     // Only do the loading after all coordinates have been shifted.
 
@@ -690,72 +703,10 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     prof.mark( prof.spawn_ms );
 
     // Update what parts of the world map we can see
-    update_overmap_seen( wr );
+    update_overmap_seen( wr, z_level_changed );
     prof.mark( prof.om_seen_ms );
 
     return shift;
-}
-
-void update_overmap_seen( ccb::sim::WorldRuntime &wr )
-{
-    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    const tripoint_abs_omt ompos = sw.u.pos_abs_omt();
-    const int dist = ccb::domains::character::overmap_modified_sight_range( sw.u,  light_level( wr,
-        sw.u.posz() ) );
-    const int dist_squared = dist * dist;
-    overmapbuffer &omb = *wr.overmaps();
-    // We can always see where we're standing
-    omb.set_seen( ompos, om_vision_level::full );
-    for( const tripoint_abs_omt &p : points_in_radius( ompos, dist ) ) {
-        const point_rel_omt delta = p.xy() - ompos.xy();
-        const int h_squared = delta.x() * delta.x() + delta.y() * delta.y();
-        if( trigdist && h_squared > dist_squared ) {
-            continue;
-        }
-        if( delta == point_rel_omt() ) {
-            // 1. This case is already handled outside of the loop
-            // 2. Calculating multiplier would cause division by zero
-            continue;
-        }
-        // If circular distances are enabled, scale overmap distances by the diagonality of the sight line.
-        point_rel_omt abs_delta = delta.abs();
-        int max_delta = std::max( abs_delta.x(), abs_delta.y() );
-        const float multiplier = trigdist ? std::sqrt( h_squared ) / max_delta : 1;
-        const std::vector<tripoint_abs_omt> line = line_to( ompos, p );
-        float sight_points = dist;
-        for( auto it = line.begin();
-             it != line.end() && sight_points >= 0; ++it ) {
-            const oter_id &ter = omb.ter( *it );
-            sight_points -= static_cast<int>( ter->get_see_cost() ) * multiplier;
-        }
-        if( sight_points < 0 ) {
-            continue;
-        }
-        const auto set_seen = [&omb]( const tripoint_abs_omt & p, om_vision_level level ) {
-            tripoint_abs_omt seen( p );
-            do {
-                omb.set_seen( seen, level );
-                --seen.z();
-            } while( seen.z() >= 0 );
-        };
-        int tiles_from = rl_dist( p, ompos );
-        if( tiles_from < std::floor( dist / 2 ) ) {
-            set_seen( p, om_vision_level::full );
-        } else if( tiles_from < dist ) {
-            set_seen( p, om_vision_level::details );
-        } else if( tiles_from < dist * 2 ) {
-            set_seen( p, om_vision_level::outlines );
-        } else {
-            set_seen( p, om_vision_level::vague );
-        }
-    }
-}
-
-void shift_destination_preview( ccb::sim::WorldRuntime &wr, const point_rel_ms &delta )
-{
-    for( tripoint_bub_ms &p : ccb::internal::game_split::sim_world_ref( wr ).destination_preview ) {
-        p += delta.raw(); // TODO: Make += etc. work with corresponding relative coordinates
-    }
 }
 
 } // namespace ccb::domains::game

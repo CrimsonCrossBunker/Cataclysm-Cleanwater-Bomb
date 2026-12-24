@@ -147,6 +147,7 @@ class IDomainScriptPort : public IDomainScriptPortExt
             const oter_t &terrain, std::string_view phase,
             DomainPoint3 old_abs_omt, DomainPoint3 new_abs_omt,
             const Character &character ) = 0;
+        virtual bool has_overmap_special_handlers() const = 0;
         virtual std::optional<bool> invoke_overmap_special_condition_handler(
             std::string_view special_id, DomainPoint3 abs_omt, int rotation,
             std::string_view city_name, int city_size, int city_population ) = 0;
@@ -275,6 +276,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
         void invoke_overmap_terrain_handler( const oter_t &terrain, std::string_view phase,
                                              DomainPoint3 old_abs_omt,
                                              DomainPoint3 new_abs_omt, const Character &character ) override;
+        bool has_overmap_special_handlers() const override;
         std::optional<bool> invoke_overmap_special_condition_handler( std::string_view special_id,
                 DomainPoint3 abs_omt,
                 int rotation, std::string_view city_name, int city_size, int city_population ) override;
@@ -350,6 +352,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
         bool save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error ) override;
         void after_save( bool success, std::string_view error ) override;
         void on_turn() override;
+        bool has_mapgen_postprocess_for( std::string_view terrain_id, int zlevel ) const override;
         void dispatch_mapgen_postprocess( mapgendata &data ) override;
         bool dispatch_mapgen_generate( mapgendata &data ) override;
         std::vector<NativeMenuEntry> collect_native_hook_menu_entries(

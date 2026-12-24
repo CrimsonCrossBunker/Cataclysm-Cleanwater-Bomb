@@ -21,7 +21,9 @@ void run_veh_interact(
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->run_veh_interact( here, veh, mount_rel, deck );
+        detail::ui_call( [&]() {
+            port->run_veh_interact( here, veh, mount_rel, deck );
+        } );
     }
 }
 
@@ -35,7 +37,9 @@ std::optional<int> select_vehicle_part_index(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->select_vehicle_part_index( here, veh, sel, title );
+        return detail::ui_call( [&]() {
+            return port->select_vehicle_part_index( here, veh, sel, title );
+        } );
     }
     return std::nullopt;
 }
@@ -51,8 +55,10 @@ bool select_vehicle_service_action(
         return false;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->select_vehicle_service_action(
-                   here, veh, available_base_item_ids, repair_selector, out_selection );
+        return detail::ui_call( [&]() {
+            return port->select_vehicle_service_action(
+                       here, veh, available_base_item_ids, repair_selector, out_selection );
+        } );
     }
     return false;
 }
@@ -67,8 +73,10 @@ double query_vehicle_part_direction_on_veh_deg(
         return 0.0;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_vehicle_part_direction_on_veh_deg(
-                   here, target, info, part_placement_rel );
+        return detail::ui_call( [&]() {
+            return port->query_vehicle_part_direction_on_veh_deg(
+                       here, target, info, part_placement_rel );
+        } );
     }
     return 0.0;
 }
@@ -83,8 +91,10 @@ double query_vehicle_part_direction_at_pos_deg(
         return facing_deg;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_vehicle_part_direction_at_pos_deg(
-                   here, pos_bub, info, facing_deg );
+        return detail::ui_call( [&]() {
+            return port->query_vehicle_part_direction_at_pos_deg(
+                       here, pos_bub, info, facing_deg );
+        } );
     }
     return facing_deg;
 }
@@ -100,7 +110,9 @@ void orient_vehicle_part(
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->orient_vehicle_part( here, veh, vpinfo, partnum, part_placement_rel );
+        detail::ui_call( [&]() {
+            port->orient_vehicle_part( here, veh, vpinfo, partnum, part_placement_rel );
+        } );
     }
 }
 
@@ -110,7 +122,9 @@ void act_vehicle_siphon( map &here, vehicle *const veh )
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->act_vehicle_siphon( here, veh );
+        detail::ui_call( [&]() {
+            port->act_vehicle_siphon( here, veh );
+        } );
     }
 }
 
@@ -120,7 +134,9 @@ void change_vehicle_part_shape( map &here, vehicle &veh, const int part_index )
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->change_vehicle_part_shape( here, veh, part_index );
+        detail::ui_call( [&]() {
+            port->change_vehicle_part_shape( here, veh, part_index );
+        } );
     }
 }
 
@@ -133,7 +149,9 @@ void run_veh_appliance_ui(
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->run_veh_appliance_ui( here, veh, mount_rel );
+        detail::ui_call( [&]() {
+            port->run_veh_appliance_ui( here, veh, mount_rel );
+        } );
     }
 }
 
@@ -143,7 +161,9 @@ void run_smart_controller_ui( bool &enabled, int &battery_lo, int &battery_hi )
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->run_smart_controller_ui( enabled, battery_lo, battery_hi );
+        detail::ui_call( [&]() {
+            port->run_smart_controller_ui( enabled, battery_lo, battery_hi );
+        } );
     }
 }
 
@@ -153,7 +173,9 @@ VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec &spec )
         return {};
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_veh_menu_index( spec );
+        return detail::ui_call( [&]() {
+            return port->choose_veh_menu_index( spec );
+        } );
     }
     return {};
 }
@@ -166,7 +188,9 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_tile(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_adjacent_tile( message, allow_vertical );
+        return detail::ui_call( [&]() {
+            return port->choose_adjacent_tile( message, allow_vertical );
+        } );
     }
     return std::nullopt;
 }
@@ -180,7 +204,9 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_tile_from(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_adjacent_tile_from( origin_bub, message, allow_vertical );
+        return detail::ui_call( [&]() {
+            return port->choose_adjacent_tile_from( origin_bub, message, allow_vertical );
+        } );
     }
     return std::nullopt;
 }
@@ -194,7 +220,9 @@ std::optional<ccb::protocol::world_coord> choose_direction_delta(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_direction_delta( message, allow_vertical, allow_mouse );
+        return detail::ui_call( [&]() {
+            return port->choose_direction_delta( message, allow_vertical, allow_mouse );
+        } );
     }
     return std::nullopt;
 }
@@ -211,8 +239,10 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_highlight_action(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_adjacent_highlight_action(
-                   here, message, failure_message, action, allow_vertical, allow_autoselect );
+        return detail::ui_call( [&]() {
+            return port->choose_adjacent_highlight_action(
+                       here, message, failure_message, action, allow_vertical, allow_autoselect );
+        } );
     }
     return std::nullopt;
 }
@@ -229,8 +259,10 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_highlight_pred(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_adjacent_highlight_pred(
-                   here, message, failure_message, allowed_bub, allow_vertical, allow_autoselect );
+        return detail::ui_call( [&]() {
+            return port->choose_adjacent_highlight_pred(
+                       here, message, failure_message, allowed_bub, allow_vertical, allow_autoselect );
+        } );
     }
     return std::nullopt;
 }
@@ -248,9 +280,11 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_highlight_from_pred(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->choose_adjacent_highlight_from_pred(
-                   here, origin_bub, message, failure_message, allowed_bub,
-                   allow_vertical, allow_autoselect );
+        return detail::ui_call( [&]() {
+            return port->choose_adjacent_highlight_from_pred(
+                       here, origin_bub, message, failure_message, allowed_bub,
+                       allow_vertical, allow_autoselect );
+        } );
     }
     return std::nullopt;
 }
@@ -261,7 +295,9 @@ action_id handle_action_menu_ui( map &here )
         return static_cast<action_id>( 0 );
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->handle_action_menu_ui( here );
+        return detail::ui_call( [&]() {
+            return port->handle_action_menu_ui( here );
+        } );
     }
     return static_cast<action_id>( 0 );
 }
@@ -272,7 +308,9 @@ action_id handle_interact_menu_ui( map &here, const ccb::protocol::world_coord p
         return static_cast<action_id>( 0 );
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->handle_interact_menu_ui( here, pos_bub );
+        return detail::ui_call( [&]() {
+            return port->handle_interact_menu_ui( here, pos_bub );
+        } );
     }
     return static_cast<action_id>( 0 );
 }
@@ -283,7 +321,9 @@ action_id handle_main_menu_ui()
         return static_cast<action_id>( 0 );
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->handle_main_menu_ui();
+        return detail::ui_call( [&]() {
+            return port->handle_main_menu_ui();
+        } );
     }
     return static_cast<action_id>( 0 );
 }
@@ -294,7 +334,9 @@ void omap_display()
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_display();
+        detail::ui_call( [&]() {
+            port->omap_display();
+        } );
     }
 }
 
@@ -304,14 +346,18 @@ void omap_display_visible_weather()
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_display_visible_weather();
+        detail::ui_call( [&]() {
+            port->omap_display_visible_weather();
+        } );
     }
 }
 
 void omap_force_quit()
 {
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_force_quit();
+        detail::ui_call( [&]() {
+            port->omap_force_quit();
+        } );
     }
 }
 
@@ -324,7 +370,9 @@ std::optional<ccb::protocol::world_coord> omap_choose_point(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->omap_choose_point( message, show_debug_info, distance );
+        return detail::ui_call( [&]() {
+            return port->omap_choose_point( message, show_debug_info, distance );
+        } );
     }
     return std::nullopt;
 }
@@ -339,7 +387,9 @@ std::optional<ccb::protocol::world_coord> omap_choose_point_z(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->omap_choose_point_z( message, z, show_debug_info, distance );
+        return detail::ui_call( [&]() {
+            return port->omap_choose_point_z( message, z, show_debug_info, distance );
+        } );
     }
     return std::nullopt;
 }
@@ -354,7 +404,9 @@ std::optional<ccb::protocol::world_coord> omap_choose_point_from(
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->omap_choose_point_from( message, origin_omt, show_debug_info, distance );
+        return detail::ui_call( [&]() {
+            return port->omap_choose_point_from( message, origin_omt, show_debug_info, distance );
+        } );
     }
     return std::nullopt;
 }
@@ -366,7 +418,9 @@ void omap_range_mark(
     const std::string &message )
 {
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_range_mark( origin_omt, range, add_notes, message );
+        detail::ui_call( [&]() {
+            port->omap_range_mark( origin_omt, range, add_notes, message );
+        } );
     }
 }
 
@@ -377,7 +431,9 @@ void omap_line_mark(
     const std::string &message )
 {
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_line_mark( origin_omt, dest_omt, add_notes, message );
+        detail::ui_call( [&]() {
+            port->omap_line_mark( origin_omt, dest_omt, add_notes, message );
+        } );
     }
 }
 
@@ -387,7 +443,9 @@ void omap_path_mark(
     const std::string &message )
 {
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->omap_path_mark( pts_omt, add_notes, message );
+        detail::ui_call( [&]() {
+            port->omap_path_mark( pts_omt, add_notes, message );
+        } );
     }
 }
 
@@ -397,7 +455,9 @@ void place_construction_ui( const std::vector<std::string> &group_ids )
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->place_construction_ui( group_ids );
+        detail::ui_call( [&]() {
+            port->place_construction_ui( group_ids );
+        } );
     }
 }
 
@@ -407,7 +467,9 @@ std::optional<std::string> construction_menu_ui( const bool blueprint )
         return std::nullopt;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->construction_menu_ui( blueprint );
+        return detail::ui_call( [&]() {
+            return port->construction_menu_ui( blueprint );
+        } );
     }
     return std::nullopt;
 }
@@ -418,7 +480,9 @@ void display_zone_manager_ui( const std::shared_ptr<zone_edit_session> &server_d
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->display_zone_manager_ui( server_draft );
+        detail::ui_call( [&]() {
+            port->display_zone_manager_ui( server_draft );
+        } );
     }
 }
 
@@ -428,7 +492,9 @@ void display_zone_actions_ui( const std::shared_ptr<zone_edit_session> &server_d
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->display_zone_actions_ui( server_draft );
+        detail::ui_call( [&]() {
+            port->display_zone_actions_ui( server_draft );
+        } );
     }
 }
 
@@ -438,7 +504,9 @@ study_zone_ui_result query_study_zone_skills_ui( study_zone_options &options )
         return static_cast<study_zone_ui_result>( 0 );
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_study_zone_skills_ui( options );
+        return detail::ui_call( [&]() {
+            return port->query_study_zone_skills_ui( options );
+        } );
     }
     return static_cast<study_zone_ui_result>( 0 );
 }
@@ -455,8 +523,10 @@ void run_surroundings_menu(
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->run_surroundings_menu(
-            you, m, defer_action, width, path_start, emit_selection );
+        detail::ui_call( [&]() {
+            port->run_surroundings_menu(
+                you, m, defer_action, width, path_start, emit_selection );
+        } );
     }
 }
 
@@ -466,7 +536,9 @@ void run_editmap_handle_action()
         return;
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        port->run_editmap_handle_action();
+        detail::ui_call( [&]() {
+            port->run_editmap_handle_action();
+        } );
     }
 }
 

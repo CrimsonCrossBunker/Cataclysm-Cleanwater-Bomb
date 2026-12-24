@@ -160,7 +160,8 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
 }
 
 void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
-                                   const highway_route_index &initial_highways,
+                                   const highway_route_index &route_index,
+                                   const std::vector<std::vector<std::size_t>> &cands_per_route,
                                    const urban_viaduct_registry &viaduct_reg,
                                    const std::function<bool( point )> &dry,
                                    std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
@@ -170,12 +171,12 @@ void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<w
         if( !route.controlled_access ) {
             continue;
         }
-        const highway_stroke &a = initial_highways.strokes[i];
-        for( const std::size_t j : initial_highways.crossing_candidates( route, a ) ) {
+        const highway_stroke &a = route_index.strokes[i];
+        for( const std::size_t j : cands_per_route[i] ) {
             if( routes[j].controlled_access ) {
                 continue;
             }
-            const highway_stroke &b = initial_highways.strokes[j];
+            const highway_stroke &b = route_index.strokes[j];
             const double cross = a.east * b.south - a.south * b.east;
             if( std::abs( cross ) < 0.35 ) {
                 continue;

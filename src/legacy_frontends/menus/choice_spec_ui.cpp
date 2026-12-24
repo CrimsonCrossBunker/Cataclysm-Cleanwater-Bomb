@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/coordinates.h"
@@ -165,7 +164,9 @@ void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
     []( const protocol::ChoiceOption & option ) {
         return option.enabled;
     } );
-    menu.selected = static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
+    menu.selected = first_enabled == spec.options.end()
+                    ? 0
+                    : static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
 }
 
 protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,

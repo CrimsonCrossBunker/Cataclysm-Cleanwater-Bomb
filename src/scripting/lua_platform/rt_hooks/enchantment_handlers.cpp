@@ -17,8 +17,8 @@ std::optional<bool> invoke_widget_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first widget condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "widget_condition",
+                          "Lua-first widget condition unavailable" );
         return std::nullopt;
     }
     sol::table payload = platform_callback_payload( *owner, {
@@ -32,15 +32,15 @@ std::optional<bool> invoke_widget_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first widget condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "widget_condition",
+                          "Lua-first widget condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -56,8 +56,8 @@ std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first custom widget unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "widget_custom",
+                          "Lua-first custom widget unavailable" );
         return std::nullopt;
     }
     sol::table payload = platform_callback_payload( *owner, {
@@ -66,15 +66,15 @@ std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::table ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first custom widget '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one value/range table";
+        report_lua_error( *owner, handler_id, "widget_custom",
+                          "Lua-first custom widget must return exactly one value/range table" );
         return std::nullopt;
     }
     const sol::table values = result.get<sol::table>();
@@ -110,9 +110,9 @@ std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
         }
         return value;
     } catch( const std::exception &exception ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first custom widget '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned invalid data: " << exception.what();
+        report_lua_error( *owner, handler_id, "widget_custom",
+                          std::string( "Lua-first custom widget returned invalid data: " ) +
+                          exception.what() );
         return std::nullopt;
     }
 }
@@ -130,8 +130,8 @@ std::optional<bool> invoke_enchantment_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first enchantment condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "enchantment_condition",
+                          "Lua-first enchantment condition unavailable" );
         return std::nullopt;
     }
     sol::table payload = enchantment_handler_payload(
@@ -139,24 +139,24 @@ std::optional<bool> invoke_enchantment_condition_handler(
                              owner->world_is_ready );
     if( load_character_inputs ) {
         payload["character_inputs"] = collect_enchantment_character_inputs( *owner, dialogue,
-            *load_character_inputs );
+                                      *load_character_inputs );
     }
     if( target_inputs ) {
         payload["target_inputs"] = collect_enchantment_vision_target( *owner, dialogue,
-            *target_inputs );
+                                   *target_inputs );
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, load_character_inputs.has_value() ||
                                    target_inputs.has_value() );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first enchantment condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "enchantment_condition",
+                          "Lua-first enchantment condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -178,12 +178,12 @@ std::optional<double> invoke_enchantment_number_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first enchantment value unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "enchantment_value",
+                          "Lua-first enchantment value unavailable" );
         return std::nullopt;
     }
     sol::table payload = enchantment_handler_payload( *owner, dialogue, enchantment, scope,
-        target, part, owner->world_is_ready );
+                         target, part, owner->world_is_ready );
     if( load_inputs && dialogue.has_alpha ) {
         const const_talker &speaker = *dialogue.const_actor( false );
         payload["stats"] = owner->lua->create_table_with(
@@ -206,26 +206,25 @@ std::optional<double> invoke_enchantment_number_handler(
     }
     if( load_character_inputs ) {
         payload["character_inputs"] = collect_enchantment_character_inputs( *owner, dialogue,
-            *load_character_inputs );
+                                      *load_character_inputs );
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, load_inputs );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first enchantment value '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one finite number";
+        report_lua_error( *owner, handler_id, "enchantment_value",
+                          "Lua-first enchantment value must return exactly one finite number" );
         return std::nullopt;
     }
     const double value = result.get<double>();
     if( !std::isfinite( value ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first enchantment value '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned a non-finite number";
+        report_lua_error( *owner, handler_id, "enchantment_value",
+                          "Lua-first enchantment value returned a non-finite number" );
         return std::nullopt;
     }
     return value;

@@ -33,7 +33,6 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"
@@ -47,12 +46,13 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "item_core_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const std::string GUN_MODE_VAR_NAME( "item::mode" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -89,7 +89,7 @@ static std::string format_entry_name( const item &host, const pocket_consumption
         return e.pocket;
     }
     if( const item *mag = p->magazine_current() ) {
-        if( const itype *adata = ccb::domains::items::ammo_data( *(mag) ) ) {
+        if( const itype *adata = ccb::domains::items::ammo_data( *( mag ) ) ) {
             return adata->nname( qty );
         }
     }
@@ -117,8 +117,8 @@ static std::string format_entry_name( const item &host, const pocket_consumption
     return fallback;
 }
 
-std::string ccb::domains::items::format_consumption_requirements( const item &item_self, 
-    const std::string &method, const gun_mode_id &mode, int uses )
+std::string ccb::domains::items::format_consumption_requirements( const item &item_self,
+        const std::string &method, const gun_mode_id &mode, int uses )
 {
     const int scale = method_scale( item_self.type, method );
     if( !ccb::domains::items::uses_firing_requirements( item_self ) ) {
@@ -189,9 +189,13 @@ int ccb::domains::items::available_cable_charges( const item &item_self,  map &h
         return 0;
     }
     int64_t avail = 0;
-    if( ccb::domains::items::link( item_self ).t_veh && ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-        avail = ccb::domains::vehicles::power_grid::battery_left( *(ccb::domains::items::link( item_self ).t_veh),  here, true );
-    } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( item_self ).t_abs_pos ) ) {
+    if( ccb::domains::items::link( item_self ).t_veh &&
+        ccb::domains::items::link( item_self ).efficiency >=
+        ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
+        avail = ccb::domains::vehicles::power_grid::battery_left( *( ccb::domains::items::link(
+                    item_self ).t_veh ),  here, true );
+    } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link(
+                   item_self ).t_abs_pos ) ) {
         avail = ccb::domains::vehicles::power_grid::battery_left( vp->vehicle(),  here, true );
     }
     return static_cast<int>( std::min<int64_t>( avail, INT_MAX ) );
@@ -202,10 +206,11 @@ int ccb::domains::items::available_ups_charges( const item &item_self,  const Ch
     if( !carrier || !item_self.has_flag( flag_USE_UPS ) ) {
         return 0;
     }
-    return units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) );
+    return units::to_kilojoule( ccb::domains::character::available_ups( *( carrier ) ) );
 }
 
-int ccb::domains::items::available_bionic_charges( const item &item_self,  const Character *carrier )
+int ccb::domains::items::available_bionic_charges( const item &item_self,
+        const Character *carrier )
 {
     if( !carrier || !item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         return 0;
@@ -213,7 +218,8 @@ int ccb::domains::items::available_bionic_charges( const item &item_self,  const
     return units::to_kilojoule( carrier->get_power_level() );
 }
 
-int ccb::domains::items::tool_uses_remaining( const item &item_self,  map &here, const Character *carrier )
+int ccb::domains::items::tool_uses_remaining( const item &item_self,  map &here,
+        const Character *carrier )
 {
     if( !ccb::domains::items::uses_firing_requirements( item_self ) ) {
         return ccb::domains::items::shots_remaining( item_self,  here, carrier );
@@ -257,15 +263,16 @@ int ccb::domains::items::feasible_tool_uses( const item &item_self,  int externa
             external_pool ) );
 }
 
-int ccb::domains::items::consume_shots( item &item_self,  const gun_mode_id &mode, int shots, map &here,
-                         const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::consume_shots( item &item_self,  const gun_mode_id &mode, int shots,
+                                        map &here,
+                                        const tripoint_bub_ms &pos, Character *carrier )
 {
     if( shots <= 0 ) {
         return 0;
     }
     if( ccb::domains::items::firing_mode_blocked( item_self,  mode ) ) {
         const gun_mode gm = ccb::domains::items::gun_get_mode( item_self,  mode );
-        if( gm && gm.target != (&item_self) ) {
+        if( gm && gm.target != ( &item_self ) ) {
             debugmsg( "multimag: aux-gunmod mode %s fired on host %s is unsupported "
                       "(would mis-bill parent pockets)", mode.str(), item_self.tname() );
         }
@@ -279,19 +286,23 @@ int ccb::domains::items::consume_shots( item &item_self,  const gun_mode_id &mod
                       item_self.tname(), mode.str() );
             return 0;
         }
-        return ccb::internal::item_core_split::multimag_drain( item_self, *entries, shots, here, pos, carrier );
+        return ccb::internal::item_core_split::multimag_drain( item_self, *entries, shots, here, pos,
+                carrier );
     }
     // Legacy path: ammo_consume + energy_consume per shot.
     const int required_ammo = ccb::domains::items::ammo_required( item_self ) * shots;
-    const units::energy required_energy = ccb::domains::items::get_gun_energy_drain( item_self ) * shots;
+    const units::energy required_energy = ccb::domains::items::get_gun_energy_drain(
+            item_self ) * shots;
     if( required_ammo > 0 ) {
-        const int consumed_ammo = ccb::domains::items::ammo_consume( item_self,  required_ammo, here, pos, carrier );
+        const int consumed_ammo = ccb::domains::items::ammo_consume( item_self,  required_ammo, here, pos,
+                                  carrier );
         if( consumed_ammo != required_ammo ) {
             return 0;
         }
     }
     if( required_energy > 0_kJ ) {
-        const units::energy drained = ccb::domains::items::energy_consume( item_self,  required_energy, &here, pos, carrier );
+        const units::energy drained = ccb::domains::items::energy_consume( item_self,  required_energy,
+                                      &here, pos, carrier );
         if( drained < required_energy ) {
             return 0;
         }
@@ -299,8 +310,9 @@ int ccb::domains::items::consume_shots( item &item_self,  const gun_mode_id &mod
     return shots;
 }
 
-int ccb::domains::items::consume_tool_uses( item &item_self,  int uses, map &here, const tripoint_bub_ms &pos,
-                             Character *carrier )
+int ccb::domains::items::consume_tool_uses( item &item_self,  int uses, map &here,
+        const tripoint_bub_ms &pos,
+        Character *carrier )
 {
     if( uses <= 0 ) {
         return 0;
@@ -313,7 +325,8 @@ int ccb::domains::items::consume_tool_uses( item &item_self,  int uses, map &her
                       item_self.tname() );
             return 0;
         }
-        return ccb::internal::item_core_split::multimag_drain( item_self, *entries, uses, here, pos, carrier );
+        return ccb::internal::item_core_split::multimag_drain( item_self, *entries, uses, here, pos,
+                carrier );
     }
     // Legacy path: ammo_consume(charges_to_use * uses).
     const int per_use = item_self.type ? item_self.type->charges_to_use() : 0;
@@ -328,9 +341,11 @@ int ccb::domains::items::consume_tool_uses( item &item_self,  int uses, map &her
     return uses;
 }
 
-int ccb::domains::items::consume_one_shot( item &item_self,  map &here, const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::consume_one_shot( item &item_self,  map &here, const tripoint_bub_ms &pos,
+        Character *carrier )
 {
-    const gun_mode_id mode = item_self.is_gun() ? ccb::domains::items::gun_get_mode_id( item_self ) : gun_mode_DEFAULT;
+    const gun_mode_id mode = item_self.is_gun() ? ccb::domains::items::gun_get_mode_id(
+                                 item_self ) : gun_mode_DEFAULT;
     return ccb::domains::items::consume_shots( item_self,  mode, 1, here, pos, carrier );
 }
 
@@ -338,7 +353,8 @@ int ccb::domains::items::effective_qty( const item &item_self,  const pocket_con
 {
     const item_pocket *p = ccb::domains::items::pocket_by_id( item_self,  e.pocket );
     const bool is_primary = ccb::domains::items::pocket_is_primary_ammo( item_self,  p );
-    const bool is_battery = ccb::internal::item_core_split::consumption_uses_battery( item_self, e.pocket );
+    const bool is_battery = ccb::internal::item_core_split::consumption_uses_battery( item_self,
+                            e.pocket );
 
     float multiplier = 1.0f;
     int modifier_int = 0;
@@ -428,7 +444,7 @@ item *ccb::domains::items::gunmod_find( item &item_self,  const itype_id &mod )
 
 const item *ccb::domains::items::gunmod_find( const item &item_self,  const itype_id &mod )
 {
-    return ccb::domains::items::gunmod_find( *(const_cast<item *>( (&item_self) )),  mod );
+    return ccb::domains::items::gunmod_find( *( const_cast<item *>( ( &item_self ) ) ),  mod );
 }
 
 item *ccb::domains::items::gunmod_find_by_flag( item &item_self,  const flag_id &flag )
@@ -457,10 +473,12 @@ ret_val<void> ccb::domains::items::is_gunmod_compatible( const item &item_self, 
     } else if( ccb::domains::items::gunmod_find( item_self,  mod.typeId() ) ) {
         return ret_val<void>::make_failure( _( "already has a %s" ), mod.tname( 1 ) );
 
-    } else if( !ccb::domains::items::get_mod_locations( item_self ).count( mod.type->gunmod->location ) ) {
+    } else if( !ccb::domains::items::get_mod_locations( item_self ).count(
+                   mod.type->gunmod->location ) ) {
         return ret_val<void>::make_failure( _( "doesn't have a slot for this mod" ) );
 
-    } else if( ccb::domains::items::get_free_mod_locations( item_self,  mod.type->gunmod->location ) <= 0 ) {
+    } else if( ccb::domains::items::get_free_mod_locations( item_self,
+               mod.type->gunmod->location ) <= 0 ) {
         return ret_val<void>::make_failure( _( "doesn't have enough room for another %s mod" ),
                                             mod.type->gunmod->location.name() );
 
@@ -582,7 +600,7 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
     }
 
     std::vector<const item *> opts = ccb::domains::items::gunmods( item_self );
-    opts.push_back( (&item_self) );
+    opts.push_back( ( &item_self ) );
 
     for( const item *e : opts ) {
 
@@ -597,8 +615,8 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
                 const int qty = m.second.qty();
 
                 res.emplace( gun_mode_id( prefix + m.first.str() ), gun_mode( m.second.name(),
-                        const_cast<item *>( e ),
-                        qty, m.second.flags(), m.second.rpm() ) );
+                             const_cast<item *>( e ),
+                             qty, m.second.flags(), m.second.rpm() ) );
             }
 
             // non-auxiliary gunmods may provide additional modes for the base item
@@ -610,7 +628,7 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
                                                      m.second.qty(), m.second.flags(), m.second.rpm() } );
                     //otherwise points to the parent gun, not the gunmod
                 } else {
-                    res.emplace( m.first, gun_mode { m.second.name(), const_cast<item *>( (&item_self) ),
+                    res.emplace( m.first, gun_mode { m.second.name(), const_cast<item *>( ( &item_self ) ),
                                                      m.second.qty(), m.second.flags(), m.second.rpm() } );
                 }
             }
@@ -633,7 +651,8 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
 gun_mode ccb::domains::items::gun_get_mode( const item &item_self,  const gun_mode_id &mode )
 {
     if( item_self.is_gun() ) {
-        for( const std::pair<const gun_mode_id, gun_mode> &e : ccb::domains::items::gun_all_modes( item_self ) ) {
+        for( const std::pair<const gun_mode_id, gun_mode> &e : ccb::domains::items::gun_all_modes(
+                 item_self ) ) {
             if( e.first == mode ) {
                 return e.second;
             }
@@ -644,7 +663,8 @@ gun_mode ccb::domains::items::gun_get_mode( const item &item_self,  const gun_mo
 
 gun_mode ccb::domains::items::gun_current_mode( const item &item_self )
 {
-    return ccb::domains::items::gun_get_mode( item_self,  ccb::domains::items::gun_get_mode_id( item_self ) );
+    return ccb::domains::items::gun_get_mode( item_self,
+            ccb::domains::items::gun_get_mode_id( item_self ) );
 }
 
 gun_mode_id ccb::domains::items::gun_get_mode_id( const item &item_self )
@@ -673,7 +693,8 @@ bool ccb::domains::items::firing_mode_blocked( const item &item_self,  const gun
     // Aux gunmod modes target the aux item, not this host; billing them here
     // would drain the parent's pockets, so block.
     const auto it = modes.find( mode );
-    if( it != modes.end() && it->second.target != (&item_self) && ccb::domains::items::uses_firing_requirements( item_self ) ) {
+    if( it != modes.end() && it->second.target != ( &item_self ) &&
+        ccb::domains::items::uses_firing_requirements( item_self ) ) {
         return true;
     }
     return false;
@@ -681,7 +702,8 @@ bool ccb::domains::items::firing_mode_blocked( const item &item_self,  const gun
 
 bool ccb::domains::items::gun_set_mode( item &item_self,  const gun_mode_id &mode )
 {
-    if( !item_self.is_gun() || item_self.is_gunmod() || !ccb::domains::items::gun_all_modes( item_self ).count( mode ) ) {
+    if( !item_self.is_gun() || item_self.is_gunmod() ||
+        !ccb::domains::items::gun_all_modes( item_self ).count( mode ) ) {
         return false;
     }
     item_self.set_var( GUN_MODE_VAR_NAME, mode.str() );

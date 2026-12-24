@@ -4,8 +4,6 @@
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class map;
 

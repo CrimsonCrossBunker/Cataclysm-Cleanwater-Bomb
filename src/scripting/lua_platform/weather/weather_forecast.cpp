@@ -39,6 +39,7 @@ extern "C" {
 #include "scripting/lua_platform/weather/weather_internal.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/character/character.h"
 
 namespace cata::lua_platform::weather_detail
 {
@@ -193,8 +194,8 @@ forecast_options read_forecast_options(
         result.step >
         maximum_forecast_step ) {
         throw std::invalid_argument(
-        "services.weather.forecast option 'step' "
-        "must be within 1 minute..24 hours" );
+            "services.weather.forecast option 'step' "
+            "must be within 1 minute..24 hours" );
     }
     const std::int64_t horizon =
         result.limit == 0 ? 0 :

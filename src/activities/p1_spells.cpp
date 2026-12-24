@@ -9,7 +9,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -58,6 +59,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
@@ -113,7 +115,7 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
         if( leveled_up &&
             studying.get_difficulty( who ) < static_cast<int>( who.get_skill_level( studying.skill() ) ) ) {
             ccb::domains::character::handle_skill_warning( who,  studying.skill(),
-                                      true ); // show the skill warning on level up, since we suppress it in practice() above
+                    true ); // show the skill warning on level up, since we suppress it in practice() above
         }
         // Notify player if the spell leveled up
         if( studying.get_level( who.world() ) > old_level ) {
@@ -229,7 +231,7 @@ bool spellcasting_activity_actor::valid_casting_item( const Character &who ) con
             return false;
         }
     }
-    return ccb::domains::items::ammo_sufficient( *(spell_item_casting),  &who );
+    return ccb::domains::items::ammo_sufficient( *( spell_item_casting ),  &who );
 }
 
 void spellcasting_activity_actor::do_turn( player_activity &act, Character &who )
@@ -462,7 +464,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
 
     map &here = target_map( who );
     const std::optional<tripoint_bub_ms> target = !spell_target ? spell_being_cast.select_target(
-            &who ) : ccb::domains::maps::get_bub( here, *spell_target );
+                &who ) : ccb::domains::maps::get_bub( here, *spell_target );
     if( !target ) {
         if( spell_has_pending_choice( who.world() ) ) {
             return;
@@ -475,9 +477,9 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         spell_target = ccb::domains::maps::get_abs( here, *target );
     }
     const bool can_cast_at_target = owned || who.has_native_player_control() ||
-        ( who.world() != nullptr && who.world()->controls() != nullptr &&
-          who.world()->controls()->controlled( who ) ) ||
-        spell_being_cast.is_valid_target( who, *target );
+                                    ( who.world() != nullptr && who.world()->controls() != nullptr &&
+                                      who.world()->controls()->controlled( who ) ) ||
+                                    spell_being_cast.is_valid_target( who, *target );
     if( can_cast_at_target ) {
         const bool success = always_succeeds ||
                              rng_float( who.world(),  0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );

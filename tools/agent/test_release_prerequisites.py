@@ -1,15 +1,11 @@
 """Exercise release prerequisite failures without remote downloads."""
 
-import http.server
-import io
 import json
 import os
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
-import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -78,98 +74,27 @@ def workflow_script(path, name):
     return "\n".join(lines)
 
 
-def translation_install_script():
-    return workflow_script(".github/workflows/build-translations.yml",
-                           "Install Transifex CLI")
+class TranslationsPipelineTest(unittest.TestCase):
+    def test_build_translations_is_secretless_and_uses_ccb_repo(self):
+        text = (ROOT / ".github/workflows/build-translations.yml").read_text()
+        self.assertNotIn("secrets:", text)
+        self.assertNotIn("CROWDIN_PERSONAL_TOKEN", text)
+        self.assertNotIn("TX_TOKEN", text)
+        self.assertIn("CrimsonCrossBunker/CCB-Translations", text)
+        self.assertIn("lang/split_pot.py merge ccb-translations", text)
+        self.assertIn("./lang/discard_invalid_po.sh", text)
+        self.assertIn("./lang/update_stats.sh", text)
+        self.assertIn("./lang/compile_mo.sh all", text)
 
-
-@unittest.skipUnless(shutil.which("curl") and shutil.which("tar"),
-                     "curl and tar are required")
-class TransifexInstallTest(unittest.TestCase):
-    def install(self, statuses, valid_archive=True):
-        archive = io.BytesIO()
-        with tarfile.open(fileobj=archive, mode="w:gz") as output:
-            content = b"#!/bin/sh\necho test-cli\n"
-            entry = tarfile.TarInfo("tx")
-            entry.size = len(content)
-            entry.mode = 0o755
-            output.addfile(entry, io.BytesIO(content))
-        payload = (archive.getvalue() if valid_archive
-                   else b"<html>error</html>")
-        requests = []
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                status = statuses[min(len(requests), len(statuses) - 1)]
-                requests.append(status)
-                self.send_response(status)
-                self.end_headers()
-                self.wfile.write(payload if status == 200 else b"unavailable")
-
-            def log_message(self, *args):
-                pass
-
-        with tempfile.TemporaryDirectory(
-            prefix="ccb tx install "
-        ) as directory:
-            path = Path(directory)
-            install_dir = path / "installed"
-            install_dir.mkdir()
-            binary_dir = path / "bin"
-            binary_dir.mkdir()
-            sudo = binary_dir / "sudo"
-            sudo.write_text("""#!/usr/bin/env python3
-import os, sys
-args = sys.argv[1:]
-assert args[0] == "tar"
-assert args[args.index("-C") + 1] == "/usr/bin"
-args[args.index("-C") + 1] = os.environ["TEST_INSTALL_DIR"]
-os.execvp(args[0], args)
-""")
-            sudo.chmod(0o755)
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                script = translation_install_script().replace(
-                    "https://github.com/transifex/cli/releases/download/"
-                    "v1.6.17/tx-linux-amd64.tar.gz",
-                    f"http://127.0.0.1:{server.server_port}/tx.tar.gz",
-                )
-                env = dict(os.environ)
-                env.update(
-                    RUNNER_TEMP=str(path),
-                    TEST_INSTALL_DIR=str(install_dir),
-                    PATH=str(binary_dir) + os.pathsep + os.environ["PATH"],
-                )
-                result = subprocess.run(
-                    ["bash", "-e", "-o", "pipefail", "-c", script],
-                    env=env, capture_output=True, text=True, timeout=30,
-                )
-                installed = (install_dir / "tx").exists()
-            finally:
-                server.shutdown()
-                server.server_close()
-                thread.join()
-            return result, requests, installed
-
-    def test_http_504_recovers_before_extracting(self):
-        result, requests, installed = self.install([504, 200])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(requests, [504, 200])
-        self.assertTrue(installed)
-
-    def test_http_404_never_reaches_installation(self):
-        result, requests, installed = self.install([404])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(requests, [404])
-        self.assertFalse(installed)
-
-    def test_invalid_archive_is_not_installed(self):
-        result, requests, installed = self.install([200], valid_archive=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(requests, [200])
-        self.assertFalse(installed)
+    def test_caller_workflows_do_not_pass_translation_secrets(self):
+        for rel in (
+            ".github/workflows/matrix.yml",
+            ".github/workflows/msvc-full-features.yml",
+            ".github/workflows/release.yml",
+        ):
+            text = (ROOT / rel).read_text()
+            self.assertNotIn("CROWDIN_PERSONAL_TOKEN", text, rel)
+            self.assertNotIn("TX_TOKEN", text, rel)
 
 
 @unittest.skipUnless(shutil.which("make"), "make is required")
@@ -188,6 +113,7 @@ class FormatterCheckoutTest(unittest.TestCase):
             shutil.copyfile(ROOT / "Makefile", root / "Makefile")
             for rel in (
                 "src/domains/systems/json.cpp",
+                "src/domains/systems/json_out.cpp",
                 "src/domains/systems/json_object.cpp",
                 "src/domains/systems/json_array.cpp",
                 "src/domains/systems/json_text_in.cpp",

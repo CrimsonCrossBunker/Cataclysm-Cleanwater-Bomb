@@ -19,11 +19,13 @@
 void Creature::set_value( const std::string &key, diag_value value )
 {
     values[ key ] = std::move( value );
+    ++values_revision_;
 }
 
 void Creature::remove_value( const std::string &key )
 {
     values.erase( key );
+    ++values_revision_;
 }
 
 diag_value const &Creature::get_value( const std::string &key ) const
@@ -39,10 +41,12 @@ diag_value const *Creature::maybe_get_value( const std::string &key ) const
 void Creature::clear_values()
 {
     values.clear();
+    ++values_revision_;
 }
 
 global_variables::impl_t &Creature::get_values()
 {
+    ++values_revision_;
     return values;
 }
 

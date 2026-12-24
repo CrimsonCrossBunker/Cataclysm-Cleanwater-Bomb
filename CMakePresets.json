@@ -53,7 +53,7 @@
       "generator": "Visual Studio 17 2022",
       "inherits": "windows-tiles-sounds-x64",
       "cacheVariables": {
-        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/${presetName}.cmake",
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/build-scripts/MSVC.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static"
       }
@@ -228,6 +228,161 @@
         "VCPKG_TARGET_TRIPLET": "x64-linux-dynamic",
         "VCPKG_MANIFEST_DIR": "${sourceDir}/msvc-full-features/"
       }
+    },
+    {
+      "name": "release-linux-tiles",
+      "binaryDir": "${sourceDir}/out/build/release-linux-tiles",
+      "displayName": "Linux Release Tiles (Ninja + -O3 -DNDEBUG + Sound + Localize)",
+      "description": "Release Linux tiles preset without LTO or PGO (baseline for release comparisons and fallback).",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-linux-tiles",
+        "DYNAMIC_LINKING": "True",
+        "TILES": "ON",
+        "SOUND": "ON",
+        "LOCALIZE": "ON",
+        "TESTS": "OFF",
+        "USE_PREFIX_DATA_DIR": "OFF",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_FAST_LINKER": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "LTO": "OFF",
+        "CATA_PGO": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
+      "name": "release-lto",
+      "inherits": "release-linux-tiles",
+      "binaryDir": "${sourceDir}/out/build/release-lto",
+      "displayName": "Linux Release Tiles + LTO (Release Fallback)",
+      "description": "Release Linux tiles preset with ThinLTO/auto-LTO enabled and ccache disabled (safe PGO fallback).",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-lto",
+        "LTO": "ON",
+        "CATA_LTO_MODE": "thin",
+        "CATA_PGO": "OFF",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-pgo-gen",
+      "inherits": "release-linux-tiles",
+      "binaryDir": "${sourceDir}/out/build/release-pgo-gen",
+      "displayName": "Linux Release Tiles PGO Stage 1 (Instrumentation)",
+      "description": "Stage 1 instrumented release build for generating runtime profile samples without polluting ccache.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-pgo-gen",
+        "LTO": "OFF",
+        "CATA_PGO": "GENERATE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-pgo",
+      "inherits": "release-linux-tiles",
+      "binaryDir": "${sourceDir}/out/build/release-pgo",
+      "displayName": "Linux Release Tiles + LTO + PGO Stage 2 (Shipping)",
+      "description": "Stage 2 optimized shipping release build with ThinLTO and merged PGO profile data (ccache disabled).",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-pgo",
+        "LTO": "ON",
+        "CATA_LTO_MODE": "thin",
+        "CATA_PGO": "USE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-headless",
+      "inherits": "release-linux-tiles",
+      "binaryDir": "${sourceDir}/out/build/release-headless",
+      "displayName": "Linux Release Headless (Ninja + -O3 -DNDEBUG + Localize)",
+      "description": "Release Linux pure-SIM ccb_headless preset without LTO or PGO.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-headless",
+        "TILES": "OFF",
+        "SOUND": "OFF",
+        "LTO": "OFF",
+        "CATA_PGO": "OFF",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-headless-lto",
+      "inherits": "release-headless",
+      "binaryDir": "${sourceDir}/out/build/release-headless-lto",
+      "displayName": "Linux Release Headless + LTO (Release Fallback)",
+      "description": "Release Linux pure-SIM ccb_headless preset with ThinLTO/auto-LTO enabled.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-headless-lto",
+        "LTO": "ON",
+        "CATA_LTO_MODE": "thin",
+        "CATA_PGO": "OFF",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-headless-pgo-gen",
+      "inherits": "release-headless",
+      "binaryDir": "${sourceDir}/out/build/release-headless-pgo-gen",
+      "displayName": "Linux Release Headless PGO Stage 1 (Instrumentation)",
+      "description": "Stage 1 instrumented pure-SIM ccb_headless build for PGO training.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-headless-pgo-gen",
+        "LTO": "OFF",
+        "CATA_PGO": "GENERATE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile-headless",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "release-headless-pgo",
+      "inherits": "release-headless",
+      "binaryDir": "${sourceDir}/out/build/release-headless-pgo",
+      "displayName": "Linux Release Headless + LTO + PGO Stage 2",
+      "description": "Stage 2 optimized pure-SIM ccb_headless build with ThinLTO and merged PGO profile.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-headless-pgo",
+        "LTO": "ON",
+        "CATA_LTO_MODE": "thin",
+        "CATA_PGO": "USE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile-headless",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "windows-release-pgo-gen",
+      "inherits": "windows-tiles-sounds-x64-msvc",
+      "binaryDir": "${sourceDir}/out/build/windows-release-pgo-gen",
+      "displayName": "Windows x64 MSVC Release PGO Stage 1 (Instrumentation)",
+      "description": "Stage 1 instrumented Windows MSVC release build for PGO training.",
+      "cacheVariables": {
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
+        "TESTS": "OFF",
+        "CATA_PGO": "GENERATE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
+        "CATA_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "windows-release-pgo",
+      "inherits": "windows-tiles-sounds-x64-msvc",
+      "binaryDir": "${sourceDir}/out/build/windows-release-pgo",
+      "displayName": "Windows x64 MSVC Release + LTCG + PGO Stage 2",
+      "description": "Stage 2 Windows MSVC shipping release build using LTCG and merged PGD profile data.",
+      "cacheVariables": {
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
+        "TESTS": "OFF",
+        "LTO": "OFF",
+        "CATA_PGO": "USE",
+        "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
+        "CATA_CCACHE": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -292,6 +447,48 @@
       "environment": {
         "UseMultiToolTask": "true"
       }
+    },
+    {
+      "name": "release-linux-tiles",
+      "configurePreset": "release-linux-tiles"
+    },
+    {
+      "name": "release-lto",
+      "configurePreset": "release-lto"
+    },
+    {
+      "name": "release-pgo-gen",
+      "configurePreset": "release-pgo-gen"
+    },
+    {
+      "name": "release-pgo",
+      "configurePreset": "release-pgo"
+    },
+    {
+      "name": "release-headless",
+      "configurePreset": "release-headless"
+    },
+    {
+      "name": "release-headless-lto",
+      "configurePreset": "release-headless-lto"
+    },
+    {
+      "name": "release-headless-pgo-gen",
+      "configurePreset": "release-headless-pgo-gen"
+    },
+    {
+      "name": "release-headless-pgo",
+      "configurePreset": "release-headless-pgo"
+    },
+    {
+      "name": "windows-release-pgo-gen",
+      "configurePreset": "windows-release-pgo-gen",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-release-pgo",
+      "configurePreset": "windows-release-pgo",
+      "configuration": "Release"
     }
   ],
   "testPresets": [

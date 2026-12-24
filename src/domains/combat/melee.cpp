@@ -43,7 +43,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"
@@ -66,6 +65,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -99,7 +100,8 @@ using ccb::internal::combat_split::learned_mounted_damage_fraction;
 
 item_location Character::used_weapon() const
 {
-    return progression_.martial_arts_data->selected_force_unarmed() ? item_location() : get_wielded_item();
+    return progression_.martial_arts_data->selected_force_unarmed() ? item_location() :
+           get_wielded_item();
 }
 
 item_location Character::used_weapon()
@@ -118,7 +120,8 @@ bool Character::unarmed_attack() const
     return !weap;
 }
 
-bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_location shield, float wear_multiplier )
+bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_location shield,
+        float wear_multiplier )
 {
     if( wear_multiplier <= 0.0f ) {
         return false;
@@ -130,7 +133,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
 
     // Percentage chance that item takes damage divided by 100.
     double enchant_multiplier = char_self.calculate_by_enchantment( 1,
-        enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE );
+                                enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE );
     if( enchant_multiplier <= 0.0f ) {
         return false;
     }
@@ -177,9 +180,10 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                 }
             }
         }
-        material_factor = ( weak_chip < INT_MAX ? weak_chip : ccb::domains::items::chip_resistance( *(shield) ) ) / fragile_factor;
+        material_factor = ( weak_chip < INT_MAX ? weak_chip : ccb::domains::items::chip_resistance( *
+                            ( shield ) ) ) / fragile_factor;
     } else {
-        material_factor = ccb::domains::items::chip_resistance( *(shield) );
+        material_factor = ccb::domains::items::chip_resistance( *( shield ) );
     }
     int damage_chance = static_cast<int>( ( stat_factor * material_factor /
                                             ( wear_multiplier * enchant_multiplier ) ) );
@@ -199,18 +203,18 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     // Pass nullptr (default): the bespoke "Your %s is damaged" message below already
     // notifies the player; threading holder would double-report alongside the
     // per-fault "%s was dented!" message.
-    if( !ccb::domains::items::inc_damage( *(shield) ) ) {
+    if( !ccb::domains::items::inc_damage( *( shield ) ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the force of the blow!" ),
-                               _( "<npcname>'s %s is damaged by the force of the blow!" ),
-                               str );
+                                         _( "<npcname>'s %s is damaged by the force of the blow!" ),
+                                         str );
         return false;
     }
 
     // Dump its contents on the ground
     // Destroy irremovable mods, if any
 
-    for( item *mod : ccb::domains::items::gunmods( *(shield) ) ) {
-        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+    for( item *mod : ccb::domains::items::gunmods( *( shield ) ) ) {
+        if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
             char_self.remove_item( *mod );
         }
     }
@@ -218,18 +222,20 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     // Preserve item temporarily for component breakdown
     item temp = *shield;
 
-    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+    map *const here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr )
                       ? &char_self.world()->current_map()
                       : nullptr;
-    shield->get_contents().spill_contents( here, here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub() );
+    shield->get_contents().spill_contents( here,
+                                           here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub() );
 
     shield.remove_item();
 
     // Breakdown fragile weapons into components
     if( temp.has_flag( flag_FRAGILE_MELEE ) && !temp.components.empty() ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s breaks apart!" ),
-                               _( "<npcname>'s %s breaks apart!" ),
-                               str );
+                                         _( "<npcname>'s %s breaks apart!" ),
+                                         str );
 
         for( item_components::type_vector_pair &tvp : temp.components ) {
             for( item &comp : tvp.second ) {
@@ -250,12 +256,14 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
         }
     } else {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s is destroyed by the blow!" ),
-                               _( "<npcname>'s %s is destroyed by the blow!" ),
-                               str );
+                                         _( "<npcname>'s %s is destroyed by the blow!" ),
+                                         str );
     }
 
-    if( ccb::domains::character::is_using_bionic_weapon( char_self ) && temp.has_flag( flag_NO_UNWIELD ) ) {
-        if( std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( char_self.get_weapon_bionic_uid() ) ) {
+    if( ccb::domains::character::is_using_bionic_weapon( char_self ) &&
+        temp.has_flag( flag_NO_UNWIELD ) ) {
+        if( std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid(
+                ccb::domains::character::get_weapon_bionic_uid( char_self ) ) ) {
             bionic &bio = **bio_opt;
             if( bio.get_weapon().typeId() == temp.typeId() ) {
                 char_self.body_state().weapon_bionic_uid = 0;
@@ -282,7 +290,8 @@ float ccb::domains::character::get_hit_weapon( const Character &char_self,  cons
     }
 
     /** @EFFECT_MELEE improves hit chance for all items (including non-weapons) */
-    return ( skill / 3.0f ) + ( char_self.get_skill_level( skill_melee ) / 2.0f ) + ccb::domains::items::get_to_hit( weap );
+    return ( skill / 3.0f ) + ( char_self.get_skill_level( skill_melee ) / 2.0f ) +
+           ccb::domains::items::get_to_hit( weap );
 }
 
 float ccb::domains::character::get_melee_hit_base( const Character &char_self )
@@ -295,7 +304,8 @@ float ccb::domains::character::get_melee_hit_base( const Character &char_self )
     hit_weapon = ccb::domains::character::get_hit_weapon( char_self,  cur_weap );
 
     // Character::get_hit_base includes stat calculations already
-    return char_self.Character::get_hit_base() + hit_weapon + char_self.mabuff_tohit_bonus() +
+    return char_self.Character::get_hit_base() + hit_weapon +
+           ccb::domains::character::mabuff_tohit_bonus( char_self ) +
            char_self.enchantment_cache->modify_value( enchant_vals::mod::MELEE_TO_HIT, 0.0f );
 }
 
@@ -328,7 +338,7 @@ float Character::hit_roll() const
         hit -= 2.0f;
     }
 
-    if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
+    if( is_mounted() && ccb::domains::character::get_steed_type( *this ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         const double penalty = std::max( 0.0,
                                          config.mounted_melee_hit_penalty -
@@ -336,7 +346,7 @@ float Character::hit_roll() const
         const double proficiency_bonus = learned_mounted_damage_fraction( *this, cur_weap ) *
                                          config.mounted_melee_proficiency_hit_bonus;
         hit = static_cast<float>( ( hit - penalty + proficiency_bonus ) *
-                                  body_state_.mounted_creature->pet_equipment_melee_hit_multiplier() );
+                                  ccb::domains::creatures::pet_equipment_melee_hit_multiplier( *body_state_.mounted_creature ) );
     }
 
     hit *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_attack_roll_mod );
@@ -349,7 +359,8 @@ bool Character::can_attack_high() const
     return !is_on_ground();
 }
 
-void ccb::domains::character::add_miss_reason( Character &char_self,  const std::string &reason, const unsigned int weight )
+void ccb::domains::character::add_miss_reason( Character &char_self,  const std::string &reason,
+        const unsigned int weight )
 {
     char_self.body_state().melee_miss_reasons.add( reason, weight );
 
@@ -373,12 +384,12 @@ std::string ccb::domains::character::get_miss_reason( Character &char_self )
                                      !char_self.worn_with_flag( flag_FIX_FARSIGHT ) &&
                                      !char_self.has_effect( effect_contacts ) &&
                                      !char_self.has_effect( effect_transition_contacts ) );
-    ccb::domains::character::add_miss_reason( char_self, 
-        _( "You can't hit reliably due to your farsightedness." ),
-        farsightedness );
-    ccb::domains::character::add_miss_reason( char_self, 
-        _( "You struggle to hit reliably while on the ground." ),
-        3 * char_self.is_on_ground() );
+    ccb::domains::character::add_miss_reason( char_self,
+            _( "You can't hit reliably due to your farsightedness." ),
+            farsightedness );
+    ccb::domains::character::add_miss_reason( char_self,
+            _( "You struggle to hit reliably while on the ground." ),
+            3 * char_self.is_on_ground() );
 
     const std::string *const reason = char_self.body_state().melee_miss_reasons.pick(
                                           ccb::sim::random::bits( char_self.world() ) );

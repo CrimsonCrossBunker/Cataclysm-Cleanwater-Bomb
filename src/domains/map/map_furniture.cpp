@@ -1,10 +1,14 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/creatures/monster.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -45,6 +49,12 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
         Creature *c = world()->creatures()->creature_at( get_abs( p ), true );
         if( c ) {
             return false;
+        }
+    }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
         }
     }
     point_sm_ms l;
@@ -148,11 +158,13 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
 }
 
 
-void ccb::domains::maps::refresh_furniture_cache( map &map_self,  const tripoint_bub_ms &p, const furn_t &old_f,
-                                   const furn_t &new_f )
+void ccb::domains::maps::refresh_furniture_cache( map &map_self,  const tripoint_bub_ms &p,
+        const furn_t &old_f,
+        const furn_t &new_f )
 {
     if( !old_f.emissions.empty() || !new_f.emissions.empty() ) {
-        ccb::internal::map_split::update_tile_index( map_self.indices().field_furn_locs, p, !new_f.emissions.empty() );
+        ccb::internal::map_split::update_tile_index( map_self.indices().field_furn_locs, p,
+                !new_f.emissions.empty() );
     }
     if( old_f.has_flag( ter_furn_flag::TFLAG_PLANT ) != new_f.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
         if( new_f.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
@@ -197,7 +209,8 @@ void ccb::domains::maps::refresh_furniture_cache( map &map_self,  const tripoint
 }
 
 
-bool ccb::domains::maps::can_move_furniture( const map &map_self,  const tripoint_bub_ms &pos, Character *you )
+bool ccb::domains::maps::can_move_furniture( const map &map_self,  const tripoint_bub_ms &pos,
+        Character *you )
 {
     if( !you ) {
         return false;
@@ -214,8 +227,9 @@ bool ccb::domains::maps::can_move_furniture( const map &map_self,  const tripoin
     int adjusted_str = you->get_str();
     if( you->is_mounted() ) {
         auto *mons = you->body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && mons->mech_str_addition() != 0 ) {
-            adjusted_str = mons->mech_str_addition();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            ccb::domains::creatures::mech_str_addition( *mons ) != 0 ) {
+            adjusted_str = ccb::domains::creatures::mech_str_addition( *mons );
         }
     }
     return adjusted_str >= required_str;
@@ -235,7 +249,7 @@ std::string map::furnname( const tripoint_bub_ms &p )
             debugmsg( "Missing seed for plant at (%d, %d, %d)", p.x(), p.y(), p.z() );
             return "null";
         }
-        const std::string &plant = ccb::domains::items::get_plant_name( *(seed) );
+        const std::string &plant = ccb::domains::items::get_plant_name( *( seed ) );
         return string_format( "%s (%s)", f.name(), plant );
     } else {
         return f.name();
@@ -347,9 +361,10 @@ bool map::on_matching_stairs( const tripoint_bub_ms &a, const tripoint_bub_ms &b
 }
 
 
-void ccb::domains::maps::draw_line_ter( map &map_self,  const ter_id &type, const point_bub_ms &p1, const point_bub_ms &p2,
-                         const int z,
-                         bool avoid_creatures )
+void ccb::domains::maps::draw_line_ter( map &map_self,  const ter_id &type, const point_bub_ms &p1,
+                                        const point_bub_ms &p2,
+                                        const int z,
+                                        bool avoid_creatures )
 {
     draw_line( [&map_self, type, avoid_creatures, z]( const point_bub_ms & p ) {
         map_self.ter_set( tripoint_bub_ms( p, z ), type, avoid_creatures );
@@ -357,9 +372,10 @@ void ccb::domains::maps::draw_line_ter( map &map_self,  const ter_id &type, cons
 }
 
 
-void ccb::domains::maps::draw_line_furn( map &map_self,  const furn_id &type, const point_bub_ms &p1, const point_bub_ms &p2,
-                          const int z,
-                          bool avoid_creatures )
+void ccb::domains::maps::draw_line_furn( map &map_self,  const furn_id &type,
+        const point_bub_ms &p1, const point_bub_ms &p2,
+        const int z,
+        bool avoid_creatures )
 {
     draw_line( [&map_self, type, avoid_creatures, z]( const point_bub_ms & p ) {
         map_self.furn_set( tripoint_bub_ms( p, z ), type, avoid_creatures );
@@ -391,20 +407,23 @@ void ccb::domains::maps::draw_fill_background( map &map_self,  const ter_id &typ
 
 void ccb::domains::maps::draw_fill_background( map &map_self,  ter_id( *f )() )
 {
-    ccb::domains::maps::draw_square_ter( map_self,  f, point_bub_ms::zero, point_bub_ms( SEEX * map_self.getmapsize() - 1,
-            SEEY * map_self.getmapsize() - 1 ) );
+    ccb::domains::maps::draw_square_ter( map_self,  f, point_bub_ms::zero,
+                                         point_bub_ms( SEEX * map_self.getmapsize() - 1,
+                                                 SEEY * map_self.getmapsize() - 1 ) );
 }
 
 void ccb::domains::maps::draw_fill_background( map &map_self,  const weighted_int_list<ter_id> &f )
 {
-    ccb::domains::maps::draw_square_ter( map_self,  f, point_bub_ms::zero, point_bub_ms( SEEX * map_self.getmapsize() - 1,
-            SEEY * map_self.getmapsize() - 1 ) );
+    ccb::domains::maps::draw_square_ter( map_self,  f, point_bub_ms::zero,
+                                         point_bub_ms( SEEX * map_self.getmapsize() - 1,
+                                                 SEEY * map_self.getmapsize() - 1 ) );
 }
 
 
-void ccb::domains::maps::draw_square_ter( map &map_self,  const ter_id &type, const point_bub_ms &p1, const point_bub_ms &p2,
-                           const int z,
-                           bool avoid_creatures )
+void ccb::domains::maps::draw_square_ter( map &map_self,  const ter_id &type,
+        const point_bub_ms &p1, const point_bub_ms &p2,
+        const int z,
+        bool avoid_creatures )
 {
     draw_square( [&map_self, type, avoid_creatures, z]( const point_bub_ms & p ) {
         map_self.ter_set( tripoint_bub_ms( p, z ), type, avoid_creatures );
@@ -412,9 +431,10 @@ void ccb::domains::maps::draw_square_ter( map &map_self,  const ter_id &type, co
 }
 
 
-void ccb::domains::maps::draw_square_furn( map &map_self,  const furn_id &type, const point_bub_ms &p1, const point_bub_ms &p2,
-                            const int z,
-                            bool avoid_creatures )
+void ccb::domains::maps::draw_square_furn( map &map_self,  const furn_id &type,
+        const point_bub_ms &p1, const point_bub_ms &p2,
+        const int z,
+        bool avoid_creatures )
 {
     draw_square( [&map_self, type, avoid_creatures, z]( const point_bub_ms & p ) {
         map_self.furn_set( tripoint_bub_ms( p, z ), type, avoid_creatures );
@@ -422,8 +442,9 @@ void ccb::domains::maps::draw_square_furn( map &map_self,  const furn_id &type, 
 }
 
 
-void ccb::domains::maps::draw_square_ter( map &map_self,  ter_id( *f )(), const point_bub_ms &p1, const point_bub_ms &p2,
-                           bool avoid_creatures )
+void ccb::domains::maps::draw_square_ter( map &map_self,  ter_id( *f )(), const point_bub_ms &p1,
+        const point_bub_ms &p2,
+        bool avoid_creatures )
 {
     draw_square( [&map_self, f, avoid_creatures]( const point_bub_ms & p ) {
         map_self.ter_set( p, f(), avoid_creatures );
@@ -431,8 +452,9 @@ void ccb::domains::maps::draw_square_ter( map &map_self,  ter_id( *f )(), const 
 }
 
 
-void ccb::domains::maps::draw_square_ter( map &map_self,  const weighted_int_list<ter_id> &f, const point_bub_ms &p1,
-                           const point_bub_ms &p2, bool avoid_creatures )
+void ccb::domains::maps::draw_square_ter( map &map_self,  const weighted_int_list<ter_id> &f,
+        const point_bub_ms &p1,
+        const point_bub_ms &p2, bool avoid_creatures )
 {
     draw_square( [&map_self, f, avoid_creatures]( const point_bub_ms & p ) {
         const ter_id *tid = f.pick( ccb::sim::random::bits( map_self.world() ) );
@@ -441,7 +463,8 @@ void ccb::domains::maps::draw_square_ter( map &map_self,  const weighted_int_lis
 }
 
 
-void ccb::domains::maps::draw_rough_circle_ter( map &map_self,  const ter_id &type, const point_bub_ms &p, int rad )
+void ccb::domains::maps::draw_rough_circle_ter( map &map_self,  const ter_id &type,
+        const point_bub_ms &p, int rad )
 {
     draw_rough_circle( [&map_self, type]( const point_bub_ms & q ) {
         map_self.ter_set( q, type );
@@ -449,7 +472,8 @@ void ccb::domains::maps::draw_rough_circle_ter( map &map_self,  const ter_id &ty
 }
 
 
-void ccb::domains::maps::draw_rough_circle_furn( map &map_self,  const furn_id &type, const point_bub_ms &p, int rad )
+void ccb::domains::maps::draw_rough_circle_furn( map &map_self,  const furn_id &type,
+        const point_bub_ms &p, int rad )
 {
     draw_rough_circle( [&map_self, type]( const point_bub_ms & q ) {
         if( !ccb::domains::maps::is_open_air( map_self,  tripoint_bub_ms( q, map_self.abs_sub.z() ) ) ) {
@@ -459,7 +483,8 @@ void ccb::domains::maps::draw_rough_circle_furn( map &map_self,  const furn_id &
 }
 
 
-void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, const rl_vec2d &p, double rad )
+void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, const rl_vec2d &p,
+        double rad )
 {
     draw_circle( [&map_self, type]( const point_bub_ms & q ) {
         map_self.ter_set( q, type );
@@ -467,7 +492,8 @@ void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, co
 }
 
 
-void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, const point_bub_ms &p, int rad )
+void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, const point_bub_ms &p,
+        int rad )
 {
     draw_circle( [&map_self, type]( const point_bub_ms & q ) {
         map_self.ter_set( q, type );
@@ -475,7 +501,8 @@ void ccb::domains::maps::draw_circle_ter( map &map_self,  const ter_id &type, co
 }
 
 
-void ccb::domains::maps::draw_circle_furn( map &map_self,  const furn_id &type, const point_bub_ms &p, int rad )
+void ccb::domains::maps::draw_circle_furn( map &map_self,  const furn_id &type,
+        const point_bub_ms &p, int rad )
 {
     draw_circle( [&map_self, type]( const point_bub_ms & q ) {
         map_self.furn_set( q, type );

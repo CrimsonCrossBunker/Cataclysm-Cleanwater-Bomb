@@ -16,7 +16,8 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
@@ -60,6 +61,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/map/clzones_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const zone_type_id zone_type_AUTO_DRINK( "AUTO_DRINK" );
 static const zone_type_id zone_type_AUTO_EAT( "AUTO_EAT" );
@@ -142,6 +146,8 @@ void zone_manager::clear()
     // Do not clear types since it is needed for the next games.
     area_cache.clear();
     vzone_cache.clear();
+    vzones_dirty_ = true;
+    cached_vzones_abs_sub_ = tripoint_abs_sm::invalid;
     filter_cache.clear();
 }
 
@@ -397,9 +403,9 @@ static std::pair<tripoint_abs_ms, tripoint_abs_ms> get_corners( tripoint_abs_ms 
         tripoint_abs_ms b )
 {
     const tripoint_abs_ms start = tripoint_abs_ms( std::min( a.x(), b.x() ), std::min( a.y(), b.y() ),
-        std::min( a.z(), b.z() ) );
+                                  std::min( a.z(), b.z() ) );
     const tripoint_abs_ms end = tripoint_abs_ms( std::max( a.x(), b.x() ), std::max( a.y(), b.y() ),
-        std::max( a.z(), b.z() ) );
+                                std::max( a.z(), b.z() ) );
     return { start, end };
 }
 
@@ -419,18 +425,18 @@ void zone_data::refresh_display( ccb::sim::WorldRuntime *const world ) const
     tinymap &update_tmap = *p_update_tmap;
 
     std::pair<tripoint_abs_ms, tripoint_abs_ms> bounds = get_corners( get_start_point(),
-        get_end_point() );
+            get_end_point() );
     const tripoint_abs_ms start = bounds.first;
     const tripoint_abs_ms end = bounds.second;
 
     const tripoint_abs_omt omt_start_pos = coords::project_to<coords::omt>( start );
     const tripoint_abs_omt omt_end_pos = coords::project_to<coords::omt>( end );
     const tripoint_omt_ms start_remainder = tripoint_omt_ms( ( get_start_point() - coords::project_to
-        < coords::ms >
-        ( omt_start_pos ) ).raw() );
+                                            < coords::ms >
+                                            ( omt_start_pos ) ).raw() );
     const tripoint_omt_ms end_remainder = tripoint_omt_ms( ( get_end_point() - coords::project_to
-        < coords::ms >
-        ( omt_end_pos ) ).raw() );
+                                          < coords::ms >
+                                          ( omt_end_pos ) ).raw() );
 
     zone_type_id type = this->get_type();
 
@@ -587,12 +593,10 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
 zone_query_context zone_query_context::for_character( const Character &who,
         const tripoint_abs_ms &origin, zone_scope scope )
 {
-    return {
-        who.getID(), origin, scope,
-        ( who.world() != nullptr && who.world()->controls() != nullptr ?
-          who.world()->controls()->controlled( who ) : who.has_native_player_control() ),
-        who.world() != nullptr && &who == &who.world()->u()
-    };
+    const bool is_controlled = who.world() != nullptr && who.world()->controls() != nullptr ?
+                               who.world()->controls()->controlled( who ) : who.has_native_player_control();
+    const bool is_avatar = who.world() != nullptr && &who == &who.world()->u();
+    return { who.getID(), origin, scope, is_controlled, is_avatar };
 }
 
 bool zone_data::matches_query( const zone_query_context &query ) const

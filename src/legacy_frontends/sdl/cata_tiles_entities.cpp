@@ -15,72 +15,74 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/clzones.h"
-#include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/debug.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
 namespace
 {
-point resolve_continuous_critter_offset( const map &here, const tripoint_bub_ms &p )
+point resolve_continuous_critter_offset( const render_world_snapshot &snap,
+        const tripoint_bub_ms &p )
 {
-    const Creature *const crit = get_creature_tracker().creature_at( p, true );
+    const render_creature_entry *const crit = snap.find_creature( p );
     if( crit == nullptr ) {
         return point::zero;
     }
-    const bool is_avatar = crit == &get_avatar();
-    const optional_vpart_position ovp = here.veh_at( p );
-    const Character *const ch = crit->as_character();
-    if( ovp && ch != nullptr && ovp->vehicle().find_passenger_part( *ch ) >= 0 ) {
-        const vehicle &veh = ovp->vehicle();
-        const optional_vpart_position player_ovp = here.veh_at( get_avatar().pos_bub() );
-        const bool is_player_veh = player_ovp && &player_ovp->vehicle() == &veh;
-        const point veh_off = smooth_vehicle_offset_px(
-                                  reinterpret_cast<std::uintptr_t>( &veh ), veh.pos_abs(), is_player_veh );
-        if( veh_off != point::zero ) {
-            smooth_creature_snap_to( reinterpret_cast<std::uintptr_t>( crit ), crit->pos_abs() );
+    if( crit->passenger_vehicle_id != 0 ) {
+        if( const render_vehicle_entry *const veh = snap.find_vehicle( crit->passenger_vehicle_id ) ) {
+            const point veh_off = smooth_vehicle_offset_px_exact(
+                                      veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+                                      veh->exact_x, veh->exact_y, veh->abs_pos.z(),
+                                      veh->is_player_vehicle );
+            smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
+                                     crit->abs_pos );
             return veh_off;
         }
     }
-    return smooth_creature_offset_px(
-               reinterpret_cast<std::uintptr_t>( crit ), crit->pos_abs(), is_avatar );
+    return smooth_creature_offset_px_snapshot(
+               crit->stable_id, crit->prev_abs_pos, crit->abs_pos, crit->is_avatar );
 }
 } // namespace
 
 std::optional<creature_render_view> cata_tiles::capture_critter_view(
     const tripoint_bub_ms &p, bool invisible ) const
 {
-    const auto override = monster_override.find( p );
-    if( override != monster_override.end() ) {
-        const mtype_id id = std::get<0>( override->second );
-        if( !id ) {
-            return std::nullopt;
+    if( active_snapshot_ != nullptr ) {
+        const auto &mon_ov = active_snapshot_->monster_overrides();
+        const auto override = mon_ov.find( p );
+        if( override != mon_ov.end() ) {
+            const mtype_id id = std::get<0>( override->second );
+            if( !id ) {
+                return std::nullopt;
+            }
+            creature_render_view view;
+            view.overridden = true;
+            view.body = id.str();
+            view.species = id->species.empty() ? empty_string : id->species.begin()->str();
+            view.rotation = 0;
+            view.disposition = "overlay_" + Creature::attitude_raw_string( std::get<3>( override->second ) );
+            return view;
         }
-        creature_render_view view;
-        view.overridden = true;
-        view.body = id.str();
-        view.species = id->species.empty() ? empty_string : id->species.begin()->str();
-        view.rotation = 0;
-        view.disposition = "overlay_" + Creature::attitude_raw_string( std::get<3>( override->second ) );
-        return view;
+        if( const render_creature_entry *const crit = active_snapshot_->find_creature( p ) ) {
+            return invisible ? crit->invisible_view : crit->visible_view;
+        }
     }
-    return capture_creature_render_view( get_map(), get_player_character(),
-                                         get_creature_tracker().creature_at( p, true ), p, invisible );
+    return std::nullopt;
 }
 
-void cata_tiles::compute_active_critter_offset( const map &here, const tripoint_bub_ms &p,
-        point &off )
+void cata_tiles::compute_active_critter_offset( const render_world_snapshot &snap,
+        const tripoint_bub_ms &p, point &off )
 {
-    const tripoint_abs_ms abs = here.get_abs( p );
+    const tripoint_abs_ms abs = snap.header.abs_pos( p );
     const auto move_it = m_creature_anims.find( abs );
     const auto hit_it = m_creature_hit_anims.find( abs );
     const auto atk_it = m_creature_attack_anims.find( abs );
@@ -127,21 +129,21 @@ void cata_tiles::compute_active_critter_offset( const map &here, const tripoint_
     }
 }
 
-bool cata_tiles::apply_critter_animation_offset( const map &here, const tripoint_bub_ms &p,
-        const lit_level ll, const int height_3d, const std::array<bool, 5> &invisible,
-        point &off, bool &deferred )
+bool cata_tiles::apply_critter_animation_offset( const render_world_snapshot &snap,
+        const tripoint_bub_ms &p, const lit_level ll, const int height_3d,
+        const std::array<bool, 5> &invisible, point &off, bool &deferred )
 {
     deferred = false;
-    if( monster_override.empty() && smooth_entities_enabled() ) {
-        off += resolve_continuous_critter_offset( here, p );
+    if( snap.monster_overrides().empty() && smooth_entities_enabled() ) {
+        off += resolve_continuous_critter_offset( snap, p );
     }
     if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
         !m_creature_attack_anims.empty() ) {
-        const tripoint_abs_ms abs = here.get_abs( p );
+        const tripoint_abs_ms abs = snap.header.abs_pos( p );
         if( m_creature_anims.find( abs ) != m_creature_anims.end() ||
             m_creature_hit_anims.find( abs ) != m_creature_hit_anims.end() ||
             m_creature_attack_anims.find( abs ) != m_creature_attack_anims.end() ) {
-            compute_active_critter_offset( here, p, off );
+            compute_active_critter_offset( snap, p, off );
         }
     }
     if( off == point::zero ) {
@@ -159,18 +161,19 @@ bool cata_tiles::apply_critter_animation_offset( const map &here, const tripoint
 bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                   const std::array<bool, 5> &invisible )
 {
-    const map &here = get_map();
-    if( monster_override.empty() && m_creature_positions.find( p ) == m_creature_positions.end() ) {
+    const render_world_snapshot &snap = *active_snapshot_;
+    if( snap.monster_overrides().empty() &&
+        snap.creature_positions.find( p ) == snap.creature_positions.end() ) {
         return false;
     }
 
     restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
     point off;
-    if( defer_or_offset_subtile_critter( here, p, ll, height_3d, invisible, off ) ) {
+    if( defer_or_offset_subtile_critter( snap, p, ll, height_3d, invisible, off ) ) {
         return false;
     }
     bool deferred = false;
-    apply_critter_animation_offset( here, p, ll, height_3d, invisible, off, deferred );
+    apply_critter_animation_offset( snap, p, ll, height_3d, invisible, off, deferred );
     if( deferred ) {
         return false;
     }
@@ -235,28 +238,13 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
 bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                      const std::array<bool, 5> &invisible )
 {
-    if( invisible[0] ) {
+    if( invisible[0] || active_snapshot_ == nullptr ) {
         return false;
     }
-    if( m_creature_columns.find( p.xy() ) == m_creature_columns.end() ) {
+    const render_above_shadow *const shadow = active_snapshot_->find_above_shadow( p );
+    if( shadow == nullptr || !shadow->has_shadow ) {
         return false;
     }
-
-    tripoint_bub_ms scan_p( p + tripoint::above );
-    map &here = get_map();
-    Character &you = get_player_character();
-    const Creature *pcritter = nullptr;
-    while( pcritter == nullptr && scan_p.z() <= here.max_z() &&
-           !ccb::domains::maps::dont_draw_lower_floor( here, scan_p ) &&
-           scan_p.z() - ccb::domains::maps::observer_position( here, you ).z() <=
-           ccb::domains::maps::observer_z_range( here, you ) ) {
-        pcritter = get_creature_tracker().creature_at( scan_p, true );
-        scan_p.z()++;
-    }
-    if( pcritter == nullptr ) {
-        return false;
-    }
-    const Creature &critter = *pcritter;
 
     sprite_screen_bounds *saved_bounds = m_cur_bounds;
     auto *saved_tint = m_cur_tint_sprites;
@@ -270,10 +258,9 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
     bool drew = false;
     if( draw_from_id_string( "shadow", TILE_CATEGORY::NONE, empty_string, p,
                              0, 0, ll, false, height_3d ) &&
-        scan_p.z() - 1 > ccb::domains::maps::observer_position( here, you ).z() &&
-        you.sees( here, critter ) ) {
-        const std::string disposition = capture_creature_disposition( here, you, critter );
-        if( !disposition.empty() && tileset_ptr->find_tile_type( disposition ) ) {
+        !shadow->disposition.empty() ) {
+        const std::string &disposition = shadow->disposition;
+        if( tileset_ptr->find_tile_type( disposition ) ) {
             draw_from_id_string( disposition, TILE_CATEGORY::NONE, empty_string, p, 0, 0,
                                  lit_level::LIT, false, height_3d );
         }
@@ -288,20 +275,16 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
 bool cata_tiles::draw_zone_mark( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                  const std::array<bool, 5> &invisible )
 {
-    if( invisible[0] || !g->is_zones_manager_open() ) {
+    if( invisible[0] || active_snapshot_ == nullptr ||
+        !active_snapshot_->header.zones_manager_open ) {
         return false;
     }
-    const zone_manager &mgr = get_zone_manager();
-    const tripoint_abs_ms abs = get_map().get_abs( p );
-    const zone_data *zone = mgr.get_bottom_zone( abs );
-    if( zone && zone->has_options() ) {
-        const mark_option *option = dynamic_cast<const mark_option *>( &zone->options() );
-        if( option && !option->get_mark().empty() ) {
-            restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
-            m_draw_light = draw_light::fixed;
-            return draw_from_id_string( option->get_mark(), TILE_CATEGORY::NONE, empty_string, p,
-                                        0, 0, ll, nv_goggles_activated, height_3d );
-        }
+    const render_dynamic_tile_extras *const extras = active_snapshot_->find_dynamic_extras( p );
+    if( extras != nullptr && !extras->zone_mark.empty() ) {
+        restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
+        m_draw_light = draw_light::fixed;
+        return draw_from_id_string( extras->zone_mark, TILE_CATEGORY::NONE, empty_string, p,
+                                    0, 0, ll, nv_goggles_activated, height_3d );
     }
     return false;
 }
@@ -309,24 +292,20 @@ bool cata_tiles::draw_zone_mark( const tripoint_bub_ms &p, lit_level ll, int &he
 bool cata_tiles::draw_zombie_revival_indicators( const tripoint_bub_ms &pos, const lit_level /*ll*/,
         int &height_3d, const std::array<bool, 5> &invisible )
 {
-    if( invisible[0] || item_override.find( pos ) != item_override.end() ) {
+    if( invisible[0] ||
+        ( active_snapshot_ != nullptr &&
+          active_snapshot_->item_overrides().find( pos ) != active_snapshot_->item_overrides().end() ) ) {
         return false;
     }
     const tile_render_info::sprite &cap =
         std::get<tile_render_info::sprite>( m_cur_tile->var );
-    if( !cap.sees_items || cap.item_count == 0 ) {
+    if( !cap.has_revivable_corpse ) {
         return false;
     }
-    map &here = get_map();
     restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
     m_draw_light = draw_light::fixed;
-    for( item &i : here.i_at( pos ) ) {
-        if( ccb::domains::items::can_revive( i ) ) {
-            return draw_from_id_string( ZOMBIE_REVIVAL_INDICATOR, TILE_CATEGORY::NONE,
-                                        empty_string, pos, 0, 0, lit_level::LIT, false, height_3d );
-        }
-    }
-    return false;
+    return draw_from_id_string( ZOMBIE_REVIVAL_INDICATOR, TILE_CATEGORY::NONE,
+                                empty_string, pos, 0, 0, lit_level::LIT, false, height_3d );
 }
 
 void cata_tiles::flush_sprite_shader_for_untextured_draw()

@@ -500,7 +500,12 @@ android {
             }
             externalNativeBuild {
                 cmake {
-                    arguments "-DCMAKE_BUILD_TYPE=Release"
+                    def enableThinLto = (project.findProperty('thinlto')?.toString()?.toBoolean()) ?: false
+                    if (enableThinLto) {
+                        arguments "-DCMAKE_BUILD_TYPE=Release", "-DCATA_ANDROID_THINLTO=ON"
+                    } else {
+                        arguments "-DCMAKE_BUILD_TYPE=Release"
+                    }
                     cFlags "-DNDEBUG", "-DRELEASE", "-Os"
                     cppFlags "-DNDEBUG", "-DRELEASE", "-Os"
                 }

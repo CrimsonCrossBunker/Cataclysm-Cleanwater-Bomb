@@ -15,6 +15,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_remove_part_handler.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include <algorithm>
 #include <array>
@@ -55,7 +56,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -87,6 +87,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -192,7 +195,7 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
         const player_activity &act = player_character->mind().activity;
         if( act.id() == ACT_VEHICLE && act.moves_left > 0 && act.values.size() > 6 ) {
             if( veh_pointer_or_null( here->veh_at( tripoint_bub_ms( act.values[0], act.values[1],
-                    player_character->posz() ) ) ) == &veh ) {
+                                                   player_character->posz() ) ) ) == &veh ) {
                 if( act.values[6] >= part ) {
                     player_character->cancel_activity();
                     ccb::sim::messages::push( player_character->world(),  m_info,
@@ -212,43 +215,50 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
     }
 
     here->dirty_vehicle_list.insert( &veh );
-    ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  &veh, part_pos );
+    ccb::domains::maps::clear_vehicle_point_from_cache( *( here ),  &veh, part_pos );
     if( vp.has_fake && vp.fake_part_at >= 0 && vp.fake_part_at < veh.part_count() ) {
         const tripoint_bub_ms fake_pos = veh.bub_part_pos( *here, vp.fake_part_at );
-        ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  &veh, fake_pos );
+        ccb::domains::maps::clear_vehicle_point_from_cache( *( here ),  &veh, fake_pos );
         if( here->inbounds( fake_pos ) ) {
-            ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  fake_pos, true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( *( here ),  fake_pos, true );
         }
         if( player_character != nullptr ) {
             ccb::domains::character::memorize_clear_decoration(
                 *player_character, here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
         }
     }
-    ccb::domains::maps::add_vehicle_to_cache( *(here),  &veh );
-    ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  part_pos, true );
+    ccb::domains::maps::add_vehicle_to_cache( *( here ),  &veh );
+    ccb::domains::maps::memory_cache_dec_set_dirty( *( here ),  part_pos, true );
     if( player_character != nullptr ) {
         ccb::domains::character::memorize_clear_decoration(
             *player_character, here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
     }
 }
 
-int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const tripoint_rel_ms &dp, const vpart_id &type )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here,
+        const tripoint_rel_ms &dp, const vpart_id &type )
 {
-    return ccb::domains::vehicles::topology::install_part( veh_self,  here, dp, type, item( type.obj().base_item ) );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, dp, type,
+            item( type.obj().base_item ) );
 }
 
-int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const tripoint_rel_ms &dp, const vpart_id &type, item &&base )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here,
+        const tripoint_rel_ms &dp, const vpart_id &type, item &&base )
 {
-    return ccb::domains::vehicles::topology::install_part( veh_self,  here, dp, vehicle_part( type, std::move( base ) ) );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here, dp, vehicle_part( type,
+            std::move( base ) ) );
 }
 
-int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const tripoint_rel_ms &dp, const vpart_id &type, item &&base,
-                           std::vector<item> &installed_with )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here,
+        const tripoint_rel_ms &dp, const vpart_id &type, item &&base,
+        std::vector<item> &installed_with )
 {
-    return ccb::domains::vehicles::topology::install_part( veh_self,  here,  dp, vehicle_part( type, std::move( base ), installed_with ) );
+    return ccb::domains::vehicles::topology::install_part( veh_self,  here,  dp, vehicle_part( type,
+            std::move( base ), installed_with ) );
 }
 
-int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const tripoint_rel_ms &dp, vehicle_part &&vp )
+int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here,
+        const tripoint_rel_ms &dp, vehicle_part &&vp )
 {
     const vpart_info &vpi = vp.info();
     const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( veh_self,  dp, vpi );
@@ -261,7 +271,8 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     if( vp.is_engine() ) {
         enable = true;
         // if smart controller is enabled there is charge in battery, no need to test it
-        if( veh_self.has_enabled_smart_controller && !veh_self.engine_on && vpi.fuel_type == fuel_type_battery &&
+        if( veh_self.has_enabled_smart_controller && !veh_self.engine_on &&
+            vpi.fuel_type == fuel_type_battery &&
             !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) ) {
             veh_self.engine_on = true;
             sfx::do_vehicle_engine_sfx( veh_self.world() != nullptr ? veh_self.world() : here.world() );
@@ -299,7 +310,8 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
             }
         }
     }
-    const int projected_z = ( ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,  dp ) - veh_self.pos_abs() ).z();
+    const int projected_z = ( ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,
+                              dp ) - veh_self.pos_abs() ).z();
     // refresh will add them back if needed
     ccb::domains::vehicles::topology::remove_fake_parts( veh_self,  here, true );
     vehicle_part &vp_installed = veh_self.parts.emplace_back( std::move( vp ) );
@@ -336,7 +348,9 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     const int vp_installed_index = veh_self.parts.size() - 1;
     veh_self.refresh( );
     veh_self.coeff_air_changed = true;
+    veh_self.enchantment_cache_dirty = true;
     veh_self.recalculate_enchantment_cache();
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
     return vp_installed_index;
 }
 
@@ -397,7 +411,8 @@ void drop_removed_part_items( vehicle &veh_self, vehicle_part &vp, const tripoin
 
 } // namespace
 
-bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_part &vp, RemovePartHandler &handler )
+bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_part &vp,
+        RemovePartHandler &handler )
 {
     const vpart_info &vpi = vp.info();
     if( vp.removed ) {
@@ -430,7 +445,8 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
         handler.add_item_or_charges( &handler.get_map_ref(), part_loc, it, false );
     }
 
-    const auto remove_dependent_part = [&]( const std::string &parent_flag, const std::string &child_flag ) {
+    const auto remove_dependent_part = [&]( const std::string & parent_flag,
+    const std::string & child_flag ) {
         const int dep = veh_self.part_with_feature( vp.mount_pos3(), child_flag, false );
         if( veh_self.magic || dep < 0 || !vpi.has_flag( parent_flag ) ) {
             return false;
@@ -473,13 +489,16 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
     drop_removed_part_items( veh_self, vp, part_loc, handler );
     veh_self.refresh( false );
     veh_self.coeff_air_changed = true;
+    veh_self.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle( handler.get_map_ref(), veh_self, true );
     return ccb::domains::vehicles::topology::shift_if_needed( veh_self, handler.get_map_ref() );
 }
 
 bool ccb::domains::vehicles::topology::do_remove_part_actual( vehicle &veh_self,  map *here )
 {
     bool changed = false;
-    for( std::vector<vehicle_part>::iterator it = veh_self.parts.end(); it != veh_self.parts.begin(); /*noop*/ ) {
+    for( std::vector<vehicle_part>::iterator it = veh_self.parts.end();
+         it != veh_self.parts.begin(); /*noop*/ ) {
         --it;
         vehicle_part &vp = *it;
         if( vp.removed || vp.is_fake ) {
@@ -495,7 +514,7 @@ bool ccb::domains::vehicles::topology::do_remove_part_actual( vehicle &veh_self,
             }
             if( vp.is_real_or_active_fake() ) {
                 const tripoint_bub_ms pt = veh_self.bub_part_pos( *here, vp );
-                ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  (&veh_self), pt );
+                ccb::domains::maps::clear_vehicle_point_from_cache( *( here ), ( &veh_self ), pt );
             }
             it = veh_self.parts.erase( it );
             changed = true;
@@ -511,15 +530,18 @@ void ccb::domains::vehicles::topology::part_removal_cleanup( vehicle &veh_self, 
     if( changed || veh_self.parts.empty() ) {
         veh_self.refresh( );
         if( veh_self.parts.empty() ) {
-            here.destroy_vehicle( (&veh_self) );
+            here.destroy_vehicle( ( &veh_self ) );
             return;
         } else {
-            ccb::domains::maps::add_vehicle_to_cache( here,  (&veh_self) );
+            veh_self.enchantment_cache_dirty = true;
+            ccb::domains::maps::add_vehicle_to_cache( here, ( &veh_self ) );
+            ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
         }
     }
     ccb::domains::vehicles::topology::shift_if_needed( veh_self,  here );
     // If we've split away all of a power grid's parts, rename it from "power grid" to its part name.
-    if( veh_self.is_powergrid() && veh_self.name == power_grid_name.translated() && veh_self.part_count() == 1 ) {
+    if( veh_self.is_powergrid() && veh_self.name == power_grid_name.translated() &&
+        veh_self.part_count() == 1 ) {
         veh_self.name = veh_self.parts[0].info().name();
     }
     veh_self.refresh( false ); // Rebuild cached indices
@@ -527,7 +549,8 @@ void ccb::domains::vehicles::topology::part_removal_cleanup( vehicle &veh_self, 
     veh_self.coeff_air_changed = false;
 }
 
-void ccb::domains::vehicles::topology::remove_fake_parts( vehicle &veh_self,  map &here, const bool cleanup )
+void ccb::domains::vehicles::topology::remove_fake_parts( vehicle &veh_self,  map &here,
+        const bool cleanup )
 {
     if( veh_self.fake_parts.empty() ) {
         veh_self.edges.clear();
@@ -630,19 +653,21 @@ item ccb::domains::vehicles::topology::get_folded_item( const vehicle &veh_self,
     folded.set_var( "volume", folded_volume / 250_ml );
     folded.set_var( "name", string_format( _( "folded %s" ), veh_self.name ) );
     folded.set_var( "vehicle_name", veh_self.name );
-    folded.set_var( "unfolding_time", to_moves < int > ( ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) );
+    folded.set_var( "unfolding_time",
+                    to_moves < int > ( ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) );
     folded.set_var( "avg_part_damage", avg_part_damage );
     folded.set_damage( avg_part_damage );
     std::string desc = string_format( _( "A folded %s." ), veh_self.name )
                        .append( "\n\n" )
                        .append( string_format( _( "It will take %s to unfold." ),
-                                               to_string( here.world(), ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) ) );
+                                to_string( here.world(), ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) ) );
     folded.set_var( "description", desc );
 
     return folded;
 }
 
-bool ccb::domains::vehicles::topology::restore_folded_parts( vehicle &veh_self,  const item &it, bool apply_damage )
+bool ccb::domains::vehicles::topology::restore_folded_parts( vehicle &veh_self,  const item &it,
+        bool apply_damage )
 {
     const JsonValue jv_parts = json_loader::from_string( it.get_var( "folded_parts" ) );
     jv_parts.bind_world( veh_self.world() );
@@ -710,9 +735,11 @@ item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  m
     // Tow cables are handled inside of invalidate_towing instead.
     if( tmp.has_flag( flag_CABLE_SPOOL ) && !tmp.has_flag( flag_TOW_CABLE ) ) {
         ccb::domains::items::reset_link( tmp,  false );
-        const std::optional < vpart_reference > remote = ccb::domains::vehicles::topology::get_remote_part( veh_self,  here, vp );
+        const std::optional < vpart_reference > remote = ccb::domains::vehicles::topology::get_remote_part(
+                    veh_self,  here, vp );
         if( remote &&
-            ccb::domains::items::link_to( tmp,  remote->vehicle(), remote->mount_pos3(), link_state::automatic ).success() ) {
+            ccb::domains::items::link_to( tmp,  remote->vehicle(), remote->mount_pos3(),
+                                          link_state::automatic ).success() ) {
             ccb::domains::items::link( tmp ).t_abs_pos = vp.target.second;
         } else {
             // The linked vehicle can't be found, so this part shouldn't exist.
@@ -731,7 +758,8 @@ item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  m
     return tmp;
 }
 
-item ccb::domains::vehicles::topology::removed_part( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+item ccb::domains::vehicles::topology::removed_part( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     item ret = ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp );
     if( vp.info().removed_item ) {
@@ -749,7 +777,7 @@ void MapgenRemovePartHandler::add_item_or_charges(
                       it.tname(), loc.to_string() );
         }
         tripoint_bub_ms copy = loc;
-        ccb::domains::maps::clip_to_bounds( *(here),  copy );
+        ccb::domains::maps::clip_to_bounds( *( here ),  copy );
         cata_assert( here->inbounds( copy ) ); // prevent infinite recursion
         add_item_or_charges( here, copy, std::move( it ), false );
         return;

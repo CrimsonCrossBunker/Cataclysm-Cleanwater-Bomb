@@ -35,7 +35,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/player_control.h"
@@ -57,6 +56,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace explosion_handler
 {
@@ -253,7 +254,7 @@ void process_explosions( ccb::sim::WorldRuntime &rt )
             // to be created without being cut off by the map's boundary. That also means there is no need for the map
             // to actually overlap the reality bubble, so a large explosion can be detonated without blowing up the PC
             // or have a vehicle run into a crater suddenly appearing just in front of it.
-            const auto run_load = [&]( const map_simulation_regions *loaded ) {
+            const auto run_load = [&]( const map_simulation_regions * loaded ) {
                 const restore_on_out_of_scope restore_processing( state->in_progress );
                 state->in_progress = true;
                 m.load( origin, true, false, loaded );

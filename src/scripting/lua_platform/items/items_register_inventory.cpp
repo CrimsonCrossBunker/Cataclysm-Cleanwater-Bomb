@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -8,6 +9,45 @@ namespace cata::lua_platform::items_service_detail
 {
 namespace
 {
+
+template<typename Predicate>
+sol::table inventory_matching_items(
+    sol::this_state lua, const game_handle &handle, const Predicate &matches_item, const bool shuffle,
+    const game_handle_runtime &runtime_generation, const std::size_t world_generation )
+{
+    sol::state_view state( lua );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character( handle, runtime_generation, world_generation,
+                           error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+
+    std::vector<item_location> matches = character->all_items_loc();
+    matches.erase( std::remove_if( matches.begin(),
+    matches.end(), [&]( const item_location & location ) {
+        return !location || !matches_item( *character, *location );
+    } ), matches.end() );
+    if( shuffle && !matches.empty() ) {
+        std::shuffle( matches.begin(), matches.end(),
+                      ccb::sim::random::engine( ( character != nullptr ? character->world() : nullptr ) ) );
+    }
+
+    const tripoint_abs_ms position = character->pos_abs();
+    sol::table value = state.create_table();
+    for( std::size_t i = 0; i < matches.size(); ++i ) {
+        item &entry = *matches[i];
+        game_handle_locator locator;
+        locator.scope = "character_carried";
+        locator.stable_id = entry.uid().get_value();
+        locator.x = position.x();
+        locator.y = position.y();
+        locator.z = position.z();
+        value[i + 1] = game_handle::from_item( entry, std::move( locator ), runtime_generation,
+                                               world_generation );
+    }
+    return make_game_value_result( state, sol::make_object( state, std::move( value ) ) );
+}
 
 void register_inventory_selection_and_listing(
     sol::table &inventory,
@@ -92,12 +132,12 @@ void register_inventory_selection_and_listing(
         sol::state_view state( lua_state );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character( owner, current_runtime_generation(),
-            current_world_generation(), error );
+                               current_world_generation(), error );
         if( !character ) {
             return make_game_error_result( state, *error );
         }
         const native_handle_result<item> entry = item_handle.resolve_item(
-                current_runtime_generation(), current_world_generation() );
+                    current_runtime_generation(), current_world_generation() );
         if( !entry ) {
             return make_game_error_result( state, *entry.error );
         }

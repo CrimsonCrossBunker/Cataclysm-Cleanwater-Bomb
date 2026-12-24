@@ -594,6 +594,7 @@ return {
         building_type = "SMITH",
         calls = {
             { "recipe", "corn_kernels", ccb.content.text(" Corn Kernels") },
+            { "recipe", "dry_corn_from_cob", ccb.content.text(" Dehydrated Corn Kernels") },
             { "recipe", "threshed_barley_flail", ccb.content.text(" Threshed Barley (with flail)") },
             { "recipe", "threshed_buckwheat_flail", ccb.content.text(" Threshed Buckwheat (with flail)") },
             { "recipe", "threshed_canola_flail", ccb.content.text(" Threshed Canola (with flail)") },

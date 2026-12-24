@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/addiction.h"
 #include "domains/items/auto_pickup.h"
@@ -76,6 +75,9 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 
 struct mutation_branch;
 

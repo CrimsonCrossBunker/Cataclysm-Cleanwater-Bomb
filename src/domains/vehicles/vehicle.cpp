@@ -49,7 +49,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -274,7 +273,8 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
             } while( ccb::sim::random::chance( veh.world(),  3 ) );
         }
 
-    } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) || vp.has_feature( "SEATBELT" ) ) ) ||
+    } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) ||
+                                          vp.has_feature( "SEATBELT" ) ) ) ||
                ( flags.destroy_controls && ( vp.has_feature( "CONTROLS" ) || vp.has_feature( "SECURITY" ) ) ) ||
                ( flags.destroy_alarm && vp.has_feature( "SECURITY" ) ) ) {
         veh.set_hp( pt, 0, false );
@@ -416,7 +416,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     if( options_manager::get_option<bool>( opts, "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
         if( !force_status ) {
             init_veh_status = static_cast<veh_spawn_status>( options_manager::get_option<int>
-                ( opts, "VEHICLE_STATUS_AT_SPAWN" ) );
+                              ( opts, "VEHICLE_STATUS_AT_SPAWN" ) );
         }
         init_veh_fuel = options_manager::get_option<int>( opts, "VEHICLE_FUEL_AT_SPAWN" );
     }
@@ -523,6 +523,7 @@ void vehicle::make_active( item_location &loc )
         if( const vehicle_cursor *cur = loc.veh_cursor() ) {
             if( cur->part >= 0 && cur->part < part_count() && &cur->veh == this ) {
                 active_items.add( target, part( cur->part ).mount_pos3() );
+                cargo_light_cache_dirty = true;
                 return;
             }
         }
@@ -534,6 +535,7 @@ void vehicle::make_active( item_location &loc )
     // System insures that there is only one part in this vector when no cursor exists.
     vehicle_part *cargo_part = cargo_parts.front();
     active_items.add( target, cargo_part->mount_pos3() );
+    cargo_light_cache_dirty = true;
 }
 
 bool vehicle::decrement_summon_timer( map &here )
@@ -550,6 +552,7 @@ bool vehicle::decrement_summon_timer( map &here )
             }
             vp.items.clear();
         }
+        cargo_light_cache_dirty = true;
         add_msg_if_player_sees( here.world() != nullptr ? here.world() : world(),
                                 pos_bub( here ), m_info, _( "Your %s winks out of existence." ),
                                 name );

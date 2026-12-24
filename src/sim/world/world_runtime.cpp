@@ -1,4 +1,5 @@
 #include "sim/world/world_runtime.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -211,7 +212,9 @@ protocol::ChoiceAnswer WorldRuntime::invoke_interactive_choice(
         return cancelled;
     }
     const InteractiveChoiceHandler handler = interactive_choice_handler_;
-    protocol::ChoiceAnswer ans = handler( spec );
+    protocol::ChoiceAnswer ans = session::marshal_to_ui_if_on_sim( [&]() {
+        return handler( spec );
+    } );
     if( ans.choice_id.empty() ) {
         ans.choice_id = spec.choice_id;
     }
@@ -418,9 +421,11 @@ void WorldRuntime::set_domain_slot( const WorldDomainSlot slot,
         OpaqueLock lock( *domain_slots_mutex_ );
         displaced = std::move( domain_slots_[index] );
         domain_slots_[index] = std::move( value );
+        domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
     } else {
         displaced = std::move( domain_slots_[index] );
         domain_slots_[index] = std::move( value );
+        domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
     }
 }
 
@@ -435,9 +440,11 @@ std::shared_ptr<void> WorldRuntime::get_or_init_cache_slot(
     if( domain_slots_mutex_ ) {
         OpaqueLock lock( *domain_slots_mutex_ );
         if( domain_slots_[index] ) {
+            domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
             return domain_slots_[index];
         }
     } else if( domain_slots_[index] ) {
+        domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
         return domain_slots_[index];
     }
     std::shared_ptr<void> created = factory ? factory() : std::shared_ptr<void> {};
@@ -445,11 +452,13 @@ std::shared_ptr<void> WorldRuntime::get_or_init_cache_slot(
         OpaqueLock lock( *domain_slots_mutex_ );
         if( !domain_slots_[index] ) {
             domain_slots_[index] = std::move( created );
+            domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
         }
         return domain_slots_[index];
     }
     if( !domain_slots_[index] ) {
         domain_slots_[index] = std::move( created );
+        domain_slot_ptrs_[index].store( domain_slots_[index].get(), std::memory_order_release );
     }
     return domain_slots_[index];
 }

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
@@ -92,20 +94,21 @@ mapgen_function_json_nested::mapgen_function_json_nested(
 void mapgen_function_json_base::setup_setmap( const JsonArray &parray )
 {
     std::string tmpval;
-    std::map<std::string, jmapgen_setmap_op> setmap_opmap;
-    setmap_opmap[ "terrain" ] = JMAPGEN_SETMAP_TER;
-    setmap_opmap[ "furniture" ] = JMAPGEN_SETMAP_FURN;
-    setmap_opmap[ "trap" ] = JMAPGEN_SETMAP_TRAP;
-    setmap_opmap[ "trap_remove" ] = JMAPGEN_SETMAP_TRAP_REMOVE;
-    setmap_opmap[ "creature_remove" ] = JMAPGEN_SETMAP_CREATURE_REMOVE;
-    setmap_opmap[ "creature_kill" ] = JMAPGEN_SETMAP_CREATURE_KILL;
-    setmap_opmap[ "item_remove" ] = JMAPGEN_SETMAP_ITEM_REMOVE;
-    setmap_opmap[ "field_remove" ] = JMAPGEN_SETMAP_FIELD_REMOVE;
-    setmap_opmap[ "radiation" ] = JMAPGEN_SETMAP_RADIATION;
-    setmap_opmap[ "bash" ] = JMAPGEN_SETMAP_BASH;
-    setmap_opmap[ "burn" ] = JMAPGEN_SETMAP_BURN;
-    setmap_opmap[ "variable" ] = JMAPGEN_SETMAP_VARIABLE;
-    std::map<std::string, jmapgen_setmap_op>::iterator sm_it;
+    static const std::map<std::string, jmapgen_setmap_op> setmap_opmap = {
+        { "terrain", JMAPGEN_SETMAP_TER },
+        { "furniture", JMAPGEN_SETMAP_FURN },
+        { "trap", JMAPGEN_SETMAP_TRAP },
+        { "trap_remove", JMAPGEN_SETMAP_TRAP_REMOVE },
+        { "creature_remove", JMAPGEN_SETMAP_CREATURE_REMOVE },
+        { "creature_kill", JMAPGEN_SETMAP_CREATURE_KILL },
+        { "item_remove", JMAPGEN_SETMAP_ITEM_REMOVE },
+        { "field_remove", JMAPGEN_SETMAP_FIELD_REMOVE },
+        { "radiation", JMAPGEN_SETMAP_RADIATION },
+        { "bash", JMAPGEN_SETMAP_BASH },
+        { "burn", JMAPGEN_SETMAP_BURN },
+        { "variable", JMAPGEN_SETMAP_VARIABLE }
+    };
+    std::map<std::string, jmapgen_setmap_op>::const_iterator sm_it;
     jmapgen_setmap_op tmpop;
     int setmap_optype = 0;
 
@@ -406,34 +409,44 @@ void load_mapgen_object_sections( jmapgen_objects &objects, const JsonObject &jo
                                   const std::string &context )
 {
     using namespace ccb::internal::mapgen_split;
-    load_spawn_object( objects, jo, "place_remove_all", context );
-    load_item_object( objects, jo, "place_item", context );
-    load_prop_object( objects, jo, "place_fields", context );
-    load_spawn_object( objects, jo, "place_npcs", context );
-    load_prop_object( objects, jo, "place_signs", context );
-    load_item_object( objects, jo, "place_vendingmachines", context );
-    load_item_object( objects, jo, "place_toilets", context );
-    load_item_object( objects, jo, "place_liquids", context );
-    load_item_object( objects, jo, "place_corpses", context );
-    load_item_object( objects, jo, "place_gaspumps", context );
-    load_item_object( objects, jo, "place_items", context );
-    load_item_object( objects, jo, "place_loot", context );
-    load_spawn_object( objects, jo, "place_monsters", context );
-    load_spawn_object( objects, jo, "place_vehicles", context );
-    load_spawn_object( objects, jo, "remove_vehicles", context );
-    load_spawn_object( objects, jo, "remove_npcs", context );
-    load_terrain_object( objects, jo, "place_traps", context );
-    load_terrain_object( objects, jo, "place_furniture", context );
-    load_terrain_object( objects, jo, "place_terrain", context );
-    load_spawn_object( objects, jo, "place_monster", context );
-    load_terrain_object( objects, jo, "place_rubble", context );
-    load_prop_object( objects, jo, "place_computers", context );
-    load_nested_object( objects, jo, "place_nested", context );
-    load_prop_object( objects, jo, "place_graffiti", context );
-    load_prop_object( objects, jo, "place_zones", context );
-    load_terrain_object( objects, jo, "place_ter_furn_transforms", context );
-    load_prop_object( objects, jo, "place_variables", context );
-    load_prop_object( objects, jo, "faction_owner", context );
+    using object_loader_fn = void ( * )( jmapgen_objects &, const JsonObject &,
+                                         const std::string &, const std::string & );
+    static const std::array<std::pair<const char *, object_loader_fn>, 28> object_loaders = { {
+            { "place_remove_all", &load_spawn_object },
+            { "place_item", &load_item_object },
+            { "place_fields", &load_prop_object },
+            { "place_npcs", &load_spawn_object },
+            { "place_signs", &load_prop_object },
+            { "place_vendingmachines", &load_item_object },
+            { "place_toilets", &load_item_object },
+            { "place_liquids", &load_item_object },
+            { "place_corpses", &load_item_object },
+            { "place_gaspumps", &load_item_object },
+            { "place_items", &load_item_object },
+            { "place_loot", &load_item_object },
+            { "place_monsters", &load_spawn_object },
+            { "place_vehicles", &load_spawn_object },
+            { "remove_vehicles", &load_spawn_object },
+            { "remove_npcs", &load_spawn_object },
+            { "place_traps", &load_terrain_object },
+            { "place_furniture", &load_terrain_object },
+            { "place_terrain", &load_terrain_object },
+            { "place_monster", &load_spawn_object },
+            { "place_rubble", &load_terrain_object },
+            { "place_computers", &load_prop_object },
+            { "place_nested", &load_nested_object },
+            { "place_graffiti", &load_prop_object },
+            { "place_zones", &load_prop_object },
+            { "place_ter_furn_transforms", &load_terrain_object },
+            { "place_variables", &load_prop_object },
+            { "faction_owner", &load_prop_object },
+        }
+    };
+    for( const auto &[member_name, loader] : object_loaders ) {
+        if( jo.has_member( member_name ) ) {
+            loader( objects, jo, member_name, context );
+        }
+    }
 }
 
 } // namespace
@@ -489,6 +502,11 @@ bool mapgen_function_json_base::setup_common( const JsonObject &jo )
         }
     }
 
+    if( expected_dim.x() > m_offset.x() && expected_dim.y() > m_offset.y() ) {
+        objects.reserve(
+            static_cast<std::size_t>( expected_dim.x() - m_offset.x() ) *
+            static_cast<std::size_t>( expected_dim.y() - m_offset.y() ) );
+    }
     for( int c = m_offset.y(); c < expected_dim.y(); c++ ) {
         const std::string row = default_rows ? default_row : parray.get_string( c );
         const bool pure_ascii = row.size() == static_cast<size_t>( total_size.x() ) &&
@@ -531,7 +549,7 @@ void mapgen_function_json::generate( mapgendata &md )
     auto do_predecessor_mapgen = [&]( mapgendata & predecessor_md ) {
         const std::optional<ter_str_id> uniform_ter = predecessor_md.terrain_type()->get_uniform_terrain();
         if( uniform_ter ) {
-            ccb::domains::maps::draw_fill_background( *(m),  *uniform_ter );
+            ccb::domains::maps::draw_fill_background( *( m ),  *uniform_ter );
         } else if( !north_america::draw_native_habitat( predecessor_md ) ) {
             const std::string function_key = predecessor_md.terrain_type()->get_mapgen_id();
             bool success = run_mapgen_func( function_key, predecessor_md );
@@ -561,10 +579,10 @@ void mapgen_function_json::generate( mapgendata &md )
     }
 
     const int rot = rotation.get( md.m.world() ) % 4;
-    ccb::domains::maps::rotate( *(m),  4 - rot );
+    ccb::domains::maps::rotate( *( m ),  4 - rot );
 
     if( ter.is_rotatable() || ter.is_linear() ) {
-        ccb::domains::maps::rotate( *(m),  ( -ter.get_rotation() + 4 ) % 4 );
+        ccb::domains::maps::rotate( *( m ), ( -ter.get_rotation() + 4 ) % 4 );
     }
 
     mapgendata md_with_params( md, get_args( md, mapgen_parameter_scope::omt ), flags_ );
@@ -572,7 +590,7 @@ void mapgen_function_json::generate( mapgendata &md )
     if( fill_ter ) {
         const ter_id chosen_fill_ter = fill_ter->get( md_with_params );
         if( chosen_fill_ter != t_null ) {
-            ccb::domains::maps::draw_fill_background( *(m),  chosen_fill_ter );
+            ccb::domains::maps::draw_fill_background( *( m ),  chosen_fill_ter );
         } else {
             debugmsg( "fill_ter resolved to t_null" );
         }
@@ -581,10 +599,10 @@ void mapgen_function_json::generate( mapgendata &md )
     ccb::internal::mapgen_split::apply_mapgen_in_phases(
         md_with_params, setmap_points, objects, tripoint_rel_ms::zero, context_ );
 
-    ccb::domains::maps::rotate( *(m),  rot );
+    ccb::domains::maps::rotate( *( m ),  rot );
 
     if( ter.is_rotatable() || ter.is_linear() ) {
-        ccb::domains::maps::rotate( *(m),  ter.get_rotation() );
+        ccb::domains::maps::rotate( *( m ),  ter.get_rotation() );
     }
     if( m->world() != nullptr ) {
         set_queued_points( *m->world() );

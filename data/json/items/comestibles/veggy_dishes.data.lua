@@ -347,6 +347,34 @@ ccb.content.define_item {
 }
 
 ccb.content.define_item {
+    id = "corn_boiled",
+    name = ccb.content.plural_text("boiled corn cob", "boiled corn cobs"),
+    mass = "145 g",
+    color = "yellow",
+    symbol = "%",
+    looks_like = "corn_on_cob",
+    materials = { "veggy" },
+    volume = "195 ml",
+    description = ccb.content.text("An ear of corn boiled until tender and sweet."),
+    price = "50 cent",
+    survival_price = "1 USD",
+    flags = { "EATEN_HOT" },
+    stackable = true,
+    comestible = {
+        kind = "FOOD",
+        vitamins = {
+            { id = "vitC", amount = 12 },
+            { id = "iron", amount = 4 },
+            { id = "veggy_allergen", amount = 1 },
+        },
+        shelf_life = "2 days",
+        quench = 2,
+        calories = 132,
+        fun = 2,
+    },
+}
+
+ccb.content.define_item {
     id = "pan_roasted_corn",
     name = ccb.content.plural_text("pan roasted corn", "pan roasted corn"),
     mass = "178 g",

@@ -199,15 +199,15 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             }
             tripoint_bub_ms center = to_bub( req.center_bub );
             const look_around_result res = g->look_around(
-                req.show_window,
-                center,
-                to_bub( req.start_point_bub ),
-                req.has_first_point,
-                req.select_zone,
-                req.peeking,
-                req.is_moving_zone,
-                to_bub( req.end_point_bub ),
-                req.change_lv );
+                                               req.show_window,
+                                               center,
+                                               to_bub( req.start_point_bub ),
+                                               req.has_first_point,
+                                               req.select_zone,
+                                               req.peeking,
+                                               req.is_moving_zone,
+                                               to_bub( req.end_point_bub ),
+                                               req.change_lv );
             req.center_bub = to_wc( center );
             if( res.position.has_value() ) {
                 out_res.position_bub = to_wc( *res.position );
@@ -355,12 +355,12 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                         if( cata_mp::is_client_mode() ) {
                             u.cancel_activity();
                             ccb::domains::character::abort_automove( u );
-                            u.resume_backlog_activity();
+                            ccb::domains::character::resume_backlog_activity( u );
                         } else {
                             ccb::legacy_frontends::menus::run_with_interactive_choices(
-                                g->runtime(), [&]() {
-                                    g->cancel_activity_query( _( "Confirm:" ) );
-                                } );
+                            g->runtime(), [&]() {
+                                g->cancel_activity_query( _( "Confirm:" ) );
+                            } );
                         }
                     }
                 } else if( action == "zoom_in" ) {

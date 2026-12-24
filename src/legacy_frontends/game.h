@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
+#include "core/character_fwd.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -34,13 +34,23 @@
 #include "domains/systems/units_fwd.h"
 #include "domains/game/view_action.h"
 
+class game;
 class mapbuffer;
 class options_manager;
 class overmapbuffer;
 class worldfactory;
 class zone_manager;
+struct game_mid_step_render_state;
+void delete_game_mid_step_render_state( game_mid_step_render_state *state ) noexcept;
 
 input_context get_default_mode_input_context();
+const input_context &get_default_mode_input_context_for_mode( bool driving );
+bool is_hot_sim_only_gameplay_action( action_id act ) noexcept;
+void observe_sim_frontier_position( game &g_inst );
+void step_sim_idle_frontier_pregen( game &g_inst );
+void step_sim_leading_frontier_pregen( game &g_inst );
+bool is_sim_idle_frontier_complete( game &g_inst );
+bool is_sim_leading_frontier_complete( game &g_inst );
 bool is_valid_in_w_terrain( const point_rel_ms &p );
 namespace turn_handler
 {
@@ -86,6 +96,14 @@ class game
         bool do_turn();
         bool step_headless_turn( bool process_avatar_activities = true );
         void render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos );
+        bool should_skip_mid_step_render( const Character &u, const map &m ) const;
+        void flush_throttled_render_snapshot_if_pending();
+        void bump_render_state_revision() const noexcept {
+            ++render_state_revision_;
+        }
+        std::uint64_t render_state_revision() const noexcept {
+            return render_state_revision_;
+        }
         void simulate_turn_prefix();
         bool do_avatar_action_loop();
         void simulate_turn_suffix();
@@ -116,6 +134,7 @@ class game
 
         shared_ptr_fast<ui_adaptor> create_or_get_main_ui_adaptor();
         void invalidate_main_ui_adaptor() const;
+        void invalidate_main_ui_viewport_only() const;
         void mark_main_ui_adaptor_resize() const;
         void draw( ui_adaptor &ui );
         void draw_ter( bool draw_sounds = true );
@@ -123,55 +142,77 @@ class game
         void try_activate_zone_sort_viewport();
         void add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb );
 
-        void init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr, const nc_color &nccol );
+        void init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr,
+                                          const nc_color &nccol );
         void draw_async_anim_curses();
         bool void_async_anim_curses();
-        void init_draw_blink_curses( const tripoint_bub_ms &p, const std::string &ncstr, const nc_color &nccol );
+        bool has_async_anim_curses() const {
+            return !async_anim_layer_curses.empty();
+        }
+        void init_draw_blink_curses( const tripoint_bub_ms &p, const std::string &ncstr,
+                                     const nc_color &nccol );
         void draw_blink_curses();
         void void_blink_curses();
         bool has_blink_curses();
         void draw_panels( bool force_draw = false );
+        void reset_panel_draw_cache();
+        void publish_gameplay_render_snapshot( bool map_cache_ready = false,
+                                               bool refresh_sidebar = true );
         std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( bool next ) const;
         void draw_veh_dir_indicator( bool next );
 
         void vertical_move( int z, bool force, bool peeking = false );
-        void vertical_move( Character &who, int z, bool force, bool peeking = false, const vertical_move_choices *choices = nullptr );
+        void vertical_move( Character &who, int z, bool force, bool peeking = false,
+                            const vertical_move_choices *choices = nullptr );
         void start_hauling( const tripoint_bub_ms &pos );
         void start_hauling( Character &who, const tripoint_bub_ms &pos );
-        bool travel_to_dimension( dimension_id dimension_destination, const std::vector<npc *> &npc_travellers,
+        bool travel_to_dimension( dimension_id dimension_destination,
+                                  const std::vector<npc *> &npc_travellers,
                                   const std::vector<item_location> &item_travellers,
                                   std::optional<tripoint_bub_ms> item_travellers_location, vehicle *veh = nullptr );
         dimension_id get_dimension_prefix();
-        std::optional<tripoint_bub_ms> find_stairs( const map &mp, int z_after, const tripoint_bub_ms &pos );
-        std::optional<tripoint_bub_ms> find_or_make_stairs( map &mp, int z_after, bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos );
-        std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &mp, int z_after, bool &rope_ladder,
+        std::optional<tripoint_bub_ms> find_stairs( const map &mp, int z_after,
+                const tripoint_bub_ms &pos );
+        std::optional<tripoint_bub_ms> find_or_make_stairs( map &mp, int z_after, bool &rope_ladder,
+                bool peeking, const tripoint_bub_ms &pos );
+        std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &mp, int z_after,
+                bool &rope_ladder,
                 bool peeking, const tripoint_bub_ms &pos, const vertical_move_choices *choices );
-        std::optional<tripoint_bub_ms> point_selection_menu( const std::vector<tripoint_bub_ms> &pts, bool up = true );
+        std::optional<tripoint_bub_ms> point_selection_menu( const std::vector<tripoint_bub_ms> &pts,
+                bool up = true );
         bool vertical_shift( int z_after );
         void vertical_notes( int z_before, int z_after );
         void use_computer( const tripoint_bub_ms &p );
 
-        template<typename T = Creature> T *critter_by_id( const character_id &id );
+        template<typename T = Creature> T * critter_by_id( const character_id &id );
         template<typename T = Creature> shared_ptr_fast<T> shared_from( const T &critter );
 
         monster *place_critter_at( const mtype_id &id, const tripoint_bub_ms &p );
         monster *place_critter_at( const shared_ptr_fast<monster> &mon, const tripoint_bub_ms &p );
         monster *place_critter_around( const mtype_id &id, const tripoint_bub_ms &center, int radius );
-        monster *place_critter_around( const shared_ptr_fast<monster> &mon, const tripoint_bub_ms &center, int radius, bool forced = false );
+        monster *place_critter_around( const shared_ptr_fast<monster> &mon, const tripoint_bub_ms &center,
+                                       int radius, bool forced = false );
         monster *place_critter_within( const mtype_id &id, const tripoint_range<tripoint_bub_ms> &range );
-        monster *place_critter_within( const shared_ptr_fast<monster> &mon, const tripoint_range<tripoint_bub_ms> &range );
-        monster *place_critter_at_or_within( const shared_ptr_fast<monster> &mon, map *here, const tripoint_bub_ms &center, const tripoint_range<tripoint_bub_ms> &range );
+        monster *place_critter_within( const shared_ptr_fast<monster> &mon,
+                                       const tripoint_range<tripoint_bub_ms> &range );
+        monster *place_critter_at_or_within( const shared_ptr_fast<monster> &mon, map *here,
+                                             const tripoint_bub_ms &center, const tripoint_range<tripoint_bub_ms> &range );
         size_t num_creatures() const;
-        bool update_zombie_pos( const monster &critter, const tripoint_abs_ms &old_pos, const tripoint_abs_ms &new_pos );
+        bool update_zombie_pos( const monster &critter, const tripoint_abs_ms &old_pos,
+                                const tripoint_abs_ms &new_pos );
         void remove_zombie( const monster &critter );
         void clear_zombies();
         bool spawn_hallucination( const tripoint_bub_ms &p );
-        bool spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt, std::optional<time_duration> lifespan );
-        bool spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &npc_class, std::string &unique_id,
+        bool spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
+                                  std::optional<time_duration> lifespan );
+        bool spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &npc_class,
+                        std::string &unique_id,
                         std::vector<trait_id> &traits, std::optional<time_duration> lifespan );
-        bool find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_id &mt, int min_radius, int max_radius,
+        bool find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_id &mt, int min_radius,
+                                      int max_radius,
                                       tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed = false );
-        bool find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radius, int max_radius, tripoint_bub_ms &point,
+        bool find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radius, int max_radius,
+                                      tripoint_bub_ms &point,
                                       bool outdoor_only, bool indoor_only, bool open_air_allowed = false );
         bool swap_critters( Creature &, Creature & );
 
@@ -222,13 +263,19 @@ class game
         void validate_mounted_npcs();
         void validate_linked_vehicles();
         void validate_camps();
-        void catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character *p, const time_duration &catch_duration );
-        std::unordered_set<tripoint_abs_ms> get_fishable_locations_abs( int distance, const tripoint_bub_ms &fish_pos );
-        std::unordered_set<tripoint_bub_ms> get_fishable_locations_bub( int distance, const tripoint_bub_ms &fish_pos );
-        std::vector<monster *> get_fishable_monsters( std::unordered_set<tripoint_abs_ms> &fishable_locations );
-        std::vector<monster *> get_fishable_monsters( std::unordered_set<tripoint_bub_ms> &fishable_locations );
+        void catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character *p,
+                              const time_duration &catch_duration );
+        std::unordered_set<tripoint_abs_ms> get_fishable_locations_abs( int distance,
+                const tripoint_bub_ms &fish_pos );
+        std::unordered_set<tripoint_bub_ms> get_fishable_locations_bub( int distance,
+                const tripoint_bub_ms &fish_pos );
+        std::vector<monster *> get_fishable_monsters( std::unordered_set<tripoint_abs_ms>
+                &fishable_locations );
+        std::vector<monster *> get_fishable_monsters( std::unordered_set<tripoint_bub_ms>
+                &fishable_locations );
         void water_affect_items( Character &ch ) const;
-        bool fling_creature( Creature *c, const units::angle &dir, float flvel, bool controlled = false, bool intentional = false );
+        bool fling_creature( Creature *c, const units::angle &dir, float flvel, bool controlled = false,
+                             bool intentional = false );
         float natural_light_level( int zlev ) const;
         unsigned char light_level( int zlev ) const;
         void reset_light_level();
@@ -259,10 +306,13 @@ class game
         void set_zones_manager_open( bool zm_open ) {
             zones_manager_open = zm_open;
         }
-        std::optional<std::vector<tripoint_bub_ms>> safe_route_to( Character &who, const tripoint_bub_ms &target,
-                int threshold, const std::function<void( const std::string &msg )> &report, bool observed_destination = false ) const;
+        std::optional<std::vector<tripoint_bub_ms>> safe_route_to( Character &who,
+                const tripoint_bub_ms &target,
+                int threshold, const std::function<void( const std::string &msg )> &report,
+                bool observed_destination = false ) const;
         std::optional<tripoint_bub_ms> look_around();
-        look_around_result look_around( bool show_window, tripoint_bub_ms &center, const tripoint_bub_ms &start_point,
+        look_around_result look_around( bool show_window, tripoint_bub_ms &center,
+                                        const tripoint_bub_ms &start_point,
                                         bool has_first_point, bool select_zone, bool peeking, bool is_moving_zone = false,
                                         const tripoint_bub_ms &end_point = tripoint_bub_ms::zero, bool change_lv = true );
         look_around_result look_around( look_around_params );
@@ -272,12 +322,19 @@ class game
 
         enum inventory_item_menu_position { RIGHT_TERMINAL_EDGE, LEFT_OF_INFO, RIGHT_OF_INFO, LEFT_TERMINAL_EDGE };
         int inventory_item_menu( item_location locThisItem,
-                                 const std::function<int()> &startx = []() { return 0; },
-                                 const std::function<int()> &width = []() { return 50; },
-                                 inventory_item_menu_position position = RIGHT_OF_INFO );
-        item_location inv_map_splice( const item_filter &filter, const std::string &title, int radius = 0, const std::string &none_message = "" );
-        item_location inv_map_splice( const inventory_selector_preset &preset, const std::string &title, int radius = 0, const std::string &none_message = "" );
-        item_location inv_map_splice( const item_location_filter &filter, const std::string &title, int radius = 0, const std::string &none_message = "" );
+        const std::function<int()> &startx = []() {
+            return 0;
+        },
+        const std::function<int()> &width = []() {
+            return 50;
+        },
+        inventory_item_menu_position position = RIGHT_OF_INFO );
+        item_location inv_map_splice( const item_filter &filter, const std::string &title, int radius = 0,
+                                      const std::string &none_message = "" );
+        item_location inv_map_splice( const inventory_selector_preset &preset, const std::string &title,
+                                      int radius = 0, const std::string &none_message = "" );
+        item_location inv_map_splice( const item_location_filter &filter, const std::string &title,
+                                      int radius = 0, const std::string &none_message = "" );
 
         bool has_gametype() const;
         special_game_type gametype() const;
@@ -308,20 +365,28 @@ class game
         void set_driving_view_offset( const point_rel_ms &p );
         void calc_driving_offset( vehicle *veh = nullptr );
         void open_gate( const tripoint_bub_ms &p );
-        void knockback( const tripoint_bub_ms &s, const tripoint_bub_ms &t, int force, int stun, int dam_mult );
+        void knockback( const tripoint_bub_ms &s, const tripoint_bub_ms &t, int force, int stun,
+                        int dam_mult );
         void knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult );
 
-        void draw_bullet( const tripoint_bub_ms &t, int i, const std::vector<tripoint_bub_ms> &trajectory, char bullet, std::string_view custom_sprite = {} );
-        void draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, char bullet, std::string_view custom_sprite = {} );
-        void draw_bullet_async( const std::vector<tripoint_bub_ms> &trajectory, char bullet, bool as_line, std::string_view custom_sprite = {} );
-        void draw_hit_mon( const tripoint_bub_ms &p, const monster &m, bool dead = false, int dam = -1, const Creature *source = nullptr );
-        void draw_hit_player( const Character &p, int dam, float damage_fraction = 1.0f, const Creature *source = nullptr ) const;
+        void draw_bullet( const tripoint_bub_ms &t, int i, const std::vector<tripoint_bub_ms> &trajectory,
+                          char bullet, std::string_view custom_sprite = {} );
+        void draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, char bullet,
+                               std::string_view custom_sprite = {} );
+        void draw_bullet_async( const std::vector<tripoint_bub_ms> &trajectory, char bullet, bool as_line,
+                                std::string_view custom_sprite = {} );
+        void draw_hit_mon( const tripoint_bub_ms &p, const monster &m, bool dead = false, int dam = -1,
+                           const Creature *source = nullptr );
+        void draw_hit_player( const Character &p, int dam, float damage_fraction = 1.0f,
+                              const Creature *source = nullptr ) const;
         void draw_creature_attack( const Creature &attacker, const Creature &target );
-        void draw_line( const tripoint_bub_ms &p, const tripoint_bub_ms &center_point, const std::vector<tripoint_bub_ms> &points, bool noreveal = false );
+        void draw_line( const tripoint_bub_ms &p, const tripoint_bub_ms &center_point,
+                        const std::vector<tripoint_bub_ms> &points, bool noreveal = false );
         void draw_line( const tripoint_bub_ms &p, const std::vector<tripoint_bub_ms> &points );
         void draw_weather( const weather_printable &wPrint ) const;
         void draw_sct() const;
-        void draw_zones( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const tripoint_rel_ms &offset ) const;
+        void draw_zones( const tripoint_bub_ms &start, const tripoint_bub_ms &end,
+                         const tripoint_rel_ms &offset ) const;
         void draw_critter( const Creature &critter, const tripoint_bub_ms &center );
         void draw_cursor( const tripoint_bub_ms &p,
                           std::optional<point> subtile = std::nullopt ) const;
@@ -329,16 +394,20 @@ class game
         void draw_highlight( const tripoint_bub_ms &p );
         void vehicle_turning_assist();
         void draw_vehicle_guidance();
-        void draw_async_anim( const tripoint_bub_ms &p, std::string_view tile_id, const std::string &ncstr = "", const nc_color &nccol = c_black );
+        void draw_async_anim( const tripoint_bub_ms &p, std::string_view tile_id,
+                              const std::string &ncstr = "", const nc_color &nccol = c_black );
         void draw_radiation_override( const tripoint_bub_ms &p, int rad );
         void draw_terrain_override( const tripoint_bub_ms &p, const ter_id &id );
         void draw_furniture_override( const tripoint_bub_ms &p, const furn_id &id );
         void draw_graffiti_override( const tripoint_bub_ms &p, bool has );
         void draw_trap_override( const tripoint_bub_ms &p, const trap_id &id );
         void draw_field_override( const tripoint_bub_ms &p, const field_type_id &id );
-        void draw_item_override( const tripoint_bub_ms &p, const itype_id &id, const mtype_id &mid, bool hilite );
-        void draw_vpart_override( const tripoint_bub_ms &p, const vpart_id &id, int part_mod, const units::angle &veh_dir, bool hilite, const point_rel_ms &mount );
-        void draw_monster_override( const tripoint_bub_ms &p, const mtype_id &id, int count, bool more, Creature::Attitude att );
+        void draw_item_override( const tripoint_bub_ms &p, const itype_id &id, const mtype_id &mid,
+                                 bool hilite );
+        void draw_vpart_override( const tripoint_bub_ms &p, const vpart_id &id, int part_mod,
+                                  const units::angle &veh_dir, bool hilite, const point_rel_ms &mount );
+        void draw_monster_override( const tripoint_bub_ms &p, const mtype_id &id, int count, bool more,
+                                    Creature::Attitude att );
 
         bool is_in_viewport( const tripoint_bub_ms &p, int margin = 0 ) const;
         bool check_safe_mode_allowed( bool repeat_safe_mode_warnings = true );
@@ -354,12 +423,15 @@ class game
         bool can_move_furniture( tripoint_bub_ms fdest, const tripoint_rel_ms &dp );
         bool can_move_furniture( Character &who, tripoint_bub_ms fdest, const tripoint_rel_ms &dp );
         bool walk_move( const tripoint_bub_ms &dest, bool via_ramp = false, bool furniture_move = false );
-        bool walk_move( Character &who, const tripoint_bub_ms &dest, bool via_ramp = false, bool furniture_move = false, const walk_move_choices *choices = nullptr );
+        bool walk_move( Character &who, const tripoint_bub_ms &dest, bool via_ramp = false,
+                        bool furniture_move = false, const walk_move_choices *choices = nullptr );
         void on_move_effects();
         void on_move_effects( Character &who );
-        bool warn_player_maybe_anger_local_faction( bool really_bad_offense = false, bool asking_for_public_goods = false ) const;
+        bool warn_player_maybe_anger_local_faction( bool really_bad_offense = false,
+                bool asking_for_public_goods = false ) const;
         std::string local_faction_action_warning( Character &who, bool public_goods = false ) const;
-        bool warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense, bool public_goods, std::optional<bool> consent ) const;
+        bool warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense,
+                bool public_goods, std::optional<bool> consent ) const;
         int grabbed_furn_move_time( const tripoint_rel_ms &dp );
         int grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp );
         bool grabbed_furn_move( const tripoint_rel_ms &dp );
@@ -382,11 +454,16 @@ class game
         void mon_info_update();
         void cleanup_dead();
         bool is_dangerous_tile( const tripoint_bub_ms &dest_loc ) const;
-        std::vector<std::string> get_dangerous_tile( const tripoint_bub_ms &dest_loc, size_t max = 0 ) const;
-        std::vector<std::string> get_dangerous_tile( const Character &who, const tripoint_bub_ms &dest_loc, size_t max = 0 ) const;
-        bool prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc, std::vector<std::string> *harmful_stuff = nullptr ) const;
-        bool prompt_dangerous_tile( const tripoint_bub_ms &dest_loc, std::vector<std::string> *harmful_stuff = nullptr ) const;
-        bool queue_contextual_actions( const tripoint_bub_ms &target, const std::vector<action_id> &actions );
+        std::vector<std::string> get_dangerous_tile( const tripoint_bub_ms &dest_loc,
+                size_t max = 0 ) const;
+        std::vector<std::string> get_dangerous_tile( const Character &who, const tripoint_bub_ms &dest_loc,
+                size_t max = 0 ) const;
+        bool prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
+                                    std::vector<std::string> *harmful_stuff = nullptr ) const;
+        bool prompt_dangerous_tile( const tripoint_bub_ms &dest_loc,
+                                    std::vector<std::string> *harmful_stuff = nullptr ) const;
+        bool queue_contextual_actions( const tripoint_bub_ms &target,
+                                       const std::vector<action_id> &actions );
         void execute_contextual_action( action_id action, const tripoint_bub_ms &target );
         void pickup( const tripoint_bub_ms &p );
         void chat( const std::optional<tripoint_bub_ms> &p = std::nullopt );
@@ -422,16 +499,23 @@ class game
         tripoint_rel_omt mouse_edge_scrolling_overmap( input_context &ctxt );
         void shift_destination_preview( const point_rel_ms &delta );
 
-        bool slip_down( climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
-        bool slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
-        float slip_down_chance( climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
-        float slip_down_chance( const Character &who, climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
+        bool slip_down( climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(),
+                        bool show_chance_messages = true );
+        bool slip_down( Character &who, climb_maneuver maneuver,
+                        climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
+        float slip_down_chance( climb_maneuver maneuver, climbing_aid_id aid = climbing_aid_id::NULL_ID(),
+                                bool show_chance_messages = true );
+        float slip_down_chance( const Character &who, climb_maneuver maneuver,
+                                climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
         void climb_down( const tripoint_bub_ms &examp );
         bool climb_down_menu_pick( const tripoint_bub_ms &examp, int retval );
-        void climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid, bool deploy_affordance = false );
+        void climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid,
+                               bool deploy_affordance = false );
         bool can_climb_down_using( Character &who, const tripoint_bub_ms &examp, climbing_aid_id aid );
-        std::optional<std::string> climb_down_prompt( Character &you, const tripoint_bub_ms &examp, climbing_aid_id aid );
-        void climb_down_using( Character &you, const tripoint_bub_ms &examp, climbing_aid_id aid, bool deploy_affordance, bool confirmed );
+        std::optional<std::string> climb_down_prompt( Character &you, const tripoint_bub_ms &examp,
+                climbing_aid_id aid );
+        void climb_down_using( Character &you, const tripoint_bub_ms &examp, climbing_aid_id aid,
+                               bool deploy_affordance, bool confirmed );
 
         pulp_data calculate_character_ability_to_pulp( const Character &you );
         pulp_data calculate_pulpability( const Character &you, const mtype &corpse_mtype );
@@ -457,7 +541,8 @@ class game
         bool grabbed_veh_move_helper( const tripoint_rel_ms &dp, bool stairs_move );
         bool grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, bool stairs_move );
         bool grabbed_move( const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false );
-        bool grabbed_move( Character &who, const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false, const walk_move_choices *choices = nullptr );
+        bool grabbed_move( Character &who, const tripoint_rel_ms &dp, bool via_ramp,
+                           bool stairs_move = false, const walk_move_choices *choices = nullptr );
         bool save_maps();
         bool save_factions_missions_npcs();
         bool save_achievements();
@@ -471,11 +556,11 @@ class game
         void save_shortcuts( std::ostream &fout );
 #endif
 
-    public:
         input_context get_player_input( std::string &action );
     private:
         void open_consume_item_menu();
-        bool do_regular_action( action_id &act, Character &player_character, const std::optional<tripoint_bub_ms> &mouse_target );
+        bool do_regular_action( action_id &act, Character &player_character,
+                                const std::optional<tripoint_bub_ms> &mouse_target );
         bool handle_action();
     public:
         bool try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_target );
@@ -491,8 +576,10 @@ class game
         static std::string timestamp_now();
         event_bus &events();
         memorial_logger &memorial();
-        std::pair<tripoint_rel_ms, tripoint_rel_ms> mouse_edge_scrolling( input_context &ctxt, int speed, const tripoint_rel_ms &last, bool iso );
-        std::pair<tripoint_rel_omt, tripoint_rel_omt> mouse_edge_scrolling( input_context &ctxt, int speed, const tripoint_rel_omt &last, bool iso );
+        std::pair<tripoint_rel_ms, tripoint_rel_ms> mouse_edge_scrolling( input_context &ctxt, int speed,
+                const tripoint_rel_ms &last, bool iso );
+        std::pair<tripoint_rel_omt, tripoint_rel_omt> mouse_edge_scrolling( input_context &ctxt, int speed,
+                const tripoint_rel_omt &last, bool iso );
 
         // Simulation runtime container (declared first so it outlives shell/UI fields).
         std::unique_ptr<ccb::sim::WorldRuntime> world_runtime_ptr; // NOLINT(cata-serialize)
@@ -535,8 +622,15 @@ class game
         tripoint_rel_ms last_mouse_edge_scroll_vector_terrain; // NOLINT(cata-serialize)
         tripoint_rel_omt last_mouse_edge_scroll_vector_overmap; // NOLINT(cata-serialize)
         weak_ptr_fast<ui_adaptor> main_ui_adaptor; // NOLINT(cata-serialize)
+        mutable bool viewport_only_redraw_pending_ = false; // NOLINT(cata-serialize)
+        mutable std::uint64_t render_state_revision_ = 1; // NOLINT(cata-serialize)
+        bool snapshot_throttled_pending_ = false; // NOLINT(cata-serialize)
+        std::chrono::steady_clock::time_point last_mid_step_snapshot_pub_{}; // NOLINT(cata-serialize)
+        std::unique_ptr<game_mid_step_render_state, void ( * )( game_mid_step_render_state * )>
+        mid_step_render_state_; // NOLINT(cata-serialize)
         std::unique_ptr<render_backend> render_backend_ptr; // NOLINT(cata-serialize)
-        std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )> frontend_windows_; // NOLINT(cata-serialize)
+        std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )>
+        frontend_windows_; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_GAME_H

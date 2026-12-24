@@ -1,3 +1,4 @@
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/crash.h"
 
 // IWYU pragma: no_include <sys/signal.h>
@@ -166,6 +167,9 @@ extern "C" {
             // call here to avoid `msg = e.what()` going out of scope
             log_crash( type, msg );
         }
+        // Best-effort bounded flush AFTER crash.log is written so a stalled disk
+        // never prevents crash diagnostics and self-terminate never deadlocks.
+        ccb::domains::savegame::flush_all_async_saves_on_terminate();
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunknown-pragmas"
 #pragma GCC diagnostic ignored "-Wold-style-cast"
@@ -180,6 +184,7 @@ extern "C" {
     if( !isDebuggerActive() ) {
         log_crash( type, msg );
     }
+    ccb::domains::savegame::flush_all_async_saves_on_terminate();
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunknown-pragmas"
 #pragma GCC diagnostic ignored "-Wold-style-cast"

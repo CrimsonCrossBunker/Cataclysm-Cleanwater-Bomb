@@ -8,6 +8,10 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_craft_farm.h"
 
 namespace
 {
@@ -168,7 +172,7 @@ void talk_function::wake_up( npc &p )
 void talk_function::reveal_stats( npc &p )
 {
     ccb::sim::messages::push( p.world(),  m_info, _( "%1$s: Str %2$d, Dex %3$d, Int %4$d, Per %5$d" ),
-             p.disp_name(), p.get_str(), p.get_dex(), p.get_int(), p.get_per() );
+                              p.disp_name(), p.get_str(), p.get_dex(), p.get_int(), p.get_per() );
 }
 
 void talk_function::end_conversation( npc &p )
@@ -429,7 +433,7 @@ void talk_function::player_weapon_away( npc &p )
 void talk_function::player_weapon_away( npc &/*p*/, Character &player_character )
 {
     std::optional<bionic *> bionic_weapon = player_character.find_bionic_by_uid(
-            player_character.get_weapon_bionic_uid() );
+            ccb::domains::character::get_weapon_bionic_uid( player_character ) );
     if( bionic_weapon ) {
         player_character.deactivate_bionic( **bionic_weapon );
         return;
@@ -506,10 +510,10 @@ void talk_function::copy_npc_rules( npc &p )
 void talk_function::set_npc_pickup( npc &p )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            p.world() ),
-        ccb::protocol::ChoiceSpec::text_input(
-            "dialogue::npc_pickup_rule",
-            string_format( _( "Add auto-pickup rule for %s:" ), p.identity().name ) ) );
+                p.world() ),
+            ccb::protocol::ChoiceSpec::text_input(
+                "dialogue::npc_pickup_rule",
+                string_format( _( "Add auto-pickup rule for %s:" ), p.identity().name ) ) );
     if( ans && !ans->cancelled && !ans->text_value.empty() ) {
         p.rules.pickup_whitelist->create_rule( ans->text_value );
     }

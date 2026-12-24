@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "domains/map/coords_fwd.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "domains/systems/type_id.h"
 
 class Character;
@@ -23,6 +23,7 @@ class vpart_info;
 class vpart_reference;
 enum vpart_bitflags : int;
 struct vehicle_part;
+struct vpart_tool_source;
 
 /**
  * Reference to a position (a point) of the @ref vehicle.
@@ -38,15 +39,6 @@ struct vehicle_part;
  * changed (parts added / removed or whole vehicle removed). There is no way
  * to detect this (it behaves like C++ references).
  */
-// get_tools() deduplicates by item and discards which part supplied each; reservation
-// needs the pairing, so this is the undeduplicated view beside it.
-struct vpart_tool_source {
-    item tool;
-    int hotkey = -1;
-    int part_index = -1;
-    int64_t part_base_uid = 0;
-};
-
 class vpart_position
 {
     private:

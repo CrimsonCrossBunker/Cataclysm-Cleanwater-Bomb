@@ -131,8 +131,12 @@ class character_script_state
         void migrate_legacy( const std::string &mod_id, script_persistent_state values );
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &json );
+        std::uint64_t revision() const noexcept {
+            return revision_;
+        }
     private:
         std::map<std::string, script_persistent_state> mods_;
+        std::uint64_t revision_ = 0; // NOLINT(cata-serialize)
 };
 
 // Versioned, typed JSON codec.  Integers and floating-point values deliberately

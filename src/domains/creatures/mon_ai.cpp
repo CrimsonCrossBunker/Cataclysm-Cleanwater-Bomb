@@ -11,6 +11,11 @@
 #include "domains/systems/options.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -88,6 +93,7 @@ void monster::set_dest( const tripoint_abs_ms &p )
         reset_pathfinding_cd();
     }
     goal = p;
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 }
 
 void monster::unset_dest()
@@ -105,6 +111,7 @@ void monster::wander_to( const tripoint_abs_ms &p, int f )
 {
     wander_pos = p;
     wandf = f;
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 }
 
 Creature *monster::attack_target()
@@ -405,7 +412,8 @@ void monster::process_triggers()
             // note using `has_field_at` without bound checks,
             // as points that come from `points_in_radius` are guaranteed to be in bounds
             const int fire_intensity =
-                ccb::domains::maps::has_field_at( here,  p, false ) ? 5 * here.get_field_intensity( p, fd_fire ) : 0;
+                ccb::domains::maps::has_field_at( here,  p, false ) ? 5 * here.get_field_intensity( p,
+                        fd_fire ) : 0;
             ret += fire_intensity;
         }
         return ret;
@@ -474,10 +482,10 @@ void monster::make_friendly()
     friendly = ccb::sim::random::range( world(),  5, 30 ) + ccb::sim::random::range( world(),  0, 20 );
 }
 
-void monster::make_ally( const monster &z )
+void ccb::domains::creatures::make_ally( monster &mon,  const monster &z )
 {
-    friendly = z.friendly;
-    faction = z.faction;
+    mon.friendly = z.friendly;
+    mon.faction = z.faction;
 }
 
 void monster::make_pet()
@@ -525,7 +533,8 @@ void monster::add_msg_player_or_npc( const game_message_params &params,
 void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const int dist,
                           bool provocative )
 {
-    if( is_weather_frozen() || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || !can_hear() ||
+        get_effect_int( effect_weather_torpor ) >= 2 ) {
         return;
     }
 
@@ -542,12 +551,13 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         if( volume < 30 ) {
             return;
         }
-        disturb_hibernation();
+        ccb::domains::creatures::disturb_hibernation( *this );
     }
     // Error is based on volume, louder sound = less error
     if( volume <= 0 ) {
         return;
     }
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 
     int tmp_provocative = provocative || volume >= normal_roll( world(),  30, 5 );
     // already following a more interesting sound,

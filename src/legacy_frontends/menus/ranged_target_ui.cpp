@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/ranged_target_ui_internal.h"
+#include "domains/map/map.h"
 
 namespace ccb::internal::combat_split
 {
@@ -73,11 +74,11 @@ static int print_steadiness( const catacurses::window &w, int line_number, doubl
 
     if( get_option<std::string>( "ACCURACY_DISPLAY" ) == "numbers" ) {
         std::string steadiness_s = string_format( "%s: %d%%", _( "Steadiness" ),
-            static_cast<int>( 100.0 * steadiness ) );
+                                   static_cast<int>( 100.0 * steadiness ) );
         mvwprintw( w, point( 1, line_number++ ), steadiness_s );
     } else {
         const std::string &steadiness_bar = get_labeled_bar( steadiness, window_width,
-            _( "Steadiness" ), '*' );
+                                            _( "Steadiness" ), '*' );
         mvwprintw( w, point( 1, line_number++ ), steadiness_bar );
     }
 
@@ -183,7 +184,7 @@ static int print_ranged_chance( const catacurses::window &w, int line_number,
                     print_colored_text( w, point( 1, line_number ), col, col, sling ? _( "Launch:" ) : _( "Throw:" ) );
                 } else {
                     print_colored_text( w, point( 1, line_number ), col, col, string_format( _( "%s %s:" ), out.name,
-                            _( "Aim" ) ) );
+                                        _( "Aim" ) ) );
                 }
                 right_print( w, line_number++, 1, c_light_blue, _( "Moves" ) );
                 right_print( w, line_number, 1, c_light_blue, string_format( "%d", out.moves ) );
@@ -196,11 +197,11 @@ static int print_ranged_chance( const catacurses::window &w, int line_number,
                     int chance = std::min < int > ( 100, 100.0 * ( cr.aim_level ) * out.confidence ) - last_chance;
                     last_chance += chance;
                     t_confidence[conf_iter + ( aim_iter * 5 )] = string_format( "<color_%s>%3d%%</color>", cr.color,
-                        chance );
+                            chance );
                     conf_iter++;
                     if( conf_iter == 3 ) {
                         t_confidence[conf_iter + ( aim_iter * 5 )] = string_format( "<color_%s>%3d%%</color>", "dark_gray",
-                            100 - last_chance );
+                                100 - last_chance );
                     }
                 }
                 aim_iter++;
@@ -284,8 +285,8 @@ void draw_throw_aim( const target_ui &ui, const Character &you, const catacurses
                      const tripoint_bub_ms &target_pos, bool is_blind_throw )
 {
     const target_ui::TargetMode throwing_target_mode = is_blind_throw ?
-        target_ui::TargetMode::ThrowBlind :
-        target_ui::TargetMode::Throw;
+            target_ui::TargetMode::ThrowBlind :
+            target_ui::TargetMode::Throw;
     const std::vector<aim_type_prediction> aim_chances =
         ccb::internal::combat_split::calculate_throw_aim_chances(
             ui, you, ctxt, weapon, target_pos, is_blind_throw );
@@ -301,7 +302,7 @@ void target_ui::panel_sweep_selection( int text_y )
                         string_format( _( "%s to set the end of the sweep" ), ctxt.get_desc( "FIRE" ) ) );
         return;
     }
-    const gun_mode gun = ccb::domains::items::gun_current_mode( *(relevant) );
+    const gun_mode gun = ccb::domains::items::gun_current_mode( *( relevant ) );
     const std::array<std::string, 3> labels = { _( "Fast" ), _( "Medium" ), _( "Slow" ) };
     const int moves_per_second = you->get_speed();
     for( int i = 0; i < 3; ++i ) {
@@ -318,7 +319,7 @@ void target_ui::panel_sweep_selection( int text_y )
 
 void target_ui::panel_burst_selection( int text_y )
 {
-    const gun_mode gun = ccb::domains::items::gun_current_mode( *(relevant) );
+    const gun_mode gun = ccb::domains::items::gun_current_mode( *( relevant ) );
     if( !gun || !gun.full_auto() ) {
         return;
     }
@@ -329,7 +330,7 @@ void target_ui::panel_burst_selection( int text_y )
         }
     };
     const auto [minimum, maximum] = firearm_burst_round_range( burst_rounds,
-        you->get_skill_level( ccb::domains::items::gun_skill( *(gun) ) ) );
+                                    you->get_skill_level( ccb::domains::items::gun_skill( *( gun ) ) ) );
     const double seconds = burst_rounds * to_seconds<double>( 1_minutes ) / gun.rpm;
     print_line( string_format( _( "Estimated: %d rounds (%.2f s)" ), burst_rounds, seconds ) );
     if( minimum != maximum ) {
@@ -385,7 +386,8 @@ void target_ui::draw_terrain_overlay()
     }
 
     if( sweep_start ) {
-        const auto start_line = filter_this_z( ccb::domains::maps::find_clear_path( get_map(),  src, *sweep_start ) );
+        const auto start_line = filter_this_z( ccb::domains::maps::find_clear_path( get_map(),  src,
+                                               *sweep_start ) );
         g->draw_line( *sweep_start, center, start_line );
         if( dst.z() == center.z() && firearm_sweep{ *sweep_start, dst, 2 }.duration( src ) > 0.0 ) {
             const firearm_sweep outline{ *sweep_start, dst, 2 };

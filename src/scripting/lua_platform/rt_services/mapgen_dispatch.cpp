@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_mapgen.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/worldgen/mapgen_functions.h"
@@ -116,12 +117,97 @@ void apply_platform_declarative_mapgen(
     }
 }
 
+namespace
+{
+
+bool run_mapgen_handler_registration(
+    const std::shared_ptr<runtime> &owner,
+    const runtime::mapgen_registration &registration,
+    mapgendata &data, const bool primary )
+{
+    if( registration.primary != primary ||
+        data.zlevel() < registration.z_min ||
+        data.zlevel() > registration.z_max ) {
+        return false;
+    }
+    const std::string terrain_id = data.terrain_type().id().str();
+    if( !registration.terrain_ids.empty() &&
+        !std::binary_search( registration.terrain_ids.begin(),
+                             registration.terrain_ids.end(), terrain_id ) ) {
+        return false;
+    }
+    const auto handler = owner->handlers.find( registration.handler_id );
+    if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
+        return false;
+    }
+    platform_mapgen_transaction_report report;
+    platform_mapgen_callback_transaction transaction( data, &report );
+    if( !transaction.ready() ) {
+        detail::report_lua_error( *owner, registration.handler_id, "mapgen",
+                                  "transaction rejected: " + report.message );
+        return false;
+    }
+    std::shared_ptr<cata::lua_platform::script_mapgen_context> context;
+    try {
+        const std::uint64_t seed = platform_mapgen_seed(
+                                       *owner, data, registration.handler_id );
+        context = std::make_shared<cata::lua_platform::script_mapgen_context>(
+                      data, true, seed, owner->mod_id );
+        sol::table payload = owner->lua->create_table();
+        payload["context"] = context;
+        sol::protected_function callback = handler->second.callback;
+        callback_scope scope( *owner );
+        platform_mapgen_callback_write_scope mapgen_write_scope;
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, payload );
+        if( !result.valid() ) {
+            const sol::error error = result;
+            const std::string message = error.what();
+            const bool rolled_back = transaction.rollback( "callback_failed", message );
+            context->invalidate();
+            report_callback_error( *owner, registration.handler_id, result, "mapgen" );
+            if( !rolled_back ) {
+                detail::report_lua_error( *owner, registration.handler_id, "mapgen",
+                                          "callback failed and rollback_failed: " + message );
+            }
+            return false;
+        }
+        transaction.commit();
+        if( owner->world_runtime != nullptr ) {
+            set_queued_points( *owner->world_runtime );
+        }
+        context->publish_deferred( report, owner->world_runtime );
+        context->invalidate();
+        return true;
+    } catch( const std::exception &exception ) {
+        const std::string message = exception.what();
+        const bool rolled_back = transaction.rollback( "callback_failed", message );
+        if( context ) {
+            context->invalidate();
+        }
+        detail::report_lua_error( *owner, registration.handler_id, "mapgen",
+                                  rolled_back ? message : "rollback_failed: " + message );
+        return false;
+    } catch( ... ) {
+        const std::string message = "unknown exception";
+        const bool rolled_back = transaction.rollback( "callback_failed", message );
+        if( context ) {
+            context->invalidate();
+        }
+        detail::report_lua_error( *owner, registration.handler_id, "mapgen",
+                                  rolled_back ? message : "rollback_failed: " + message );
+        return false;
+    }
+}
+
+} // namespace
+
 bool dispatch_platform_mapgen_phase( mapgendata &data, const bool primary )
 {
     ccb::sim::WorldRuntime *const world = ccb::sim::map_world( data.m );
     if( detail::current_platform_event_dispatch_depth( world ) >= 4 ) {
-        DebugLog( D_ERROR, D_MAP_GEN ) <<
-        "Lua-first Platform mapgen recursion limit reached";
+        detail::report_lua_error( "", "", "mapgen",
+                                  "Lua-first Platform mapgen recursion limit reached", {}, world );
         return false;
     }
     platform_event_dispatch_scope dispatch_scope( world );
@@ -140,106 +226,15 @@ bool dispatch_platform_mapgen_phase( mapgendata &data, const bool primary )
                 apply_platform_declarative_mapgen( owner, definition, data );
                 matched = true;
             } catch( const std::exception &exception ) {
-                DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << owner->mod_id
-                                               << "' mapgen definition '"
-                                               << definition.id << "': "
-                                               << exception.what();
+                detail::report_lua_error( *owner, definition.id, "mapgen", exception.what() );
             } catch( ... ) {
-                DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << owner->mod_id
-                                               << "' mapgen definition '"
-                                               << definition.id
-                                               << "': unknown exception";
+                detail::report_lua_error( *owner, definition.id, "mapgen", "unknown exception" );
             }
         }
         for( const runtime::mapgen_registration &registration :
              owner->mapgen_handlers ) {
-            if( registration.primary != primary ||
-                data.zlevel() < registration.z_min ||
-                data.zlevel() > registration.z_max ) {
-                continue;
-            }
-            const std::string terrain_id = data.terrain_type().id().str();
-            if( !registration.terrain_ids.empty() &&
-                !std::binary_search( registration.terrain_ids.begin(),
-                                     registration.terrain_ids.end(), terrain_id ) ) {
-                continue;
-            }
-            const auto handler = owner->handlers.find( registration.handler_id );
-            if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-                continue;
-            }
-            platform_mapgen_transaction_report report;
-            platform_mapgen_callback_transaction transaction( data, &report );
-            if( !transaction.ready() ) {
-                DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << owner->mod_id
-                                               << "' mapgen handler '"
-                                               << registration.handler_id
-                                               << "' transaction rejected: "
-                                               << report.message;
-                continue;
-            }
-            std::shared_ptr<cata::lua_platform::script_mapgen_context> context;
-            try {
-                const std::uint64_t seed = platform_mapgen_seed(
-                                               *owner, data, registration.handler_id );
-                context = std::make_shared<cata::lua_platform::script_mapgen_context>(
-                              data, true, seed, owner->mod_id );
-                sol::table payload = owner->lua->create_table();
-                payload["context"] = context;
-                sol::protected_function callback = handler->second.callback;
-                callback_scope scope( *owner );
-                platform_mapgen_callback_write_scope mapgen_write_scope;
-                const sol::protected_function_result result = callback( payload );
-                if( !result.valid() ) {
-                    const sol::error error = result;
-                    const std::string message = error.what();
-                    const bool rolled_back = transaction.rollback(
-                                                 "callback_failed", message );
-                    context->invalidate();
-                    report_callback_error( *owner, registration.handler_id, result );
-                    if( !rolled_back ) {
-                        DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '"
-                                                       << owner->mod_id
-                                                       << "' mapgen handler '"
-                                                       << registration.handler_id
-                                                       << "' callback failed and rollback_failed: "
-                                                       << message;
-                    }
-                    continue;
-                }
-                transaction.commit();
-                if( owner->world_runtime != nullptr ) {
-                    set_queued_points( *owner->world_runtime );
-                }
-                context->publish_deferred( report, owner->world_runtime );
-                context->invalidate();
+            if( run_mapgen_handler_registration( owner, registration, data, primary ) ) {
                 matched = true;
-            } catch( const std::exception &exception ) {
-                const std::string message = exception.what();
-                const bool rolled_back = transaction.rollback(
-                                             "callback_failed", message );
-                if( context ) {
-                    context->invalidate();
-                }
-                DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << owner->mod_id
-                                               << "' mapgen handler '"
-                                               << registration.handler_id << "': "
-                                               << ( rolled_back ? message :
-                "rollback_failed: " + message );
-                continue;
-            } catch( ... ) {
-                const std::string message = "unknown exception";
-                const bool rolled_back = transaction.rollback(
-                                             "callback_failed", message );
-                if( context ) {
-                    context->invalidate();
-                }
-                DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << owner->mod_id
-                                               << "' mapgen handler '"
-                                               << registration.handler_id << "': "
-                                               << ( rolled_back ? message :
-                "rollback_failed: " + message );
-                continue;
             }
         }
     }
@@ -276,6 +271,39 @@ bool runtime_has_primary_mapgen_for( const std::shared_ptr<runtime> &value,
                  std::binary_search( registration.terrain_ids.begin(),
                                      registration.terrain_ids.end(), std::string( terrain_id ) ) );
     } );
+}
+
+bool has_platform_mapgen_postprocess_for( const std::string_view terrain_id, const int zlevel )
+{
+    const std::string terrain_key( terrain_id );
+    for( const std::shared_ptr<runtime> &owner : rt_services_detail::active_runtimes ) {
+        if( !owner || owner->lua == nullptr ) {
+            continue;
+        }
+        const bool decl_match = std::any_of(
+                                    owner->declarative_mapgens.begin(), owner->declarative_mapgens.end(),
+        [&]( const runtime::declarative_mapgen_definition & def ) {
+            return !def.primary && zlevel >= def.z_min && zlevel <= def.z_max &&
+                   ( def.terrain_ids.empty() ||
+                     std::binary_search( def.terrain_ids.begin(), def.terrain_ids.end(),
+                                         terrain_key ) );
+        } );
+        if( decl_match ) {
+            return true;
+        }
+        const bool handler_match = std::any_of(
+                                       owner->mapgen_handlers.begin(), owner->mapgen_handlers.end(),
+        [&]( const runtime::mapgen_registration & reg ) {
+            return !reg.primary && zlevel >= reg.z_min && zlevel <= reg.z_max &&
+                   ( reg.terrain_ids.empty() ||
+                     std::binary_search( reg.terrain_ids.begin(), reg.terrain_ids.end(),
+                                         terrain_key ) );
+        } );
+        if( handler_match ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool dispatch_platform_mapgen_generate( mapgendata &data )

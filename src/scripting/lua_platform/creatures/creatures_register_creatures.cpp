@@ -1,5 +1,7 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -17,7 +19,7 @@ void register_creatures_query_functions(
 {
     creatures.set_function(
         "avatar",
-        [current_runtime_generation, current_world_generation, require_read]() {
+    [current_runtime_generation, current_world_generation, require_read]() {
         require_read();
         const game_handle_runtime runtime = current_runtime_generation();
         ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
@@ -42,7 +44,7 @@ void register_creatures_query_functions(
         require_read();
         sol::state_view state( lua_state );
         const native_handle_result<Creature> resolved = handle.resolve_creature(
-                current_runtime_generation(), current_world_generation() );
+                    current_runtime_generation(), current_world_generation() );
         if( !resolved ) {
             return make_game_error_result( state, *resolved.error );
         }
@@ -271,7 +273,7 @@ void register_monsters_query_and_combat_functions(
                    current_world_generation() );
     } );
     monsters.set_function( "set_hp", [current_runtime_generation, current_world_generation,
-    require_write]( sol::this_state lua, const game_handle & handle, const std::int64_t hp ) {
+                                require_write]( sol::this_state lua, const game_handle & handle, const std::int64_t hp ) {
         require_write();
         if( hp < std::numeric_limits<int>::min() || hp > std::numeric_limits<int>::max() ) {
             throw std::invalid_argument( "services.monsters.set_hp requires a native integer" );
@@ -341,7 +343,7 @@ void register_monsters_control_and_count_functions(
         "count_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & ids, const sol::optional<sol::table> &options ) {
+    const sol::object & ids, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,
@@ -352,7 +354,7 @@ void register_monsters_control_and_count_functions(
         "count_species_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & species, const sol::optional<sol::table> &options ) {
+    const sol::object & species, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,
@@ -363,7 +365,7 @@ void register_monsters_control_and_count_functions(
         "count_groups_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & groups, const sol::optional<sol::table> &options ) {
+    const sol::object & groups, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,

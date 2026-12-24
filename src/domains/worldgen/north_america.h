@@ -86,6 +86,8 @@ const std::string &civic_flag_variant();
 // The caller can include a border to make shoreline classification independent of generation order.
 std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride = 1,
                              bool chart = false );
+std::vector<terrain> cached_terrain_rect( const ccb::sim::WorldRuntime *world,
+        point_abs_omt origin, int width, int height );
 void shape_shoreline( mapgendata &dat );
 bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt position );
 bool dry_building_site( point_abs_omt position );

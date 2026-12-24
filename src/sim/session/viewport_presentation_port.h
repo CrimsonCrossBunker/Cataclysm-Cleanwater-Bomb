@@ -79,6 +79,9 @@ class IViewportPresentationPort
         virtual void load_tileset() = 0;
         virtual void reload_tileset() = 0;
         virtual bool take_screenshot() = 0;
+        virtual bool take_screenshot_to_path( std::string_view /*path*/ ) {
+            return false;
+        }
         virtual void set_window_title( const std::string &title ) = 0;
         virtual std::vector<std::string> capture_curses_screen_text() = 0;
         virtual bool show_crash_error_dialog(
@@ -216,6 +219,7 @@ void toggle_pixel_minimap();
 void load_tileset();
 void reload_tileset();
 bool take_screenshot();
+bool take_screenshot_to_path( std::string_view path );
 void set_window_title( const std::string &title );
 std::vector<std::string> capture_curses_screen_text();
 bool show_crash_error_dialog(
@@ -318,20 +322,9 @@ void sync_music_volume();
 void omap_force_quit();
 void redraw_viewport();
 void trigger_screen_shake_from_sound( int heard_volume );
-inline void snap_smooth_motion()
-{
-    if( IViewportPresentationPort *const port = viewport_presentation_port() ) {
-        port->snap_smooth_motion();
-    }
-}
-
-inline bool present_vehicle_substep( const int step_index, const bool has_more_steps )
-{
-    if( IViewportPresentationPort *const port = viewport_presentation_port() ) {
-        return port->present_vehicle_substep( step_index, has_more_steps );
-    }
-    return false;
-}
+void snap_smooth_motion();
+bool can_pace_vehicle_substep( int step_index ) noexcept;
+bool present_vehicle_substep( int step_index, bool has_more_steps );
 
 // Audio / SFX / music presentation sub-port (registered cleanly via audio frontend).
 enum class SoundMusicId : int { mp3 = 0, instrument = 1, sound = 2, title = 3, last = 4 };
@@ -406,10 +399,20 @@ class IAudioPresentationPort
         virtual void stop_reserved_channel( int channel, int fade_out_ms ) = 0;
         virtual bool is_reserved_channel_playing( int channel ) const = 0;
         virtual bool is_reserved_channel_fading_out( int channel ) const = 0;
+        virtual bool is_reserved_channel_playing_cached( const int channel ) const {
+            return is_reserved_channel_playing( channel );
+        }
+        virtual bool is_reserved_channel_fading_out_cached( const int channel ) const {
+            return is_reserved_channel_fading_out( channel );
+        }
         virtual int set_reserved_channel_volume( int channel, int volume ) = 0;
         virtual void set_reserved_channel_playback_rate( int channel, float rate ) = 0;
         virtual int get_reserved_channel_volume( int channel ) const = 0;
+        virtual int get_reserved_channel_volume_cached( const int channel ) const {
+            return get_reserved_channel_volume( channel );
+        }
         virtual void set_reserved_channel_position( int channel, int angle_deg, int distance ) = 0;
+        virtual void set_time_slowed_hint( bool /*slowed*/ ) noexcept {}
         virtual void load_sound_effects( const JsonObject & ) {}
         virtual void load_sound_effect_preload( const JsonObject & ) {}
         virtual void load_playlist( const JsonObject & ) {}
@@ -468,6 +471,7 @@ int set_reserved_channel_volume( int channel, int volume );
 void set_reserved_channel_playback_rate( int channel, float rate );
 int get_reserved_channel_volume( int channel );
 void set_reserved_channel_position( int channel, int angle_deg, int distance );
+void set_time_slowed_hint( bool slowed ) noexcept;
 void load_sound_effects( const JsonObject &jsobj );
 void load_sound_effect_preload( const JsonObject &jsobj );
 void load_playlist( const JsonObject &jsobj );

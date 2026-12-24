@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -24,9 +25,10 @@ static int get_base_env_resist( const item &it )
     return t->avg_env_resist() * ccb::domains::items::get_relative_health( it );
 }
 
-bool ccb::domains::items::armor_full_protection_info( const item &item_self,  std::vector<iteminfo> &info,
-                                       const iteminfo_query *parts,
-                                       const ccb::sim::WorldRuntime *world )
+bool ccb::domains::items::armor_full_protection_info( const item &item_self,
+        std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return false;
@@ -90,19 +92,22 @@ bool ccb::domains::items::armor_full_protection_info( const item &item_self,  st
                            iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id() ) );
         //~ Melee coverage
         info.emplace_back( "ARMOR", space + _( "Melee:" ) + space, "",
-                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(), item::cover_type::COVER_MELEE ) );
+                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(),
+                                   item::cover_type::COVER_MELEE ) );
         //~ Ranged coverage
         info.emplace_back( "ARMOR", space + _( "Ranged:" ) + space, "",
-                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(), item::cover_type::COVER_RANGED ) );
+                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(),
+                                   item::cover_type::COVER_RANGED ) );
         //~ Vitals coverage
         info.emplace_back( "ARMOR", space + _( "Vitals:" ) + space, "",
-                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(), item::cover_type::COVER_VITALS ) );
+                           iteminfo::no_flags, ccb::domains::items::get_coverage( item_self,  body_part_torso.id(),
+                                   item::cover_type::COVER_VITALS ) );
     }
 
     return ret;
 }
 
-std::string ccb::domains::items::layer_to_string(  layer_level data )
+std::string ccb::domains::items::layer_to_string( layer_level data )
 {
     switch( data ) {
         case layer_level::PERSONAL:
@@ -124,8 +129,9 @@ std::string ccb::domains::items::layer_to_string(  layer_level data )
     }
 }
 
-void ccb::domains::items::armor_protection_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                                  int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
+void ccb::domains::items::armor_protection_info( const item &item_self,
+        std::vector<iteminfo> &info, const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
 {
     if( !item_self.is_armor() && !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
@@ -152,22 +158,25 @@ void ccb::domains::items::armor_protection_info( const item &item_self,  std::ve
         //~ Regular/Default coverage
         coverage_table += string_format( "%s;<color_c_yellow>%d</color>\n", _( "Default" ),
                                          ccb::domains::items::get_coverage( item_self,  sbp ) );
-        if( ccb::domains::items::get_coverage( item_self,  sbp ) != ccb::domains::items::get_coverage( item_self,  sbp, item::cover_type::COVER_MELEE ) ) {
+        if( ccb::domains::items::get_coverage( item_self,
+                                               sbp ) != ccb::domains::items::get_coverage( item_self,  sbp, item::cover_type::COVER_MELEE ) ) {
             //~ Melee coverage
-            coverage_table += string_format( "%s;<color_c_yellow>%d</color>\n", _( "Melee" ), ccb::domains::items::get_coverage( item_self,  sbp,
-                item::cover_type::COVER_MELEE ) );
+            coverage_table += string_format( "%s;<color_c_yellow>%d</color>\n", _( "Melee" ),
+                                             ccb::domains::items::get_coverage( item_self,  sbp,
+                                                     item::cover_type::COVER_MELEE ) );
         }
-        if( ccb::domains::items::get_coverage( item_self,  sbp ) != ccb::domains::items::get_coverage( item_self,  sbp, item::cover_type::COVER_RANGED ) ) {
+        if( ccb::domains::items::get_coverage( item_self,
+                                               sbp ) != ccb::domains::items::get_coverage( item_self,  sbp, item::cover_type::COVER_RANGED ) ) {
             //~ Ranged coverage
             coverage_table += string_format( "%s;<color_c_yellow>%d</color>\n", _( "Ranged" ),
                                              ccb::domains::items::get_coverage( item_self,  sbp,
-                                                 item::cover_type::COVER_RANGED ) );
+                                                     item::cover_type::COVER_RANGED ) );
         }
         if( ccb::domains::items::get_coverage( item_self,  sbp, item::cover_type::COVER_VITALS ) > 0 ) {
             //~ Vitals coverage
             coverage_table += string_format( "%s;<color_c_yellow>%d</color>\n", _( "Vitals" ),
                                              ccb::domains::items::get_coverage( item_self,  sbp,
-                                                 item::cover_type::COVER_VITALS ) );
+                                                     item::cover_type::COVER_VITALS ) );
         }
 
         info.emplace_back( bp_cat, coverage_table, iteminfo::is_table );
@@ -194,10 +203,10 @@ void ccb::domains::items::armor_protection_info( const item &item_self,  std::ve
 
         std::string protection_table;
         const std::string worst_chance_string = string_format( _( "<bad>%d%%</bad> chance" ),
-            percent_worst );
+                                                percent_worst );
         const std::string median_chance = _( "<color_c_yellow>Median</color> chance" );
         const std::string best_chance_string = string_format( _( "<good>%d%%</good> chance" ),
-            percent_best );
+                                               percent_best );
         if( display_median ) {
             protection_table +=
                 string_format( "<bold>%s</bold>;%s;%s;%s\n",
@@ -258,15 +267,18 @@ void ccb::domains::items::armor_protection_info( const item &item_self,  std::ve
         }
         if( item_self.type->can_use( "GASMASK" ) || item_self.type->can_use( "PAPR_MASK_ACTIVATE" ) ) {
             info.emplace_back( "ARMOR", string_format( "<bold>%s</bold>:",
-                    _( "Protection when active" ) ) );
+                               _( "Protection when active" ) ) );
             info.emplace_back( bp_cat, space + _( "Acid: " ), "",
                                iteminfo::no_newline | iteminfo::is_decimal,
-                               ccb::domains::items::resist( item_self,  damage_acid, false, sbp, ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
+                               ccb::domains::items::resist( item_self,  damage_acid, false, sbp,
+                                       ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
             info.emplace_back( bp_cat, space + _( "Fire: " ), "",
                                iteminfo::no_newline | iteminfo::is_decimal,
-                               ccb::domains::items::resist( item_self,  damage_heat, false, sbp, ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
+                               ccb::domains::items::resist( item_self,  damage_heat, false, sbp,
+                                       ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
             info.emplace_back( bp_cat, space + _( "Environmental: " ),
-                               ccb::domains::items::get_env_resist( item_self,  ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
+                               ccb::domains::items::get_env_resist( item_self,
+                                       ccb::domains::items::get_base_env_resist_w_filter( item_self ) ) );
         }
 
         if( sbp == sub_bodypart_id() && item_self.damage() > 0 ) {
@@ -274,8 +286,9 @@ void ccb::domains::items::armor_protection_info( const item &item_self,  std::ve
         }
     }
 }
-void ccb::domains::items::armor_material_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                                int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
+void ccb::domains::items::armor_material_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
 {
     if( !item_self.is_armor() && !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
@@ -294,12 +307,13 @@ void ccb::domains::items::armor_material_info( const item &item_self,  std::vect
         }
 
         info.emplace_back( bp_cat, string_format( "%s%s", _( "<bold>Materials</bold>:" ),
-                materials_list ), "", iteminfo::no_flags );
+                           materials_list ), "", iteminfo::no_flags );
     }
 }
 
-void ccb::domains::items::armor_attribute_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                                 int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
+void ccb::domains::items::armor_attribute_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/, const sub_bodypart_id &sbp )
 {
     if( !item_self.is_armor() && !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
@@ -310,7 +324,8 @@ void ccb::domains::items::armor_attribute_info( const item &item_self,  std::vec
         // NOLINTNEXTLINE(cata-translate-string-literal)
         std::string bp_cat = string_format( "ARMOR" );
 
-        if( const armor_portion_data *portion_data = ccb::domains::items::portion_for_bodypart( item_self,  sbp ) ) {
+        if( const armor_portion_data *portion_data = ccb::domains::items::portion_for_bodypart( item_self,
+                sbp ) ) {
             if( portion_data->rigid_layer_only ) {
                 info.emplace_back( bp_cat, _( "<info>Rigid items only conflict on shared layers</info>" ),
                                    "", iteminfo::no_flags );
@@ -319,8 +334,9 @@ void ccb::domains::items::armor_attribute_info( const item &item_self,  std::vec
     }
 }
 
-void ccb::domains::items::pet_armor_protection_info( const item &item_self,  std::vector<iteminfo> &info,
-                                      const iteminfo_query *parts )
+void ccb::domains::items::pet_armor_protection_info( const item &item_self,
+        std::vector<iteminfo> &info,
+        const iteminfo_query *parts )
 {
     if( !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
@@ -334,7 +350,7 @@ void ccb::domains::items::pet_armor_protection_info( const item &item_self,  std
         for( const damage_info_order &dio : damage_info_order::get_all(
                  damage_info_order::info_type::PET ) ) {
             info.emplace_back( "ARMOR", string_format( "%s%s: ", space,
-                    uppercase_first_letter( dio.dmg_type->name.translated() ) ), "",
+                               uppercase_first_letter( dio.dmg_type->name.translated() ) ), "",
                                iteminfo::is_decimal, ccb::domains::items::resist( item_self,  dio.dmg_type ) );
         }
 

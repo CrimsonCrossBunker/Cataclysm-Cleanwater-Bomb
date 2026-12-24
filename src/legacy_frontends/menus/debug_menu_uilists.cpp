@@ -1,5 +1,7 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 namespace debug_menu
 {
@@ -121,7 +123,7 @@ void edit_vars( std::string const &title, global_variables::impl_t &vars )
     for( global_variables::impl_t::value_type &some_global : vars ) {
         keymap_index.emplace_back( some_global.first );
         std::string description = string_format( _( "raw var value: %s" ),
-            some_global.second.to_string( true ) );
+                                  some_global.second.to_string( true ) );
         if( some_global.second.is_dbl() ) {
             double globvar_as_dbl = some_global.second.dbl();
             description += "\n";

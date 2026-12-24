@@ -36,17 +36,23 @@ void level_cache::clear()
     vision_transparency_override_origin.reset();
     vision_transparency_low_profile = false;
     outside_cache_dirty = true;
-    floor_cache_dirty = false;
+    floor_cache_dirty = true;
     vehicle_overlay_dirty = true;
     vehicle_roof_cache.fill( false );
-    seen_cache_dirty = false;
+    seen_cache_dirty = true;
     lightmap_dirty = true;
     has_colored_lights = false;
     no_floor_gaps = false;
+    seen_cache_empty = false;
+    camera_cache_empty = false;
+    floor_blocked_seen_empty = false;
+    visibility_cache_all_blank = false;
 
     natural_light_level_cache = 0.0f;
 
     vehicle_list.clear();
+    active_vehicle_list.clear();
+    weather_gen_vehicles.clear();
     zone_vehicles.clear();
 
     clear_vehicle_cache();
@@ -105,6 +111,8 @@ void level_cache::clear_veh_from_veh_cached_parts( const tripoint_bub_ms &pt, ve
 bool level_cache::forget_vehicle( vehicle &veh )
 {
     bool changed = vehicle_list.erase( &veh ) != 0;
+    active_vehicle_list.erase( &veh );
+    weather_gen_vehicles.erase( &veh );
     zone_vehicles.erase( &veh );
     for( auto it = veh_cached_parts.begin(); it != veh_cached_parts.end(); ) {
         if( it->second.first != &veh ) {

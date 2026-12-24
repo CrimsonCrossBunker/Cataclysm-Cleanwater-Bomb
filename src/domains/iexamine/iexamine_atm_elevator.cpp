@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -107,6 +108,9 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 
@@ -237,8 +241,8 @@ class atm_menu
         int prompt_for_amount( const char *const msg, const int max ) const {
             const std::string prompt_msg = string_format( msg, max );
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    you.world(), ccb::protocol::ChoiceSpec::integer_input(
-                        "iexamine::atm_amount", prompt_msg, true, max ) );
+                        you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                            "iexamine::atm_amount", prompt_msg, true, max ) );
             if( ans == nullptr || ans->cancelled || !ans->int_value ) {
                 return 0;
             }
@@ -347,7 +351,8 @@ tripoint_bub_ms _rotate_point_sm( tripoint_bub_ms const &p, int erot, tripoint_b
     return rd + orig.xy();
 }
 
-constexpr int floor_retval_offset = 10000; // workaround for menu retval autoassign when retval == -1
+constexpr int floor_retval_offset =
+    10000; // workaround for menu retval autoassign when retval == -1
 
 int _choose_elevator_destz( map &here, tripoint_bub_ms const &examp,
                             tripoint_abs_omt const &this_omt,
@@ -527,12 +532,12 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
 
     for( vehicle *v : vehs.v ) {
         tripoint_bub_ms const p = _rotate_point_sm( { v->pos_bub( here ).xy(), movez},
-            erot,
-            sm_orig );
+                                  erot,
+                                  sm_orig );
         ccb::domains::maps::displace_vehicle( here,  *v, p - v->pos_bub( here ) );
-        ccb::domains::vehicles::kinematics::turn( *(v),  erot * 90_degrees );
+        ccb::domains::vehicles::kinematics::turn( *( v ),  erot * 90_degrees );
         v->face = tileray( v->turn_dir );
-        ccb::domains::vehicles::topology::precalc_mounts( *(v),  0, v->turn_dir, v->pivot_anchor[0] );
+        ccb::domains::vehicles::topology::precalc_mounts( *( v ),  0, v->turn_dir, v->pivot_anchor[0] );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     if( &you == &you.world()->player() ) {

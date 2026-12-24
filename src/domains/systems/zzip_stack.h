@@ -31,7 +31,8 @@
 class zzip_stack
 {
         zzip_stack( std::filesystem::path const &path,
-                    std::filesystem::path const &dictionary_path ) noexcept;
+                    std::filesystem::path const &dictionary_path,
+                    zzip_rw_context *rw_ctx = nullptr ) noexcept;
     public:
         ~zzip_stack() noexcept;
 
@@ -41,6 +42,9 @@ class zzip_stack
          */
         static std::shared_ptr<zzip_stack> load( std::filesystem::path const &path,
                 std::filesystem::path const &dictionary = {} );
+        static std::shared_ptr<zzip_stack> load_with_context( std::filesystem::path const &path,
+                std::filesystem::path const &dictionary,
+                zzip_rw_context &rw_ctx );
 
         /**
          * Writes the given file contents under the given file path into the zzip.
@@ -135,6 +139,7 @@ class zzip_stack
 
         std::filesystem::path path_;
         std::filesystem::path dictionary_;
+        zzip_rw_context *rw_ctx_ = nullptr;
 
         enum class file_temp : int {
             unknown,

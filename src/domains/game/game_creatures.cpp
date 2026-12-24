@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
@@ -27,6 +26,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
+#include "domains/map/level_cache.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -105,6 +105,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -375,13 +378,13 @@ void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_m
     int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
 
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::confirm(
-                "game::save_cyborg",
-                string_format(
-                    _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
-                    100 - static_cast<int>( chance_of_success ) ),
-                false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::save_cyborg",
+                    string_format(
+                        _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
+                        100 - static_cast<int>( chance_of_success ) ),
+                    false ) );
     if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
         return;
     }
@@ -418,20 +421,20 @@ void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_m
 
     } else {
         const int failure_level = static_cast<int>( std::sqrt( std::abs( success ) * 4.0 * difficulty /
-            ccb::domains::character::bionics_adjusted_skill( installer,  true, 12 ) ) );
+                                  ccb::domains::character::bionics_adjusted_skill( installer,  true, 12 ) ) );
         const int fail_type = std::min( 5, failure_level );
         switch( fail_type ) {
             case 1:
             case 2:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails." ) );
                 ccb::sim::messages::push( here.world(),  m_bad, _( "The body is damaged." ) );
-                ccb::domains::items::mod_damage( *(cyborg),  1000 );
+                ccb::domains::items::mod_damage( *( cyborg ),  1000 );
                 break;
             case 3:
             case 4:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails badly." ) );
                 ccb::sim::messages::push( here.world(),  m_bad, _( "The body is badly damaged!" ) );
-                ccb::domains::items::mod_damage( *(cyborg),  2000 );
+                ccb::domains::items::mod_damage( *( cyborg ),  2000 );
                 break;
             case 5:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal is a catastrophe." ) );
@@ -502,9 +505,18 @@ std::vector<vehicle *> get_vehicles_if( ccb::sim::WorldRuntime &wr,
                                         const std::function<bool( const vehicle & )> &pred )
 {
     std::vector<vehicle *> result;
-    for( wrapped_vehicle &veh : wr.current_map().get_vehicles() ) {
-        if( pred( *veh.v ) ) {
-            result.push_back( veh.v );
+    const map &here = wr.current_map();
+    const int minz = here.supports_zlevels() ? here.min_z() : here.abs_sub.z();
+    const int maxz = here.supports_zlevels() ? here.max_z() : here.abs_sub.z();
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *const lc = here.get_cache_lazy( zlev );
+        if( lc == nullptr || lc->vehicle_list.empty() ) {
+            continue;
+        }
+        for( vehicle *const veh : lc->vehicle_list ) {
+            if( veh != nullptr && pred( *veh ) ) {
+                result.push_back( veh );
+            }
         }
     }
     return result;

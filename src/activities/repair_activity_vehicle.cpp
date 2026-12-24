@@ -15,6 +15,9 @@
 #include "domains/vehicles/vpart_range.h"
 #include "domains/vehicles/vpart_position.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -71,7 +74,7 @@ bool execute_vehicle_repair( Character &who, const repair_tool_source &source )
 namespace
 {
 std::set<std::pair<itype_id, std::string>> repair_tools( const vehicle &target,
-        const tripoint_abs_ms &position )
+                                        const tripoint_abs_ms &position )
 {
     std::set<std::pair<itype_id, std::string>> result;
     const auto add = [&]( const itype_id & type ) {

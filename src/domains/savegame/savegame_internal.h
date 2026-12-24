@@ -3,6 +3,7 @@
 #define CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
 
 #include <list> // IWYU pragma: export
+#include <map> // IWYU pragma: export
 #include <set> // IWYU pragma: export
 #include <unordered_map> // IWYU pragma: export
 #include <utility> // IWYU pragma: export
@@ -16,9 +17,12 @@ class JsonObject;
 class JsonOut;
 class item;
 class player_id;
+class submap;
 struct basecamp_platform_recipe_escrow_item;
 struct basecamp_platform_task;
 struct item_comp;
+struct maptile_soa;
+struct terrain_growth_state;
 
 namespace ccb::sim
 {
@@ -60,6 +64,13 @@ player_id validate_restored_player_id( const JsonObject &data );
 void load_player_session_fields( Character &who, const player_id &restored_player,
                                  const JsonObject &data );
 void migrate_character_bionics( Character &who );
+
+void store_submap_uniform_terrain( JsonOut &jsout, const ter_id &uniform_ter );
+void store_submap_terrain_and_rad(
+    JsonOut &jsout, const maptile_soa &m,
+    const std::map<point_sm_ms, terrain_growth_state> &terrain_growth,
+    const std::map<point_sm_ms, int> &finite_liquids );
+void store_submap_tile_contents( JsonOut &jsout, const submap &sm, const maptile_soa &m );
 
 } // namespace ccb::internal::savegame_split
 

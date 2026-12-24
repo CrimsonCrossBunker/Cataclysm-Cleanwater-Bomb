@@ -81,6 +81,9 @@ bool Character::is_controlled_in( const player_control_registry &controls ) cons
 
 bool player_control_registry::controlled( const Character &actor ) const
 {
+    if( actor.identity().player_control_.expired() ) {
+        return false;
+    }
     const auto state = actor.identity().player_control_.lock();
     return state && state->owner.lock() == impl_->owner && state->get() == &actor;
 }
@@ -92,6 +95,9 @@ bool player_control_registry::controlled( const Creature &actor ) const
 
 bool Character::has_native_player_control() const
 {
+    if( identity_.player_control_.expired() ) {
+        return false;
+    }
     const auto state = identity_.player_control_.lock();
     return state && state->kind == player_control_kind::native && state->get() == this;
 }

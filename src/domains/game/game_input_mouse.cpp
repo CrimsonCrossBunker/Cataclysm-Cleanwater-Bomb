@@ -11,7 +11,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"
 #include "domains/character/avatar_action.h"
@@ -85,9 +86,10 @@
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/character/character.h"
 #if defined(__ANDROID__)
-#include "core/android_ui_mode.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+    #include "core/android_ui_mode.h"
+    #include "sim/prompts/gameplay_prompt_port.h"
 #endif
 
 namespace ccb::domains::game
@@ -168,7 +170,7 @@ bool queue_contextual_actions( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms
     }
 
     const player_activity queued_action( contextual_action_activity_actor( here.get_abs( target ),
-            actions ) );
+                                         actions ) );
     if( square_dist( target.xy(), sw.u.pos_bub().xy() ) <= 1 ) {
         sw.u.assign_activity( queued_action );
         return true;
@@ -204,13 +206,13 @@ bool handle_android_right_click_queue( ccb::sim::WorldRuntime &wr, tripoint_bub_
     // execute an action on a possibly obscured or misidentified tile.
     const int previous_zoom = ccb::sim::session::get_zoom();
     const int configured_min = options_manager::get_option<int>( wr.options(),
-        "ANDROID_ZOOM_MIN" );
+                               "ANDROID_ZOOM_MIN" );
     const int configured_max = options_manager::get_option<int>( wr.options(),
-        "ANDROID_ZOOM_MAX" );
+                               "ANDROID_ZOOM_MAX" );
     const int minimum_zoom = std::min( configured_min, configured_max );
     const int maximum_zoom = std::max( configured_min, configured_max );
     const int selection_zoom = std::clamp( options_manager::get_option<int>( wr.options(),
-        "ANDROID_CONTEXT_ZOOM" ),
+                                           "ANDROID_CONTEXT_ZOOM" ),
                                            minimum_zoom, maximum_zoom );
     const int temporary_zoom = std::max( previous_zoom, selection_zoom );
     if( temporary_zoom != previous_zoom ) {
@@ -289,7 +291,7 @@ bool handle_android_right_click_queue( ccb::sim::WorldRuntime &wr, tripoint_bub_
     std::vector<action_id> actions;
     while( true ) {
         const action_id selected_action = ccb::sim::prompts::handle_interact_menu_ui(
-            here, { mouse_target.x(), mouse_target.y(), mouse_target.z() } );
+                                              here, { mouse_target.x(), mouse_target.y(), mouse_target.z() } );
         if( selected_action == ACTION_NULL ) {
             break;
         }

@@ -33,7 +33,6 @@
 #include "domains/creatures/monattack.h"
 #include "domains/creatures/mondefense.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
 #include "domains/dialogue/talker.h"
@@ -185,14 +184,15 @@ void revive_type::deserialize( const JsonObject &jo )
         if( mod_id.empty() || mod_id.find( '\0' ) != std::string::npos ) {
             field->throw_error( "Monster revive predicate metadata requires a non-empty Lua mod id" );
         }
-        condition = [mod_id, handler]( const const_dialogue &d ) {
+        condition = [mod_id, handler]( const const_dialogue & d ) {
             return ccb::sim::scripting::active_domain_script_port(
                        d.world() ).invoke_monster_revive_handler(
                        mod_id, handler, d ).value_or( false );
         };
     } else {
         if( jo.has_member( "condition" ) ) {
-            jo.throw_error_at( "condition", "Monster revive JSON conditions are retired; use Lua monster revive predicates" );
+            jo.throw_error_at( "condition",
+                               "Monster revive JSON conditions are retired; use Lua monster revive predicates" );
         }
         condition = []( const const_dialogue & ) {
             return true;
@@ -251,7 +251,7 @@ struct special_attacks_reader : generic_typed_reader<special_attacks_reader> {
                     report_double_def( name, jv );
                     names.push_back( name );
                     return { name, mtype_special_attack(
-                            std::make_unique<deferred_monster_attack>( name, std::move( object ), src ) ) };
+                                 std::make_unique<deferred_monster_attack>( name, std::move( object ), src ) ) };
                 }
             }
             mtype_special_attack new_attack = gen.create_actor( object, std::string( src ) );
@@ -266,7 +266,7 @@ struct special_attacks_reader : generic_typed_reader<special_attacks_reader> {
         const auto iter = gen.attack_map.find( name );
         if( iter == gen.attack_map.end() ) {
             return { name, mtype_special_attack(
-                    std::make_unique<deferred_monster_attack>( name, std::move( inner ), src ) ) };
+                         std::make_unique<deferred_monster_attack>( name, std::move( inner ), src ) ) };
         }
 
         mtype_special_attack new_attack = mtype_special_attack( iter->second );

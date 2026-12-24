@@ -4,7 +4,8 @@
 #include <sstream>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/avatar_action.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
@@ -39,7 +40,8 @@ bool needs_spill_choice( const Character &who, item_location source,
 {
     const item_location weapon = who.get_wielded_item();
     if( intent.disposition && intent.disposition->action != "drop" && weapon &&
-        ccb::domains::items::will_spill( *(weapon) ) && !ccb::domains::items::is_container_empty( *(weapon) ) ) {
+        ccb::domains::items::will_spill( *( weapon ) ) &&
+        !ccb::domains::items::is_container_empty( *( weapon ) ) ) {
         return true;
     }
     return !can_remove_from_item_pockets( who, source );
@@ -186,11 +188,12 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
     const character_action_guard actor( who );
     const auto context = here.get_context_reference();
     if( wield && who.has_wield_conflicts( *source ) ) {
-        if( !who.can_unwield( *source ).success() ||
+        if( !ccb::domains::character::can_unwield( who,  *source ).success() ||
             ( !unwield && weapon->has_item( *source ) ) ) {
             return false;
         }
-        const bool disposed = weapon->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield( who ) :
+        const bool disposed = weapon->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield(
+                                  who ) :
                               intent.disposition && execute_item_disposition( who, weapon, *intent.disposition );
         if( !disposed || !actor || !context || who.pos_abs() != intent.origin ) {
             return false;
@@ -213,7 +216,8 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
     if( actor && context && source && valid_quantity( who, *source, intent ) ) {
         if( wield ) {
             success = intent.quantity > 0 && intent.quantity < source->count() ?
-                      ccb::domains::character::wield_charges( who,  source, intent.quantity ) : who.Character::wield( source );
+                      ccb::domains::character::wield_charges( who,  source,
+                              intent.quantity ) : who.Character::wield( source );
         } else if( wear ) {
             // Native wear clears the wielded slot and chooses sidedness before
             // can_wear; checking earlier would reject valid hand/side changes.

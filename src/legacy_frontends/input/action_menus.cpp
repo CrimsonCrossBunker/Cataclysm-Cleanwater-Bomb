@@ -31,7 +31,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -82,7 +81,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -128,6 +126,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 enum class direction : unsigned int;
 
@@ -161,7 +161,7 @@ void action_wear()
 #endif
         ccb::protocol::WorldCommand cmd;
         cmd.actor = ccb::protocol::ActorRef::from_character(
-            player_character.getID().get_value() );
+                        player_character.getID().get_value() );
         cmd.authority = ccb::protocol::command_authority::player;
         cmd.payload = ccb::protocol::EquipItemCmd{
             loc->typeId().str(), true, {},
@@ -189,7 +189,7 @@ void action_takeoff()
 #endif
         ccb::protocol::WorldCommand cmd;
         cmd.actor = ccb::protocol::ActorRef::from_character(
-            player_character.getID().get_value() );
+                        player_character.getID().get_value() );
         cmd.authority = ccb::protocol::command_authority::player;
         cmd.payload = ccb::protocol::EquipItemCmd{
             loc->typeId().str(), false, {},
@@ -220,7 +220,7 @@ void action_read()
                     // obtain e-storage device if not allowed to use remotely
                     if( !parent_loc->has_flag( json_flag_ALLOWS_REMOTE_USE ) ) {
                         parent_loc = parent_loc.obtain( player_character );
-                        item *newit = ccb::domains::items::get_item_with( *(parent_loc),  [&]( const item & it ) {
+                        item *newit = ccb::domains::items::get_item_with( *( parent_loc ),  [&]( const item & it ) {
                             return it.typeId() == the_book.typeId();
                         } );
                         loc = item_location( parent_loc, &*newit );
@@ -282,15 +282,17 @@ void action_fire( bool sweeping )
         add_msg( m_info, _( "Sweeping fire is unavailable for multiplayer clients." ) );
         return;
     }
-    const bool reach = weapon ? !weapon->is_gun() && ccb::domains::items::current_reach_range( *(weapon),  you ).first > 1 :
+    const bool reach = weapon ? !weapon->is_gun() &&
+                       ccb::domains::items::current_reach_range( *( weapon ),  you ).first > 1 :
                        static_cast<int>( you.calculate_by_enchantment( 1,
-                           enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) > 1;
+                                         enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) > 1;
     const bool remote_attack = ( cata_mp::is_client_mode() &&
                                  ( reach || ( weapon && is_sling_launcher( *weapon ) ) ) ) ||
                                ( weapon && cata_mp::client_uses_firearm_intents( *weapon ) );
     if( !remote_attack &&
-        !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
-                                  _( "You're too pacified to strike anything…" ) ) ) {
+        !ccb::domains::character::try_break_relax_gas( you,
+                _( "Your willpower asserts itself, and so do you!" ),
+                _( "You're too pacified to strike anything…" ) ) ) {
         return;
     }
 
@@ -310,7 +312,7 @@ void action_fire( bool sweeping )
         add_msg( m_bad, _( "You refuse to use ranged weapons." ) );
         return;
     }
-    if( you.has_trait( trait_GUNSHY ) && weapon && ccb::domains::items::is_firearm( *(weapon) ) ) {
+    if( you.has_trait( trait_GUNSHY ) && weapon && ccb::domains::items::is_firearm( *( weapon ) ) ) {
         add_msg( m_bad, _( "You refuse to use firearms." ) );
         return;
     }
@@ -318,7 +320,8 @@ void action_fire( bool sweeping )
         add_msg( m_bad, _( "You have no hands and cannot use ranged weapons!" ) );
         return;
     }
-    if( you.has_flag( json_flag_HANDS_CANNOT_USE_FIREARMS ) && weapon && ccb::domains::items::is_firearm( *(weapon) ) ) {
+    if( you.has_flag( json_flag_HANDS_CANNOT_USE_FIREARMS ) && weapon &&
+        ccb::domains::items::is_firearm( *( weapon ) ) ) {
         add_msg( m_bad, _( "Your hands aren't suited for using firearms!" ) );
         return;
     }
@@ -335,7 +338,8 @@ void action_fire( bool sweeping )
         return;
     }
     // try firing gun
-    if( !sweeping && weapon && weapon->is_gun() && !ccb::domains::items::gun_current_mode( *(weapon) ).melee() ) {
+    if( !sweeping && weapon && weapon->is_gun() &&
+        !ccb::domains::items::gun_current_mode( *( weapon ) ).melee() ) {
         ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
             avatar_action::fire_wielded_weapon( you );
         } );
@@ -343,16 +347,17 @@ void action_fire( bool sweeping )
     }
     // try firing turrets
     if( const optional_vpart_position ovp = here.veh_at( you.pos_abs() ) ) {
-        if( turret_data turret_here = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),  you.pos_abs() ) ) {
+        if( turret_data turret_here = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),
+                                      you.pos_abs() ) ) {
             if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    return avatar_action::fire_turret_manual( you, here, turret_here, sweeping );
-                } ) ) {
+            return avatar_action::fire_turret_manual( you, here, turret_here, sweeping );
+            } ) ) {
                 return;
             }
         } else if( !sweeping && ovp.part_with_feature( VPFLAG_CONTROLS, true ) ) {
             if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    return ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( ovp->vehicle() );
-                } ) ) {
+            return ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( ovp->vehicle() );
+            } ) ) {
                 return;
             }
         }
@@ -392,14 +397,14 @@ void action_open_movement_mode_menu()
     for( size_t i = 0; i < modes.size(); ++i ) {
         const move_mode_id &curr = modes[i];
         std::string label = curr->name();
-        const float required_moves = player_character.move_mode_switch_cost(
-                                         player_character.current_movement_mode(), curr );
+        const float required_moves = ccb::domains::character::move_mode_switch_cost( player_character,
+                                     player_character.current_movement_mode(), curr );
         const float required_seconds = required_moves / player_character.get_speed();
         if( required_seconds > 0 ) {
             label += string_format( _( " (%.2f s)" ), required_seconds );
         }
         menu_options.emplace_back( static_cast<int>( i ), curr.str(), label,
-                                   player_character.can_switch_to( curr ),
+                                   ccb::domains::character::can_switch_to( player_character,  curr ),
                                    static_cast<int>( curr->letter() ) );
     }
     menu_options.emplace_back(
@@ -425,8 +430,8 @@ void action_open_movement_mode_menu()
 void action_cast_spell( bool recast_spell )
 {
     if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return cata_mp::client_query_spellbook( recast_spell );
-        } ) ) {
+    return cata_mp::client_query_spellbook( recast_spell );
+    } ) ) {
         return;
     }
     Character &player_character = get_player_character();
@@ -447,7 +452,8 @@ void action_cast_spell( bool recast_spell )
     }
 
     std::map<magic_type_id, bool> success_tracker = {};
-    if( !player_character.progression().magic->can_cast_any_spell( player_character, success_tracker ) ) {
+    if( !player_character.progression().magic->can_cast_any_spell( player_character,
+            success_tracker ) ) {
         for( auto const& [m_type, any_success] : success_tracker ) {
             if( !any_success && m_type->cannot_cast_message.has_value() ) {
                 add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },

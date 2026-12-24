@@ -15,7 +15,9 @@
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/lua_error_log.h"
 #include "domains/systems/messages.h"
+#include "sim/world/opaque_sync.h"
 
 namespace debug_menu
 {
@@ -53,6 +55,7 @@ std::string capture_json_escape( std::string_view s )
 }
 
 struct debug_capture::impl {
+    mutable ccb::sim::OpaqueMutex mutex;
     capture_settings settings;
     std::deque<debug_log_entry> log_ring;
     std::deque<event_log_entry> event_ring;
@@ -71,7 +74,8 @@ struct debug_capture::impl {
     int next_monitor_id = 1;
 
     // See debug_capture::feed_generation().
-    uint64_t feed_gen = 0;
+    std::atomic<uint64_t> feed_gen{ 0 };
+    std::unique_ptr<lua_error_log> error_log;
 
     void trim_to_max();
     void append_trace_file( const std::string &source, const std::string &json_payload );
@@ -194,6 +198,7 @@ void debug_capture::impl::append_trace_file( const std::string &source,
 
 void debug_capture::flush_trace_file()
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     if( p->trace_file_stream.is_open() ) {
         p->trace_file_stream.flush();
         p->lines_since_flush = 0;
@@ -216,7 +221,13 @@ bool debug_capture::is_initialized()
 
 debug_capture::debug_capture() : p( std::make_unique<impl>() )
 {
+    p->error_log = lua_error_log::create_for_owner();
     capture_initialized.store( true, std::memory_order_release );
+}
+
+lua_error_log &debug_capture::error_log()
+{
+    return *p->error_log;
 }
 
 // Defined out-of-line so unique_ptr<impl> sees a complete impl.
@@ -237,6 +248,7 @@ const capture_settings &debug_capture::settings() const
 
 void debug_capture::on_game_load( event_bus &bus )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     if( !p->event_sub_attached ) {
         bus.subscribe( &p->event_sub );
         p->world = bus.world();
@@ -246,6 +258,7 @@ void debug_capture::on_game_load( event_bus &bus )
 
 void debug_capture::on_game_shutdown()
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     // event_subscriber dtor auto-unsubscribes from its bus when bus still exists.
     p->world = nullptr;
     p->event_sub_attached = false;
@@ -258,6 +271,7 @@ void debug_capture::on_game_shutdown()
 
 void debug_capture::push_debug_log( debugmode::debug_filter type, const std::string &msg )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     if( !p->settings.main_enabled ) {
         return;
     }
@@ -267,7 +281,7 @@ void debug_capture::push_debug_log( debugmode::debug_filter type, const std::str
         const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
         p->log_ring.push_back( { turn, type, msg } );
         p->trim_to_max();
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
     if( file_on ) {
         const std::string payload = R"({"category":)" + json_quoted( debugmode::filter_name( type ) ) +
@@ -278,15 +292,6 @@ void debug_capture::push_debug_log( debugmode::debug_filter type, const std::str
 
 void debug_capture::push_event( const cata::event &e )
 {
-    if( !p->settings.main_enabled ) {
-        return;
-    }
-    const bool ring_on = p->settings.event_bus_capture;
-    const bool file_on = p->settings.trace_file.wants( "events" );
-    // Skip building the field string when no sink will consume it.
-    if( !ring_on && !file_on ) {
-        return;
-    }
     std::string oneline;
     for( const auto &kv : e.data() ) {
         if( !oneline.empty() ) {
@@ -294,11 +299,20 @@ void debug_capture::push_event( const cata::event &e )
         }
         oneline += kv.first + "=" + kv.second.get_string();
     }
+    ccb::sim::OpaqueLock lock( p->mutex );
+    if( !p->settings.main_enabled ) {
+        return;
+    }
+    const bool ring_on = p->settings.event_bus_capture;
+    const bool file_on = p->settings.trace_file.wants( "events" );
+    if( !ring_on && !file_on ) {
+        return;
+    }
     if( ring_on ) {
         const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
         p->event_ring.push_back( { turn, static_cast<int>( e.type() ), oneline } );
         p->trim_to_max();
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
     if( file_on ) {
         const std::string payload = R"({"type":)" + std::to_string( static_cast<int>( e.type() ) ) +
@@ -308,8 +322,10 @@ void debug_capture::push_event( const cata::event &e )
 }
 
 void debug_capture::push_hook_trace( const std::string &hook_id, bool success,
-                                     std::chrono::microseconds us, int depth )
+                                     std::chrono::microseconds us, int depth,
+                                     const std::string &error )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     if( !p->settings.main_enabled ) {
         return;
     }
@@ -318,16 +334,20 @@ void debug_capture::push_hook_trace( const std::string &hook_id, bool success,
                          p->settings.trace_file.wants( "eoc" );
     if( ring_on ) {
         const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
-        p->hook_trace_ring.push_back( { hook_id, static_cast<int64_t>( us.count() ),
+        p->hook_trace_ring.push_back( { hook_id, error, static_cast<int64_t>( us.count() ),
                                         turn, depth, success } );
         p->trim_to_max();
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
     if( file_on ) {
-        const std::string payload = R"({"id":)" + json_quoted( hook_id ) + R"(,"ok":)" +
-                                    ( success ? "true" : "false" ) +
-                                    R"(,"us":)" + std::to_string( us.count() ) +
-                                    R"(,"depth":)" + std::to_string( depth ) + "}";
+        std::string payload = R"({"id":)" + json_quoted( hook_id ) + R"(,"ok":)" +
+                              ( success ? "true" : "false" ) +
+                              R"(,"us":)" + std::to_string( us.count() ) +
+                              R"(,"depth":)" + std::to_string( depth );
+        if( !error.empty() ) {
+            payload += R"(,"error":)" + json_quoted( error );
+        }
+        payload.push_back( '}' );
         p->append_trace_file( "hooks", payload );
     }
 }
@@ -347,80 +367,113 @@ const std::deque<hook_trace_entry> &debug_capture::hook_traces() const
     return p->hook_trace_ring;
 }
 
+std::vector<debug_log_entry> debug_capture::logs_snapshot() const
+{
+    ccb::sim::OpaqueLock lock( p->mutex );
+    return std::vector<debug_log_entry>( p->log_ring.begin(), p->log_ring.end() );
+}
+
+std::vector<event_log_entry> debug_capture::events_snapshot() const
+{
+    ccb::sim::OpaqueLock lock( p->mutex );
+    return std::vector<event_log_entry>( p->event_ring.begin(), p->event_ring.end() );
+}
+
+std::vector<hook_trace_entry> debug_capture::hook_traces_snapshot() const
+{
+    ccb::sim::OpaqueLock lock( p->mutex );
+    return std::vector<hook_trace_entry>( p->hook_trace_ring.begin(), p->hook_trace_ring.end() );
+}
+
 void debug_capture::clear_logs()
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     p->log_ring.clear();
-    ++p->feed_gen;
+    p->feed_gen.fetch_add( 1, std::memory_order_release );
 }
 
 void debug_capture::clear_events()
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     p->event_ring.clear();
-    ++p->feed_gen;
+    p->feed_gen.fetch_add( 1, std::memory_order_release );
 }
 
 void debug_capture::clear_hook_traces()
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     p->hook_trace_ring.clear();
-    ++p->feed_gen;
+    p->feed_gen.fetch_add( 1, std::memory_order_release );
 }
 
 void debug_capture::resize_log_ring( size_t n )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     const size_t before = p->log_ring.size();
     p->settings.log_ring_size = n;
     p->trim_to_max();
-    // Only bump the feed generation when entries were actually dropped; a grow
-    // or no-op resize leaves content unchanged.
     if( p->log_ring.size() != before ) {
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
 }
 
 void debug_capture::resize_event_ring( size_t n )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     const size_t before = p->event_ring.size();
     p->settings.event_ring_size = n;
     p->trim_to_max();
     if( p->event_ring.size() != before ) {
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
 }
 
 void debug_capture::resize_hook_trace_ring( size_t n )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     const size_t before = p->hook_trace_ring.size();
     p->settings.hook_trace_ring_size = n;
     p->trim_to_max();
     if( p->hook_trace_ring.size() != before ) {
-        ++p->feed_gen;
+        p->feed_gen.fetch_add( 1, std::memory_order_release );
     }
 }
 
 uint64_t debug_capture::feed_generation() const noexcept
 {
-    return p->feed_gen;
+    return p->feed_gen.load( std::memory_order_acquire );
 }
 
 int debug_capture::add_monitor( std::string label,
                                 std::function<std::string()> snap, monitor_mode mode )
 {
+    std::string initial_snap;
+    int initial_turn = -1;
+    if( snap ) {
+        initial_snap = snap();
+        ccb::sim::WorldRuntime *world = nullptr;
+        {
+            ccb::sim::OpaqueLock lock( p->mutex );
+            world = p->world;
+        }
+        initial_turn = to_turns<int>( calendar::now( world ) - calendar::turn_zero );
+    }
+    ccb::sim::OpaqueLock lock( p->mutex );
     monitor_entry e;
     e.id = p->next_monitor_id++;
     e.label = std::move( label );
     e.snapshot = std::move( snap );
     e.mode = mode;
     e.enabled = true;
-    if( e.snapshot ) {
-        e.last_snapshot = e.snapshot();
-        e.last_snapshot_turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
-    }
+    e.last_snapshot = std::move( initial_snap );
+    e.last_snapshot_turn = initial_turn;
     p->monitors.push_back( std::move( e ) );
     return p->monitors.back().id;
 }
 
 void debug_capture::remove_monitor( int id )
 {
+    ccb::sim::OpaqueLock lock( p->mutex );
     p->monitors.erase(
         std::remove_if( p->monitors.begin(), p->monitors.end(),
     [id]( const monitor_entry & e ) {
@@ -431,13 +484,31 @@ void debug_capture::remove_monitor( int id )
 
 void debug_capture::snapshot_monitor( int id )
 {
+    std::string label;
+    std::function<std::string()> snap;
+    ccb::sim::WorldRuntime *world = nullptr;
+    {
+        ccb::sim::OpaqueLock lock( p->mutex );
+        for( const monitor_entry &e : p->monitors ) {
+            if( e.id == id && e.snapshot ) {
+                label = e.label;
+                snap = e.snapshot;
+                world = p->world;
+                break;
+            }
+        }
+    }
+    if( !snap ) {
+        return;
+    }
+    std::string s = snap();
+    const int turn = to_turns<int>( calendar::now( world ) - calendar::turn_zero );
+    push_debug_log( debugmode::DF_MONITOR, "[" + label + "] " + s );
+    ccb::sim::OpaqueLock lock( p->mutex );
     for( monitor_entry &e : p->monitors ) {
-        if( e.id == id && e.snapshot ) {
-            std::string s = e.snapshot();
-            push_debug_log( debugmode::DF_MONITOR,
-                            "[" + e.label + "] " + s );
+        if( e.id == id ) {
             e.last_snapshot = std::move( s );
-            e.last_snapshot_turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
+            e.last_snapshot_turn = turn;
             return;
         }
     }
@@ -450,21 +521,33 @@ std::vector<monitor_entry> &debug_capture::monitors()
 
 void debug_capture::tick_monitors()
 {
-    if( !p->settings.main_enabled ) {
-        return;
+    std::vector<monitor_entry> copy;
+    ccb::sim::WorldRuntime *world = nullptr;
+    {
+        ccb::sim::OpaqueLock lock( p->mutex );
+        if( !p->settings.main_enabled ) {
+            return;
+        }
+        copy = p->monitors;
+        world = p->world;
     }
-    const int now = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
-    for( monitor_entry &e : p->monitors ) {
+    const int now = to_turns<int>( calendar::now( world ) - calendar::turn_zero );
+    for( const monitor_entry &e : copy ) {
         if( !e.enabled || !e.snapshot || e.mode == monitor_mode::manual ) {
             continue;
         }
         std::string s = e.snapshot();
         const bool changed = s != e.last_snapshot;
         if( e.mode == monitor_mode::every_turn || changed ) {
-            push_debug_log( debugmode::DF_MONITOR,
-                            "[" + e.label + "] " + s );
-            e.last_snapshot = std::move( s );
-            e.last_snapshot_turn = now;
+            push_debug_log( debugmode::DF_MONITOR, "[" + e.label + "] " + s );
+            ccb::sim::OpaqueLock lock( p->mutex );
+            for( monitor_entry &live : p->monitors ) {
+                if( live.id == e.id ) {
+                    live.last_snapshot = std::move( s );
+                    live.last_snapshot_turn = now;
+                    break;
+                }
+            }
         }
     }
 }
@@ -477,8 +560,11 @@ void debug_capture::tick_if_active()
     // Skip the per-turn scan when nothing watches it. Eliminates work for
     // sessions that never add a monitor (the common case).
     debug_capture &inst = instance();
-    if( inst.p->monitors.empty() ) {
-        return;
+    {
+        ccb::sim::OpaqueLock lock( inst.p->mutex );
+        if( inst.p->monitors.empty() ) {
+            return;
+        }
     }
     inst.tick_monitors();
 }
@@ -488,7 +574,9 @@ bool debug_capture::is_hook_tracing()
     if( !capture_initialized.load( std::memory_order_acquire ) ) {
         return false;
     }
-    const capture_settings &s = instance().p->settings;
+    debug_capture &inst = instance();
+    ccb::sim::OpaqueLock lock( inst.p->mutex );
+    const capture_settings &s = inst.p->settings;
     return s.main_enabled &&
            ( s.hook_trace_capture || s.trace_file.wants( "hooks" ) ||
              s.trace_file.wants( "eoc" ) );

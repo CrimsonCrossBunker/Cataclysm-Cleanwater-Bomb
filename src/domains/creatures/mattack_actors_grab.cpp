@@ -59,6 +59,10 @@
 #include "domains/map/map_world_ops.h"
 
 #include "domains/creatures/mattack_actors_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -143,7 +147,8 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
     optional( obj, was_loaded, "throw_msg_npc", throw_msg_npc, throw_msg_npc );
 
     if( obj.has_member( "condition" ) ) {
-        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        obj.throw_error_at( "condition",
+                            "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
     if( is_grab ) {
         grab_data.load_grab( obj.get_object( "grab_data" ) );
@@ -382,7 +387,8 @@ int execute_grab_drag_phase( map &here, monster &z, Creature *target, Character 
             }
             foe->setpos( here, zpt );
             target_pos = zpt;
-            if( !foe->body_state().in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+            if( !foe->body_state().in_vehicle &&
+                here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
                 ccb::domains::maps::board_vehicle( here, zpt, foe );
             }
         } else {
@@ -465,7 +471,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     }
 
     const bool animate = options_manager::get_option<bool>( ( z.world() != nullptr ?
-        z.world()->options() : nullptr ), "ANIMATIONS" );
+                         z.world()->options() : nullptr ), "ANIMATIONS" );
     if( execute_grab_pull_phase( here, z, target, foe, grab_data, range, msg_type, mon_name, animate,
                                  monster_pos, target_pos ) < 0 ) {
         return -1;
@@ -473,7 +479,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
 
     if( grab_data.grab_effect != ccb::internal::mattack_actors_split::effect_null_id() ) {
         if( foe ) {
-            z.add_grab( bp_id.id() );
+            ccb::domains::creatures::add_grab( z,  bp_id.id() );
             add_msg_debug( debugmode::DF_MATTACK, "Added grabbing on %s", bp_id->name );
             target->add_effect( grab_data.grab_effect, 1_days, bp_id, true, eff_grab_strength );
         } else {

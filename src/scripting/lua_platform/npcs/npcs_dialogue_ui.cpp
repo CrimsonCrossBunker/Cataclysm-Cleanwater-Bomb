@@ -7,6 +7,7 @@
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -410,10 +411,10 @@ void register_npc_dialogue_ui_services(
     npcs.set_function(
         "open_dialogue",
         [current_runtime_generation, current_world_generation,
-         require_write, invalidate_handles](
+                                     require_write, invalidate_handles](
             sol::this_state lua_state, const sol::object & target,
             const game_handle & speaker,
-    const sol::object &topic ) {
+    const sol::object & topic ) {
         require_write();
         return open_npc_dialogue(
                    lua_state, target, speaker, topic,
@@ -434,7 +435,7 @@ void register_npc_dialogue_ui_services(
     npcs.set_function(
         "open_control_menu",
         [current_runtime_generation, current_world_generation,
-         require_write, invalidate_handles](
+                                     require_write, invalidate_handles](
     sol::this_state lua_state, const sol::optional<game_handle> &avatar_handle ) {
         require_write();
         return open_npc_control_menu(
@@ -445,7 +446,7 @@ void register_npc_dialogue_ui_services(
     npcs.set_function(
         "take_control",
         [current_runtime_generation, current_world_generation,
-         require_write, invalidate_handles](
+                                     require_write, invalidate_handles](
             sol::this_state lua_state, const game_handle & handle,
     const game_handle & avatar_handle ) {
         return take_control_of_npc(

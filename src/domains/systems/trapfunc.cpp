@@ -20,7 +20,6 @@
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/player_control.h"
 #include "domains/combat/ranged.h"
@@ -36,6 +35,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 
 static const damage_type_id damage_bash( "bash" );

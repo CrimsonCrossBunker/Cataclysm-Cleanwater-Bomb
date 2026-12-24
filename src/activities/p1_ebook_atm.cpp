@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_study_loot.h"
 #include "activities/activity_item_handling.h"
 #include "domains/character/bionics.h"
 #include "domains/systems/calendar.h"
@@ -40,6 +42,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const ammotype ammo_money( "money" );
 static const itype_id itype_cash_card( "cash_card" );
@@ -67,7 +70,7 @@ int ebooksave_activity_actor::required_charges(
     const item_location &ereader )
 {
     const int charges = total_pages( books ) / pages_per_charge;
-    return charges * ccb::domains::items::ammo_required( *(ereader) );
+    return charges * ccb::domains::items::ammo_required( *( ereader ) );
 }
 
 void ebooksave_activity_actor::start_scanning_next_book( player_activity &act )
@@ -101,7 +104,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
     // The device may have disappeared, or its item_location may have failed to
     // resolve after loading a save.  Do not dereference a lost (or legacy
     // index-mismatched) target.
-    if( !ereader || !ccb::domains::items::is_estorage( *(ereader) ) ) {
+    if( !ereader || !ccb::domains::items::is_estorage( *( ereader ) ) ) {
         who.add_msg_player_or_npc(
             _( "You no longer have the e-book reader!" ),
             _( "<npcname> no longer has the e-book reader!" ) );
@@ -111,7 +114,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
 
     // only consume charges every pages_per_charge pages
     if( calendar::once_every( who.world(), pages_per_charge * time_per_page ) ) {
-        if( !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *( ereader ),  &who ) ) {
             add_msg_if_player_sees(
                 who,
                 _( "%1$s %2$s ran out of batteries." ),
@@ -149,7 +152,8 @@ void ebooksave_activity_actor::completed_scanning_current_book( player_activity 
 
         if( who.world() != nullptr && who.world()->controls() != nullptr ?
             who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
-            if( ccb::domains::items::is_identifiable( *(scanned_book) ) && !who.has_identified( scanned_book->typeId() ) ) {
+            if( ccb::domains::items::is_identifiable( *( scanned_book ) ) &&
+                !who.has_identified( scanned_book->typeId() ) ) {
                 who.identify( *scanned_book );
             }
         }
@@ -255,8 +259,9 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = calendar::INDEFINITELY_LONG;
         // get cash card
         item_location destination_cash_card;
-        const std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
-            &item::is_cash_card );
+        const std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( who,
+                "is_cash_card",
+                &item::is_cash_card );
         if( cash_cards.empty() ) {
             const std::string msg = _( "You do not have a cash card." );
             if( ccb::sim::prompts::notify_item_popup(
@@ -311,8 +316,9 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = calendar::INDEFINITELY_LONG;
         // get first available cash card
         item_location destination_cash_card;
-        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
-            &item::is_cash_card );
+        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,
+                "is_cash_card",
+                &item::is_cash_card );
         // if there aren't any, then we're done
         if( cash_cards_on_hand.empty() ) {
             ccb::sim::messages::push( who.world(),  m_info, _( "You do not have any cash cards!" ) );
@@ -332,9 +338,9 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             // should we check for max capacity here?
             if( cash_card_withdraw->ammo_remaining() >
                 ccb::domains::items::ammo_capacity( *destination_cash_card, ammo_money, false,
-                        who.world() ) - destination_cash_card->ammo_remaining() ) {
+                                                    who.world() ) - destination_cash_card->ammo_remaining() ) {
                 ccb::sim::messages::push( who.world(),  m_info,
-                         _( "Your highest-value cash card is full; remove from inventory and try another cash card." ) );
+                                          _( "Your highest-value cash card is full; remove from inventory and try another cash card." ) );
                 act.set_to_null();
                 return;
             }
@@ -365,8 +371,9 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         who.use_charges( itype_cash_card, cash_amount );
         who.identity().cash += cash_amount;
     } else if( option_selected == withdraw_money ) {
-        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,  "is_cash_card",
-            &item::is_cash_card );
+        std::vector<item_location> cash_cards_on_hand = ccb::domains::character::cache_get_items_with( who,
+                "is_cash_card",
+                &item::is_cash_card );
         if( cash_cards_on_hand.empty() ) {
             //Just in case we run into an edge case
             ccb::sim::messages::push( who.world(),  m_info,

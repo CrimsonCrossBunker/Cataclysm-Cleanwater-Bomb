@@ -20,6 +20,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/weather.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
+#include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -27,27 +29,6 @@
 
 namespace
 {
-
-// Fast path keeps snow-free tiles away from map open/roof queries (5351d26f79e).
-snow_cover ground_snow_cover( const map &here, const weather_manager &weather,
-                              const tripoint_bub_ms &pos,
-                              std::unordered_map<tripoint_abs_omt, snow_cover> &cache )
-{
-    if( !here.inbounds( pos ) || here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
-        here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
-        return snow_cover::none;
-    }
-    const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( here.get_abs( pos ) ) );
-    auto [entry, inserted] = cache.try_emplace( cell, snow_cover::none );
-    if( inserted ) {
-        entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
-    }
-    if( entry->second == snow_cover::none || ccb::domains::maps::is_open_air( here, pos ) ||
-        ccb::domains::maps::is_roofed( here, pos, false ) ) {
-        return snow_cover::none;
-    }
-    return entry->second;
-}
 
 void flush_overlay_variant_pass()
 {
@@ -57,81 +38,6 @@ void flush_overlay_variant_pass()
             throw std::runtime_error( "Ground overlay failed to restore renderer state" );
         }
     }
-}
-
-bool apply_ground_relief_overlay( const SDL_Renderer_Ptr &renderer, const map &here,
-                                  const tripoint_bub_ms &position, const point &screen,
-                                  int tile_width, int tile_height, int base, bool iso,
-                                  lit_level ll, bool &overlay_ready )
-{
-    if( !north_america::elevation_active( here.world() ) ) {
-        return false;
-    }
-    const int shade = north_america::surface_relief_shade(
-                          north_america::surface_slope( here, position ) );
-    if( std::abs( shade ) < 7 ) {
-        return false;
-    }
-    if( !overlay_ready ) {
-        flush_overlay_variant_pass();
-        overlay_ready = true;
-    }
-    const uint8_t gray = shade > 0 ? 255 : 0;
-    const uint8_t alpha = std::abs( shade ) * ( ll == lit_level::LOW ? 1 : 2 );
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
-    if( !iso ) {
-        SetRenderDrawColor( renderer, gray, gray, gray, alpha );
-        const SDL_Rect area{ screen.x, screen.y - base, tile_width, tile_height };
-        RenderFillRect( renderer, &area );
-    } else {
-        const float x = screen.x;
-        const float width = tile_width;
-        const float height = width / 2.0f;
-        const float y = screen.y - base + tile_height - height;
-        const float tone = gray / 255.0f;
-        const SDL_FColor color{ tone, tone, tone, alpha / 255.0f };
-        const SDL_Vertex vertices[] = {
-            { { x + width / 2, y }, color, { 0, 0 } },
-            { { x + width, y + height / 2 }, color, { 0, 0 } },
-            { { x + width / 2, y + height }, color, { 0, 0 } },
-            { { x, y + height / 2 }, color, { 0, 0 } }
-        };
-        static constexpr int indices[] = { 0, 1, 2, 0, 2, 3 };
-        SDL_RenderGeometry( renderer.get(), nullptr, vertices, 4, indices, 6 );
-    }
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
-    return true;
-}
-
-void render_textured_snow_tile( const SDL_Renderer_Ptr &renderer, const SDL_Texture_Ptr &texture,
-                              const SDL_Rect &source, const point &screen, const int base,
-                              const int tile_width, const int tile_height, const bool iso,
-                              const uint8_t light )
-{
-    if( !iso ) {
-        const SDL_Rect area{ screen.x, screen.y - base, tile_width, tile_height };
-        SetTextureColorMod( texture, light, light, light );
-        RenderCopy( renderer, texture, &source, &area );
-        return;
-    }
-    const float x = screen.x;
-    const float width = tile_width;
-    const float height = width / 2.0f;
-    const float y = screen.y - base + tile_height - height;
-    const float u0 = static_cast<float>( source.x ) / cata_tiles::snow_sheet_width;
-    const float v0 = static_cast<float>( source.y ) / cata_tiles::snow_sheet_height;
-    const float u1 = static_cast<float>( source.x + source.w ) / cata_tiles::snow_sheet_width;
-    const float v1 = static_cast<float>( source.y + source.h ) / cata_tiles::snow_sheet_height;
-    const float tone = light / 255.0f;
-    const SDL_FColor color{ tone, tone, tone, 1.0f };
-    const SDL_Vertex vertices[] = {
-        { { x + width / 2, y }, color, { u0, v0 } },
-        { { x + width, y + height / 2 }, color, { u1, v0 } },
-        { { x + width / 2, y + height }, color, { u1, v1 } },
-        { { x, y + height / 2 }, color, { u0, v1 } }
-    };
-    static constexpr int indices[] = { 0, 1, 2, 0, 2, 3 };
-    SDL_RenderGeometry( renderer.get(), texture.get(), vertices, 4, indices, 6 );
 }
 
 } // namespace
@@ -199,15 +105,18 @@ SDL_Rect cata_tiles::snow_sprite( snow_cover depth, const point_abs_ms &pos )
              snow_tile_pixels, snow_tile_pixels };
 }
 
-void cata_tiles::draw_ground_snow_row( map &here, const int cur_zlevel, const int center_z,
-                                       const bool iso,
-                                       const std::vector<row_sprite_entry> &row_sprites,
-                                       std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell )
+void cata_tiles::draw_ground_snow_row( const render_world_snapshot &snap, const int cur_zlevel,
+                                       const int center_z, const bool iso,
+                                       const std::vector<row_sprite_entry> &row_sprites )
 {
-    bool drew_snow = false;
-    bool overlay_ready = false;
+    thread_local quad_batch relief_batch;
+    thread_local quad_batch snow_batch;
+    relief_batch.clear();
+    snow_batch.clear();
+    const SDL_Texture_Ptr *snow_tex = nullptr;
     const int base = ( cur_zlevel - center_z ) * zlevel_height;
-    const weather_manager &weather = get_weather_const();
+    const float fwidth = static_cast<float>( tile_width );
+    const float fheight = fwidth / 2.0f;
     for( const row_sprite_entry &entry : row_sprites ) {
         const tile_render_info::sprite &var = std::get<tile_render_info::sprite>( entry.tile->var );
         if( var.invisible[0] ) {
@@ -215,30 +124,63 @@ void cata_tiles::draw_ground_snow_row( map &here, const int cur_zlevel, const in
         }
         const tripoint_bub_ms &position = entry.tile->view.pos;
         const point screen = player_to_screen( position.xy() );
-        if( cur_zlevel == 0 ) {
-            apply_ground_relief_overlay( renderer, here, position, screen, tile_width, tile_height,
-                                         base, iso, var.ll, overlay_ready );
+        if( cur_zlevel == 0 && std::abs( var.relief_shade ) >= 7 ) {
+            const float tone = var.relief_shade > 0 ? 1.0f : 0.0f;
+            const uint8_t alpha = std::abs( var.relief_shade ) * ( var.ll == lit_level::LOW ? 1 : 2 );
+            const SDL_FColor color{ tone, tone, tone, alpha / 255.0f };
+            if( !iso ) {
+                relief_batch.append_quad( static_cast<float>( screen.x ),
+                                          static_cast<float>( screen.y - base ),
+                                          static_cast<float>( tile_width ),
+                                          static_cast<float>( tile_height ), color );
+            } else {
+                const float dy = static_cast<float>( screen.y - base + tile_height ) - fheight;
+                relief_batch.append_diamond( static_cast<float>( screen.x ), dy,
+                                             fwidth, fheight, color );
+            }
         }
-        const snow_cover cover = ground_snow_cover( here, weather, position, snow_cover_for_cell );
+        const snow_cover cover = static_cast<snow_cover>( var.ground_snow );
         if( cover == snow_cover::none ) {
             continue;
         }
-        const SDL_Texture_Ptr &texture = get_snow_texture();
-        if( !texture ) {
-            continue;
+        if( snow_tex == nullptr ) {
+            const SDL_Texture_Ptr &loaded = get_snow_texture();
+            if( !loaded ) {
+                continue;
+            }
+            snow_tex = &loaded;
         }
-        if( !overlay_ready ) {
-            flush_overlay_variant_pass();
-            overlay_ready = true;
+        const SDL_Rect source = snow_sprite( cover, snap.header.abs_pos( position ).xy() );
+        const float tone = var.ll == lit_level::LOW ? 145.0f / 255.0f : 1.0f;
+        const SDL_FColor color{ tone, tone, tone, 1.0f };
+        if( !iso ) {
+            const SDL_Rect area{ screen.x, screen.y - base, tile_width, tile_height };
+            snow_batch.append_textured_quad( area, source, snow_sheet_width,
+                                             snow_sheet_height, color );
+        } else {
+            const float dy = static_cast<float>( screen.y - base + tile_height ) - fheight;
+            snow_batch.append_textured_diamond( static_cast<float>( screen.x ), dy,
+                                                fwidth, fheight, source,
+                                                snow_sheet_width, snow_sheet_height, color );
         }
-        drew_snow = true;
-        const SDL_Rect source = snow_sprite( cover, here.get_abs( position ).xy() );
-        const uint8_t light = var.ll == lit_level::LOW ? 145 : 255;
-        render_textured_snow_tile( renderer, texture, source, screen, base, tile_width,
-                                   tile_height, iso, light );
     }
-    if( drew_snow && !iso ) {
-        SetTextureColorMod( get_snow_texture(), 255, 255, 255 );
+    if( relief_batch.empty() && snow_batch.empty() ) {
+        return;
+    }
+    flush_overlay_variant_pass();
+    if( !relief_batch.empty() ) {
+        if( cata_tiles_frame_diag::enabled() ) {
+            cata_tiles_frame_diag::relief_quads += static_cast<uint64_t>( relief_batch.index_count() / 6 );
+        }
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        render_quad_batch( renderer, relief_batch );
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    }
+    if( !snow_batch.empty() && snow_tex != nullptr && *snow_tex ) {
+        if( cata_tiles_frame_diag::enabled() ) {
+            cata_tiles_frame_diag::snow_quads += static_cast<uint64_t>( snow_batch.index_count() / 6 );
+        }
+        render_quad_batch( renderer, snow_batch, snow_tex->get() );
     }
 }
 

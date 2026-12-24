@@ -5,7 +5,8 @@
 #include <set>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "activities/activity_helpers.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character.h"
@@ -95,7 +96,8 @@ bool pour( map &here, const tripoint_bub_ms &tile, item &liquid )
     item *batch = nullptr;
     for( item &entry : here.i_at( tile ) ) {
         if( entry.made_of_from_type( phase_id::LIQUID ) && entry.charges > 0 ) {
-            if( batch || &entry == &liquid || !is_pourable( entry ) || !ccb::domains::items::can_combine( entry,  liquid ) ) {
+            if( batch || &entry == &liquid || !is_pourable( entry ) ||
+                !ccb::domains::items::can_combine( entry,  liquid ) ) {
                 return false;
             }
             batch = &entry;
@@ -113,7 +115,7 @@ bool pour( map &here, const tripoint_bub_ms &tile, item &liquid )
     }
     item portion( liquid );
     portion.charges = amount;
-    if( batch ? !ccb::domains::items::combine( *(batch),  portion ) :
+    if( batch ? !ccb::domains::items::combine( *( batch ),  portion ) :
         ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( portion ), true ).is_null() ) {
         return false;
     }
@@ -125,7 +127,7 @@ bool available_supply( Character &who, const item_location &supply )
 {
     return supply && supply.held_by( who ) && is_pourable( *supply ) &&
            supply->is_owned_by( who, true ) && can_remove_from_item_pockets( who, supply ) &&
-           ( !supply.has_parent() || ccb::domains::items::can_unload( *(supply.parent_item()) ) ) &&
+           ( !supply.has_parent() || ccb::domains::items::can_unload( *( supply.parent_item() ) ) ) &&
            !activity_helpers::activity_item_reserved_for_other( *supply, who );
 }
 

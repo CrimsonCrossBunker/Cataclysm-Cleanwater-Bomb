@@ -362,7 +362,8 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
         case recipe_subset::search_type::length:
         case recipe_subset::search_type::volume:
         case recipe_subset::search_type::mass:
-            return ccb::domains::items::can_contain( item( r->result() ), scratch.filtered_fake_item ).success();
+            return ccb::domains::items::can_contain( item( r->result() ),
+                    scratch.filtered_fake_item ).success();
 
         case recipe_subset::search_type::covers: {
             const item result_item( r->result() );
@@ -412,7 +413,7 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
 }
 
 void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key,
-                                  recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
+                                    recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
 {
     switch( key ) {
         case recipe_subset::search_type::length: {

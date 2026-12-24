@@ -1,6 +1,8 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -629,7 +631,7 @@ void register_npc_query_services(
     } );
     npcs.set_function(
         "count_allies",
-        [current_runtime_generation, require_read]( const sol::optional<bool> &global ) {
+    [current_runtime_generation, require_read]( const sol::optional<bool> &global ) {
         require_read();
         return count_npc_allies(
                    current_runtime_generation().world_runtime(), global.value_or( false ) );

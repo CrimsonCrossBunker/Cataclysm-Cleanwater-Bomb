@@ -11,6 +11,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/color.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/imgui/android_hud.h"
@@ -18,9 +19,16 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
+#include "legacy_frontends/sdl/frame_profiler_overlay.h"
 #include "legacy_frontends/sdl/screen_shake.h"
+#include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/shockwave.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
     #include "legacy_frontends/audio/sound_backend.h"
@@ -171,9 +179,17 @@ void present_android_hud_minimap()
                                   hud_minimap.viewport_width, output_width );
     const int bottom = scale_edge( hud_minimap.origin.y + hud_minimap.height,
                                    hud_minimap.viewport_height, output_height );
-    tilecontext->draw_minimap( point( left, top ),
-    { get_player_character().pos_bub().xy(), g->ter_view_p.z() },
-    std::max( 1, right - left ), std::max( 1, bottom - top ), true );
+    const point mm_dest( left, top );
+    const int mm_w = std::max( 1, right - left );
+    const int mm_h = std::max( 1, bottom - top );
+    if( !tilecontext->draw_minimap_from_latest_snapshot( mm_dest, mm_w, mm_h, true ) ) {
+        const auto hdr = tilecontext->latest_snapshot_header();
+        const tripoint_bub_ms mm_center = hdr.has_value()
+                                          ? tripoint_bub_ms( hdr->observer_pos.xy(),
+                                                  hdr->ter_view_p.z() )
+                                          : tripoint_bub_ms::zero;
+        tilecontext->draw_minimap( mm_dest, mm_center, mm_w, mm_h, true );
+    }
 }
 #endif
 
@@ -181,7 +197,7 @@ bool present_display_buffer( const point &shake )
 {
 #if defined(__ANDROID__)
     SDL_Rect dstrect = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
-        TERMINAL_HEIGHT * fontheight );
+                       TERMINAL_HEIGHT * fontheight );
     dstrect.x += shake.x;
     dstrect.y += shake.y;
     if( !RenderCopy( renderer, display_buffer, NULL, &dstrect ) ) {
@@ -243,14 +259,14 @@ bool present_gate()
 
 void try_sdl_update()
 {
-    uint32_t now = GetTicks();
-    uint32_t effective_interval = interval;
+    bool due = ccb::frame_clock::present_due();
 #if defined(__ANDROID__)
-    if( android_imgui_fast_frames_requested() ) {
-        effective_interval = std::min( effective_interval, android_imgui_frame_interval );
+    if( !due && android_imgui_fast_frames_requested() ) {
+        const uint32_t now = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
+        due = ( now - lastupdate ) >= android_imgui_frame_interval;
     }
 #endif
-    if( now - lastupdate >= effective_interval ) {
+    if( due ) {
         refresh_display();
     } else {
         needupdate = true;
@@ -286,7 +302,7 @@ void reset_display_buffer_scope_for_test()
 void refresh_display()
 {
     needupdate = false;
-    lastupdate = GetTicks();
+    lastupdate = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
 
     if( test_mode ) {
         return;
@@ -330,12 +346,82 @@ void refresh_display()
     }
 #endif
     draw_gamepad_radial_menu();
-    RenderPresent( renderer );
+    ccb::frame_profiler::draw_perf_overlay();
+    {
+        const ccb::sim::session::LoadingProgressSnapshot prog =
+            ccb::sim::session::read_loading_progress();
+        if( prog.active && sdltiles_shared::renderer && sdltiles_shared::font &&
+            sdltiles_shared::geometry ) {
+            int rw = 0;
+            int rh = 0;
+            GetRenderCoordinateSpaceSize( sdltiles_shared::renderer, &rw, &rh );
+            if( rw > 0 && rh > 0 ) {
+                const int box_w = std::min( 420, std::max( 220, rw / 2 ) );
+                const int box_h = std::max( 52, sdltiles_shared::font->height * 2 + 24 );
+                const int x0 = ( rw - box_w ) / 2;
+                const int y0 = std::max( 16, rh - box_h - 48 );
+                SDL_BlendMode prev_blend = SDL_BLENDMODE_NONE;
+                GetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
+                SetRenderDrawBlendMode( sdltiles_shared::renderer, SDL_BLENDMODE_BLEND );
+                sdltiles_shared::geometry->rect(
+                    sdltiles_shared::renderer, SDL_Rect{ x0, y0, box_w, box_h },
+                    SDL_Color{ 14, 18, 28, 225 } );
+                SetRenderDrawColor( sdltiles_shared::renderer, 110, 150, 200, 210 );
+                const SDL_Rect border{ x0, y0, box_w, box_h };
+                RenderDrawRect( sdltiles_shared::renderer, &border );
+                const std::string caption = prog.label.empty() ? std::string( "Loading..." ) : prog.label;
+                sdltiles_shared::draw_string(
+                    *sdltiles_shared::font, sdltiles_shared::renderer, caption,
+                    point( x0 + 12, y0 + 8 ),
+                    static_cast<unsigned char>( c_white.to_color_pair_index() ) );
+                if( prog.total > 0 ) {
+                    const int bar_x = x0 + 12;
+                    const int bar_y = y0 + sdltiles_shared::font->height + 16;
+                    const int bar_w = std::max( 40, box_w - 24 );
+                    const int bar_h = 10;
+                    sdltiles_shared::geometry->rect(
+                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, bar_w, bar_h },
+                        SDL_Color{ 40, 48, 66, 220 } );
+                    const float ratio = std::clamp(
+                                            static_cast<float>( prog.completed ) / static_cast<float>( prog.total ),
+                                            0.0f, 1.0f );
+                    const int fill_w = std::max( 1, static_cast<int>( bar_w * ratio ) );
+                    sdltiles_shared::geometry->rect(
+                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, fill_w, bar_h },
+                        SDL_Color{ 90, 180, 255, 240 } );
+                }
+                SetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
+            }
+        }
+    }
+    int64_t present_dur_us = 0;
+    {
+        ccb::frame_profiler::scoped_phase prof_present( ccb::frame_profiler::frame_phase::present );
+        const int64_t present_start_us = ccb::frame_clock::monotonic_now_us();
+        RenderPresent( renderer );
+        present_dur_us = ccb::frame_clock::monotonic_now_us() - present_start_us;
+    }
+    const int64_t now_us = ccb::frame_clock::monotonic_now_us();
+    ccb::frame_clock::record_present( now_us, present_dur_us );
+    lastupdate = static_cast<uint32_t>( now_us / 1000 );
+    if( ccb::frame_profiler::profiler().enabled() ) {
+        ccb::frame_profiler::profiler().end_frame( now_us );
+    }
 }
 
 void drain_renderer_recovery()
 {
+    static thread_local bool in_recovery_prewarm = false;
+    const uint64_t before_gen = renderer_coordinator.resource_generation();
     renderer_coordinator.drain_pending();
+    const uint64_t after_gen = renderer_coordinator.resource_generation();
+    if( after_gen != before_gen && !test_mode && !in_recovery_prewarm ) {
+        in_recovery_prewarm = true;
+        on_out_of_scope reset_guard( []() {
+            in_recovery_prewarm = false;
+        } );
+        prewarm_renderer_resources();
+    }
 }
 
 void pump_until_renderer_foreground()
@@ -363,9 +449,9 @@ void get_display_buffer_dims( int *w, int *h )
         SDL_PropertiesID props = SDL_GetTextureProperties( display_buffer.get() );
         if( props ) {
             buf_w = static_cast<int>( SDL_GetNumberProperty( props,
-                SDL_PROP_TEXTURE_WIDTH_NUMBER, 0 ) );
+                                      SDL_PROP_TEXTURE_WIDTH_NUMBER, 0 ) );
             buf_h = static_cast<int>( SDL_GetNumberProperty( props,
-                SDL_PROP_TEXTURE_HEIGHT_NUMBER, 0 ) );
+                                      SDL_PROP_TEXTURE_HEIGHT_NUMBER, 0 ) );
         }
     }
     if( w ) {
@@ -398,7 +484,7 @@ SDL_Point window_to_display_buffer_coords( SDL_Point window_pt )
     }
 #if defined(__ANDROID__)
     const SDL_Rect dstrect = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
-        TERMINAL_HEIGHT * fontheight );
+                             TERMINAL_HEIGHT * fontheight );
     if( dstrect.w <= 0 || dstrect.h <= 0 ) {
         return window_pt;
     }
@@ -594,6 +680,40 @@ void clear_window_area( const catacurses::window &win_ )
     cata_cursesport::WINDOW *const win = win_.get<cata_cursesport::WINDOW>();
     geometry->rect( renderer, point( win->pos.x * fontwidth, win->pos.y * fontheight ),
                     win->width * fontwidth, win->height * fontheight, color_as_sdl( catacurses::black ) );
+}
+
+bool present_published_gameplay_frame_from_ui_loop()
+{
+    if( test_mode ) {
+        return false;
+    }
+    if( !ccb::sim::session::is_top_level_input_ready() ) {
+        SDL_PumpEvents();
+        SDL_Event peeked[8];
+        const int n_keys = SDL_PeepEvents(
+                               peeked, 8, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_DOWN );
+        if( n_keys > 0 ) {
+            ccb::sim::session::signal_key_interrupt_from_ui();
+            for( int i = 0; i < n_keys; ++i ) {
+                if( peeked[i].key.key == SDLK_ESCAPE ) {
+                    ccb::sim::session::signal_cancel_from_ui();
+                    break;
+                }
+            }
+        }
+    }
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    drain_renderer_recovery();
+    if( renderer_should_abort_frame() ) {
+        return false;
+    }
+    if( !render_published_gameplay_frame() ) {
+        return false;
+    }
+    refresh_display();
+    return true;
 }
 
 #endif // TILES

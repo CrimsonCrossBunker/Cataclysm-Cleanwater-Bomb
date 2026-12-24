@@ -346,10 +346,12 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
         point_abs_omt tile )
 {
     TransportWorldCache *const cache_owner = get_transport_cache( world );
+    const tripoint key( tile.raw(), elevation_active( world ) ? 1 : 0 );
     const double missing = std::numeric_limits<double>::lowest();
     if( cache_owner != nullptr ) {
-        const double cached = cache_owner->crossing_heights.get(
-                                  tile, std::numeric_limits<double>::quiet_NaN() );
+        const double cached = cache_owner->get_locked(
+                                  cache_owner->crossing_heights,
+                                  key, std::numeric_limits<double>::quiet_NaN() );
         if( !std::isnan( cached ) ) {
             return cached == missing ? std::nullopt : std::optional<double>( cached );
         }
@@ -357,14 +359,14 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
     const auto store_and_return = [&]( double val ) -> std::optional<double> {
         if( cache_owner != nullptr )
         {
-            cache_owner->crossing_heights.insert( 2048, tile, val );
+            cache_owner->insert_locked( cache_owner->crossing_heights, 2048, key, val );
         }
         return val == missing ? std::nullopt : std::optional<double>( val );
     };
     constexpr int radius = 32;
     constexpr int side = 2 * radius + 1;
     const point_abs_omt origin = tile - point( radius, radius );
-    const auto water = raster( origin, side, side );
+    const auto water = atlas_terrain_rect( world, origin, side, side );
     const auto roads = road_network( world, origin, side, side );
     const auto links = [&roads]( int i ) {
         return roads[i].mapped_connections | roads[i].arterial_connections;
@@ -421,11 +423,14 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
         return store_and_return( missing );
     }
     if( cache_owner != nullptr ) {
-        for( const int key : seen ) {
-            cache_owner->crossing_heights.insert( 2048, origin + point( key % side, key / side ), deck );
+        ccb::sim::OpaqueLock lock( cache_owner->mutex );
+        for( const int idx : seen ) {
+            const tripoint entry_key( ( origin + point( idx % side, idx / side ) ).raw(), key.z );
+            cache_owner->crossing_heights.insert( 2048, entry_key, deck );
         }
-        for( const int key : banks ) {
-            cache_owner->crossing_heights.insert( 2048, origin + point( key % side, key / side ), deck );
+        for( const int idx : banks ) {
+            const tripoint entry_key( ( origin + point( idx % side, idx / side ) ).raw(), key.z );
+            cache_owner->crossing_heights.insert( 2048, entry_key, deck );
         }
     }
     return deck;
@@ -538,7 +543,7 @@ bool draw_wide_bridge( mapgendata &dat )
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
     const bool dry_ground = dat.zlevel() == 0 &&
-                            raster( dat.pos().xy(), 1, 1 ).front() == terrain::land;
+                            atlas_terrain_at( dat.m.world(), dat.pos().xy() ) == terrain::land;
     std::array<terrain, road_span *road_span> shore_kinds{};
     const bool near_shore = dry_ground && type == oter_type_bridgehead_ground &&
                             shoreline_water_tiles( dat.m.world(), dat.pos().xy(), shore_kinds );

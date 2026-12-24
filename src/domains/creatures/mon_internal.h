@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_DOMAINS_CREATURES_MON_INTERNAL_H
 #define CATA_SRC_DOMAINS_CREATURES_MON_INTERNAL_H
 
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/monattack.h" // IWYU pragma: export
 
 #include <algorithm> // IWYU pragma: export
@@ -38,7 +37,6 @@
 #include "domains/systems/cata_assert.h" // IWYU pragma: export
 #include "domains/systems/cata_utility.h" // IWYU pragma: export
 #include "domains/systems/catacharset.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/character/character_martial_arts.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
@@ -63,7 +61,6 @@
 #include "domains/systems/game_constants.h" // IWYU pragma: export
 #include "domains/items/harvest.h" // IWYU pragma: export
 #include "domains/iexamine/iexamine.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_contents.h" // IWYU pragma: export
 #include "domains/items/item_factory.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
@@ -76,7 +73,6 @@
 #include "domains/map/line.h" // IWYU pragma: export
 #include "domains/systems/magic.h" // IWYU pragma: export
 #include "domains/systems/magic_enchantment.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_iterator.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/map/mapdata.h" // IWYU pragma: export
@@ -96,7 +92,6 @@
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/character/mutation.h" // IWYU pragma: export
 #include "domains/worldgen/north_america.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/options.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "domains/systems/overmapbuffer.h" // IWYU pragma: export

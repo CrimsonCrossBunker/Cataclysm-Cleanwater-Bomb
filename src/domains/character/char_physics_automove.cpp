@@ -108,6 +108,10 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -119,8 +123,6 @@ static const damage_type_id damage_cut( "cut" );
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_stunned( "stunned" );
 static const json_character_flag json_flag_FEATHER_FALL( "FEATHER_FALL" );
-static const json_character_flag json_flag_GLIDING( "GLIDING" );
-static const json_character_flag json_flag_PHASE_MOVEMENT( "PHASE_MOVEMENT" );
 static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
 static const skill_id skill_dodge( "dodge" );
 static const skill_id skill_swimming( "swimming" );
@@ -134,7 +136,8 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
     ret.reserve( 4 );
     int dangerous_fields = 0;
     map &here = char_self.active_map();
-    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() :
+                                        nullptr;
     for( const tripoint_bub_ms &p : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
         if( p == char_self.pos_bub() ) {
             // Don't consider player position
@@ -189,38 +192,6 @@ const pathfinding_settings &Character::get_pathfinding_settings() const
     return *mind_.path_settings;
 }
 
-void Character::gravity_check()
-{
-    if( has_flag( json_flag_PHASE_MOVEMENT ) ) {
-        return; // debug trait immunity to gravity, walls etc
-    }
-    if( world() != nullptr && world()->mp_hooks() != nullptr &&
-        world()->mp_hooks()->client_suppress_self_gravity( *this ) ) {
-        return; // host-authoritative: client avatar never self-falls
-    }
-    map &here = active_map();
-    if( ccb::domains::maps::is_open_air( here,  pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
-        ccb::domains::maps::try_fall( here,  pos_bub(), this ) ) {
-        here.update_visibility_cache( pos_bub().z() );
-    }
-}
-
-void Character::gravity_check( map *here )
-{
-    if( has_flag( json_flag_PHASE_MOVEMENT ) ) {
-        return; // debug trait immunity to gravity, walls etc
-    }
-    if( world() != nullptr && world()->mp_hooks() != nullptr &&
-        world()->mp_hooks()->client_suppress_self_gravity( *this ) ) {
-        return; // host-authoritative: client avatar never self-falls
-    }
-    const tripoint_bub_ms pos = pos_bub( *here );
-    if( ccb::domains::maps::is_open_air( *(here),  pos ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
-        ccb::domains::maps::try_fall( *(here),  pos, this ) ) {
-        here->update_visibility_cache( pos.z() );
-    }
-}
-
 void ccb::domains::character::stagger( Character &char_self )
 {
     map &here = char_self.active_map();
@@ -241,7 +212,8 @@ void ccb::domains::character::stagger( Character &char_self )
     if( ccb::domains::maps::valid_move( here,  char_self.pos_bub(), below, false, true ) ) {
         valid_stumbles.push_back( below );
     }
-    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() :
+                                        nullptr;
     while( !valid_stumbles.empty() ) {
         bool blocked = false;
         const tripoint_bub_ms dest = random_entry_removed( char_self.world(),  valid_stumbles );
@@ -253,15 +225,17 @@ void ccb::domains::character::stagger( Character &char_self )
             }
         }
         if( here.passable( dest ) && !blocked &&
-            ( creatures == nullptr || creatures->creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
-            Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+            ( creatures == nullptr ||
+              creatures->creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
+            Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar()
+                                             : nullptr;
             if( player_avatar != nullptr && &char_self == player_avatar &&
                 player_avatar->get_grab_type() != object_type::NONE ) {
                 player_avatar->grab( object_type::NONE );
             }
             char_self.add_msg_player_or_npc( m_warning,
-                                   _( "You stumble!" ),
-                                   _( "<npcname> stumbles!" ) );
+                                             _( "You stumble!" ),
+                                             _( "<npcname> stumbles!" ) );
             char_self.setpos( here, dest );
             char_self.mod_moves( -100 );
             break;
@@ -282,8 +256,9 @@ void ccb::domains::character::shift_destination( Character &char_self,  const po
     }
 }
 
-void ccb::domains::character::set_destination( Character &char_self,  const std::vector < tripoint_bub_ms > &route,
-                                 const player_activity &new_destination_activity )
+void ccb::domains::character::set_destination( Character &char_self,
+        const std::vector < tripoint_bub_ms > &route,
+        const player_activity &new_destination_activity )
 {
     if( route.empty() ) {
         ccb::domains::character::clear_destination( char_self );
@@ -341,8 +316,10 @@ void ccb::domains::character::abort_automove( Character &char_self )
 
 bool ccb::domains::character::has_distant_destination( const Character &char_self )
 {
-    return char_self.has_destination() && !ccb::domains::character::get_destination_activity( char_self ).is_null() &&
-           ccb::domains::character::get_destination_activity( char_self ).id() == ACT_TRAVELLING && !char_self.mind().omt_path.empty();
+    return char_self.has_destination() &&
+           !ccb::domains::character::get_destination_activity( char_self ).is_null() &&
+           ccb::domains::character::get_destination_activity( char_self ).id() == ACT_TRAVELLING &&
+           !char_self.mind().omt_path.empty();
 }
 
 bool Character::is_auto_moving() const
@@ -355,17 +332,19 @@ bool Character::has_destination() const
     return !mind_.auto_move_route.empty();
 }
 
-bool Character::has_destination_activity() const
+bool ccb::domains::character::has_destination_activity( const Character &char_self )
 {
     // The last step is removed before movement is dispatched. An empty route
     // alone therefore proves neither arrival nor a successful movement reply.
-    const bool has_reached_destination = mind_.destination_point && pos_abs() == *mind_.destination_point;
-    return !ccb::domains::character::get_destination_activity( *this ).is_null() && has_reached_destination;
+    const bool has_reached_destination = char_self.mind().destination_point &&
+                                         char_self.pos_abs() == *char_self.mind().destination_point;
+    return !ccb::domains::character::get_destination_activity( char_self ).is_null() &&
+           has_reached_destination;
 }
 
 void ccb::domains::character::start_destination_activity( Character &char_self )
 {
-    if( !char_self.has_destination_activity() ) {
+    if( !ccb::domains::character::has_destination_activity( char_self ) ) {
         debugmsg( "Tried to start invalid destination activity" );
         return;
     }
@@ -377,7 +356,8 @@ void ccb::domains::character::start_destination_activity( Character &char_self )
     char_self.assign_activity( arrived );
 }
 
-std::vector < tripoint_bub_ms > &ccb::domains::character::get_auto_move_route( Character &char_self )
+std::vector < tripoint_bub_ms > &ccb::domains::character::get_auto_move_route(
+    Character &char_self )
 {
     return char_self.mind().auto_move_route;
 }
@@ -433,10 +413,11 @@ bool Character::avoid_trap( const tripoint_bub_ms &pos, const trap &tr ) const
 
     /** @EFFECT_DODGE increases chance to avoid traps */
     // Sensitivity slightly shifts trap avoidance, ±10% across 0..400.
-    const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp( ccb::domains::character::get_sensitive( *this ), 1,
-        400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
+    const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp(
+                                        ccb::domains::character::get_sensitive( *this ), 1,
+                                        400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
     int myroll = dice( world(),  3, round( ( get_dex() + get_skill_level( skill_dodge ) * 1.5 ) *
-                                 sens_mult ) );
+                                           sens_mult ) );
     int traproll;
     if( tr.can_see( pos, *this ) ) {
         traproll = dice( world(),  3, tr.get_avoidance() );
@@ -578,7 +559,8 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     }
 
     // Shock Absorber CBM heavily reduces damage
-    const bool shock_absorbers = ccb::domains::character::has_active_bionic( *this, bio_shock_absorber );
+    const bool shock_absorbers = ccb::domains::character::has_active_bionic( *this,
+                                 bio_shock_absorber );
     // Being slammed against things rather than landing means we can't
     // control the impact as well
     const bool slam = p != pos_bub();
@@ -593,7 +575,8 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     //for wielded items
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
         ccb::domains::items::affects_fall( inventory_.weapon ) ) {
-        effective_force = std::max( 0, effective_force - ccb::domains::items::fall_damage_reduction( inventory_.weapon ) );
+        effective_force = std::max( 0,
+                                    effective_force - ccb::domains::items::fall_damage_reduction( inventory_.weapon ) );
     }
     // Rescale for huge force
     // At >30 force, proper landing is impossible and armor helps way less
@@ -680,9 +663,10 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
 
     creature_tracker *const creatures = world() != nullptr ? world()->creatures() : nullptr;
     // First, see if we hit a monster
-    if( monster *const critter = creatures != nullptr ? creatures->creature_at < monster > ( to ) : nullptr ) {
+    if( monster *const critter = creatures != nullptr ? creatures->creature_at < monster >
+                                 ( to ) : nullptr ) {
         deal_damage( critter, bodypart_id( "torso" ), damage_instance( damage_bash,
-            static_cast < float >( critter->type->size ) ) );
+                     static_cast < float >( critter->type->size ) ) );
         add_effect( effect_stunned, 1_turns );
         /** @EFFECT_STR_MAX allows knocked back player to knock back, damage, stun some monsters */
         int strength_base = get_str_base();

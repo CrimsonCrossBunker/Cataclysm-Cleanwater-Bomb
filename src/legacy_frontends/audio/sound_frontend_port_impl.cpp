@@ -11,6 +11,7 @@
 
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
+    #include "legacy_frontends/audio/sdlsound_internal.h"
     #include "legacy_frontends/audio/sound_backend.h"
     #include "legacy_frontends/audio/sound_effect_queue.h"
     #include "domains/systems/sounds.h"
@@ -106,14 +107,14 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
     public:
         bool is_sound_initialized() const override {
 #if defined(SDL_SOUND)
-            return sound_init_success;
+            return ccb::legacy_frontends::audio_internal::is_sound_initialized_atomic();
 #else
             return false;
 #endif
         }
         bool is_sound_enabled() const override {
 #if defined(SDL_SOUND)
-            return sound_init_success && sounds::sound_enabled;
+            return ccb::legacy_frontends::audio_internal::is_sound_enabled_atomic();
 #else
             return false;
 #endif
@@ -391,6 +392,26 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
             return false;
         }
+        bool is_reserved_channel_playing_cached( const int channel ) const override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
+                return sound_backend::is_reserved_playing_cached( *ch );
+            }
+#else
+            ( void )channel;
+#endif
+            return false;
+        }
+        bool is_reserved_channel_fading_out_cached( const int channel ) const override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
+                return sound_backend::is_reserved_fading_out_cached( *ch );
+            }
+#else
+            ( void )channel;
+#endif
+            return false;
+        }
         int set_reserved_channel_volume( const int channel, const int volume ) override {
 #if defined(SDL_SOUND)
             if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
@@ -422,6 +443,16 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
             return 0;
         }
+        int get_reserved_channel_volume_cached( const int channel ) const override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
+                return sound_backend::get_reserved_volume_cached( *ch );
+            }
+#else
+            ( void )channel;
+#endif
+            return 0;
+        }
         void set_reserved_channel_position(
             const int channel, const int angle_deg, const int distance ) override {
 #if defined(SDL_SOUND)
@@ -432,6 +463,13 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
             ( void )channel;
             ( void )angle_deg;
             ( void )distance;
+#endif
+        }
+        void set_time_slowed_hint( const bool slowed ) noexcept override {
+#if defined(SDL_SOUND)
+            ccb::legacy_frontends::audio_internal::set_time_slowed_hint( slowed );
+#else
+            ( void )slowed;
 #endif
         }
         void load_sound_effects( const JsonObject &jsobj ) override {

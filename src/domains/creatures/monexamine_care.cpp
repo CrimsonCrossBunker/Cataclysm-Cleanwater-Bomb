@@ -6,7 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_craft_farm.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -44,6 +45,9 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_harnessed( "harnessed" );
 static const efftype_id effect_leashed( "leashed" );
@@ -83,7 +87,7 @@ bool add_armor( monster &z )
     }
 
     item &armor = *loc;
-    units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
+    units::mass max_weight = z.weight_capacity() - ccb::domains::creatures::get_carried_weight( z );
     if( max_weight <= armor.weight() ) {
         ccb::sim::messages::push( z.world(),  pgettext( "pet armor",
                                   "Your %1$s is too heavy for your %2$s." ), armor.tname( 1 ),
@@ -91,7 +95,7 @@ bool add_armor( monster &z )
         return true;
     }
 
-    if( !z.equip_pet_equipment( pet_slot_armor, armor ) ) {
+    if( !ccb::domains::creatures::equip_pet_equipment( z,  pet_slot_armor, armor ) ) {
         return true;
     }
     ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You put the %1$s on your %2$s." ),
@@ -116,7 +120,7 @@ void remove_armor( monster &z )
 {
     std::string pet_name = z.get_name();
     if( z.armor_item ) {
-        cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_armor );
+        cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,  pet_slot_armor );
         target_map( z ).add_item_or_charges( z.pos_bub(), *removed );
         ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You remove the %1$s from %2$s." ),
                                   removed->display_name(),
@@ -289,8 +293,9 @@ void milk_source( monster &source_mon )
 
         switch( liquid_target.dest_opt ) {
             case LD_ITEM:
-                target_volume = ccb::domains::items::max_containable_volume( *(liquid_target.item_loc.get_item()) ) -
-                                ccb::domains::items::get_contents_volume( *(liquid_target.item_loc.get_item()) );
+                target_volume = ccb::domains::items::max_containable_volume( *
+                                ( liquid_target.item_loc.get_item() ) ) -
+                                ccb::domains::items::get_contents_volume( *( liquid_target.item_loc.get_item() ) );
 
                 if( target_volume < milk.volume() ) {
                     const item single_unit( milked_item, calendar::now( source_mon.world() ), 1 );
@@ -321,7 +326,7 @@ void milk_source( monster &source_mon )
             source_mon.add_effect( effect_tied, 1_turns, true );
         }
         player_character.assign_activity( milk_activity_actor( moves, moves_per_unit, coords, liquid_target,
-                temp_tie ) );
+                                          temp_tie ) );
 
         ccb::sim::messages::push( player_character.world(),  _( "You milk the %s." ),
                                   source_mon.get_name() );

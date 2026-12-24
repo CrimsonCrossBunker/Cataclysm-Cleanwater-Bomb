@@ -162,6 +162,14 @@ struct unique_special_deck_state {
     int cards_remain = 0;    // total cards remaining in current deck cycle
     int to_place = 0;        // successful draws awaiting placement
 
+    bool operator==( const unique_special_deck_state &rhs ) const noexcept {
+        return successes == rhs.successes &&
+               deck_size == rhs.deck_size &&
+               successes_remain == rhs.successes_remain &&
+               cards_remain == rhs.cards_remain &&
+               to_place == rhs.to_place;
+    }
+
     void serialize( JsonOut &json ) const;
     void deserialize( const JsonObject &json );
 };

@@ -142,6 +142,9 @@ class content_transaction
                                            std::string_view phase,
                                            std::string &handler_id ) const;
 
+        /** Return whether any active overmap special defines a Lua handler. */
+        bool has_overmap_special_handlers() const;
+
         /** Find a named interaction policy owned by a vehicle-part type. */
         bool find_vehicle_part_handler( std::string_view part_id,
                                         std::string_view phase,
@@ -252,7 +255,9 @@ bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error );
 bool runtime_save( std::string &error );
 void runtime_after_save( bool success, std::string_view error );
 void runtime_process_tasks();
+void runtime_step_incremental_gc();
 void runtime_process_character_recurring( Character &character );
+bool has_platform_mapgen_postprocess_for( std::string_view terrain_id, int zlevel );
 bool dispatch_platform_mapgen_generate( mapgendata &data );
 void dispatch_platform_mapgen_postprocess( mapgendata &data );
 
@@ -324,6 +329,9 @@ void invoke_overmap_terrain_handler(
     const oter_t &terrain, std::string_view phase,
     const tripoint_abs_omt &old_position, const tripoint_abs_omt &new_position,
     const Character &character );
+
+/** Return whether any active runtime registers an overmap-special handler. */
+bool has_overmap_special_handlers();
 
 /** Evaluate a Lua-authored overmap-special placement condition. */
 std::optional<bool> invoke_overmap_special_condition_handler(
@@ -399,12 +407,21 @@ std::optional<bool> invoke_technique_condition_handler(
     std::string_view phase, const Creature *target = nullptr );
 #else
 inline bool invoke_technique_combat_predicate(
-    std::string_view, std::string_view, const Character &, const Creature & ) { return false; }
+    std::string_view, std::string_view, const Character &, const Creature & )
+{
+    return false;
+}
 inline std::optional<double> invoke_technique_cooldown_handler(
-    std::string_view, std::string_view, std::string_view, const Character &, double ) { return std::nullopt; }
+    std::string_view, std::string_view, std::string_view, const Character &, double )
+{
+    return std::nullopt;
+}
 inline std::optional<bool> invoke_technique_condition_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, std::string_view, const Creature * = nullptr ) { return std::nullopt; }
+    const Character &, std::string_view, const Creature * = nullptr )
+{
+    return std::nullopt;
+}
 #endif
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -415,7 +432,10 @@ std::optional<double> invoke_mounted_charge_damage_handler(
 #else
 inline std::optional<double> invoke_mounted_charge_damage_handler(
     std::string_view, std::string_view, std::string_view, const Character &,
-    const mounted_charge_profile &, int, double ) { return std::nullopt; }
+    const mounted_charge_profile &, int, double )
+{
+    return std::nullopt;
+}
 #endif
 struct grapple_plan {
     bool allowed = false;
@@ -445,10 +465,16 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
 #else
 inline std::optional<technique_position_plan> invoke_technique_position_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const tripoint_bub_ms &, std::string_view ) { return std::nullopt; }
+    const Character &, const tripoint_bub_ms &, std::string_view )
+{
+    return std::nullopt;
+}
 inline std::optional<grapple_plan> invoke_technique_grapple_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const Creature &, int, int ) { return std::nullopt; }
+    const Character &, const Creature &, int, int )
+{
+    return std::nullopt;
+}
 #endif
 
 /** Dispatch a Lua-first post-consumption item handler. */
@@ -580,6 +606,9 @@ void process_character_turn_tasks( Character &actor );
 
 /** Clear all pending Lua character and avatar turn tasks. */
 void clear_character_turn_tasks( Character &actor );
+
+/** Drop any cached recurring-handler schedule state for a dead/unloaded character. */
+void runtime_forget_character_recurring_cache( const Character &character );
 
 /** Notify active Lua runtimes that a character finished creation or load. */
 void notify_character_ready( Character &actor, bool new_character );

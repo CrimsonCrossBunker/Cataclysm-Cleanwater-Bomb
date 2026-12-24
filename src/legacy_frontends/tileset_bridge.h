@@ -10,6 +10,7 @@ namespace ccb::legacy_frontends
 {
 
 bool is_tileset_build_enabled();
+bool is_tileset_render_active();
 void load_tileset_bridge();
 void sync_tileset_zoom_bridge( int tileset_zoom, int overmap_zoom );
 std::string find_bullet_sprite_id_bridge( const std::string &item_type_id,
@@ -20,6 +21,7 @@ bool has_gliding_or_shake_anim_bridge();
 bool void_tileset_async_anim_bridge();
 bool has_blinking_minimap_bridge();
 bool expire_tileset_hit_animations_bridge();
+bool has_tileset_pending_hit_or_async_anim_bridge();
 bool has_animated_tiles_bridge();
 void start_creature_move_anim_bridge( const tripoint_abs_ms &old_pos,
                                       const tripoint_abs_ms &new_pos,

@@ -2,13 +2,13 @@
 #ifndef CATA_SRC_VEH_TYPE_INTERNAL_H
 #define CATA_SRC_VEH_TYPE_INTERNAL_H
 
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 #include <functional>
 #include <optional>
 #include <string>
+#include "domains/vehicles/veh_type.h" // IWYU pragma: export
+
+class JsonObject;
 
 namespace ccb::internal::veh_type_split
 {
@@ -22,7 +22,8 @@ struct prototype_axle_metrics {
 };
 
 void fit_prototype_perimeter_panels( vehicle_prototype &proto );
-void load_prototype_powertrain_fields( const JsonObject &jo, vehicle_prototype &proto, bool was_loaded );
+void load_prototype_powertrain_fields( const JsonObject &jo, vehicle_prototype &proto,
+                                       bool was_loaded );
 void apply_prototype_part_replacements( const JsonObject &jo, vehicle_prototype &proto );
 prototype_axle_metrics collect_prototype_axle_metrics( const vehicle_prototype &proto );
 std::optional<vehicle_prototype::part_def> resolve_fitted_prototype_part(

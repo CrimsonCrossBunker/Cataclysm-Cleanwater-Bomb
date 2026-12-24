@@ -4,7 +4,8 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_helpers.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
@@ -340,7 +341,7 @@ bool start_owned_disassembly( Character &who, const std::vector<disassembly_sele
     const bool client_mode = wr != nullptr && wr->mp_hooks() != nullptr &&
                              wr->mp_hooks()->is_client_mode( *wr );
     if( client_mode || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
-        !who.has_morale_to_craft() || selected.empty() ) {
+        !ccb::domains::character::has_morale_to_craft( who ) || selected.empty() ) {
         return false;
     }
     std::set<int64_t> originals;

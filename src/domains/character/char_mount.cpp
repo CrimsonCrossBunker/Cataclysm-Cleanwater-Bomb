@@ -99,6 +99,10 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/world/choice_session.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const damage_type_id damage_bash( "bash" );
@@ -149,8 +153,9 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
         char_self.add_msg_if_player( m_info, _( "You remove the %s's harness." ), z.get_name() );
     }
     char_self.body_state().mounted_creature = mons;
-    mons->mounted_player = (&char_self);
-    Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+    mons->mounted_player = ( &char_self );
+    Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar()
+                                     : nullptr;
     if( player_avatar != nullptr && &char_self == player_avatar &&
         player_avatar->get_grab_type() != object_type::NONE ) {
         ccb::sim::messages::push( char_self.world(), m_warning, _( "You let go of the grabbed object." ) );
@@ -189,7 +194,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
 
     // Switch from potentially invalid crouch or prone to trot
     // Trot is sustained and doesn't spend stamina, so it's a good default for animal riding
-    if( char_self.get_steed_type() == steed_type::ANIMAL ) {
+    if( ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL ) {
         char_self.set_movement_mode( move_mode_run );
     }
 
@@ -210,8 +215,8 @@ bool ccb::domains::character::try_mount_creature( Character &char_self,  monster
     const bool saddled = z.has_effect( effect_monster_saddled );
     const double difficulty = std::max( 0.0,
                                         static_cast<double>( saddled ? config.saddled_mount_difficulty :
-                                            config.unsaddled_mount_difficulty ) +
-                                        z.pet_equipment_mount_threshold_delta() );
+                                                config.unsaddled_mount_difficulty ) +
+                                        ccb::domains::creatures::pet_equipment_mount_threshold_delta( z ) );
     const double ability = char_self.get_skill_level( skill_swimming ) * config.mount_skill_weight +
                            char_self.get_dex() * config.mount_dexterity_weight;
     const int success_chance = std::clamp(
@@ -228,7 +233,8 @@ bool ccb::domains::character::try_mount_creature( Character &char_self,  monster
     return true;
 }
 
-bool ccb::domains::character::check_mount_will_move( Character &char_self,  const tripoint_bub_ms &dest_loc )
+bool ccb::domains::character::check_mount_will_move( Character &char_self,
+        const tripoint_bub_ms &dest_loc )
 {
     const map &here = char_self.active_map();
 
@@ -236,7 +242,7 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
         return true;
     }
     const riding_config &config = get_riding_config();
-    if( char_self.get_steed_type() == steed_type::ANIMAL &&
+    if( ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL &&
         ccb::sim::random::chance( char_self.world(),  config.move_practice_chance ) ) {
         char_self.practice( skill_swimming, config.move_practice );
     }
@@ -255,7 +261,8 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
             Creature::Attitude att = critter.attitude_to( char_self );
             if( att == Creature::Attitude::HOSTILE && char_self.sees( here, critter ) &&
                 rl_dist( dest_loc, critter.pos_bub( here ) ) < rl_dist( char_self.pos_abs(), critter.pos_abs() ) ) {
-                const double candidate_chance = ccb::domains::character::mount_move_refusal_chance( char_self,  critter );
+                const double candidate_chance = ccb::domains::character::mount_move_refusal_chance( char_self,
+                                                critter );
                 if( candidate_chance > refusal_chance ) {
                     refusal_chance = candidate_chance;
                     refusal_source = &critter;
@@ -271,7 +278,8 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
                            rl_dist( char_self.pos_abs(), refusal_source->pos_abs() ), refusal_chance,
                            char_self.get_skill_level( skill_swimming ) );
         }
-        char_self.add_msg_if_player( _( "You fail to budge your %s!" ), char_self.body_state().mounted_creature->get_name() );
+        char_self.add_msg_if_player( _( "You fail to budge your %s!" ),
+                                     char_self.body_state().mounted_creature->get_name() );
         return false;
     }
     return true;
@@ -292,16 +300,19 @@ static double mounted_fear_multiplier( const Character &rider, const monster &mo
     if( mount.has_flag( mon_flag_COMBAT_MOUNT ) ) {
         result *= 0.5;
     }
-    return result * mount.pet_equipment_spook_multiplier();
+    return result * ccb::domains::creatures::pet_equipment_spook_multiplier( mount );
 }
 
-double ccb::domains::character::mount_move_refusal_chance( const Character &char_self,  const monster &critter )
+double ccb::domains::character::mount_move_refusal_chance( const Character &char_self,
+        const monster &critter )
 {
     const map &here = char_self.active_map();
-    if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
+    if( !char_self.is_mounted() || !char_self.body_state().mounted_creature ||
+        critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         char_self.body_state().mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ||
-        critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE || !char_self.sees( here, critter ) ) {
+        critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE ||
+        !char_self.sees( here, critter ) ) {
         return 0.0;
     }
 
@@ -323,12 +334,15 @@ double ccb::domains::character::mount_move_refusal_chance( const Character &char
     return std::clamp( chance, 0.1, 100.0 );
 }
 
-double ccb::domains::character::mount_spook_chance( const Character &char_self,  const monster &critter )
+double ccb::domains::character::mount_spook_chance( const Character &char_self,
+        const monster &critter )
 {
     const map &here = char_self.active_map();
-    if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
+    if( !char_self.is_mounted() || !char_self.body_state().mounted_creature ||
+        critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
-        critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE || !char_self.sees( here, critter ) ) {
+        critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE ||
+        !char_self.sees( here, critter ) ) {
         return 0.0;
     }
     const int distance = rl_dist( char_self.pos_abs(), critter.pos_abs() );
@@ -348,7 +362,8 @@ double ccb::domains::character::mount_spook_chance( const Character &char_self, 
 
 bool ccb::domains::character::check_mount_is_spooked( Character &char_self )
 {
-    if( !char_self.is_mounted() || char_self.world() == nullptr || char_self.world()->creatures() == nullptr ) {
+    if( !char_self.is_mounted() || char_self.world() == nullptr ||
+        char_self.world()->creatures() == nullptr ) {
         return false;
     }
     for( const monster &critter : char_self.world()->creatures()->all_monsters() ) {
@@ -363,14 +378,16 @@ bool ccb::domains::character::check_mount_is_spooked( Character &char_self )
 
 void ccb::domains::character::check_mounted_balance( Character &char_self,  int damage )
 {
-    if( damage <= 0 || !char_self.is_mounted() || char_self.get_steed_type() != steed_type::ANIMAL ) {
+    if( damage <= 0 || !char_self.is_mounted() ||
+        ccb::domains::character::get_steed_type( char_self ) != steed_type::ANIMAL ) {
         return;
     }
 
     const riding_config &config = get_riding_config();
     const double skill_factor = std::max( 0.2,
                                           1.0 - char_self.get_skill_level( skill_swimming ) * config.balance_skill_reduction );
-    const double equipment_factor = char_self.body_state().mounted_creature->pet_equipment_fear_multiplier();
+    const double equipment_factor = ccb::domains::creatures::pet_equipment_fear_multiplier(
+                                        *char_self.body_state().mounted_creature );
     const double fall_chance = std::clamp(
                                    ( config.melee_fall_base_chance + damage * config.melee_fall_damage_scale ) *
                                    skill_factor * equipment_factor, 0.0, 95.0 );
@@ -385,7 +402,7 @@ bool ccb::domains::character::cant_do_mounted( const Character &char_self,  bool
     if( char_self.is_mounted() ) {
         if( msg ) {
             char_self.add_msg_player_or_npc( m_info, _( "You can't do that while mounted." ),
-                                   _( "<npcname> can't do that while mounted." ) );
+                                             _( "<npcname> can't do that while mounted." ) );
         }
         return true;
     }
@@ -427,10 +444,10 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         char_self.setpos( here, random_entry( char_self.world(),  valid ) );
         if( mech ) {
             char_self.add_msg_player_or_npc( m_bad, _( "You are ejected from your mech!" ),
-                                   _( "<npcname> is ejected from their mech!" ) );
+                                             _( "<npcname> is ejected from their mech!" ) );
         } else {
             char_self.add_msg_player_or_npc( m_bad, _( "You fall off your mount!" ),
-                                   _( "<npcname> falls off their mount!" ) );
+                                             _( "<npcname> falls off their mount!" ) );
         }
         const int dodge = char_self.get_dodge();
         const int damage = std::max( 0, ccb::sim::random::range( char_self.world(),  1,
@@ -496,7 +513,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         }
         char_self.set_movement_mode( move_mode_walk );
         if( player_character.is_auto_moving() || player_character.has_destination() ||
-            player_character.has_destination_activity() ) {
+            ccb::domains::character::has_destination_activity( player_character ) ) {
             ccb::domains::character::abort_automove( player_character );
         }
         ccb::domains::game::update_map( *char_self.world(), player_character );
@@ -516,8 +533,8 @@ void ccb::domains::character::dismount( Character &char_self )
         return;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            char_self.world(),
-            ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
     if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
         const tripoint_abs_ms abs_pt(
             ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
@@ -538,7 +555,8 @@ void ccb::domains::character::dismount( Character &char_self )
             char_self.inventory_state().weapon.typeId() == critter->type->mech_weapon ) {
             char_self.remove_item( char_self.inventory_state().weapon );
         }
-        Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+        Character *const player_character = char_self.world() != nullptr ?
+                                            char_self.world()->primary_avatar() : nullptr;
         if( player_character != nullptr && &char_self == player_character &&
             player_character->get_grab_type() != object_type::NONE ) {
             ccb::sim::messages::push( player_character->world(),  m_warning,
@@ -563,15 +581,15 @@ float Character::stability_roll() const
 
     /** @EFFECT_MELEE improves player stability roll */
     return ( get_melee() + get_str() ) * ( ( get_limb_score( limb_score_balance ) * 3 + get_limb_score(
-                limb_score_reaction ) ) / 4.0f );
+            limb_score_reaction ) ) / 4.0f );
 }
 
 
-steed_type Character::get_steed_type() const
+steed_type ccb::domains::character::get_steed_type( const Character &char_self )
 {
     steed_type steed;
-    if( is_mounted() ) {
-        if( body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+    if( char_self.is_mounted() ) {
+        if( char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             steed = steed_type::MECH;
         } else {
             steed = steed_type::ANIMAL;
@@ -587,24 +605,26 @@ double ccb::domains::character::mount_speed( const Character &char_self )
     if( !char_self.is_mounted() ) {
         return 0.0;
     }
-    if( char_self.get_steed_type() == steed_type::MECH ) {
+    if( ccb::domains::character::get_steed_type( char_self ) == steed_type::MECH ) {
         return char_self.body_state().mounted_creature->get_speed();
     }
     const riding_config &config = get_riding_config();
     const double load_ratio =
-        static_cast<double>( char_self.body_state().mounted_creature->get_load_weight().value() ) /
+        static_cast<double>( ccb::domains::creatures::get_load_weight(
+                                 *char_self.body_state().mounted_creature ).value() ) /
         std::max( 1_gram, char_self.body_state().mounted_creature->weight_capacity() ).value();
-    return char_self.body_state().mounted_creature->get_speed() * ( char_self.is_running() ? config.animal_trot_speed_multiplier :
+    return char_self.body_state().mounted_creature->get_speed() * ( char_self.is_running() ?
+            config.animal_trot_speed_multiplier :
             config.animal_walk_speed_multiplier ) / std::max( 1.0, load_ratio );
 }
 
 
-bool Character::is_driving() const
+bool ccb::domains::character::is_driving( const Character &char_self )
 {
-    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
         return false;
     }
-    map &here = active_map();
-    const optional_vpart_position vp = here.veh_at( pos_bub() );
-    return vp && vp->vehicle().is_moving() && vp->vehicle().player_in_control( here, *this );
+    map &here = char_self.active_map();
+    const optional_vpart_position vp = here.veh_at( char_self.pos_bub() );
+    return vp && vp->vehicle().is_moving() && vp->vehicle().player_in_control( here, char_self );
 }

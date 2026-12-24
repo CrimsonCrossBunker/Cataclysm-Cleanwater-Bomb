@@ -220,6 +220,23 @@ TOOLS_SPEC: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "ccb_screenshot",
+        "description": (
+            "Capture current rendered display buffer to a PNG file at path."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Destination PNG file path.",
+                },
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "ccb_debug_action",
         "description": "Run a safe in-world test setup helper: give_item, "
         "spawn_monster, spawn_npc, clear_monsters, teleport_rel, "

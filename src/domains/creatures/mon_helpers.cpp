@@ -2,6 +2,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster.h"
 
 namespace ccb::internal::mon_split
 {

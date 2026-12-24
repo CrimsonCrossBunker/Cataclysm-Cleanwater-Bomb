@@ -48,6 +48,8 @@
 #include "domains/systems/timed_event.h"
 #include "domains/systems/translations.h"
 #include "domains/game/worldfactory.h"
+#include "domains/map/clzones.h"
+#include "domains/map/map.h"
 
 namespace
 {

@@ -11,7 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/bionics.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -46,6 +47,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/systems/messages.h"
 
 static const itype_id itype_guidebook( "guidebook" );
 static const itype_id itype_mut_longpull( "mut_longpull" );
@@ -113,7 +116,7 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
     const std::string title = !skill ? string_format( _( "Reading %s" ), book.type_name() ) :
                               //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
                               string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book.type_name(),
-                                             skill_name, book_slot.req, book_slot.level );
+                                      skill_name, book_slot.req, book_slot.level );
     const int lvl = actor.get_knowledge_level( skill );
     std::vector<ccb::protocol::ChoiceOption> options;
     std::vector<int> retvals;
@@ -172,9 +175,9 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
         }
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_book", title, std::move( options ) ) );
+                actor.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::read_book", title, std::move( options ) ) );
     int choice = -1;
     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
         *ans->selected_index >= 0 &&
@@ -196,7 +199,8 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
 
 bool prompt_martial_arts_reading_choice( Character &actor, const item &book, bool &continuous )
 {
-    if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from( *book.type ) ) ) {
+    if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from(
+                *book.type ) ) ) {
         actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
         return false;
     }
@@ -208,9 +212,9 @@ bool prompt_martial_arts_reading_choice( Character &actor, const item &book, boo
         { "train_until_tired", _( "Train until tired or success" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_martial_arts", title, options ) );
+                actor.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::read_martial_arts", title, options ) );
     if( ans == nullptr || ans->cancelled ||
         ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
         if( ans != nullptr ) {
@@ -318,7 +322,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         return true;
     }
     bool continuous = false;
-    const time_duration time_taken = actor.time_to_read( *book, *reader );
+    const time_duration time_taken = ccb::domains::character::time_to_read( actor,  *book, *reader );
     add_msg_debug( debugmode::DF_ACT_READ, "Character::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
@@ -363,7 +367,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     const std::string skill_name = skill ? skill.obj().name() : "";
 
     const study_participants participants = gather_study_participants(
-        actor, *book, reader, *type, skill_name );
+            actor, *book, reader, *type, skill_name );
 
     int learner_id = -1;
     const bool is_martialarts = book->type->use_methods.count( "MA_MANUAL" );
@@ -422,7 +426,7 @@ void longpull_interactive( Character &actor, const std::string &name )
 
 bool is_walk_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::WALKING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::WALKING;
 }
 
 void set_walk_mode_desired( Character &actor )
@@ -434,7 +438,7 @@ void set_walk_mode_desired( Character &actor )
 
 bool is_run_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::RUNNING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::RUNNING;
 }
 
 void toggle_run_mode_desired( Character &actor )
@@ -448,7 +452,7 @@ void toggle_run_mode_desired( Character &actor )
 
 bool is_crouch_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::CROUCHING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::CROUCHING;
 }
 
 void toggle_crouch_mode_desired( Character &actor )
@@ -462,7 +466,7 @@ void toggle_crouch_mode_desired( Character &actor )
 
 bool is_prone_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::PRONE;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::PRONE;
 }
 
 void toggle_prone_mode_desired( Character &actor )
@@ -476,9 +480,9 @@ void toggle_prone_mode_desired( Character &actor )
 
 void cycle_desired_move_mode( Character &actor )
 {
-    move_mode_id next = actor.get_desired_move_mode()->cycle();
-    while( next != actor.get_desired_move_mode() ) {
-        if( actor.can_switch_to( next ) ) {
+    move_mode_id next = ccb::domains::character::get_desired_move_mode( actor )->cycle();
+    while( next != ccb::domains::character::get_desired_move_mode( actor ) ) {
+        if( ccb::domains::character::can_switch_to( actor,  next ) ) {
             ccb::domains::character::set_desired_movement_mode( actor,  next );
             return;
         }
@@ -488,9 +492,9 @@ void cycle_desired_move_mode( Character &actor )
 
 void cycle_desired_move_mode_reverse( Character &actor )
 {
-    move_mode_id prev = actor.get_desired_move_mode()->cycle_reverse();
-    while( prev != actor.get_desired_move_mode() ) {
-        if( actor.can_switch_to( prev ) ) {
+    move_mode_id prev = ccb::domains::character::get_desired_move_mode( actor )->cycle_reverse();
+    while( prev != ccb::domains::character::get_desired_move_mode( actor ) ) {
+        if( ccb::domains::character::can_switch_to( actor,  prev ) ) {
             ccb::domains::character::set_desired_movement_mode( actor,  prev );
             return;
         }
@@ -537,7 +541,8 @@ void reassign_mutation_invlet( Character &actor, const trait_id &mut_id, const c
     }
     const trait_id other_mut_id = ccb::domains::character::trait_by_invlet( actor,  new_invlet );
     if( !other_mut_id.is_null() ) {
-        std::swap( actor.body_state().cached_mutations[mut_id].key, actor.body_state().cached_mutations[other_mut_id].key );
+        std::swap( actor.body_state().cached_mutations[mut_id].key,
+                   actor.body_state().cached_mutations[other_mut_id].key );
     } else {
         actor.body_state().cached_mutations[mut_id].key = new_invlet;
     }
@@ -578,7 +583,8 @@ bool toggle_mutation_power( Character &actor, const trait_id &mut_id )
 
 void toggle_mutation_sprite( Character &actor, const trait_id &mut_id )
 {
-    actor.body_state().cached_mutations[mut_id].show_sprite = !actor.body_state().cached_mutations[mut_id].show_sprite;
+    actor.body_state().cached_mutations[mut_id].show_sprite =
+        !actor.body_state().cached_mutations[mut_id].show_sprite;
 }
 
 } // namespace ccb::domains::character

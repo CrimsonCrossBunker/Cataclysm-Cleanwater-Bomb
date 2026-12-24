@@ -1,4 +1,5 @@
 #include "npc_talk_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const bionic_id bio_power_storage( "bio_power_storage" );
 
@@ -126,7 +127,8 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_hunger( 26 );
     player_character.set_thirst( 27 );
     player_character.set_stored_kcal( 118169 );
-    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false,
+            false );
     player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
     player_character.inventory_state().inv->add_item( item( itype_bottle_glass ) );
@@ -136,12 +138,15 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
                                       e );
     player_character.progression().magic->learn_spell( spell_test_spell_json, player_character, false );
     player_character.set_mutation( trait_test_trait ); // Give the player the spell scool test_trait
-    player_character.progression().magic->set_spell_level( spell_test_spell_json, 1, &player_character );
+    player_character.progression().magic->set_spell_level( spell_test_spell_json, 1,
+            &player_character );
     player_character.progression().magic->learn_spell( spell_test_spell_pew, player_character, true );
     player_character.progression().magic->set_spell_level( spell_test_spell_pew, 4, &player_character );
     player_character.progression().magic->learn_spell( spell_test_spell_lava, player_character, true );
-    player_character.progression().magic->set_spell_level( spell_test_spell_lava, 12, &player_character );
-    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 12_hours );
+    player_character.progression().magic->set_spell_level( spell_test_spell_lava, 12,
+            &player_character );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test,
+            12_hours );
     // Set focus after killing monster, since the character
     // gains weakpoint proficiency practice which lowers focus
     // (see kill_tracker::notify() -> weakpoint_families::practice_kill())
@@ -225,8 +230,8 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     const std::string extra_test_response = "This is a time since u_var test response for > 3_days.";
 
     const int extra_response_pos = std::distance( expected_responses.begin(),
-        std::find( expected_responses.begin(), expected_responses.end(),
-                   "time_since_cataclysm in days > 3" ) ) + 1;
+                                   std::find( expected_responses.begin(), expected_responses.end(),
+                                           "time_since_cataclysm in days > 3" ) ) + 1;
     expected_responses.insert( expected_responses.begin() + extra_response_pos, extra_test_response );
     expected_answers = expected_responses.size();
     gen_response_lines( d, expected_answers );
@@ -377,8 +382,9 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     // "Sets mana to 25%."
     effects = d.responses[ 20 ].success;
     effects.apply( d );
-    CHECK( player_character.progression().magic->available_mana() == ( player_character.progression().magic->max_mana(
-                player_character ) * 25 ) / 100 );
+    CHECK( player_character.progression().magic->available_mana() ==
+           ( player_character.progression().magic->max_mana(
+                 player_character ) * 25 ) / 100 );
 
     // "Sets thirst to 22."
     effects = d.responses[ 21 ].success;
@@ -428,20 +434,22 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
 
     // Setup proficiency tests
     if( player_character.has_proficiency( proficiency_prof_test ) ) {
-        player_character.lose_proficiency( proficiency_prof_test, true );
+        ccb::domains::character::lose_proficiency( player_character,  proficiency_prof_test, true );
     }
-    std::vector<proficiency_id> proficiencies_vector = player_character.learning_proficiencies();
+    std::vector<proficiency_id> proficiencies_vector = ccb::domains::character::learning_proficiencies(
+                player_character );
     if( std::count( proficiencies_vector.begin(),
                     proficiencies_vector.end(),
                     proficiency_prof_test ) != 0 ) {
-        player_character.set_proficiency_practiced_time( proficiency_prof_test, -1 );
+        ccb::domains::character::set_proficiency_practiced_time( player_character,  proficiency_prof_test,
+                -1 );
     }
 
     // "Sets Test Proficiency learning done to -1."
     effects = d.responses[28].success;
     effects.apply( d );
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == false );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) == 0 );
@@ -452,7 +460,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     add_msg( m_bad, "%s: %g", proficiency_prof_test.str(),
              player_character.get_proficiency_practice( proficiency_prof_test ) );
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == true );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) == 0 );
@@ -461,7 +469,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     effects = d.responses[27].success;
     effects.apply( d );
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == false );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) != 0 );
@@ -470,7 +478,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     effects = d.responses[28].success;
     effects.apply( d );
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == false );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) == 0 );
@@ -478,7 +486,8 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
 
     // Proficency learning without 'direct': true is impacted by focus
     const auto prof_xp = [&player_character]() {
-        return to_seconds<int>( player_character.get_proficiency_practiced_time( proficiency_prof_test ) );
+        return to_seconds<int>( ccb::domains::character::get_proficiency_practiced_time( player_character,
+                                proficiency_prof_test ) );
     };
 
     // For 100 focus
@@ -494,13 +503,14 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     CAPTURE( amt_100 );
 
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == false );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) == 1 );
 
     // Reset progress
-    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test, 0_seconds );
+    ccb::domains::character::set_proficiency_practice( player_character,  proficiency_prof_test,
+            0_seconds );
     REQUIRE( prof_xp() == 0 );
 
     // For 5 focus
@@ -514,7 +524,7 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     CAPTURE( amt_5 );
 
     CHECK( player_character.has_proficiency( proficiency_prof_test ) == false );
-    proficiencies_vector = player_character.learning_proficiencies();
+    proficiencies_vector = ccb::domains::character::learning_proficiencies( player_character );
     CHECK( std::count( proficiencies_vector.begin(),
                        proficiencies_vector.end(),
                        proficiency_prof_test ) == 1 );

@@ -40,6 +40,7 @@ class character_martial_arts
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &data );
 
+        bool has_active_technique_cooldowns( const time_point &now ) const;
         time_duration technique_cooldown_remaining( const matec_id &technique,
                 const time_point &now ) const;
         void start_technique_cooldown( const matec_id &technique, time_duration duration,

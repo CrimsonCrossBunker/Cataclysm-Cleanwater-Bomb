@@ -32,6 +32,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
 
 static const addiction_id addiction_nicotine( "nicotine" );
 static const character_modifier_id
@@ -68,8 +69,10 @@ void ccb::domains::character::update_body_wetness( Character &char_self,  const 
 
     // Fur/slime retains moisture
     float trait_mult = 1.0;
-    if( char_self.has_trait( trait_LIGHTFUR ) || char_self.has_trait( trait_FUR ) || char_self.has_trait( trait_FELINE_FUR ) ||
-        char_self.has_trait( trait_LUPINE_FUR ) || char_self.has_trait( trait_CHITIN_FUR ) || char_self.has_trait( trait_CHITIN_FUR2 ) ||
+    if( char_self.has_trait( trait_LIGHTFUR ) || char_self.has_trait( trait_FUR ) ||
+        char_self.has_trait( trait_FELINE_FUR ) ||
+        char_self.has_trait( trait_LUPINE_FUR ) || char_self.has_trait( trait_CHITIN_FUR ) ||
+        char_self.has_trait( trait_CHITIN_FUR2 ) ||
         char_self.has_trait( trait_CHITIN_FUR3 ) ) {
         trait_mult = 2.0;
     }
@@ -80,7 +83,7 @@ void ccb::domains::character::update_body_wetness( Character &char_self,  const 
     // Weather slows down drying
     float weather_mult = 1.0;
     weather_mult += ( ( weather.humidity - 66.0f ) - ( units::to_fahrenheit(
-            weather.temperature ) - 65.0f ) ) / 100.0f;
+                          weather.temperature ) - 65.0f ) ) / 100.0f;
     weather_mult = std::max( 0.1f, weather_mult );
 
     for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
@@ -124,7 +127,8 @@ void ccb::domains::character::update_body_wetness( Character &char_self,  const 
             // if under 50 in the menu or 7500 temp_conv you should be able to regulate temperature by sweating
             // with current calcs a character moving towards 7500 heat will at most move 5 temperature points
             // down to not having a slowdown
-            if( !bp->has_flag( json_flag_IGNORE_TEMP ) && !char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+            if( !bp->has_flag( json_flag_IGNORE_TEMP ) &&
+                !char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
                 char_self.mod_part_temp_cur( bp, -0.008_C_delta * clothing_mult );
             }
         }
@@ -172,22 +176,23 @@ void update_body_sleep_tracking( Character &ch, const time_point &from, const ti
         ccb::domains::character::calc_sleep_recovery_rate( ch, tmp_rates );
         const int sleepiness_regen_rate = tmp_rates.recovery;
         const time_duration effective_time_slept = ( to - from ) * sleepiness_regen_rate;
-        ch.mod_daily_sleep( effective_time_slept );
-        ch.mod_continuous_sleep( effective_time_slept );
+        ccb::domains::character::mod_daily_sleep( ch,  effective_time_slept );
+        ccb::domains::character::mod_continuous_sleep( ch,  effective_time_slept );
     }
     if( was_sleeping && !ch.in_sleep_state() ) {
-        if( ch.get_continuous_sleep() >= 6_hours ) {
+        if( ccb::domains::character::get_continuous_sleep( ch ) >= 6_hours ) {
             ch.set_value( "sleep_health_mult", 2 );
         }
-        ch.reset_continuous_sleep();
+        ccb::domains::character::reset_continuous_sleep( ch );
     }
     if( calendar::once_every( ch.world(), 12_hours ) ) {
         const int sleep_health_mult = ch.get_value( "sleep_health_mult" ).dbl();
-        ch.mod_daily_health( sleep_health_mult * to_hours<int>( ch.get_daily_sleep() ), 10 );
+        ch.mod_daily_health( sleep_health_mult * to_hours<int>( ccb::domains::character::get_daily_sleep(
+                                 ch ) ), 10 );
         ch.set_value( "sleep_health_mult", 1 );
     }
     if( calendar::once_every( ch.world(), 1_days ) ) {
-        ch.reset_daily_sleep();
+        ccb::domains::character::reset_daily_sleep( ch );
     }
     ch.set_value( "was_sleeping", ch.in_sleep_state() ? "true" : "false" );
 }
@@ -224,7 +229,7 @@ void update_body_daily_cardio_health( Character &ch )
 void update_body_vitamins( Character &ch, const time_point &from, const time_point &to )
 {
     for( const vitamin &v : vitamin::all() ) {
-        const time_duration rate = ch.vitamin_rate( v.id );
+        const time_duration rate = ccb::domains::character::vitamin_rate( ch,  v.id );
 
         // No blood volume regeneration if body lacks fluids
         if( v.id == vitamin_blood && ch.has_effect( effect_hypovolemia ) && ch.get_thirst() > 240 ) {
@@ -244,7 +249,7 @@ void update_body_vitamins( Character &ch, const time_point &from, const time_poi
             }
         }
         if( calendar::once_every( ch.world(), 24_hours ) && v.type() == vitamin_type::VITAMIN ) {
-            const int vit_quantity = ch.get_daily_vitamin( v.id, true );
+            const int vit_quantity = ccb::domains::character::get_daily_vitamin( ch,  v.id, true );
             const int RDA = ccb::domains::character::vitamin_RDA( ch, v.id, vit_quantity );
             if( RDA >= 50 ) {
                 ch.mod_daily_health( 1, 200 );
@@ -254,7 +259,7 @@ void update_body_vitamins( Character &ch, const time_point &from, const time_poi
             }
 
             // once we've checked daily intake we should reset it
-            ch.reset_daily_vitamin( v.id );
+            ccb::domains::character::reset_daily_vitamin( ch,  v.id );
         }
     }
 }
@@ -271,14 +276,14 @@ void Character::update_body( const time_point &from, const time_point &to )
     if( simulates_stamina_and_cardio() ) {
         ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
-    const int oxygen_capacity = get_oxygen_max();
+    const int oxygen_capacity = ccb::domains::character::get_oxygen_max( *this );
     if( north_america::elevation_active( world() ) ) {
         metabolism_.oxygen = std::min( metabolism_.oxygen, oxygen_capacity );
     }
     if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < oxygen_capacity ) {
         metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 *
-            ccb::domains::character::get_modifier( *this,
-                    character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
+                                        ccb::domains::character::get_modifier( *this,
+                                                character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
         metabolism_.oxygen = std::min( metabolism_.oxygen, oxygen_capacity );
     }
     ccb::domains::character::update_stomach( *this,  from, to );
@@ -390,7 +395,8 @@ float compute_heartrate_substance_mods( const Character &char_self )
 
 float compute_heartrate_activity_mods( const Character &char_self )
 {
-    const float stamina_level = static_cast<float>( char_self.get_stamina() ) / char_self.get_stamina_max();
+    const float stamina_level = static_cast<float>( char_self.get_stamina() ) /
+                                char_self.get_stamina_max();
     const float hr_stamina_mod = 1.6f * ( 1.0f - stamina_level );
     const int cur_pain = char_self.get_perceived_pain();
     float hr_pain_mod = cur_pain > 5 ? 0.01f * ( cur_pain - 5 ) : 0.0f;
@@ -460,8 +466,9 @@ float ccb::domains::character::get_bloodvol_index( const Character &char_self )
 void ccb::domains::character::update_bloodvol_index( Character &char_self )
 {
     // vitamin_blood ranges from -50k(death) to 0(no hypovolemia).
-    char_self.body_state().blood_vol_index = 1.0f - ( static_cast<float>( char_self.vitamin_get( vitamin_blood ) ) / static_cast<float>
-                               ( vitamin_blood->min() ) );
+    char_self.body_state().blood_vol_index = 1.0f - ( static_cast<float>( char_self.vitamin_get(
+                vitamin_blood ) ) / static_cast<float>
+            ( vitamin_blood->min() ) );
 }
 
 float ccb::domains::character::get_circulation_resistance( const Character &char_self )
@@ -504,7 +511,9 @@ void ccb::domains::character::update_circulation_resistance( Character &char_sel
 void ccb::domains::character::update_circulation( Character &char_self )
 {
     ccb::domains::character::update_circulation_resistance( char_self );
-    char_self.body_state().circulation = ccb::domains::character::get_bloodvol_index( char_self ) * ccb::domains::character::get_heartrate_index( char_self ) * ccb::domains::character::get_circulation_resistance( char_self );
+    char_self.body_state().circulation = ccb::domains::character::get_bloodvol_index(
+            char_self ) * ccb::domains::character::get_heartrate_index( char_self ) *
+                                         ccb::domains::character::get_circulation_resistance( char_self );
     //Incredibly annoying debug function - don't forget to comment out before merge!
     //if( circulation < 0.8 ) {
     //    debugmsg( "Low blood pressure: " + std::to_string(circulation_resistance) + " " + std::to_string(
@@ -545,7 +554,8 @@ void ccb::domains::character::update_respiration_rate( Character &char_self )
     char_self.body_state().respiration_rate = 1.0f + effect_mod * RESP_EFFECT_INT_TO_FLOAT_MULT;
 }
 
-bool ccb::domains::character::has_sub_bodypart( const Character &char_self,  const sub_bodypart_id &sbp )
+bool ccb::domains::character::has_sub_bodypart( const Character &char_self,
+        const sub_bodypart_id &sbp )
 {
     bool character_has_sub_part = false;
     for( const bodypart_id &part : char_self.get_all_body_parts() ) {

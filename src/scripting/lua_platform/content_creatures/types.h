@@ -132,10 +132,7 @@ class lua_monster_attack_actor final : public mattack_actor
             was_loaded = true;
         }
 
-        bool call( monster &attacker ) const override {
-            return invoke_monster_attack_handler(
-                       owner_, id, handler_, attacker, attacker.attack_target() ).value_or( false );
-        }
+        bool call( monster &attacker ) const override;
 
         std::unique_ptr<mattack_actor> clone() const override {
             return std::make_unique<lua_monster_attack_actor>( *this );
@@ -161,15 +158,7 @@ class lua_monster_attack_result_actor final : public mattack_actor
             was_loaded = true;
         }
 
-        bool call( monster &attacker ) const override {
-            Creature *target = attacker.attack_target();
-            if( !inner_->call( attacker ) ) {
-                return false;
-            }
-            invoke_monster_attack_result_handler(
-                monster_type_, id, owner_, handler_, attacker, target, -1 );
-            return true;
-        }
+        bool call( monster &attacker ) const override;
 
         std::unique_ptr<mattack_actor> clone() const override {
             return std::make_unique<lua_monster_attack_result_actor>(

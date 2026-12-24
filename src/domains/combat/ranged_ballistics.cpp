@@ -17,7 +17,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -45,7 +44,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
@@ -73,6 +71,10 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -117,13 +119,15 @@ static const skill_id skill_throw( "throw" );
 using ccb::internal::combat_split::get_default_aim_type;
 using ccb::internal::combat_split::time_to_attack;
 
-std::vector < aim_type > ccb::domains::character::get_aim_types( const Character &char_self,  const item &gun )
+std::vector < aim_type > ccb::domains::character::get_aim_types( const Character &char_self,
+        const item &gun )
 {
     std::vector < aim_type > aim_types { get_default_aim_type() };
     if( !gun.is_gun() ) {
         return aim_types;
     }
-    int sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( char_self,  gun );
+    int sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( char_self,
+                           gun );
     // Aiming thresholds are dependent on weapon sight dispersion, attempting to place thresholds
     // at 10%, 5% and 0% of the difference between MAX_RECOIL and sight dispersion.
     std::vector < int > thresholds = {
@@ -133,7 +137,7 @@ std::vector < aim_type > ccb::domains::character::get_aim_types( const Character
     };
     // Remove duplicate thresholds.
     std::vector < int >::iterator thresholds_it = std::adjacent_find( thresholds.begin(),
-        thresholds.end() );
+            thresholds.end() );
     while( thresholds_it != thresholds.end() ) {
         thresholds.erase( thresholds_it );
         thresholds_it = std::adjacent_find( thresholds.begin(), thresholds.end() );
@@ -168,13 +172,15 @@ projectile make_gun_projectile( const item &gun, Character &guy )
     proj.range = ccb::domains::items::gun_range( gun,  &guy );
     proj.proj_effects = ccb::domains::items::ammo_effects( gun );
 
-    if( ccb::domains::items::has_ammo_data( gun ) && ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) {
+    if( ccb::domains::items::has_ammo_data( gun ) &&
+        ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) {
         proj.proj_effects.insert( ammo_effect_LIQUID );
     }
 
     auto &fx = proj.proj_effects;
 
-    if( ( ccb::domains::items::has_ammo_data( gun ) && ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) ||
+    if( ( ccb::domains::items::has_ammo_data( gun ) &&
+          ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) ||
         fx.count( ammo_effect_SHOT ) || fx.count( ammo_effect_BOUNCE ) ) {
         fx.insert( ammo_effect_WIDE );
     }
@@ -240,7 +246,7 @@ int reload_and_shoot_time( const Character &p, const item_location &loc )
         int sta_percent = ( 100 * p.get_stamina() ) / p.get_stamina_max();
         time += ( sta_percent < 25 ) ? ( ( 25 - sta_percent ) * 2 ) : 0;
         item::reload_option opt = item::reload_option( &p, gun, loc,
-            item::reload_option::POCKET_FALLBACK );
+                                  item::reload_option::POCKET_FALLBACK );
         time += opt.moves();
     }
     return time;
@@ -294,8 +300,8 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
 
     // for turrets try and drop casings or linkages directly to any CARGO part on the same tile
     const std::optional < vpart_reference > ovp_cargo = weap.has_flag( flag_VEHICLE )
-        ? here->veh_at( pos ).cargo()
-        : std::nullopt;
+            ? here->veh_at( pos ).cargo()
+            : std::nullopt;
 
     item *brass_catcher = ccb::domains::items::gunmod_find_by_flag( weap,  flag_BRASS_CATCHER );
     if( !!ammo->ammo->casing ) {
@@ -306,10 +312,10 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
         }
         if( weap.has_flag( flag_RELOAD_EJECT ) ) {
             ccb::domains::items::force_insert_item( weap,  casing.set_flag( flag_CASING ),
-                                    pocket_type::MAGAZINE );
+                                                    pocket_type::MAGAZINE );
             weap.on_contents_changed();
         } else {
-            if( brass_catcher && ccb::domains::items::can_contain( *(brass_catcher),  casing ).success() ) {
+            if( brass_catcher && ccb::domains::items::can_contain( *( brass_catcher ),  casing ).success() ) {
                 brass_catcher->put_in( casing, pocket_type::CONTAINER );
             } else if( ovp_cargo ) {
                 ovp_cargo->vehicle().add_item( *here, ovp_cargo->part(), casing );
@@ -343,7 +349,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
 
 void make_gun_sound_effect( const Character &p, bool burst, item *weapon )
 {
-    const item::sound_data data = ccb::domains::items::gun_noise( *(weapon),  burst );
+    const item::sound_data data = ccb::domains::items::gun_noise( *( weapon ),  burst );
     if( data.volume > 0 ) {
         sounds::sound( p.world(), p.pos_bub(), data.volume, sounds::sound_t::combat,
                        data.sound.empty() ? _( "Bang!" ) : data.sound );
@@ -514,15 +520,17 @@ static double dispersion_from_skill( double skill, double weapon_dispersion )
 }
 
 // utility functions for projectile_attack
-dispersion_sources ccb::domains::character::get_weapon_dispersion( const Character &char_self,  const item &obj )
+dispersion_sources ccb::domains::character::get_weapon_dispersion( const Character &char_self,
+        const item &obj )
 {
     int weapon_dispersion = ccb::domains::items::gun_dispersion( obj, char_self.world(), true, true );
     dispersion_sources dispersion( weapon_dispersion );
     dispersion.add_range( ccb::domains::character::ranged_dex_mod( char_self ) );
 
-    dispersion.add_range( ccb::domains::character::get_modifier( char_self,  character_modifier_ranged_dispersion_manip_mod ) );
+    dispersion.add_range( ccb::domains::character::get_modifier( char_self,
+                          character_modifier_ranged_dispersion_manip_mod ) );
 
-    if( char_self.is_driving() ) {
+    if( ccb::domains::character::is_driving( char_self ) ) {
         // get volume of gun (or for auxiliary gunmods the parent gun)
         const item *parent = char_self.has_item( obj ) ? char_self.find_parent( obj ) : nullptr;
         const int vol = ( parent ? parent->volume() : obj.volume() ) / 250_ml;
@@ -531,7 +539,8 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
         dispersion.add_range( std::max( vol - char_self.get_skill_level( skill_driving ), 1.0f ) * 20 );
     }
 
-    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() &&
+        ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         int mounted_penalty = std::max( 0,
                                         config.mounted_ranged_dispersion_penalty -
@@ -546,7 +555,7 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
 
     /** @EFFECT_GUN improves usage of accurate weapons and sights */
     double avgSkill = static_cast < double >( char_self.get_skill_level( skill_gun ) +
-        char_self.get_skill_level( ccb::domains::items::gun_skill( obj ) ) ) / 2.0;
+                      char_self.get_skill_level( ccb::domains::items::gun_skill( obj ) ) ) / 2.0;
     avgSkill = std::min( avgSkill, static_cast < double >( MAX_SKILL ) );
     // If the value is affected by the accuracy of the firearm itself,
     // then beginners will rely heavily on high-precision weapons, while experts are not.
@@ -554,14 +563,14 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
     // So use a constant instead.
     if( ccb::domains::items::gun_skill( obj ) == skill_archery ) {
         dispersion.add_range( dispersion_from_skill( avgSkill,
-                450 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
-                        char_self.world()->options() : nullptr ),
-                        "GUN_DISPERSION_DIVIDER" ) ) );
+                              450 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
+                                      char_self.world()->options() : nullptr ),
+                                      "GUN_DISPERSION_DIVIDER" ) ) );
     } else {
         dispersion.add_range( dispersion_from_skill( avgSkill,
-                300 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
-                        char_self.world()->options() : nullptr ),
-                        "GUN_DISPERSION_DIVIDER" ) ) );
+                              300 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
+                                      char_self.world()->options() : nullptr ),
+                                      "GUN_DISPERSION_DIVIDER" ) ) );
     }
 
     float disperation_mod = char_self.enchantment_cache->modify_value(
@@ -602,7 +611,8 @@ double ccb::domains::character::gun_value( const Character &char_self,  const it
 {
     // TODO: Mods
     // TODO: Allow using a specified type of ammo rather than default or current
-    if( !weap.type->gun || ammo <= 0 || !char_self.meets_requirements( weap ) ) {
+    if( !weap.type->gun || ammo <= 0 ||
+        !ccb::domains::character::meets_requirements( char_self, weap ) ) {
         return 0.0;
     }
 

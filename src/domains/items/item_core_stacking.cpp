@@ -13,7 +13,6 @@
 #include <string_view>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"
@@ -51,7 +50,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
@@ -80,6 +78,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );

@@ -28,7 +28,6 @@
 #include "domains/systems/magic.h"
 #include "legacy_frontends/menus/spellbook_callback.h"
 #include "domains/character/mutation.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npc_attack.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"

@@ -21,7 +21,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -105,6 +104,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {
@@ -317,7 +319,8 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
     std::unordered_map<std::string, std::string> description_figures_appearance;
     std::vector<std::pair<std::string, std::string>> description_figures_status;
 
-    const std::string timestamp = to_string( here.world(), time_point( calendar::now( here.world() ) ) );
+    const std::string timestamp = to_string( here.world(),
+                                  time_point( calendar::now( here.world() ) ) );
     item::extended_photo_def photo;
     bool need_store_weather = false;
     int outside_tiles_num = 0;
@@ -349,7 +352,7 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
     std::string photo_text = _( "This is a photo of " );
     bool found_item_aim_point;
     std::string furn_desc = colorized_feature_description_at( here, viewer, aim_point,
-        found_item_aim_point, 0_ml );
+                            found_item_aim_point, 0_ml );
     const item item = get_top_item_at_point( here, aim_point, 0_ml );
     const std::string trap_name = colorized_trap_name_at( here, viewer, aim_point );
     std::string ter_name = colorized_ter_name_flags_at( here, aim_point, {}, {} );
@@ -366,7 +369,7 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
 
     if( !description_figures_status.empty() ) {
         std::string names = enumerate_as_string( description_figures_status.begin(),
-            description_figures_status.end(),
+                            description_figures_status.end(),
         []( const std::pair<std::string, std::string> &it ) {
             return colorize( it.first, c_light_blue );
         } );
@@ -489,7 +492,8 @@ static void finalize_camera_photo_shot( map &here, Character *p, item *edevice_p
                   e.c_str() );
     }
 
-    const bool selfie = std::find( character_vec.begin(), character_vec.end(), p ) != character_vec.end();
+    const bool selfie = std::find( character_vec.begin(), character_vec.end(),
+                                   p ) != character_vec.end();
     if( selfie ) {
         p->add_msg_if_player( _( "You took a selfie." ) );
     } else {
@@ -536,8 +540,8 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
     if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
@@ -653,9 +657,9 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
         { "view_photos", view_label, has_photos },
     };
     const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active(
-        p->world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::camera", _( "What to do with camera?" ), std::move( cam_options ) ) );
+                p->world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::camera", _( "What to do with camera?" ), std::move( cam_options ) ) );
     int choice = ( cam_ans && !cam_ans->cancelled && cam_ans->selected_index )
                  ? *cam_ans->selected_index : -1;
     if( choice != c_shot && !( choice == c_view && has_photos ) ) {

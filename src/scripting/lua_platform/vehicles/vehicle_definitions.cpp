@@ -38,6 +38,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_price.h"
+#include "domains/map/map.h"
 
 enum class veh_spawn_status : int;
 
@@ -379,7 +380,8 @@ sol::table snapshot_motion(
     result["transmission_type"] = entry.transmission().type;
     result["engine_load"] = entry.engine_load;
     result["drive_layout"] = entry.drive_layout();
-    result["shaft_power_watts"] = units::to_watt( ccb::domains::vehicles::kinematics::total_power( entry, here ) );
+    result["shaft_power_watts"] = units::to_watt( ccb::domains::vehicles::kinematics::total_power(
+                                      entry, here ) );
     result["wheel_power_watts"] = units::to_watt( entry.wheel_power( here ) );
     result["driveline_efficiency"] = entry.driveline_efficiency() *
                                      ( entry.uses_road_transmission() ? entry.transmission().efficiency : 1.0 );

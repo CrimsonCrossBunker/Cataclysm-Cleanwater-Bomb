@@ -1,5 +1,6 @@
 #include "domains/movement/vertical_movement.h"
 #include "domains/map/deployed_furniture.h"
+#include "domains/map/map_lazy_z.h"
 
 #include <algorithm>
 
@@ -42,6 +43,10 @@
 #include "domains/worldgen/north_america_elevation.h"
 
 #include "domains/movement/vertical_movement_internal.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -125,7 +130,8 @@ std::vector<tripoint_bub_ms> climb_up_destinations( const Character &who, const 
                 points.push_back( p );
             }
         }
-        if( who.has_flag( json_character_flag( "WALL_CLING" ) ) && ccb::domains::maps::is_wall_adjacent( here,  above ) &&
+        if( who.has_flag( json_character_flag( "WALL_CLING" ) ) &&
+            ccb::domains::maps::is_wall_adjacent( here,  above ) &&
             std::find( points.begin(), points.end(), above ) == points.end() ) {
             points.push_back( above );
         }
@@ -347,7 +353,8 @@ std::optional<vertical_move_prompt> try_make_ledge_climb_down_prompt( Character 
         const tripoint_bub_ms &pos, const tripoint_abs_ms &origin )
 {
     std::vector<tripoint_bub_ms> ledges;
-    if( who.has_flag( json_character_flag( "LEVITATION" ) ) && ccb::domains::maps::is_open_air( here, pos ) ) {
+    if( who.has_flag( json_character_flag( "LEVITATION" ) ) &&
+        ccb::domains::maps::is_open_air( here, pos ) ) {
         ledges.push_back( pos );
     } else {
         for( const auto &p : here.points_in_radius( pos, 1 ) ) {
@@ -409,7 +416,8 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
                 prompt.title = _( "Another player is blocking the stairs." );
                 return true;
             }
-            option.blocker = blocker != &who && !ccb::internal::vertical_movement_split::is_yieldable_stair_occupant( *blocker );
+            option.blocker = blocker != &who &&
+                             !ccb::internal::vertical_movement_split::is_yieldable_stair_occupant( *blocker );
         }
     } else {
         choices.landing = here.get_abs( vertical );
@@ -452,7 +460,7 @@ std::optional<tripoint_bub_ms> slope_climb_landing( const Character &who, const 
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !north_america::elevation_active( here.world() ) || pos.z() != 0 || !here.is_outside( pos ) ||
         who.is_mounted() || who.is_underwater() || who.get_grab_type() != object_type::NONE ||
-        who.get_working_arm_count() < 2 || here.veh_at( pos ) ||
+        ccb::domains::character::get_working_arm_count( who ) < 2 || here.veh_at( pos ) ||
         here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
         return std::nullopt;
     }
@@ -522,7 +530,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
     };
     if( const auto source = here.veh_at( pos ) ) {
         if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),
-            here, pos, direction ) ) {
+                                     here, pos, direction ) ) {
             ccb::sim::WorldRuntime *const wr = who.world();
             if( who.is_mounted() ||
                 ( wr != nullptr && wr->creatures() != nullptr &&
@@ -588,6 +596,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             prompt.title = _( "The way is blocked off." );
             return prompt;
         }
+        ccb::domains::maps::materialize_deferred_at_bub( here, vertical );
         if( populate_vertical_terrain_option( who, here, direction, pos, vertical, swimming, phase,
                                               prompt, option, append_landings ) ) {
             return prompt;
@@ -657,7 +666,8 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         if( !source || source->vehicle().uid().get_value() != selection.vehicle || who.is_mounted() ) {
             return false;
         }
-        const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, selection.direction );
+        const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),
+                                 here, pos, selection.direction );
         if( !destination || here.get_abs( *destination ) != selection.target ||
             ( wr->creatures() != nullptr && wr->creatures()->creature_at( *destination ) != nullptr ) ||
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {
@@ -670,7 +680,8 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     if( selection.action == "ladder" ) {
         const auto pos = who.pos_bub( here );
         const auto ladder = here.vehicle_ladder_at( pos );
-        const auto destination = ccb::domains::maps::vehicle_ladder_destination( here,  pos, selection.direction );
+        const auto destination = ccb::domains::maps::vehicle_ladder_destination( here,  pos,
+                                 selection.direction );
         if( !ladder || !destination || ladder->vehicle().uid().get_value() != selection.vehicle ||
             ladder->part().get_base().uid().get_value() != selection.part ||
             here.get_abs( *destination ) != selection.target ||

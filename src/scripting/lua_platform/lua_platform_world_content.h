@@ -42,6 +42,7 @@ class world_content_transaction
         bool find_overmap_special_handler( const std::string &id,
                                            const std::string &phase,
                                            std::string &handler_id ) const;
+        bool has_overmap_special_handlers() const;
         bool find_vehicle_part_handler( const std::string &id,
                                         const std::string &phase,
                                         std::string &handler_id ) const;
@@ -60,6 +61,7 @@ class world_content_transaction
 
     private:
         struct impl;
+        void rollback_overmap_definitions();
         std::unique_ptr<impl> pimpl_;
 };
 

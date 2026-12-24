@@ -23,6 +23,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"

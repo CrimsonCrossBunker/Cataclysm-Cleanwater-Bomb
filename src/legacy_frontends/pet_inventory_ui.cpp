@@ -35,6 +35,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace
 {
@@ -120,7 +121,8 @@ std::vector<equipment_candidate> equipment_candidates( Character &who, const mon
         equipment_candidate entry;
         entry.location = candidate;
         for( const pet_slot_id &slot_id : slots ) {
-            if( pet.pet_slot_available( slot_id ) && !pet.has_pet_equipment( slot_id ) &&
+            if( ccb::domains::creatures::pet_slot_available( pet,  slot_id ) &&
+                !ccb::domains::creatures::has_pet_equipment( pet,  slot_id ) &&
                 slot_id.obj().accepts( *candidate, pet ) ) {
                 entry.compatible_slots.push_back( slot_id );
             }
@@ -209,11 +211,12 @@ bool install_candidate( Character &player, monster &pet, const std::vector<pet_s
 bool remove_from_slot( Character &player, monster &pet, const pet_slot_id &slot_id )
 {
     const pet_slot &slot = slot_id.obj();
-    if( slot.min_storage > 0_ml && pet.pet_storage_count() == 1 && !pet.inv.empty() ) {
+    if( slot.min_storage > 0_ml && ccb::domains::creatures::pet_storage_count( pet ) == 1 &&
+        !pet.inv.empty() ) {
         popup( _( "Move the stored items out of the animal before removing its last storage item." ) );
         return false;
     }
-    cata::value_ptr<item> removed = pet.remove_pet_equipment( slot_id );
+    cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( pet,  slot_id );
     if( !removed ) {
         popup( _( "Remove equipment from dependent slots first." ) );
         return false;
@@ -236,7 +239,7 @@ void draw_equipment_panes( const menu_layout &layout, const avatar &player, cons
         item_rows.push_back( {
             candidate.location->display_name(),
             candidate_slot_names( candidate ),
-            current_slot && candidate_supports_slot( candidate, *current_slot ) ? c_light_green : c_white
+            current_slot &&candidate_supports_slot( candidate, *current_slot ) ? c_light_green : c_white
         } );
     }
 
@@ -244,8 +247,8 @@ void draw_equipment_panes( const menu_layout &layout, const avatar &player, cons
     slot_rows.reserve( slots.size() );
     for( const pet_slot_id &slot_id : slots ) {
         const pet_slot &slot = slot_id.obj();
-        const item *equipped = pet.get_pet_equipment( slot_id );
-        const bool available = pet.pet_slot_available( slot_id );
+        const item *equipped = ccb::domains::creatures::get_pet_equipment( pet,  slot_id );
+        const bool available = ccb::domains::creatures::pet_slot_available( pet,  slot_id );
         pane_row row;
         row.name = get_pet_slot_parent( slot_id ) ?
                    "  " + slot.name.translated() :
@@ -288,11 +291,12 @@ void draw_equipment_panes( const menu_layout &layout, const avatar &player, cons
     if( current_slot ) {
         const pet_slot &slot = current_slot->obj();
         slot_title = slot.name.translated();
-        if( !pet.pet_slot_available( *current_slot ) ) {
+        if( !ccb::domains::creatures::pet_slot_available( pet,  *current_slot ) ) {
             const std::optional<pet_slot_id> parent = get_pet_slot_parent( *current_slot );
             slot_text = parent ? string_format( _( "Requires %s" ),
                                                 parent->obj().name.translated() ) : _( "Locked" );
-        } else if( const item *equipped = pet.get_pet_equipment( *current_slot ) ) {
+        } else if( const item *equipped = ccb::domains::creatures::get_pet_equipment( pet,
+                                          *current_slot ) ) {
             slot_text = equipment_summary( *equipped );
         } else {
             slot_text = slot.description.translated();
@@ -312,18 +316,19 @@ bool handle_equipment_confirm( avatar &player, monster &pet, const std::vector<p
             return false;
         }
         const equipment_candidate &candidate = candidates[item_cursor.selected];
-        const std::optional<pet_slot_id> target = choose_slot_for_candidate( candidate, slots, slot_cursor );
+        const std::optional<pet_slot_id> target = choose_slot_for_candidate( candidate, slots,
+                slot_cursor );
         return target && install_candidate( player, pet, slots, candidate, *target, slot_cursor, active );
     }
     if( slots.empty() ) {
         return false;
     }
     const pet_slot_id slot_id = slots[slot_cursor.selected];
-    if( !pet.pet_slot_available( slot_id ) ) {
+    if( !ccb::domains::creatures::pet_slot_available( pet,  slot_id ) ) {
         popup( _( "Equip the parent slot first." ) );
         return false;
     }
-    if( pet.has_pet_equipment( slot_id ) ) {
+    if( ccb::domains::creatures::has_pet_equipment( pet,  slot_id ) ) {
         return remove_from_slot( player, pet, slot_id );
     }
     if( !candidates.empty() && candidate_supports_slot( candidates[item_cursor.selected], slot_id ) ) {
@@ -378,7 +383,8 @@ void show_equipment( monster &pet )
 
         werase( layout.controls );
         fold_and_print( layout.controls, point::zero, getmaxx( layout.controls ),
-                        pet.get_load_weight( pet.has_flag( mon_flag_PET_MOUNTABLE ) ? &player : nullptr ) >
+                        ccb::domains::creatures::get_load_weight( pet,
+                                pet.has_flag( mon_flag_PET_MOUNTABLE ) ? &player : nullptr ) >
                         pet.weight_capacity() ? c_light_red : c_light_gray,
                         load_summary( pet, player ) );
         center_print( layout.controls, 2, c_light_gray,
@@ -415,7 +421,7 @@ void show_equipment( monster &pet )
             if( active == pane_side::left && !candidates.empty() ) {
                 equipment = candidates[item_cursor.selected].location.get_item();
             } else if( active == pane_side::right && !slots.empty() ) {
-                equipment = pet.get_pet_equipment( slots[slot_cursor.selected] );
+                equipment = ccb::domains::creatures::get_pet_equipment( pet,  slots[slot_cursor.selected] );
             }
             if( equipment != nullptr ) {
                 full_screen_popup( "%s\n%s", equipment_summary( *equipment ),

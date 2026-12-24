@@ -1,4 +1,6 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
@@ -27,8 +29,8 @@ void mod_stat_base( avatar &you, int mod_value )
     character_stat selected_stat = static_cast<character_stat>( cc_uistate.selected_stat_index );
     const int maximum = character_creation_stat_max( cc_uistate.pool );
     cc_uistate.stats[cc_uistate.selected_stat_index] = std::clamp(
-            cc_uistate.stats[cc_uistate.selected_stat_index] + mod_value,
-            CHARACTER_STAT_MIN, maximum );
+                cc_uistate.stats[cc_uistate.selected_stat_index] + mod_value,
+                CHARACTER_STAT_MIN, maximum );
     set_stat_base( you, selected_stat, cc_uistate.stats[cc_uistate.selected_stat_index] );
 }
 
@@ -73,7 +75,8 @@ void randomize_char_description( avatar &you )
 {
     const bool gender_selection = one_in( 2 );
     you.set_gender( gender_selection, false );
-    ccb::legacy_frontends::menus::newcharacter_detail::outfit = one_in( 10 ) ? !gender_selection : gender_selection;
+    ccb::legacy_frontends::menus::newcharacter_detail::outfit = one_in( 10 ) ? !gender_selection :
+            gender_selection;
     if( !MAP_SHARING::isSharing() ) {
         ccb::domains::character::pick_name( you );
     }
@@ -158,7 +161,7 @@ void handle_choose_location_action( avatar &you )
             }
         }
         const std::optional<int> location_choice = adaptive_imgui_dialog::select(
-                _( "Starting Location" ), location_entries, std::string(), initial_selection );
+                    _( "Starting Location" ), location_entries, std::string(), initial_selection );
         selected_location_index = location_choice ? location_ids[*location_choice] : -1;
     } else
 #endif
@@ -224,7 +227,7 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_AGE" ) {
-        const int age_current = you.base_age();
+        const int age_current = ccb::domains::character::base_age( you );
         number_input_popup<int> age_query( 0, age_current,
                                            string_format( _( "Enter age in years.  Minimum %d, maximum %d" ),
                                                    CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
@@ -236,15 +239,16 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_HEIGHT" ) {
-        const int height_current = you.base_height();
-        const int min_allowed_height = Character::min_height();
+        const int height_current = ccb::domains::character::base_height( you );
+        const int min_allowed_height = ccb::domains::character::min_height();
         const int max_allowed_height = Character::max_height();
         number_input_popup<int> height_query( 0, height_current,
                                               string_format( _( "Enter height in centimeters.  Minimum %d, maximum %d" ),
                                                       min_allowed_height, max_allowed_height ) );
         const int height_result = height_query.query();
         if( height_result != height_current ) {
-            you.set_base_height( clamp( height_result, min_allowed_height, max_allowed_height ) );
+            ccb::domains::character::set_base_height( you,  clamp( height_result, min_allowed_height,
+                    max_allowed_height ) );
         }
         return true;
     }
@@ -260,13 +264,13 @@ bool handle_world_start_action( avatar &you, const std::string &action )
     if( action == "CHANGE_START_OF_CATACLYSM" ) {
         const scenario *scen = get_scenario();
         scen->change_start_of_cataclysm( calendar_ui::select_time_point( scen->start_of_cataclysm(),
-                _( "Select cataclysm start date" ), calendar_ui::granularity::hour, true ) );
+                                         _( "Select cataclysm start date" ), calendar_ui::granularity::hour, true ) );
         return true;
     }
     if( action == "CHANGE_START_OF_GAME" ) {
         const scenario *scen = get_scenario();
         scen->change_start_of_game( calendar_ui::select_time_point( scen->start_of_game(),
-                _( "Select game start date" ), calendar_ui::granularity::hour, true ) );
+                                    _( "Select game start date" ), calendar_ui::granularity::hour, true ) );
         return true;
     }
     if( action == "RESET_CALENDAR" ) {
@@ -303,7 +307,7 @@ void confirm_points_tab( int uilist_returned )
         cc_uistate.selected_pool_index = std::distance(
                                              cc_uistate.sorted_pools.begin(),
                                              std::find( cc_uistate.sorted_pools.begin(), cc_uistate.sorted_pools.end(),
-                                                 selected_pool ) );
+                                                     selected_pool ) );
     }
 }
 
@@ -421,7 +425,7 @@ int compute_existing_trait_removal( avatar &u, const trait_id &cur_trait )
         if( rval == nullptr ) {
             return -1;
         }
-        u.set_mut_variant( cur_trait, rval );
+        ccb::domains::character::set_mut_variant( u,  cur_trait, rval );
         return 0;
     }
     int inc_type = -1;
@@ -688,5 +692,5 @@ void character_creator_callback::select( uilist *menu )
 void character_creator_callback::refresh( uilist *menu )
 {
     menu->footer_text = !menu->filter.empty() ? string_format( "Filter: %s",
-        menu->filter ) : std::string();
+                        menu->filter ) : std::string();
 }

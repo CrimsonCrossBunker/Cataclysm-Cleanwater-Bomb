@@ -37,7 +37,6 @@
 #include "domains/systems/cata_assert.h" // IWYU pragma: export
 #include "domains/systems/cata_type_traits.h" // IWYU pragma: export
 #include "domains/systems/cata_utility.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/worldgen/climate_seasons.h" // IWYU pragma: export
 #include "domains/map/clzones.h" // IWYU pragma: export
@@ -67,7 +66,6 @@
 #include "domains/items/harvest.h" // IWYU pragma: export
 #include "domains/iexamine/iexamine.h" // IWYU pragma: export
 #include "domains/crafting/smoking_rack.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_category.h" // IWYU pragma: export
 #include "domains/items/item_factory.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
@@ -96,7 +94,6 @@
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/creatures/mondeath.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/worldgen/north_america.h" // IWYU pragma: export
 #include "domains/worldgen/north_america_soil.h" // IWYU pragma: export
@@ -127,7 +124,6 @@
 #include "domains/systems/units_utility.h" // IWYU pragma: export
 #include "domains/systems/value_ptr.h" // IWYU pragma: export
 #include "domains/vehicles/veh_type.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_selector.h" // IWYU pragma: export
 #include "domains/game/viewer.h" // IWYU pragma: export
 #include "domains/vehicles/vpart_position.h" // IWYU pragma: export
@@ -177,7 +173,11 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
 void reconcile_loaded_submaps( map &map_self, const std::vector<tripoint_rel_sm> &loaded_grids );
 bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base );
 bool generate_incomplete_omt( map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
-                              bool main_inbounds, bool &main_requires_cleanup );
+                              bool main_inbounds, bool &main_requires_cleanup,
+                              std::optional<int> lazy_focus_z = std::nullopt );
+void attach_loaded_submap_at_grid( map &m, const point_bub_sm &grid, int z, submap *tmpsub,
+                                   bool update_vehicles, bool already_active, bool replica,
+                                   bool main_inbounds, bool &main_requires_cleanup );
 
 } // namespace ccb::internal::map_split
 

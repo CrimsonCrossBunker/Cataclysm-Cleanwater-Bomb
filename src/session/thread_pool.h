@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -35,9 +36,12 @@ class simple_latch
 };
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#include "domains/systems/string_id_utils.h"
 
 /**
  * Persistent thread pool for parallelizing game work.
@@ -113,9 +117,16 @@ class cata_thread_pool
         auto submit_returning( F &&f, Args &&...args )
         -> std::future<std::invoke_result_t<std::decay_t<F>, std::decay_t<Args>...>> {
             using R = std::invoke_result_t<std::decay_t<F>, std::decay_t<Args>...>;
-            auto task = std::make_shared<std::packaged_task<R()>>(
-                            std::bind( std::forward<F>( f ), std::forward<Args>( args )... )
-                        );
+            std::shared_ptr<std::packaged_task<R()>> task;
+            if constexpr( sizeof...( Args ) == 0 ) {
+                task = std::make_shared<std::packaged_task<R()>>( std::forward<F>( f ) );
+            } else {
+                auto args_tup = std::make_tuple( std::forward<Args>( args )... );
+                auto bound = [fn = std::forward<F>( f ), tup = std::move( args_tup )]() mutable {
+                    return std::apply( std::move( fn ), std::move( tup ) );
+                };
+                task = std::make_shared<std::packaged_task<R()>>( std::move( bound ) );
+            }
             std::future<R> fut = task->get_future();
             if( num_workers() == 0 ) {
                 // Single-core fallback: execute synchronously on the calling thread
@@ -196,6 +207,7 @@ void parallel_for( int begin, int end, F &&f )
     }
 
     const int chunks = std::min( n, nw );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     simple_latch latch( chunks );
     std::exception_ptr first_ex;
     std::mutex         ex_mutex;
@@ -264,6 +276,7 @@ void parallel_for_compute( int begin, int end, F &&f )
     }
 
     const int chunks = std::min( n, nw + 1 );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     simple_latch latch( chunks - 1 );
     std::exception_ptr first_ex;
     std::mutex ex_mutex;
@@ -315,6 +328,81 @@ void parallel_for_compute( int begin, int end, F &&f )
 }
 
 /**
+ * Execute an integer range in parallel across the shared compute pool and
+ * calling thread using atomic dynamic work-stealing for skewed workloads.
+ * Falls back to direct serial execution on single-core devices or nested calls.
+ */
+template<typename F>
+void parallel_for_compute_dynamic( int begin, int end, F &&f )
+{
+    const int n = end - begin;
+    if( n <= 0 ) {
+        return;
+    }
+    if( n == 1 || is_pool_worker_thread() ) {
+        for( int i = begin; i < end; ++i ) {
+            f( i );
+        }
+        return;
+    }
+
+    const std::shared_ptr<cata_thread_pool> pool = get_compute_pool();
+    const int nw = pool ? static_cast<int>( pool->num_workers() ) : 0;
+    if( nw <= 0 ) {
+        for( int i = begin; i < end; ++i ) {
+            f( i );
+        }
+        return;
+    }
+
+    const int participants = std::min( n, nw + 1 );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
+    std::atomic<int> next_idx{ begin };
+    simple_latch latch( participants - 1 );
+    std::exception_ptr first_ex;
+    std::mutex ex_mutex;
+
+    auto run_worker = [&]() {
+        while( true ) {
+            const int i = next_idx.fetch_add( 1, std::memory_order_relaxed );
+            if( i >= end ) {
+                break;
+            }
+            try {
+                f( i );
+            } catch( ... ) {
+                std::scoped_lock lock( ex_mutex );
+                if( !first_ex ) {
+                    first_ex = std::current_exception();
+                }
+            }
+        }
+    };
+
+    int submitted = 1;
+    try {
+        for( ; submitted < participants; ++submitted ) {
+            pool->submit( [&latch, &run_worker]() {
+                run_worker();
+                latch.count_down();
+            } );
+        }
+    } catch( ... ) {
+        for( int c = submitted; c < participants; ++c ) {
+            latch.count_down();
+        }
+        latch.wait();
+        throw;
+    }
+
+    run_worker();
+    latch.wait();
+    if( first_ex ) {
+        std::rethrow_exception( first_ex );
+    }
+}
+
+/**
  * Like parallel_for, but dispatches one task per chunk_size indices rather
  * than dividing the range evenly by number of workers.  Useful when the
  * natural work unit has a known, fixed size.
@@ -351,6 +439,7 @@ void parallel_for_chunked( int begin, int end, int chunk_size, F &&f )
     }
 
     simple_latch latch( num_chunks );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     std::exception_ptr first_ex;
     std::mutex         ex_mutex;
 

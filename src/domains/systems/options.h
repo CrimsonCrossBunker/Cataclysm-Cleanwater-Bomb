@@ -228,13 +228,28 @@ class options_manager
         void add_options_debug();
         void add_options_android();
         void load();
+        bool has_frontend_hooks(
+            std::vector<id_and_option> ( *soundpacks_fn )(),
+            void ( *frontend_pages_fn )( options_manager & ),
+            void ( *post_load_fn )( options_manager & ),
+            void ( *on_cache_update_fn )( const options_manager & ) ) const noexcept {
+            return build_soundpacks_fn_ == soundpacks_fn &&
+                   add_frontend_pages_fn_ == frontend_pages_fn &&
+                   post_load_fn_ == post_load_fn &&
+                   on_cache_update_fn_ == on_cache_update_fn;
+        }
         void set_frontend_hooks(
             std::vector<id_and_option> ( *soundpacks_fn )(),
             void ( *frontend_pages_fn )( options_manager & ),
-            void ( *post_load_fn )( options_manager & ) ) noexcept {
+            void ( *post_load_fn )( options_manager & ),
+            void ( *on_cache_update_fn )( const options_manager & ) = nullptr ) noexcept {
+            if( has_frontend_hooks( soundpacks_fn, frontend_pages_fn, post_load_fn, on_cache_update_fn ) ) {
+                return;
+            }
             build_soundpacks_fn_ = soundpacks_fn;
             add_frontend_pages_fn_ = frontend_pages_fn;
             post_load_fn_ = post_load_fn;
+            on_cache_update_fn_ = on_cache_update_fn;
         }
         void set_int_option_default( const std::string &name, int default_val ) noexcept {
             const auto it = options.find( name );
@@ -426,6 +441,7 @@ class options_manager
         std::vector<id_and_option> ( *build_soundpacks_fn_ )() = nullptr; // NOLINT(cata-serialize)
         void ( *add_frontend_pages_fn_ )( options_manager & ) = nullptr; // NOLINT(cata-serialize)
         void ( *post_load_fn_ )( options_manager & ) = nullptr; // NOLINT(cata-serialize)
+        void ( *on_cache_update_fn_ )( const options_manager & ) = nullptr; // NOLINT(cata-serialize)
 };
 
 struct option_slider {

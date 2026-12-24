@@ -6,6 +6,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -104,8 +106,8 @@ static bool has_combat_action_window( const npc &who, const npc_short_term_cache
         }
         if( const Character *shooter = enemy.as_character() ) {
             const item_location gun = shooter->get_wielded_item();
-            if( gun && gun->is_gun() && ccb::domains::items::ammo_sufficient( *(gun),  shooter ) &&
-                here.sees( enemy_pos, here_pos, ccb::domains::items::gun_range( *(gun),  shooter ) ) ) {
+            if( gun && gun->is_gun() && ccb::domains::items::ammo_sufficient( *( gun ),  shooter ) &&
+                here.sees( enemy_pos, here_pos, ccb::domains::items::gun_range( *( gun ),  shooter ) ) ) {
                 return false;
             }
         }
@@ -162,8 +164,8 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     }
     const item_location weapon = who.get_wielded_item();
     if( !weapon || !weapon->is_gun() || weapon->ammo_remaining() != 0 ||
-        ccb::domains::items::ammo_sufficient( *(weapon),  &who ) ||
-        ( who.rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(weapon) ) ) ||
+        ccb::domains::items::ammo_sufficient( *( weapon ),  &who ) ||
+        ( who.rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *( weapon ) ) ) ||
         !craft_reservation::usable_by_automation( who.world(), *weapon ) ||
         !ccb::domains::character::can_reload( who,  *weapon ) ) {
         return npc_undecided;
@@ -262,7 +264,8 @@ npc_action npc::autonomous_needs_action()
         }
     };
     add_need( "drink_water", need_goal_id::drink_water,
-              ccb::domains::character::needs_food( *this ) && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME );
+              ccb::domains::character::needs_food( *this ) &&
+              get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME );
     add_need( "eat_food", need_goal_id::eat_food, ccb::domains::character::needs_food( *this ) &&
               ( get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
                 oracle.needs_food_badly( "" ) == behavior::status_t::running ) );
@@ -276,7 +279,7 @@ npc_action npc::autonomous_needs_action()
     Character *patient = autonomous_triage_patient();
     if( patient ) {
         choices.emplace_back( autonomous_decision_score( "treat_injury",
-                autonomous_care_priority( *patient ) / 1000.0 ), "treat_injury" );
+                              autonomous_care_priority( *patient ) / 1000.0 ), "treat_injury" );
     }
     std::stable_sort( choices.begin(), choices.end(), []( const auto & a, const auto & b ) {
         return a.first > b.first;
@@ -531,11 +534,12 @@ void npc::evaluate_best_attack( const Creature *target )
                 compare( std::make_shared<npc_attack_activate_item>( *it ), "(as ACTIVATED) ", it );
             }
             if( rules.has_flag( ally_rule::use_guns ) ) {
-                for( const std::pair<const gun_mode_id, gun_mode> &mode : ccb::domains::items::gun_all_modes( *(it) ) ) {
+                for( const std::pair<const gun_mode_id, gun_mode> &mode : ccb::domains::items::gun_all_modes( *
+                        ( it ) ) ) {
                     if( !mode.second.melee() && !mode.second.flags.count( "NPC_AVOID" ) &&
-                        ccb::domains::items::ammo_sufficient( *(mode.second),  this ) && can_use( *mode.second.target ) &&
+                        ccb::domains::items::ammo_sufficient( *( mode.second ),  this ) && can_use( *mode.second.target ) &&
                         ( !is_player_ally() || !rules.has_flag( ally_rule::use_silent ) ||
-                          ccb::domains::items::is_silent( *(mode.second) ) ) ) {
+                          ccb::domains::items::is_silent( *( mode.second ) ) ) ) {
                         compare( std::make_shared<npc_attack_gun>( *it, mode.first, mode.second ), "(as FIRED) ", it );
                     }
                 }

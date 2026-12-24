@@ -1,6 +1,10 @@
 #include "activities/activity_host_context.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/activity_item_handling.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -34,6 +38,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {

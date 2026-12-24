@@ -137,7 +137,7 @@ static std::map<vitamin_id, int> compute_default_effective_vitamins(
     }
     for( std::pair<const vitamin_id, int> &vit : res ) {
         vit.second = you.enchantment_cache->modify_value( enchant_vals::mod::VITAMIN_ABSORB_MOD,
-            vit.second );
+                     vit.second );
         vit.second = std::max( 0, vit.second );
     }
     return res;
@@ -168,7 +168,8 @@ extern nutrients default_character_compute_effective_nutrients( const item &come
 // the given item, taking into account the item components and the character's
 // traits.
 // This is used by item display, making actual nutrition available to character.
-nutrients ccb::domains::character::compute_effective_nutrients( const Character &char_self,  const item &comest )
+nutrients ccb::domains::character::compute_effective_nutrients( const Character &char_self,
+        const item &comest )
 {
     if( !comest.is_comestible() ) {
         return {};
@@ -184,7 +185,8 @@ nutrients ccb::domains::character::compute_effective_nutrients( const Character 
         }
         for( const item_components::type_vector_pair &tvp : comest.components ) {
             for( const item &component : tvp.second ) {
-                nutrients component_value = ccb::domains::character::compute_effective_nutrients( char_self,  component );
+                nutrients component_value = ccb::domains::character::compute_effective_nutrients( char_self,
+                                            component );
                 if( component.count_by_charges() ) {
                     component_value *= component.charges;
                 }
@@ -203,7 +205,8 @@ nutrients ccb::domains::character::compute_effective_nutrients( const Character 
 
 // Calculate range of nutrients obtainable for a given item when crafted via
 // the given recipe
-std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range( const Character &char_self, 
+std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
+    const Character &char_self,
     const item &comest, const recipe_id &recipe_i,
     std::map<recipe_id, std::pair<nutrients, nutrients>> &rec_cache,
     const cata::flat_set<flag_id> &extra_flags )
@@ -244,7 +247,8 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
         bool first = true;
         for( const item_comp &component_option : component_options ) {
             std::pair<nutrients, nutrients> component_option_range =
-                ccb::domains::character::compute_nutrient_range( char_self,  component_option.type, rec_cache, our_extra_flags );
+                ccb::domains::character::compute_nutrient_range( char_self,  component_option.type, rec_cache,
+                        our_extra_flags );
             component_option_range.first *= component_option.count;
             component_option_range.second *= component_option.count;
 
@@ -274,7 +278,8 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
 
 // Calculate the range of nutrients possible for a given item across all
 // possible recipes
-std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range( const Character &char_self, 
+std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
+    const Character &char_self,
     const itype_id &comest_id,
     std::map<recipe_id, std::pair<nutrients, nutrients>> &rec_cache,
     const cata::flat_set<flag_id> &extra_flags )
@@ -307,7 +312,8 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
             debugmsg( "When creating recipe result expected %s, got %s\n",
                       comest_it.typeId().str(), result_it.typeId().str() );
         }
-        std::tie( this_min, this_max ) = ccb::domains::character::compute_nutrient_range( char_self,  result_it, rec, rec_cache, extra_flags );
+        std::tie( this_min, this_max ) = ccb::domains::character::compute_nutrient_range( char_self,
+                                         result_it, rec, rec_cache, extra_flags );
         min_nutr.min_in_place( this_min );
         max_nutr.max_in_place( this_max );
     }
@@ -319,7 +325,8 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
 int ccb::domains::character::nutrition_for( const Character &char_self,  const item &comest )
 {
     // Note: This will round down to zero for super-low-calorie foods
-    return ccb::domains::character::compute_effective_nutrients( char_self,  comest ).kcal() / islot_comestible::kcal_per_nutr;
+    return ccb::domains::character::compute_effective_nutrients( char_self,
+            comest ).kcal() / islot_comestible::kcal_per_nutr;
 }
 
 namespace
@@ -357,7 +364,8 @@ float apply_food_monotony_penalty( const Character &char_self, const item &comes
 }
 } // namespace
 
-std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self,  const item &comest, bool ignore_already_ate )
+std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self,
+        const item &comest, bool ignore_already_ate )
 {
     if( !comest.is_comestible() ) {
         return std::pair<int, int>( 0, 0 );
@@ -366,12 +374,14 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
     // As float to avoid rounding too many times
     float fun = ccb::domains::items::get_comestible_fun( comest );
     // Food doesn't taste as good when you're sick
-    if( ( char_self.has_effect( effect_common_cold ) || char_self.has_effect( effect_flu ) ) && fun > 0 ) {
+    if( ( char_self.has_effect( effect_common_cold ) || char_self.has_effect( effect_flu ) ) &&
+        fun > 0 ) {
         fun /= 3;
     }
     // Rotten food should be pretty disgusting
     const float relative_rot = ccb::domains::items::get_relative_rot( comest );
-    if( relative_rot > 1.0f && !char_self.has_trait( trait_SAPROPHAGE ) && !char_self.has_trait( trait_SAPROVORE ) ) {
+    if( relative_rot > 1.0f && !char_self.has_trait( trait_SAPROPHAGE ) &&
+        !char_self.has_trait( trait_SAPROVORE ) ) {
         const float rottedness = clamp( 2 * relative_rot - 2.0f, 0.1f, 1.0f );
         // Three effects:
         // penalty for rot goes from -2 to -20
@@ -445,7 +455,8 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
     }
 
     // This cherry soda's just not the same...
-    if( char_self.has_flag( json_flag_BLOODFEEDER ) && !comest.has_flag( flag_HEMOVORE_FUN ) && fun > 0 ) {
+    if( char_self.has_flag( json_flag_BLOODFEEDER ) && !comest.has_flag( flag_HEMOVORE_FUN ) &&
+        fun > 0 ) {
         fun *= 0.5;
     }
 
@@ -472,11 +483,12 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
     return { static_cast< int >( fun ), static_cast< int >( fun_max ) };
 }
 
-time_duration Character::vitamin_rate( const vitamin_id &vit ) const
+time_duration ccb::domains::character::vitamin_rate( const Character &char_self,
+        const vitamin_id &vit )
 {
     time_duration res = vit.obj().rate();
 
-    for( const auto &m : ccb::domains::character::get_functioning_mutations( *this ) ) {
+    for( const auto &m : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const mutation_branch &mut = m.obj();
         auto iter = mut.vitamin_rates.find( vit );
         if( iter != mut.vitamin_rates.end() && iter->second != 0_turns ) {
@@ -492,7 +504,7 @@ time_duration Character::vitamin_rate( const vitamin_id &vit ) const
     // Stronger characters metabolize blood alcohol faster, mirroring the
     // strength-based shortening of the legacy drunk duration.
     if( vit == vitamin_bac ) {
-        const float strength_factor = 1.0f + ( get_str_base() - 8 ) * 0.07f;
+        const float strength_factor = 1.0f + ( char_self.get_str_base() - 8 ) * 0.07f;
         if( strength_factor > 0.0f && res > 0_turns ) {
             res = time_duration::from_turns( to_turns<int>( res ) / strength_factor );
         }
@@ -511,14 +523,16 @@ void ccb::domains::character::clear_vitamins( Character &char_self )
     }
 }
 
-std::map<vitamin_id, int> Character::effect_vitamin_mod( const std::map<vitamin_id, int> &vits )
+std::map<vitamin_id, int> ccb::domains::character::effect_vitamin_mod( const Character &char_self,
+        const std::map<vitamin_id, int> &vits )
 {
     std::vector<std::pair<vitamin_id, float>> mods;
     // Yuck!
     // Construct mods, for easy iteration over to modify vitamins
-    for( const std::pair<const efftype_id, std::map<bodypart_id, effect>> &elem : *effects ) {
+    for( const std::pair<const efftype_id, std::map<bodypart_id, effect>> &elem :
+         char_self.get_effects_map() ) {
         for( const std::pair<const bodypart_id, effect> &veffect : elem.second ) {
-            const bool reduced = resists_effect( veffect.second );
+            const bool reduced = char_self.resists_effect( veffect.second );
             for( const vitamin_applied_effect &rate_mod : veffect.second.vit_effects( reduced ) ) {
                 if( !rate_mod.absorb_mult ) {
                     continue;
@@ -588,7 +602,8 @@ int Character::vitamin_mod( const vitamin_id &vit, int qty )
     return final_qty;
 }
 
-void ccb::domains::character::vitamins_mod( Character &char_self,  const std::map<vitamin_id, int> &vitamins )
+void ccb::domains::character::vitamins_mod( Character &char_self,
+        const std::map<vitamin_id, int> &vitamins )
 {
     if( ccb::domains::character::needs_food( char_self ) ) {
         for( const std::pair<const vitamin_id, int> &vit : vitamins ) {
@@ -609,39 +624,42 @@ int Character::vitamin_get( const vitamin_id &vit ) const
     return v != metabolism_.vitamin_levels.end() ? v->second : 0;
 }
 
-int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
+int ccb::domains::character::get_daily_vitamin( const Character &char_self,  const vitamin_id &vit,
+        bool actual )
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+    if( options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() :
+                                           nullptr,
                                            "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
 
-    const auto &v = metabolism_.daily_vitamins.find( vit );
+    const auto &v = char_self.metabolism().daily_vitamins.find( vit );
     // we didn't find it
-    if( v == metabolism_.daily_vitamins.end() ) {
+    if( v == char_self.metabolism().daily_vitamins.end() ) {
         return 0;
     }
     // if we should get the guess or the real value
     return actual ? v->second.second : v->second.first;
 }
 
-void Character::reset_daily_vitamin( const vitamin_id &vit )
+void ccb::domains::character::reset_daily_vitamin( Character &char_self,  const vitamin_id &vit )
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+    if( options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() :
+                                           nullptr,
                                            "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return;
     }
 
-    metabolism_.daily_vitamins[vit] = { 0, 0 };
+    char_self.metabolism().daily_vitamins[vit] = { 0, 0 };
 }
 
-void Character::vitamin_set( const vitamin_id &vit, int qty )
+void ccb::domains::character::vitamin_set( Character &char_self,  const vitamin_id &vit, int qty )
 {
-    auto v = metabolism_.vitamin_levels.find( vit );
-    if( v == metabolism_.vitamin_levels.end() ) {
-        v = metabolism_.vitamin_levels.emplace( vit, 0 ).first;
+    auto v = char_self.metabolism().vitamin_levels.find( vit );
+    if( v == char_self.metabolism().vitamin_levels.end() ) {
+        v = char_self.metabolism().vitamin_levels.emplace( vit, 0 ).first;
     }
-    vitamin_mod( vit, qty - v->second );
+    char_self.vitamin_mod( vit, qty - v->second );
 }

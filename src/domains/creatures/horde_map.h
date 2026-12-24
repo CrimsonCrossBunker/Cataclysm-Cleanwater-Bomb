@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_HORDE_MAP_H
 #define CATA_SRC_HORDE_MAP_H
 
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <unordered_map>
@@ -48,8 +49,13 @@ class horde_map
         map_type dormant_monster_map;
         map_type immobile_monster_map;
         point_abs_om location;
+        std::uint64_t mutation_version_ = 1;
 
     public:
+        std::uint64_t mutation_version() const noexcept {
+            return mutation_version_;
+        }
+        bool has_entity_at( const tripoint_om_ms &p ) const;
         using entity_map = std::unordered_map<tripoint_abs_ms, horde_entity>;
         using entity_iterator = entity_map::iterator;
         using node_type = entity_map::node_type;
@@ -63,6 +69,7 @@ class horde_map
         point_abs_om get_location() {
             return location;
         }
+        void collect_nonempty_buckets( std::vector<const entity_map *> &out ) const;
         horde_entity *entity_at( const tripoint_om_ms &p );
         std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> entity_group_at(
             const tripoint_om_omt &p, int filter = horde_map_flavors::active | horde_map_flavors::idle |
@@ -161,6 +168,12 @@ class horde_map
                 }
         };
         view_proxy get_view( int use_filter ) {
+            if( ( ( use_filter & horde_map_flavors::active ) && !active_monster_map.empty() ) ||
+                ( ( use_filter & horde_map_flavors::idle ) && !idle_monster_map.empty() ) ||
+                ( ( use_filter & horde_map_flavors::dormant ) && !dormant_monster_map.empty() ) ||
+                ( ( use_filter & horde_map_flavors::immobile ) && !immobile_monster_map.empty() ) ) {
+                ++mutation_version_;
+            }
             return view_proxy( this, use_filter );
         }
 };

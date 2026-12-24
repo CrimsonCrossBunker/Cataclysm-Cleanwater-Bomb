@@ -45,6 +45,9 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/vehicle_control_internal.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &target,
                                 const item_location &controller )

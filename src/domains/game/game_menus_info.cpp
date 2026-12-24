@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
@@ -65,7 +64,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/monstergenerator.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"
@@ -104,6 +102,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const climbing_aid_id climbing_aid_default( "default" );
 static const flag_id json_flag_SPLINT( "SPLINT" );
@@ -151,8 +152,11 @@ std::vector<npc_menu_entry> build_npc_menu_options(
     if( !partner_npc ) {
         entries.push_back( { npc_choice_talk, true, "talk", _( "Talk" ) } );
     }
-    entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), "swap_pos", _( "Swap positions" ) } );
-    entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), "push", _( "Push away" ) } );
+    const bool can_swap = obeys && !who.is_mounted() && !u.is_mounted();
+    const bool can_push = ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) &&
+                          !who.is_mounted();
+    entries.push_back( { npc_choice_swap_pos, can_swap, "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { npc_choice_push, can_push, "push", _( "Push away" ) } );
     const bool mp_active = hooks != nullptr &&
                            ( hooks->is_client_mode( *world ) || hooks->is_hosting( *world ) );
     if( mp_active && partner_npc &&
@@ -217,11 +221,11 @@ void handle_npc_menu_displacement( ccb::sim::WorldRuntime &wr, npc &who, const i
     }
     if( !obeys ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                u.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::npc_push",
-                    string_format( _( "%s may be upset by this.  Continue?" ), who.identity().name ),
-                    false ) );
+                    u.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::npc_push",
+                        string_format( _( "%s may be upset by this.  Continue?" ), who.identity().name ),
+                        false ) );
         if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
@@ -280,9 +284,9 @@ bool handle_npc_menu_use_item( Character &u, npc &who )
     item_location loc;
     if( !candidates.empty() ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                u.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "game::npc_use_item", _( "Use which item?" ), std::move( opts ) ) );
+                    u.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "game::npc_use_item", _( "Use which item?" ), std::move( opts ) ) );
         if( ans == nullptr ) {
             return false;
         }
@@ -345,9 +349,9 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
         bool proceed = who.is_enemy();
         if( !proceed ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    u.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "game::npc_attack", _( "You may be attacked!  Proceed?" ), false ) );
+                        u.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "game::npc_attack", _( "You may be attacked!  Proceed?" ), false ) );
             proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
         }
         if( proceed ) {
@@ -367,9 +371,9 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
         bool proceed = who.is_enemy();
         if( !proceed ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    u.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "game::npc_disarm", _( "You may be attacked!  Proceed?" ), false ) );
+                        u.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "game::npc_disarm", _( "You may be attacked!  Proceed?" ), false ) );
             proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
         }
         if( proceed ) {
@@ -377,9 +381,9 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
         }
     } else if( choice == npc_choice_steal ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                u.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::npc_steal", _( "You may be attacked!  Proceed?" ), false ) );
+                    u.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::npc_steal", _( "You may be attacked!  Proceed?" ), false ) );
         if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
             ccb::domains::character::steal_from_npc( u, who );
         }
@@ -417,10 +421,10 @@ bool npc_menu( ccb::sim::WorldRuntime &wr, npc &who )
         options.push_back( { entry.id, entry.label, entry.enabled } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::select_one(
-                "game::npc_menu", string_format( _( "What to do with %s?" ), who.disp_name() ),
-                std::move( options ), true ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::npc_menu", string_format( _( "What to do with %s?" ), who.disp_name() ),
+                    std::move( options ), true ) );
     if( ans == nullptr || ans->cancelled ) {
         return true;
     }

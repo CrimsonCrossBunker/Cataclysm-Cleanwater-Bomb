@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -104,6 +103,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -167,7 +168,7 @@ static bool multicooker_hallu( Character &p )
 
         case 5:
             ccb::sim::messages::push( p.world(),  m_info,
-                     _( "The multi-cooker argues with you about the taste preferences.  You don't want to deal with it." ) );
+                                      _( "The multi-cooker argues with you about the taste preferences.  You don't want to deal with it." ) );
             return true;
 
         case 6: {
@@ -177,7 +178,7 @@ static bool multicooker_hallu( Character &p )
             if( !ccb::sim::random::chance( p.world(),  5 ) ) {
                 ccb::sim::messages::push( p.world(),  m_warning, _( "The multi-cooker runs away!" ) );
                 if( monster *const m = ccb::domains::game::place_critter_around( *p.world(), mon_hallu_multicooker,
-                        p.pos_bub(), 1 ) ) {
+                                       p.pos_bub(), 1 ) ) {
                     m->hallucination = true;
                     m->add_effect( effect_run, 1_turns, true );
                 }
@@ -186,7 +187,7 @@ static bool multicooker_hallu( Character &p )
 
                 for( const tripoint_bub_ms &pn : target_map( &p ).points_in_radius( p.pos_bub(), 1 ) ) {
                     if( monster *const m = ccb::domains::game::place_critter_at( *p.world(),
-                            mon_hallu_multicooker, pn ) ) {
+                                           mon_hallu_multicooker, pn ) ) {
                         m->hallucination = true;
                     }
                 }
@@ -259,7 +260,8 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
     int counter = 0;
     static const std::set<std::string> multicooked_subcats = { "CSC_FOOD_MEAT", "CSC_FOOD_VEGGI", "CSC_FOOD_PASTA" };
 
-    for( const recipe * const &r : world->u().get_learned_recipes().in_category(
+    for( const recipe * const &r : ccb::domains::character::get_learned_recipes(
+             world->u() ).in_category(
              crafting_category_CC_FOOD ) ) {
         if( multicooked_subcats.count( r->subcategory ) > 0 ) {
             std::vector<const recipe *> recipes_to_add;
@@ -270,7 +272,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
             } else {
                 recipes_to_add.push_back( r );
             }
-            for( const recipe *const &rec : recipes_to_add ) {
+            for( const recipe * const &rec : recipes_to_add ) {
                 dishes.push_back( rec );
                 const bool can_make = rec->deduped_requirements().can_make_with_inventory(
                                           p, crafting_inv, rec->get_component_filter() );
@@ -285,8 +287,8 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
         meal_options.push_back( { dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled } );
     }
     const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::select_one(
-            "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
+                world, ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
     int meal_choice = ( meal_ans && !meal_ans->cancelled && meal_ans->selected_index )
                       ? *meal_ans->selected_index : -1;
     if( meal_choice >= 0 &&
@@ -336,7 +338,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
 
 std::optional<int> multicooker_upgrade( Character *p, item *it )
 {
-    if( !p->has_morale_to_craft() ) {
+    if( !ccb::domains::character::has_morale_to_craft( *p ) ) {
         p->add_msg_if_player( m_info, _( "Your morale is too low to craft…" ) );
         return std::nullopt;
     }
@@ -469,9 +471,9 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         options.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
     }
     const ccb::protocol::ChoiceAnswer *const mc_ans = ccb::sim::ChoiceSession::query_active(
-        here.world(), ccb::protocol::ChoiceSpec::select_one(
-            "iuse::multi_cooker", _( "Welcome to the RobotChef3000.  Choose option:" ),
-            std::move( options ) ) );
+                here.world(), ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::multi_cooker", _( "Welcome to the RobotChef3000.  Choose option:" ),
+                    std::move( options ) ) );
     int choice = -1;
     if( mc_ans && !mc_ans->cancelled && mc_ans->selected_index && *mc_ans->selected_index >= 0 &&
         static_cast<std::size_t>( *mc_ans->selected_index ) < cooker_opts.size() &&
@@ -484,8 +486,8 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     }
     if( mc_stop == choice ) {
         const ccb::protocol::ChoiceAnswer *const stop_ans = ccb::sim::ChoiceSession::query_active(
-            here.world(), ccb::protocol::ChoiceSpec::confirm(
-                "iuse::multi_cooker_stop", _( "Really stop cooking?" ) ) );
+                    here.world(), ccb::protocol::ChoiceSpec::confirm(
+                        "iuse::multi_cooker_stop", _( "Really stop cooking?" ) ) );
         if( stop_ans && !stop_ans->cancelled && stop_ans->confirmed ) {
             it->active = false;
             it->erase_var( "DISH" );
@@ -521,7 +523,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
     const int charge_buffer = 2;
 
     //stop action before power runs out and iuse deletes the cooker
-    if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < charge_buffer ) {
+    if( ccb::domains::items::ammo_remaining_linked( *( it ),  here, p ) < charge_buffer ) {
         it->active = false;
         it->erase_var( "RECIPE" );
         it->convert( itype_multi_cooker, p );
@@ -566,11 +568,11 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         it->active = false;
         it->erase_var( "COOKTIME" );
         it->convert( itype_multi_cooker, p );
-        if( ccb::domains::items::can_contain( *(it),  meal ).success() ) {
+        if( ccb::domains::items::can_contain( *( it ),  meal ).success() ) {
             it->put_in( meal, pocket_type::CONTAINER );
         } else {
             ccb::sim::messages::push( world, m_info,
-                     _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." ) );
+                                      _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." ) );
             return 0;
         }
 

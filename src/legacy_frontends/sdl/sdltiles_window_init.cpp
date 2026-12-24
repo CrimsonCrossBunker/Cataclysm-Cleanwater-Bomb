@@ -21,6 +21,7 @@
 #include "legacy_frontends/audio/sdlsound.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "legacy_frontends/sdl/sdl_gpu_options.h"
 
@@ -230,7 +231,7 @@ void detect_renderer_backend()
     const char *gpu_driver = "n/a";
     SDL_GPUDevice *gpu_dev = props != 0
                              ? static_cast<SDL_GPUDevice *>( SDL_GetPointerProperty(
-                                     props, SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr ) )
+                                         props, SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr ) )
                              : nullptr;
     if( gpu_dev ) {
         const char *drv = SDL_GetGPUDeviceDriver( gpu_dev );
@@ -400,7 +401,7 @@ static void configure_gpu_renderer_hints()
     const bool gpu_driver_from_env = std::getenv( "SDL_GPU_DRIVER" ) != nullptr;
     const std::string gpu_backend = get_option<std::string>( "GPU_BACKEND" );
     if( const std::optional<std::string> hint = gpu_backend_hint( gpu_backend,
-                                                gpu_driver_from_env ) ) {
+            gpu_driver_from_env ) ) {
         SDL_SetHint( SDL_HINT_GPU_DRIVER, hint->c_str() );
     }
     DebugLog( D_INFO, DC_ALL ) << "GPU backend option: " << gpu_backend << " (env override: "
@@ -413,7 +414,7 @@ static void configure_gpu_renderer_hints()
         && only_spirv_shader_artifacts_present() ) {
         SDL_SetHint( SDL_HINT_GPU_DRIVER, "vulkan" );
         dbg( D_INFO ) << "Only SPIR-V shader artifacts present; biasing SDL3 "
-                         "GPU device toward Vulkan.";
+                      "GPU device toward Vulkan.";
     }
 #else
     SDL_SetHint( SDL_HINT_RENDER_DRIVER, "gpu,opengl" );
@@ -431,7 +432,7 @@ static void init_win_renderer_and_target( const std::string &renderer_name,
             software_renderer = true;
         } else if( !SetupInitialRenderTarget( requested_pixel_size ) ) {
             dbg( D_ERROR ) <<
-            "Failed to initialize display buffer under accelerated rendering, falling back to software rendering.";
+                           "Failed to initialize display buffer under accelerated rendering, falling back to software rendering.";
             software_renderer = true;
             display_buffer.reset();
             renderer.reset();
@@ -496,10 +497,15 @@ void WinCreate()
     init_win_renderer_and_target( renderer_name, software_renderer, requested_pixel_size );
     detect_renderer_backend();
     refresh_drawable_dims();
+    ccb::frame_clock::set_display_refresh_hz( GetWindowDisplayRefreshRate(
+                sdltiles_shared::window.get() ) );
+    ccb::frame_clock::set_vsync_enabled( !software_renderer );
+    ccb::frame_clock::sync_from_options();
 
 #if !defined(__ANDROID__)
     const point minimum = window_size_for_pixels( point { fontwidth *EVEN_MINIMUM_TERM_WIDTH * scaling_factor,
-        fontheight *EVEN_MINIMUM_TERM_HEIGHT *scaling_factor } );
+                          fontheight *EVEN_MINIMUM_TERM_HEIGHT *scaling_factor
+                                                        } );
     SetWindowMinimumSize( sdltiles_shared::window.get(), minimum.x, minimum.y );
 #else
     SetWindowMinimumSize( sdltiles_shared::window.get(),

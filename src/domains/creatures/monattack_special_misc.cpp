@@ -7,6 +7,10 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -128,7 +132,7 @@ bool mattack::breathe( monster *z )
     if( monster *const spawned = ccb::domains::game::place_critter_around( *rt, breather_type,
                                  z->pos_bub(), 1 ) ) {
         spawned->reset_special( "BREATHE" );
-        spawned->make_ally( *z );
+        ccb::domains::creatures::make_ally( *spawned,  *z );
     }
 
     return true;
@@ -230,11 +234,11 @@ bool mattack::tindalos_teleport( monster *z )
     }
     if( ccb::sim::random::chance( rt, 7 ) ) {
         if( monster *const afterimage = ccb::domains::game::place_critter_around( *rt,
-                                         mon_hound_tindalos_afterimage,
-                                         z->pos_bub( here ),
-                                         1 ) ) {
+                                        mon_hound_tindalos_afterimage,
+                                        z->pos_bub( here ),
+                                        1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) * 1.4 );
-            afterimage->make_ally( *z );
+            ccb::domains::creatures::make_ally( *afterimage,  *z );
             afterimage->nickname = z->nickname;
             add_msg_if_player_sees( *z, m_warning,
                                     _( "The hound's movements chaotically rewind as a living afterimage splits from it!" ) );
@@ -300,7 +304,7 @@ bool mattack::flesh_tendril( monster *z )
         if( monster *const summoned = ccb::domains::game::place_critter_around( *rt, spawned,
                                       z->pos_bub(), 1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) );
-            summoned->make_ally( *z );
+            ccb::domains::creatures::make_ally( *summoned,  *z );
             ccb::domains::maps::propagate_field( here,  z->pos_bub( here ), fd_gibs_flesh, 75, 1 );
             add_msg_if_player_sees( *z, m_warning, _( "A %s struggles to pull itself free from the %s!" ),
                                     summoned->name(), z->name() );

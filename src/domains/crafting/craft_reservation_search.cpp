@@ -27,6 +27,7 @@
 #include "domains/items/item_pockets_ops.h"
 
 #include "domains/crafting/craft_reservation_search_internal.h"
+#include "domains/character/character.h"
 
 // Materialised the way form_from_map materialises it, ammo included.
 item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
@@ -237,8 +238,8 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();
             if( linked_power_source( here, *cand.it ) != nullptr ) {
-                linked_pools[ccb::domains::items::link( *(cand.it) ).t_abs_pos] =
-                    ccb::domains::items::ammo_remaining_linked( *(cand.it),  here ) - cand.it->ammo_remaining();
+                linked_pools[ccb::domains::items::link( *( cand.it ) ).t_abs_pos] =
+                    ccb::domains::items::ammo_remaining_linked( *( cand.it ),  here ) - cand.it->ammo_remaining();
             }
             if( cand.carried ) {
                 carried_types.insert( cand.it->typeId() );

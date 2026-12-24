@@ -39,6 +39,8 @@
 #include "domains/map/field.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/game/gamemode.h"
@@ -52,7 +54,6 @@
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -78,6 +79,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/input_enums.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
 
 class Creature;
 
@@ -185,6 +187,13 @@ void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const Character &
 
 bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves during session cleanup." );
+    }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    if( mapbuffer *const mb = wr.submaps() ) {
+        mb->drain_retired_submaps( 0 );
+    }
     // The game instance survives returning to the main menu.
     ccb::domains::game::wait_popup_reset( wr );
     ccb::domains::game::set_first_redraw_since_waiting_started( wr, true );
@@ -350,7 +359,7 @@ void process_npc_sounds( ccb::sim::WorldRuntime &wr, Character &host )
 void finish_character_turn( Character &u )
 {
     if( calendar::once_every( u.world(), 9_turns ) ) {
-        u.check_and_recover_morale();
+        ccb::domains::character::check_and_recover_morale( u );
     }
 
     // reset player noise

@@ -1,4 +1,5 @@
 #include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_submenu.h"
 #include "domains/crafting/butchery_internal.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"
@@ -51,6 +52,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const harvest_drop_type_id harvest_drop_blood( "blood" );
 static const harvest_drop_type_id harvest_drop_offal( "offal" );
@@ -395,9 +398,9 @@ struct butcher_menu_descriptor {
     bool use_fine_tool;
 };
 
-static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
+static const std::array<butcher_menu_descriptor, 7> &butcher_menu_descriptors()
 {
-    static const std::array<butcher_menu_descriptor, 8> table = {{
+    static const std::array<butcher_menu_descriptor, 7> table = {{
             {
                 butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
                 translate_marker( "This technique is used when you are in a hurry, "

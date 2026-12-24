@@ -7,7 +7,7 @@
 #include <string>
 
 #include "domains/missions/mission_dialogue.h"
-#include "domains/npc/npc.h"
+#include "core/npc_fwd.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/dialogue/talker.h"
 #include "domains/dialogue/talker_character.h"
@@ -32,8 +32,7 @@ class talker_npc_const : public const_talker_cloner<talker_npc_const, talker_cha
         talker_npc_const( talker_npc_const && ) = delete;
         talker_npc_const &operator=( const talker_npc_const & ) = default;
         talker_npc_const &operator=( talker_npc_const && ) = delete;
-        explicit talker_npc_const( npc const *new_me ) : talker_character_const( new_me ),
-            me_npc( new_me ) {};
+        explicit talker_npc_const( npc const *new_me );
         ~talker_npc_const() override = default;
 
         npc const *get_const_npc() const override {
@@ -129,8 +128,7 @@ class talker_npc : virtual public talker_npc_const,
         talker_npc( talker_npc && ) = delete;
         talker_npc &operator=( const talker_npc & ) = default;
         talker_npc &operator=( talker_npc && ) = delete;
-        explicit talker_npc( npc *new_me ) : talker_character_const( new_me ), talker_npc_const( new_me ),
-            talker_character( new_me ), me_npc( new_me ) {};
+        explicit talker_npc( npc *new_me );
         ~talker_npc() override = default;
 
         npc *get_npc() override {

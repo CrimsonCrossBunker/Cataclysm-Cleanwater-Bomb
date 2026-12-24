@@ -1,5 +1,6 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_sub_internal.h"
+#include "item.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -29,7 +30,13 @@ std::string enum_to_string<pocket_type>( pocket_type data )
 // *INDENT-ON*
 } // namespace io
 
-std::vector<item_pocket::favorite_settings> item_pocket::pocket_presets;
+item_pocket::item_pocket() = default;
+item_pocket::item_pocket( const pocket_data *data ) : data( data ) {}
+item_pocket::item_pocket( const item_pocket & ) = default;
+item_pocket::item_pocket( item_pocket && ) noexcept = default;
+item_pocket &item_pocket::operator=( const item_pocket & ) = default;
+item_pocket &item_pocket::operator=( item_pocket && ) noexcept = default;
+item_pocket::~item_pocket() = default;
 
 std::string pocket_data::check_definition() const
 {
@@ -248,7 +255,8 @@ item *restack_charge_items( std::list<item> &contents, item *tracked )
         bool rescan = false;
         size_t previous = end;
         for( size_t inner = head; inner != end; ) {
-            if( inner == outer || !ccb::domains::items::combine( *(stackable[outer].iter),  *stackable[inner].iter ) ) {
+            if( inner == outer ||
+                !ccb::domains::items::combine( *( stackable[outer].iter ),  *stackable[inner].iter ) ) {
                 previous = inner;
                 inner = stackable[inner].next;
                 continue;
@@ -294,7 +302,7 @@ item *item_pocket::restack( /*const*/ item *it )
                 break;
             }
 
-            if( ccb::domains::items::combine( *(iter),  *next ) ) {
+            if( ccb::domains::items::combine( *( iter ),  *next ) ) {
                 // next was placed in iter, check if next was the item that we track
                 if( &( *next ) == ret ) {
                     ret = &( *iter );

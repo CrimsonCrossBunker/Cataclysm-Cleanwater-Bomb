@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_inventory_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -9,7 +10,7 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
     reload_fixture fixture;
     npc &who = fixture.remote();
     const auto control = g->player_controls().claim( cata_mp::player_id( std::string( 32, 'a' ) ),
-        who );
+                         who );
     REQUIRE( control.get() == &who );
     avatar &host = get_avatar();
     map &here = get_map();
@@ -28,7 +29,7 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
     CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( who.has_effect( alarm ) );
     who.set_wielded_item( item( itype_id( "wristwatch" ) ) );
-    REQUIRE( who.has_alarm_clock() );
+    REQUIRE( ccb::domains::character::has_alarm_clock( who ) );
     const auto origin = choice.origin;
     choice.origin += tripoint::east;
     start();
@@ -123,7 +124,7 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
         fixture.run( who, fixture.request( who, "step" ) );
     };
     SECTION( "the host resolves the selected time of day and validates watch options" ) {
-        REQUIRE_FALSE( who.has_watch() );
+        REQUIRE_FALSE( ccb::domains::character::has_watch( who ) );
         start();
         CHECK_FALSE( who.mind().activity );
         const restore_on_out_of_scope restore_turn( calendar::turn );
@@ -257,7 +258,7 @@ TEST_CASE( "owned_reload_obtains_external_target_and_finishes_once", "[multiplay
     reload_fixture fixture;
     npc &who = fixture.remote();
     item_location target = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-        item( itype_id( "stanag30" ) ) );
+                           item( itype_id( "stanag30" ) ) );
     const item_location ammo = loose_ammo( who, 3 );
     reload_events events;
     fixture.start( who, target, ammo, 3 );
@@ -337,7 +338,7 @@ TEST_CASE( "reload_capacity_preview_accounts_for_consumed_sibling_ammo",
     CHECK( reload_would_fit( target, ammo, 30 ) );
     CHECK( target->ammo_remaining() == 0 );
     CHECK( ammo->charges == 30 );
-    REQUIRE( ccb::domains::items::reload( *(target),  who, ammo, 30 ) );
+    REQUIRE( ccb::domains::items::reload( *( target ),  who, ammo, 30 ) );
     CHECK( target.check_parent_capacity_recursive() );
 }
 
@@ -537,9 +538,9 @@ TEST_CASE( "owned_unload_selects_only_the_requested_integral_source",
     }
     const int before = who.get_moves();
     start_unload( fixture, who, root, selected );
-    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "ammo" ) == ( valid ? 0 : 1 ) );
-    REQUIRE( ccb::domains::items::magazines_current( *(root) ).size() == 1 );
-    CHECK( ccb::domains::items::magazines_current( *(root) ).front()->ammo_remaining() == 100 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *( root ),  "ammo" ) == ( valid ? 0 : 1 ) );
+    REQUIRE( ccb::domains::items::magazines_current( *( root ) ).size() == 1 );
+    CHECK( ccb::domains::items::magazines_current( *( root ) ).front()->ammo_remaining() == 100 );
     CHECK( ( who.get_moves() < before ) == valid );
     CHECK( get_avatar().get_moves() == 517 );
     CHECK_FALSE( who.mind().activity );
@@ -555,21 +556,22 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
     get_avatar().set_moves( 517 );
     who.set_wielded_item( item( itype_id( "test_multimag_turret_flamethrower" ) ) );
     item_location root = who.get_wielded_item();
-    item_pocket *fuel = ccb::domains::items::pocket_by_id( *(root),  "fuel" );
+    item_pocket *fuel = ccb::domains::items::pocket_by_id( *( root ),  "fuel" );
     REQUIRE( fuel );
     item gasoline( itype_id( "gasoline" ), calendar::turn, 20 );
     REQUIRE( fuel->insert_item( gasoline ).success() );
     item &bottle = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "bottle_plastic" ) ) );
     item supply = gasoline;
     supply.charges = 10000;
-    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  supply, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  supply,
+                         true );
     REQUIRE( capacity > 5 );
     REQUIRE( ccb::domains::items::fill_with( bottle,  supply, capacity - 5 ) == capacity - 5 );
     unload_liquid_choice choice;
     choice.source = fuel->all_items_top().front()->uid().get_value();
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, item_location( map_cursor( get_map(), who.pos_bub() ),
-        &bottle ) );
+                                            &bottle ) );
     const auto sources = unload_sources( *root );
     REQUIRE( sources.size() == 1 );
     unload_selection selected{ root, { sources.front().identity } };
@@ -579,12 +581,12 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
         out.member( "unload", intent );
     } );
     fixture.run( who, wire );
-    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "fuel" ) == 15 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *( root ),  "fuel" ) == 15 );
     CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
     const int after = who.get_moves();
     CHECK( after < 1400 );
     fixture.run( who, wire );
-    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "fuel" ) == 15 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *( root ),  "fuel" ) == 15 );
     CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
     CHECK( who.get_moves() == after );
     CHECK( get_avatar().get_moves() == 517 );
@@ -660,11 +662,11 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
     item_location root = who.get_wielded_item();
     item water( itype_id( "water_clean" ), calendar::turn, 2 );
-    REQUIRE( ccb::domains::items::fill_with( *(root),  water, 2 ) == 2 );
+    REQUIRE( ccb::domains::items::fill_with( *( root ),  water, 2 ) == 2 );
     item &bottle = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "bottle_plastic" ) ) );
     item_location destination( map_cursor( get_map(), who.pos_bub() ), &bottle );
     unload_liquid_choice choice;
-    choice.source = ccb::domains::items::legacy_front( *(root) ).uid().get_value();
+    choice.source = ccb::domains::items::legacy_front( *( root ) ).uid().get_value();
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, destination );
     start_unload( fixture, who, root, { root, {} }, { choice } );
@@ -687,10 +689,10 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     if( missing ) {
-        CHECK( ccb::domains::items::legacy_front( *(root) ).charges == 2 );
+        CHECK( ccb::domains::items::legacy_front( *( root ) ).charges == 2 );
     } else {
-        CHECK( ccb::domains::items::is_container_empty( *(root) ) );
-        CHECK( ccb::domains::items::legacy_front( *(destination) ).charges == 2 );
+        CHECK( ccb::domains::items::is_container_empty( *( root ) ) );
+        CHECK( ccb::domains::items::legacy_front( *( destination ) ).charges == 2 );
     }
 }
 
@@ -769,7 +771,7 @@ TEST_CASE( "owned_insert_advances_native_list_and_saves_between_items",
     const item_location destination = who.get_wielded_item();
     const item_location first = loose_ammo( who, 5 );
     const item_location second = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-        item( itype_id( "9mm" ), calendar::turn, 7 ) );
+                                 item( itype_id( "9mm" ), calendar::turn, 7 ) );
     reload_events events;
     const std::string start = insert_request( fixture, who, destination, {{first, 5}, {second, 7}} );
     fixture.run( who, start );
@@ -863,7 +865,7 @@ TEST_CASE( "owned_insert_rejects_invalid_selection_and_lost_targets",
     }
     SECTION( "loose liquid cannot be picked up through insertion" ) {
         item_location liquid = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-            item( itype_id( "water_clean" ), calendar::turn, 5 ) );
+                               item( itype_id( "water_clean" ), calendar::turn, 5 ) );
         REQUIRE( liquid );
         fixture.run( who, insert_request( fixture, who, destination, {{liquid, 5}} ) );
         CHECK( liquid->charges == 5 );
@@ -891,7 +893,7 @@ TEST_CASE( "owned_insert_rejects_invalid_selection_and_lost_targets",
         CHECK( source->charges == 5 );
     }
     if( destination ) {
-        CHECK( ccb::domains::items::is_container_empty( *(destination) ) );
+        CHECK( ccb::domains::items::is_container_empty( *( destination ) ) );
     }
 }
 
@@ -918,7 +920,7 @@ TEST_CASE( "owned_unload_to_selected_container_uses_insert_activity",
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
-    CHECK( ccb::domains::items::is_container_empty( *(root) ) );
+    CHECK( ccb::domains::items::is_container_empty( *( root ) ) );
     CHECK( container_quantity( destination, itype_id( "556" ) ) == 5 );
 }
 
@@ -945,7 +947,7 @@ TEST_CASE( "owned_insert_wire_applies_without_duplicate_client_execution",
     local.assign_activity( insert_item_activity_actor::client_view() );
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( started ) );
-    CHECK( ccb::domains::items::is_container_empty( *(local.get_wielded_item()) ) );
+    CHECK( ccb::domains::items::is_container_empty( *( local.get_wielded_item() ) ) );
     view.pending_request = 2;
     REQUIRE( cata_mp::client_apply_message( finished ) );
     cata_mp::client_update_inventory_activity_view();

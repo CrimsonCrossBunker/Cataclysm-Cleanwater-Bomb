@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "domains/character/char_progression_social_ops.h"
 
 static const matec_id tech_base_headbutt( "tech_base_headbutt" );
 static const mtype_id mon_null( "mon_null" );
@@ -226,7 +227,7 @@ TEST_CASE( "lua_platform_proficiency_query_matches_literal_and_registry_sources"
         REQUIRE( loaded.valid() );
         const sol::protected_function read_topic_item = loaded.get<sol::protected_function>();
 
-        fx.partner.lose_proficiency( carving );
+        ccb::domains::character::lose_proficiency( fx.partner,  carving );
         for( const std::string &id_text : literal_ids ) {
             fx.conversation.cur_item = itype_id( id_text );
             const sol::protected_function_result topic_result = read_topic_item( topic_context );
@@ -319,10 +320,10 @@ TEST_CASE( "lua_platform_proficiency_query_matches_literal_and_registry_sources"
         }
 
         // Alpha and beta participants have distinct learned proficiency sets.
-        fx.partner.lose_proficiency( carving );
+        ccb::domains::character::lose_proficiency( fx.partner,  carving );
         CHECK( compare_id( "u", carving.str() ) );
         CHECK_FALSE( compare_id( "npc", carving.str() ) );
-        fx.player.lose_proficiency( carving );
+        ccb::domains::character::lose_proficiency( fx.player,  carving );
         fx.partner.add_proficiency( carving, true );
         CHECK_FALSE( compare_id( "u", carving.str() ) );
         CHECK( compare_id( "npc", carving.str() ) );

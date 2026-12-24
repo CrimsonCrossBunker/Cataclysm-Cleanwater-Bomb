@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
@@ -79,6 +78,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_pickaxe( "pickaxe" );
 static const itype_id itype_shovel( "shovel" );
@@ -113,7 +115,8 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
                 break;
             }
 
-            charges_to_store -= ccb::domains::items::get_remaining_capacity_for_liquid( *(cont),  prod, true );
+            charges_to_store -= ccb::domains::items::get_remaining_capacity_for_liquid( *( cont ),  prod,
+                                true );
         }
 
         // also check if we're currently in a vehicle that has the necessary storage
@@ -137,8 +140,8 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
                                         _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
                                         prod.tname() );
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::confirm( "crafting::check_eligible_containers", msg ) );
+                        char_self.world(),
+                        ccb::protocol::ChoiceSpec::confirm( "crafting::check_eligible_containers", msg ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
@@ -150,8 +153,9 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
 
 static bool is_container_eligible_for_crafting( const item &cont, bool allow_bucket )
 {
-    if( ccb::domains::items::is_watertight_container( cont ) && ccb::domains::items::num_item_stacks( cont ) <= 1 && ( allow_bucket ||
-            !ccb::domains::items::will_spill( cont ) ) ) {
+    if( ccb::domains::items::is_watertight_container( cont ) &&
+        ccb::domains::items::num_item_stacks( cont ) <= 1 && ( allow_bucket ||
+                !ccb::domains::items::will_spill( cont ) ) ) {
         return !ccb::domains::items::is_container_full( cont,  allow_bucket );
     }
     return false;
@@ -181,7 +185,8 @@ void outfit::get_eligible_containers_for_crafting( std::vector<const item *> &co
     }
 }
 
-std::vector<const item *> ccb::domains::character::get_eligible_containers_for_crafting( const Character &char_self )
+std::vector<const item *> ccb::domains::character::get_eligible_containers_for_crafting(
+    const Character &char_self )
 {
     std::vector<const item *> conts;
     const item_location weapon = char_self.get_wielded_item();
@@ -239,21 +244,22 @@ bool Character::can_make( const recipe *r, int batch_size ) const
                craft_flags::stop_on_failure );
 }
 
-bool Character::can_start_craft( const recipe *rec, recipe_filter_flags flags,
-                                 int batch_size ) const
+bool ccb::domains::character::can_start_craft( const Character &char_self,  const recipe *rec,
+        recipe_filter_flags flags,
+        int batch_size )
 {
     if( !rec ) {
         return false;
     }
 
-    if( !rec->character_has_required_proficiencies( *this ) ||
-        !rec->character_meets_requirements( *this ) ) {
+    if( !rec->character_has_required_proficiencies( char_self ) ||
+        !rec->character_meets_requirements( char_self ) ) {
         return false;
     }
 
-    const temp_crafting_inventory &inv = crafting_inventory();
+    const temp_crafting_inventory &inv = char_self.crafting_inventory();
     return rec->deduped_requirements().can_make_with_inventory(
-               this, inv, rec->get_component_filter( flags ), batch_size,
+               &char_self, inv, rec->get_component_filter( flags ), batch_size,
                craft_flags::start_only | craft_flags::stop_on_failure );
 }
 
@@ -296,7 +302,8 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
     }
     inventory_.crafting_cache.crafting_inventory->clear();
     if( here != nullptr && radius >= 0 ) {
-        inventory_.crafting_cache.crafting_inventory->form_from_map( here, inv_pos, radius, this, clear_path );
+        inventory_.crafting_cache.crafting_inventory->form_from_map( here, inv_pos, radius, this,
+                clear_path );
     }
 
     std::map<itype_id, int> tmp_liq_list;
@@ -312,15 +319,16 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         if( craft_reservation::contains_reserved( wr, *it ) ) {
             return is_worn( *it ) ? VisitResponse::NEXT : VisitResponse::SKIP;
         }
-        if( !ccb::domains::items::empty_container( *(it) ) ) {
+        if( !ccb::domains::items::empty_container( *( it ) ) ) {
             // is the non-empty container used for BOIL?
-            if( !ccb::domains::items::is_watertight_container( *(it) ) || ccb::domains::items::get_quality( *(it),  qual_BOIL, false ) <= 0 ) {
-                item tmp = item( it->typeId(), ccb::domains::items::birthday( *(it) ) );
+            if( !ccb::domains::items::is_watertight_container( *( it ) ) ||
+                ccb::domains::items::get_quality( *( it ),  qual_BOIL, false ) <= 0 ) {
+                item tmp = item( it->typeId(), ccb::domains::items::birthday( *( it ) ) );
                 tmp.is_favorite = it->is_favorite;
                 inventory_.crafting_cache.crafting_inventory->add_item_copy( tmp );
             }
             return VisitResponse::NEXT;
-        } else if( ccb::domains::items::is_watertight_container( *(it) ) ) {
+        } else if( ccb::domains::items::is_watertight_container( *( it ) ) ) {
             const int count = it->count_by_charges() ? it->charges : 1;
             tmp_liq_list[it->typeId()] += count;
         }
@@ -351,7 +359,8 @@ void Character::invalidate_crafting_inventory()
     inventory_.crafting_cache.crafting_inventory->clear();
 }
 
-book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Character &char_self,  int radius )
+book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Character &char_self,
+        int radius )
 {
     book_proficiency_bonuses result;
     // Deduplicate by item type to match inventory stacking behavior --
@@ -366,7 +375,7 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
 
     // Character inventory (wielded, worn, carried -- includes e-readers)
     for( const item_location &it :
-         const_cast<Character *>( (&char_self) )->all_items_loc() ) {
+         const_cast<Character *>( ( &char_self ) )->all_items_loc() ) {
         collect( *it );
     }
 
@@ -380,19 +389,22 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
     return result;
 }
 
-void Character::make_craft( const recipe_id &id_to_make, int batch_size,
-                            const std::optional<tripoint_bub_ms> &loc )
+void ccb::domains::character::make_craft( Character &char_self,  const recipe_id &id_to_make,
+        int batch_size,
+        const std::optional<tripoint_bub_ms> &loc )
 {
-    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, false, loc );
+    ccb::domains::character::make_craft_with_command( char_self,  id_to_make, batch_size, false, loc );
 }
 
-void Character::make_all_craft( const recipe_id &id_to_make, int batch_size,
-                                const std::optional<tripoint_bub_ms> &loc )
+void ccb::domains::character::make_all_craft( Character &char_self,  const recipe_id &id_to_make,
+        int batch_size,
+        const std::optional<tripoint_bub_ms> &loc )
 {
-    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, true, loc );
+    ccb::domains::character::make_craft_with_command( char_self,  id_to_make, batch_size, true, loc );
 }
 
-void ccb::domains::character::make_craft_with_command( Character &char_self,  const recipe_id &id_to_make, int batch_size, bool is_long,
+void ccb::domains::character::make_craft_with_command( Character &char_self,
+        const recipe_id &id_to_make, int batch_size, bool is_long,
         const std::optional<tripoint_bub_ms> &loc )
 {
     const recipe &recipe_to_make = *id_to_make;
@@ -401,6 +413,7 @@ void ccb::domains::character::make_craft_with_command( Character &char_self,  co
         return;
     }
 
-    *char_self.inventory_state().last_craft = craft_command( &recipe_to_make, batch_size, is_long, (&char_self), loc );
+    *char_self.inventory_state().last_craft = craft_command( &recipe_to_make, batch_size, is_long,
+            ( &char_self ), loc );
     char_self.inventory_state().last_craft->execute();
 }

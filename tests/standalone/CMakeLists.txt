@@ -34,7 +34,9 @@ find_package(Threads REQUIRED)
 add_executable(compute_resources_test
     compute_resources_test.cpp
     "${CCB_ROOT}/src/session/thread_pool.cpp"
-    "${CCB_ROOT}/src/session/compute_budget.cpp")
+    "${CCB_ROOT}/src/session/compute_budget.cpp"
+    "${CCB_ROOT}/src/domains/systems/string_id.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp")
 target_include_directories(compute_resources_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(compute_resources_test PRIVATE Threads::Threads)
 add_test(NAME compute_resources COMMAND compute_resources_test)
@@ -47,7 +49,10 @@ if(UNIX)
         ai_reachability_fault_test.cpp
         "${CCB_ROOT}/src/session/ai_reachability.cpp"
         "${CCB_ROOT}/src/session/thread_pool.cpp"
-        "${CCB_ROOT}/src/session/compute_budget.cpp")
+        "${CCB_ROOT}/src/session/compute_budget.cpp"
+        "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
+        "${CCB_ROOT}/src/domains/systems/string_id.cpp"
+        "${CCB_ROOT}/src/session/opaque_sync.cpp")
     target_include_directories(ai_reachability_fault_test PRIVATE "${CCB_ROOT}/src")
     target_include_directories(ai_reachability_fault_test SYSTEM PRIVATE
         "${CCB_ROOT}/src/third-party")
@@ -141,6 +146,7 @@ add_executable(domain_script_port_test
     "${CCB_ROOT}/src/sim/world/choice_session.cpp"
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -177,7 +183,8 @@ add_test(NAME sim_creatures COMMAND sim_creatures_test)
 add_executable(ui_prompt_hook_test
     ui_prompt_hook_test.cpp
     "${CCB_ROOT}/src/legacy_frontends/ui_prompt_hook.cpp"
-    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp")
+    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp")
 target_include_directories(ui_prompt_hook_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME ui_prompt_hook COMMAND ui_prompt_hook_test)
 
@@ -223,6 +230,7 @@ add_executable(world_runtime_test
     "${CCB_ROOT}/src/sim/world/choice_session.cpp"
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -245,6 +253,7 @@ add_executable(command_framework_test
     "${CCB_ROOT}/src/sim/world/choice_session.cpp"
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -275,6 +284,7 @@ add_test(NAME modifier_stack COMMAND modifier_stack_test)
 add_executable(sim_prompts_test
     sim_prompts_test.cpp
     "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/prompts/prompt_ports_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/item_iexamine_prompt_dispatch.cpp"
     "${CCB_ROOT}/src/sim/prompts/dialogue_prompt_dispatch.cpp"
@@ -291,6 +301,7 @@ add_test(NAME sim_prompts COMMAND sim_prompts_test)
 add_executable(sim_session_ports_test
     sim_session_ports_test.cpp
     "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/prompts/session_prompt_dispatch.cpp"
     "${CCB_ROOT}/src/sim/session/viewport_presentation_port.cpp"
     "${CCB_ROOT}/src/sim/session/viewport_presentation_port_audio.cpp"
@@ -349,6 +360,7 @@ add_executable(world_runtime_isolation_test
     "${CCB_ROOT}/src/sim/world/choice_session.cpp"
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -403,6 +415,7 @@ add_executable(stage5b_isolation_test
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/component_codec.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
     "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -417,3 +430,49 @@ add_executable(stage5b_isolation_test
 target_include_directories(stage5b_isolation_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(stage5b_isolation_test PRIVATE Threads::Threads)
 add_test(NAME stage5b_isolation COMMAND stage5b_isolation_test)
+
+add_executable(async_save_writer_test
+    async_save_writer_test.cpp
+    "${CCB_ROOT}/src/sim/session/save_writer_port.cpp"
+    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
+    "${CCB_ROOT}/src/sim/world/component_codec.cpp"
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
+    "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
+target_include_directories(async_save_writer_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(async_save_writer_test PRIVATE Threads::Threads)
+add_test(NAME async_save_writer COMMAND async_save_writer_test)
+set_tests_properties(async_save_writer PROPERTIES TIMEOUT 15)
+
+add_executable(render_snapshot_channel_test
+    render_snapshot_channel_test.cpp)
+target_include_directories(render_snapshot_channel_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(render_snapshot_channel_test PRIVATE Threads::Threads)
+add_test(NAME render_snapshot_channel COMMAND render_snapshot_channel_test)
+set_tests_properties(render_snapshot_channel PROPERTIES TIMEOUT 30)
+
+add_executable(sim_thread_bridge_test
+    sim_thread_bridge_test.cpp
+    "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
+    "${CCB_ROOT}/src/session/sim_thread_bridge.cpp"
+    "${CCB_ROOT}/src/session/sim_thread_runner.cpp")
+target_include_directories(sim_thread_bridge_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(sim_thread_bridge_test PRIVATE Threads::Threads)
+add_test(NAME sim_thread_bridge COMMAND sim_thread_bridge_test)
+set_tests_properties(sim_thread_bridge PROPERTIES TIMEOUT 30)

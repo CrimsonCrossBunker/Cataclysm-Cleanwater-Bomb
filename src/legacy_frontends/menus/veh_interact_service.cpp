@@ -27,7 +27,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
@@ -483,7 +482,7 @@ void veh_interact::do_siphon( map &here )
         } );
         hide_ui( here, true );
         if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, pt );
+        return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, pt );
         } ) ) {
             return;
         }
@@ -493,8 +492,8 @@ void veh_interact::do_siphon( map &here )
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
         if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return liquid_handler::handle_liquid(
-                get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
+        return liquid_handler::handle_liquid(
+                   get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
         } ) ) {
             ccb::domains::vehicles::fuel::drain( *( veh ), here, idx, liq_charges - liquid.charges );
         }
@@ -635,9 +634,9 @@ void act_vehicle_siphon( map &here, vehicle *veh )
         return pt.contains_liquid();
     };
     if( const std::optional<vpart_reference> tank = veh_interact::select_part( here, *veh, sel,
-        title ) ) {
+            title ) ) {
         if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, tank->part() );
+        return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, tank->part() );
         } ) ) {
             return;
         }
@@ -645,9 +644,9 @@ void act_vehicle_siphon( map &here, vehicle *veh )
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
         if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return liquid_handler::handle_liquid(
-                get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh,
-                tank->part_index() );
+        return liquid_handler::handle_liquid(
+                   get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh,
+                   tank->part_index() );
         } ) ) {
             ccb::domains::vehicles::fuel::drain( *( veh ), here, tank->part_index(),
                                                  liq_charges - liquid.charges );

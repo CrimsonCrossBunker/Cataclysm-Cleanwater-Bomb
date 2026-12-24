@@ -27,12 +27,13 @@
 
 bool Character::has_recipe( const recipe *r ) const
 {
-    return knows_recipe( r ) || ccb::domains::character::get_group_available_recipes( *this ).contains( r );
+    return knows_recipe( r ) ||
+           ccb::domains::character::get_group_available_recipes( *this ).contains( r );
 }
 
 bool Character::knows_recipe( const recipe *rec ) const
 {
-    return get_learned_recipes().contains( rec );
+    return ccb::domains::character::get_learned_recipes( *this ).contains( rec );
 }
 
 void Character::learn_recipe( const recipe *const rec, bool override_never_learn )
@@ -43,9 +44,9 @@ void Character::learn_recipe( const recipe *const rec, bool override_never_learn
     progression_.learned_recipes->include( rec );
 }
 
-void Character::forget_recipe( const recipe *const rec )
+void ccb::domains::character::forget_recipe( Character &char_self,  const recipe *const rec )
 {
-    progression_.learned_recipes->remove( rec );
+    char_self.progression().learned_recipes->remove( rec );
 }
 
 void ccb::domains::character::forget_all_recipes( Character &char_self )
@@ -53,14 +54,16 @@ void ccb::domains::character::forget_all_recipes( Character &char_self )
     char_self.progression().learned_recipes->clear();
 }
 
-int ccb::domains::character::exceeds_recipe_requirements( const Character &char_self,  const recipe &rec )
+int ccb::domains::character::exceeds_recipe_requirements( const Character &char_self,
+        const recipe &rec )
 {
     return ccb::domains::character::get_all_skills( char_self ).exceeds_recipe_requirements( rec );
 }
 
-bool Character::has_recipe_requirements( const recipe &rec ) const
+bool ccb::domains::character::has_recipe_requirements( const Character &char_self,
+        const recipe &rec )
 {
-    return ccb::domains::character::get_all_skills( *this ).has_recipe_requirements( rec );
+    return ccb::domains::character::get_all_skills( char_self ).has_recipe_requirements( rec );
 }
 
 bool ccb::domains::character::can_decomp_learn( const Character &char_self,  const recipe &rec )
@@ -81,20 +84,22 @@ bool ccb::domains::character::studied_all_recipes( const Character &char_self,  
     }
     return true;
 }
-const recipe_subset &Character::get_learned_recipes() const
+const recipe_subset &ccb::domains::character::get_learned_recipes( const Character &char_self )
 {
     // Cache validity check
-    if( !progression_._skills->has_same_levels_as( *progression_.valid_autolearn_skills ) ) {
+    if( !char_self.progression()._skills->has_same_levels_as(
+            *char_self.progression().valid_autolearn_skills ) ) {
         for( const recipe * const &r : recipe_dict.all_autolearn() ) {
             // skip nested recipes they will be covered in get_available_nested
-            if( meets_skill_requirements( r->autolearn_requirements ) && !r->is_nested() ) {
-                progression_.learned_recipes->include( r );
+            if( char_self.meets_skill_requirements( r->autolearn_requirements ) && !r->is_nested() ) {
+                char_self.progression().learned_recipes->include( r );
             }
         }
-        *progression_.valid_autolearn_skills = *progression_._skills; // Reassign the validity stamp
+        *char_self.progression().valid_autolearn_skills =
+            *char_self.progression()._skills; // Reassign the validity stamp
     }
 
-    return *progression_.learned_recipes;
+    return *char_self.progression().learned_recipes;
 }
 
 static bool check_nested_has_recipes( const recipe *r, const recipe_subset &res )
@@ -113,7 +118,8 @@ static bool check_nested_has_recipes( const recipe *r, const recipe_subset &res 
     return false;
 }
 
-recipe_subset ccb::domains::character::get_available_nested( const Character & /*char_self*/, const recipe_subset &res )
+recipe_subset ccb::domains::character::get_available_nested( const Character & /*char_self*/,
+        const recipe_subset &res )
 {
     recipe_subset nested_recipes;
     for( const recipe * const &r : recipe_dict.all_nested() ) {
@@ -126,14 +132,15 @@ recipe_subset ccb::domains::character::get_available_nested( const Character & /
     return nested_recipes;
 }
 
-recipe_subset ccb::domains::character::get_recipes_from_books( const Character &char_self,  const temp_crafting_inventory &crafting_inv )
+recipe_subset ccb::domains::character::get_recipes_from_books( const Character &char_self,
+        const temp_crafting_inventory &crafting_inv )
 {
     recipe_subset res;
 
     crafting_inv.visit_items(
     [&]( item * candidate, item * ) {
         for( std::pair<const recipe *, int> recipe_entry :
-             ccb::domains::items::get_available_recipes( *(candidate),  char_self ) ) {
+             ccb::domains::items::get_available_recipes( *( candidate ),  char_self ) ) {
             res.include( recipe_entry.first, recipe_entry.second );
         }
         return VisitResponse::NEXT;
@@ -143,21 +150,23 @@ recipe_subset ccb::domains::character::get_recipes_from_books( const Character &
     return res;
 }
 
-recipe_subset ccb::domains::character::get_recipes_from_ebooks( const Character &char_self,  const temp_crafting_inventory &crafting_inv )
+recipe_subset ccb::domains::character::get_recipes_from_ebooks( const Character &char_self,
+        const temp_crafting_inventory &crafting_inv )
 
 {
     recipe_subset res;
 
     crafting_inv.visit_items(
     [&]( item * ereader, item * ) {
-        if( !ccb::domains::items::is_estorage( *(ereader) ) || !ccb::domains::items::ammo_sufficient( *(ereader),  (&char_self) ) ||
-            ccb::domains::items::is_broken_on_active( *(ereader) ) ) {
+        if( !ccb::domains::items::is_estorage( *( ereader ) ) ||
+            !ccb::domains::items::ammo_sufficient( *( ereader ), ( &char_self ) ) ||
+            ccb::domains::items::is_broken_on_active( *( ereader ) ) ) {
             return VisitResponse::NEXT;
         }
 
         for( const item *it : ereader->get_contents().ebooks() ) {
             for( std::pair<const recipe *, int> recipe_entry :
-                 ccb::domains::items::get_available_recipes( *(it),  char_self ) ) {
+                 ccb::domains::items::get_available_recipes( *( it ),  char_self ) ) {
                 res.include( recipe_entry.first, recipe_entry.second );
             }
         }
@@ -168,19 +177,22 @@ recipe_subset ccb::domains::character::get_recipes_from_ebooks( const Character 
     return res;
 }
 
-recipe_subset ccb::domains::character::get_available_recipes( const Character &char_self,  const temp_crafting_inventory &crafting_inv,
+recipe_subset ccb::domains::character::get_available_recipes( const Character &char_self,
+        const temp_crafting_inventory &crafting_inv,
         const std::vector<Character *> *helpers )
 {
-    recipe_subset res( char_self.get_learned_recipes() );
+    recipe_subset res( ccb::domains::character::get_learned_recipes( char_self ) );
     res.include( ccb::domains::character::get_recipes_from_books( char_self,  crafting_inv ) );
     res.include( ccb::domains::character::get_recipes_from_ebooks( char_self,  crafting_inv ) );
 
     if( helpers != nullptr ) {
         for( Character *guy : *helpers ) {
             // Directly form the helper's inventory
-            res.include( ccb::domains::character::get_recipes_from_books( char_self,  guy->crafting_inventory( tripoint_bub_ms::zero, -1 ) ) );
+            res.include( ccb::domains::character::get_recipes_from_books( char_self,
+                         guy->crafting_inventory( tripoint_bub_ms::zero, -1 ) ) );
             // Being told what to do
-            res.include_if( guy->get_learned_recipes(), [ &char_self ]( const recipe & r ) {
+            res.include_if( ccb::domains::character::get_learned_recipes( *guy ), [ &char_self ](
+            const recipe & r ) {
                 return char_self.get_knowledge_level( r.skill_used ) >= static_cast<int>( r.get_difficulty(
                             char_self ) * 0.8f ); // Skilled enough to understand
             } );
@@ -226,7 +238,8 @@ recipe_subset &ccb::domains::character::get_group_available_recipes( const Chara
     return *char_self.inventory_state().cached_recipe_subset;
 }
 
-std::set<itype_id> ccb::domains::character::get_books_for_recipe( const Character &char_self,  const temp_crafting_inventory &crafting_inv,
+std::set<itype_id> ccb::domains::character::get_books_for_recipe( const Character &char_self,
+        const temp_crafting_inventory &crafting_inv,
         const recipe *r )
 {
     std::set<itype_id> book_ids;

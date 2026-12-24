@@ -51,6 +51,7 @@
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/uistate.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -353,8 +354,8 @@ void overmap_sidebar::draw_mission_info()
 
     const int distance = rl_dist( cursor_pos, target );
     std::string mission_name;
-    if( player_character.get_active_mission() != nullptr ) {
-        mission_name = player_character.get_active_mission()->name();
+    if( ccb::domains::character::get_active_mission( player_character ) != nullptr ) {
+        mission_name = ccb::domains::character::get_active_mission( player_character )->name();
         draw_sidebar_text( _( "Current objective:" ), c_white );
     } else {
         mission_name = ccb::domains::character::get_active_point_of_interest( player_character ).text;

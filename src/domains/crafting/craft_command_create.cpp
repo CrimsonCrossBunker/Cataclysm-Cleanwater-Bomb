@@ -45,6 +45,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -110,9 +112,9 @@ static bool should_add_crafting_faults( Character *who, const recipe *rec )
 namespace
 {
 std::vector<std::vector<step_tool_alloc>> build_craft_start_allocs(
-    const recipe *rec, int batch_size,
-    const std::vector<comp_selection<tool_comp>> &tool_selections,
-    const std::vector<std::vector<step_tool_alloc>> &step_tool_allocs )
+        const recipe *rec, int batch_size,
+        const std::vector<comp_selection<tool_comp>> &tool_selections,
+        const std::vector<std::vector<step_tool_alloc>> &step_tool_allocs )
 {
     // Build the per-step allocations the craft will carry.  A stepless recipe
     // collapses its whole-recipe tool selections into one implicit step.
@@ -275,7 +277,7 @@ item craft_command::create_in_progress_craft()
     }
 
     std::vector<std::vector<step_tool_alloc>> start_allocs =
-        build_craft_start_allocs( rec, batch_size, tool_selections, step_tool_allocs );
+            build_craft_start_allocs( rec, batch_size, tool_selections, step_tool_allocs );
     std::optional<std::vector<std::vector<step_tool_alloc>>> debited_allocs =
         debit_craft_probe_allocs( *crafter, rec, batch_size, start_allocs );
     if( !debited_allocs ) {

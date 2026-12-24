@@ -14,6 +14,7 @@
 #include "domains/systems/translations.h"
 #include "domains/worldgen/weather.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/map/map.h"
 
 namespace finite_water
 {

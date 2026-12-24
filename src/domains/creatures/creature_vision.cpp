@@ -32,6 +32,7 @@
 #include "domains/creatures/mtype.h"
 #include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
@@ -42,6 +43,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -170,12 +173,12 @@ static bool creature_sees_through_cover( const Creature &observer, const map &he
 {
     if( !( ch.is_crouching() || ch.has_effect( effect_all_fours ) || ch.is_prone() ||
            pos.z() != ch.posz() ) ) {
-        return !ch.is_invisible();
+        return !ccb::domains::character::is_invisible( ch );
     }
     const int coverage = std::max( ccb::domains::maps::obstacle_coverage( here, pos, critter_pos ),
                                    ccb::domains::maps::ledge_coverage( here, observer, critter_pos ) );
     if( coverage < 30 ) {
-        return !ch.is_invisible();
+        return !ccb::domains::character::is_invisible( ch );
     }
     float size_modifier = 1.0f;
     switch( ch.get_size() ) {
@@ -205,7 +208,7 @@ static bool creature_sees_through_cover( const Creature &observer, const map &he
     }
     if( coverage < profile ) {
         const int vision_modifier = std::max( 30 * ( 1 - coverage / profile ), 1 );
-        return target_range <= vision_modifier && !ch.is_invisible();
+        return target_range <= vision_modifier && !ccb::domains::character::is_invisible( ch );
     }
     return false;
 }
@@ -236,6 +239,83 @@ static bool creature_hidden_by_environment( const Creature &observer, const map 
              !adjacent_3d ) ||
            ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SMALL_HIDE, critter_pos ) &&
              critter.has_flag( mon_flag_SMALL_HIDER ) && !adjacent_3d );
+}
+
+static bool observer_has_true_seeing(
+    const Creature &observer, ccb::domains::npcs::NpcTurnPerceptionCache *const pc )
+{
+    if( pc != nullptr ) {
+        std::optional<bool> *slot = nullptr;
+        if( &observer == pc->player_ptr ) {
+            slot = &pc->player_has_true_seeing;
+        } else if( ccb::domains::npcs::NpcSnapshotEntry *const entry =
+                       pc->find_npc( observer.as_npc() ) ) {
+            slot = &entry->has_true_seeing;
+        }
+        if( slot != nullptr ) {
+            if( !slot->has_value() ) {
+                *slot = observer.has_flag( json_flag_TRUE_SEEING ) ||
+                        observer.has_flag( mon_flag_TRUESIGHT );
+            }
+            return **slot;
+        }
+    }
+    return observer.has_flag( json_flag_TRUE_SEEING ) ||
+           observer.has_flag( mon_flag_TRUESIGHT );
+}
+
+static bool target_character_is_visible(
+    const Character *const c, ccb::domains::npcs::NpcTurnPerceptionCache *const pc )
+{
+    if( c == nullptr ) {
+        return true;
+    }
+    if( pc != nullptr ) {
+        std::optional<bool> *slot = nullptr;
+        if( c == pc->player_ptr ) {
+            slot = &pc->player_is_invisible;
+        } else if( ccb::domains::npcs::NpcSnapshotEntry *const entry =
+                       pc->find_npc( c->as_npc() ) ) {
+            slot = &entry->cached_is_invisible;
+        }
+        if( slot != nullptr ) {
+            if( !slot->has_value() ) {
+                *slot = ccb::domains::character::is_invisible( *c );
+            }
+            return ! **slot;
+        }
+    }
+    return !ccb::domains::character::is_invisible( *c );
+}
+
+static bool turret_sees_from_vehicle_edge(
+    Creature &turret, map &here, vehicle *const in_veh, const Creature &target_critter )
+{
+    if( !turret.is_fake() || in_veh == nullptr ) {
+        return false;
+    }
+    // Avoid the turret's own deck and frames blocking its targeting NPC by
+    // checking visibility from the vehicle edge in the turret's horizontal plane.
+    const tripoint_bub_ms turret_pos = turret.pos_bub( here );
+    const tripoint_bub_ms projected_target( target_critter.pos_bub( here ).xy(), turret_pos.z() );
+    std::vector<tripoint_bub_ms> path_to_target = line_to( turret_pos, projected_target );
+    path_to_target.insert( path_to_target.begin(), turret_pos );
+    while( !path_to_target.empty() ) {
+        const optional_vpart_position vp = here.veh_at( path_to_target.back() );
+        vehicle *const veh = vp ? &vp->vehicle() : nullptr;
+        if( in_veh == veh ) {
+            break;
+        }
+        path_to_target.pop_back();
+    }
+    if( path_to_target.empty() ) {
+        return false;
+    }
+    const tripoint_bub_ms old_pos = turret_pos;
+    turret.setpos( here, path_to_target.back() );
+    const bool sees_from_bound = turret.sees( here, target_critter );
+    turret.setpos( here, old_pos );
+    return sees_from_bound;
 }
 
 bool Creature::sees( const map &here, const Creature &critter ) const
@@ -284,7 +364,11 @@ bool Creature::sees( const map &here, const Creature &critter ) const
           ( world() == nullptr || this != world()->primary_character() ) ) ) {
         return false;
     }
-    if( ( has_flag( json_flag_TRUE_SEEING ) || has_flag( mon_flag_TRUESIGHT ) ) &&
+    const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
+            ( world() != nullptr ? world() : here.world() );
+    ccb::domains::npcs::NpcTurnPerceptionCache *const pc =
+        ccb::domains::npcs::get_active_npc_perception_cache( rt );
+    if( observer_has_true_seeing( *this, pc ) &&
         ( critter.has_flag( mon_flag_CAMOUFLAGE ) || critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
           critter.has_flag( mon_flag_NIGHT_INVISIBILITY ) ||
           critter.has_flag( mon_flag_PERMANENT_INVISIBILITY ) ) ) {
@@ -310,18 +394,14 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     const Character *ch = critter.as_character();
-    const auto visible = []( const Character * c ) {
-        return c == nullptr || !c->is_invisible();
-    };
     if( !is_likely_underwater( here ) && critter.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter_pos ) ) {
         return false;
     }
     if( target_range <= 1 ) {
-        return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) && visible( ch );
+        return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) &&
+               target_character_is_visible( ch, pc );
     }
-    const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
-            here.world();
     if( !sees( here, critter_pos, rt != nullptr && &critter == rt->primary_character() ) ) {
         return false;
     }
@@ -345,17 +425,19 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
     if( std::abs( pos.z() - t.z() ) > ccb::domains::maps::observer_z_range( here,  *this ) ) {
         return false;
     }
-    const int range_cur = sight_range( here.ambient_light_at( t ) );
-    const int range_day = sight_range( default_daylight_level() );
-    const int range_night = sight_range( 0 );
+    const float ambient = here.ambient_light_at( t );
+    const int range_cur = sight_range( ambient );
+    const int range_day = ( ambient == default_daylight_level() )
+                          ? range_cur : sight_range( default_daylight_level() );
+    const int range_night = ( ambient == 0.0f ) ? range_cur : sight_range( 0 );
     const int range_max = std::max( range_day, range_night );
     const int range_min = std::min( range_cur, range_max );
     const int wanted_range = rl_dist( pos, t );
+    const float natural_light = here.get_cache_ref( t.z() ).natural_light_level_cache;
     if( wanted_range <= range_min ||
-        ( wanted_range <= range_max &&
-          here.ambient_light_at( t ) > here.get_cache_ref( t.z() ).natural_light_level_cache ) ) {
+        ( wanted_range <= range_max && ambient > natural_light ) ) {
         int range = 0;
-        if( here.ambient_light_at( t ) > here.get_cache_ref( t.z() ).natural_light_level_cache ) {
+        if( ambient > natural_light ) {
             range = MAX_VIEW_DISTANCE;
         } else {
             range = range_min;
@@ -423,48 +505,13 @@ Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area 
         self_area_iff = true;
     }
 
-    std::vector<Creature *> targets = rt->creatures()->get_creatures_if( [&]( const Creature & critter ) {
+    std::vector<Creature *> targets = rt->creatures()->get_creatures_if( [&](
+    const Creature & critter ) {
         return critter.is_turret_hostile_target( player_character );
     } );
-    for( Creature * &m : targets ) {
-        if( !sees( here, *m ) ) {
-            // can't see nor sense it
-            if( is_fake() && in_veh ) {
-                // If turret in the vehicle then
-                // Hack: avoid the turret's own deck and frames blocking its
-                // targeting NPC by checking visibility from the vehicle edge.
-                // Find that edge in the turret's horizontal plane.  A 3D ray
-                // can change z before leaving a wide vehicle, causing it to
-                // mistake an interior tile for the boundary when targeting
-                // creatures above or below the turret.
-                const tripoint_bub_ms turret_pos = pos_bub( here );
-                const tripoint_bub_ms projected_target( m->pos_bub( here ).xy(), turret_pos.z() );
-                std::vector<tripoint_bub_ms> path_to_target =
-                    line_to( turret_pos, projected_target );
-                path_to_target.insert( path_to_target.begin(), turret_pos );
-
-                while( !path_to_target.empty() ) {
-                    const optional_vpart_position vp = here.veh_at( path_to_target.back() );
-                    vehicle *const veh = vp ? &vp->vehicle() : nullptr;
-                    if( in_veh == veh ) {
-                        break;
-                    }
-                    path_to_target.pop_back();
-                }
-                if( path_to_target.empty() ) {
-                    continue;
-                }
-
-                const tripoint_bub_ms oldPos = turret_pos;
-                setpos( here, path_to_target.back() ); //Temporary moving targeting npc on vehicle boundary position
-                const bool seesFromVehBound = sees( here, *m ); // And look from there
-                setpos( here, oldPos );
-                if( !seesFromVehBound ) {
-                    continue;
-                }
-            } else {
-                continue;
-            }
+    for( Creature *&m : targets ) {
+        if( !sees( here, *m ) && !turret_sees_from_vehicle_edge( *this, here, in_veh, *m ) ) {
+            continue;
         }
         int dist = rl_dist( pos_abs(), m->pos_abs() ) + 1; // rl_dist can be 0
         if( dist > range + 1 || dist < area ) {

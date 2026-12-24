@@ -48,10 +48,10 @@ extern input_event last_input;
 extern renderer_resource_coordinator renderer_coordinator;
 
 #if defined(__ANDROID__)
-using quick_shortcuts_t = std::list<input_event>;
-extern std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
-extern input_context touch_input_context;
-extern uint32_t finger_repeat_delay;
+    using quick_shortcuts_t = std::list<input_event>;
+    extern std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
+    extern input_context touch_input_context;
+    extern uint32_t finger_repeat_delay;
 #endif
 
 namespace sdltiles_3d
@@ -76,7 +76,6 @@ namespace sdltiles_shared
 {
 extern tileset_cache ts_cache;
 extern uint32_t lastupdate;
-extern uint32_t interval;
 extern bool needupdate;
 extern bool recovery_redraw_pending;
 extern bool last_input_has_explicit_mouse_pos;
@@ -239,8 +238,8 @@ point compute_display_buffer_dims();
 point compute_drawable_dims();
 void refresh_drawable_dims();
 #if !defined(__ANDROID__)
-SDL_Rect get_display_buffer_render_rect();
-point desktop_terminal_size();
+    SDL_Rect get_display_buffer_render_rect();
+    point desktop_terminal_size();
 #endif
 point window_size_for_pixels( const point &pixels );
 bool SetupRenderTarget();
@@ -248,6 +247,7 @@ bool SetupInitialRenderTarget( const std::optional<point> &requested_pixel_size 
 SDL_Renderer_Ptr create_game_renderer( const std::string &renderer_name, bool software );
 void detect_renderer_backend();
 void rebuild_geometry_strategy( bool software_renderer );
+void prewarm_renderer_resources();
 bool SDLCALL renderer_event_watch( void *userdata, SDL_Event *event );
 void select_applied_memory_preset();
 void WinCreate();
@@ -279,40 +279,40 @@ void focus_aware_stop_text_input();
 void CheckMessages();
 
 #if defined(__ANDROID__)
-SDL_Rect get_android_content_bounds();
-point get_android_terminal_size();
-bool android_imgui_fast_frames_requested();
-bool android_legacy_shortcuts_enabled();
-bool android_has_active_world();
-void android_sync_touch_input_context();
-void android_request_repaint();
-void android_force_full_redraw();
-void android_service_display_refresh_requests();
-bool android_keyboard_occludes_shortcuts();
-bool android_wants_text_input( input_context &ctx );
-void android_begin_pinch_zoom();
-void android_update_pinch_zoom();
-int finger_slot_for( SDL_FingerID id, bool create_if_missing );
-std::uint32_t android_touch_event_time( const SDL_Event &event );
-void finger_slot_clear( SDL_FingerID id );
-ImVec2 android_imgui_touch_position( float raw_x, float raw_y );
-void android_process_imgui_pointer( Uint32 event_type, float x, float y );
-float android_imgui_touch_slop();
-void android_request_imgui_touch_frame();
-void android_cancel_imgui_touch();
-void android_service_imgui_touch( std::uint32_t now );
-void android_apply_imgui_motion( const android_imgui_touch::motion_result &motion );
-bool pop_extra_button_input( input_event &event );
-bool check_messages_android_pre_poll( std::uint32_t ticks, bool allow_touch_repeat );
-bool check_messages_android_post_reset_wakeups( std::uint32_t ticks );
-void update_android_hover_mouse_source( const SDL_Event &ev );
-void check_messages_android_focus_lost();
-bool check_messages_android_keydown_back( const SDL_Event &ev, std::uint32_t ticks );
-void check_messages_android_keydown_shortcut( int lc, bool &text_refresh );
-bool check_messages_android_keyup_back( const SDL_Event &ev, std::uint32_t ticks );
-void check_messages_android_textinput( unsigned lc );
-bool handle_android_finger_event_in_check_messages( const SDL_Event &ev, std::uint32_t ticks );
-void handle_android_touch_hold_repeat( std::uint32_t ticks, bool allow_touch_repeat, bool quit );
+    SDL_Rect get_android_content_bounds();
+    point get_android_terminal_size();
+    bool android_imgui_fast_frames_requested();
+    bool android_legacy_shortcuts_enabled();
+    bool android_has_active_world();
+    void android_sync_touch_input_context();
+    void android_request_repaint();
+    void android_force_full_redraw();
+    void android_service_display_refresh_requests();
+    bool android_keyboard_occludes_shortcuts();
+    bool android_wants_text_input( input_context &ctx );
+    void android_begin_pinch_zoom();
+    void android_update_pinch_zoom();
+    int finger_slot_for( SDL_FingerID id, bool create_if_missing );
+    std::uint32_t android_touch_event_time( const SDL_Event &event );
+    void finger_slot_clear( SDL_FingerID id );
+    ImVec2 android_imgui_touch_position( float raw_x, float raw_y );
+    void android_process_imgui_pointer( Uint32 event_type, float x, float y );
+    float android_imgui_touch_slop();
+    void android_request_imgui_touch_frame();
+    void android_cancel_imgui_touch();
+    void android_service_imgui_touch( std::uint32_t now );
+    void android_apply_imgui_motion( const android_imgui_touch::motion_result &motion );
+    bool pop_extra_button_input( input_event &event );
+    bool check_messages_android_pre_poll( std::uint32_t ticks, bool allow_touch_repeat );
+    bool check_messages_android_post_reset_wakeups( std::uint32_t ticks );
+    void update_android_hover_mouse_source( const SDL_Event &ev );
+    void check_messages_android_focus_lost();
+    bool check_messages_android_keydown_back( const SDL_Event &ev, std::uint32_t ticks );
+    void check_messages_android_keydown_shortcut( int lc, bool &text_refresh );
+    bool check_messages_android_keyup_back( const SDL_Event &ev, std::uint32_t ticks );
+    void check_messages_android_textinput( unsigned lc );
+    bool handle_android_finger_event_in_check_messages( const SDL_Event &ev, std::uint32_t ticks );
+    void handle_android_touch_hold_repeat( std::uint32_t ticks, bool allow_touch_repeat, bool quit );
 #endif
 } // namespace sdltiles_shared
 

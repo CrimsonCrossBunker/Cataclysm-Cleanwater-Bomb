@@ -50,7 +50,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
@@ -78,6 +77,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -370,6 +371,7 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
                                     veh_self.name );
         }
         veh_self.engine_on = false;
+        veh_self.vehicle_noise = 0;
     }
 
     if( !veh_self.planters.empty() && calendar::once_every( wr, 5_minutes ) &&

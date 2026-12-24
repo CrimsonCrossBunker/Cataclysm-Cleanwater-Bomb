@@ -18,7 +18,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -62,7 +63,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -97,6 +97,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -126,16 +127,16 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bub_ms & )
 {
-    const std::set<recipe_id> &saved = ccb::domains::items::get_saved_recipes( *(it) );
+    const std::set<recipe_id> &saved = ccb::domains::items::get_saved_recipes( *( it ) );
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( saved.size() );
     for( const recipe_id &rid : saved ) {
         options.push_back( { rid.str(), rid->result_name( /* decorated = */ true, p != nullptr ? p->world() : nullptr ), true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::view_recipes", _( "Recipe list:" ), std::move( options ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::view_recipes", _( "Recipe list:" ), std::move( options ) ) );
     if( ans == nullptr ) {
         return std::nullopt;
     }
@@ -154,7 +155,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( !ccb::domains::items::is_estorage( *(it) ) ) {
+    if( !ccb::domains::items::is_estorage( *( it ) ) ) {
         debugmsg( "EBOOKSAVE iuse called on item without ESTORAGE pocket_type" );
         return std::nullopt;
     }
@@ -195,7 +196,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         }
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> book_opts;
-        const auto maybe_add = [&]( const item_location &cand ) {
+        const auto maybe_add = [&]( const item_location & cand ) {
             if( cand && cand->is_owned_by( *p, true ) && ccb::domains::items::is_estorable( *cand ) &&
                 ccb::domains::items::is_ecopiable( *cand ) && !already_saved.count( cand->typeId() ) ) {
                 book_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
@@ -216,9 +217,9 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p->world(),
-                ccb::protocol::ChoiceSpec::select_many(
-                    "iuse::ebooksave", _( "Select books to scan:" ), std::move( book_opts ) ) );
+                        p->world(),
+                        ccb::protocol::ChoiceSpec::select_many(
+                            "iuse::ebooksave", _( "Select books to scan:" ), std::move( book_opts ) ) );
             if( ans && !ans->cancelled ) {
                 for( const int idx : ans->selected_indices ) {
                     if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
@@ -242,7 +243,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tripoint_bub_ms & )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -266,19 +267,19 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         return std::nullopt;
     }
 
-    const recipe_subset res = ccb::domains::character::get_recipes_from_books( *(p),  crafting_inv );
+    const recipe_subset res = ccb::domains::character::get_recipes_from_books( *( p ),  crafting_inv );
     const std::vector<const recipe *> recipes( res.begin(), res.end() );
     const auto enough_writing_tool_charges = [&writing_tools]( int pages ) {
         for( const item *it : writing_tools ) {
-            if( !ccb::domains::items::needs_charges_to_use( *(it) ) ) {
+            if( !ccb::domains::items::needs_charges_to_use( *( it ) ) ) {
                 return true;
             }
-            if( ccb::domains::items::uses_firing_requirements( *(it) ) ) {
+            if( ccb::domains::items::uses_firing_requirements( *( it ) ) ) {
                 // Match the local-only crafting drain path so the precheck
                 // doesn't count externals that the consume side ignores.
-                pages -= ccb::domains::items::tool_uses_remaining_local( *(it) );
+                pages -= ccb::domains::items::tool_uses_remaining_local( *( it ) );
             } else {
-                pages -= it->ammo_remaining( ) / ccb::domains::items::ammo_required( *(it) );
+                pages -= it->ammo_remaining( ) / ccb::domains::items::ammo_required( *( it ) );
             }
             if( pages <= 0 ) {
                 return true;
@@ -302,9 +303,9 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
 
         if( !p->has_charges( itype_paper, pages ) ) {
             desc = _( "You do not have enough paper to copy this recipe." );
-        } else if( ccb::domains::items::remaining_ammo_capacity( *(binder) ) <  pages ) {
+        } else if( ccb::domains::items::remaining_ammo_capacity( *( binder ) ) <  pages ) {
             desc = _( "Your recipe book can not fit this recipe." );
-        } else if( ccb::domains::items::get_saved_recipes( *(binder) ).count( r->ident() ) != 0 ) {
+        } else if( ccb::domains::items::get_saved_recipes( *( binder ) ).count( r->ident() ) != 0 ) {
             desc = string_format( _( "Your recipe book already has a recipe for %s." ), r->result_name() );
         } else if( !enough_writing_tool_charges( pages ) ) {
             desc = _( "Your writing tools do not have enough charges." );
@@ -325,9 +326,9 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         } );
     }
     const ccb::protocol::ChoiceAnswer *const copy_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::binder_add_recipe", _( "Choose recipe to copy" ), std::move( copy_options ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::binder_add_recipe", _( "Choose recipe to copy" ), std::move( copy_options ) ) );
     int selected_idx = ( copy_ans && !copy_ans->cancelled && copy_ans->selected_index )
                        ? *copy_ans->selected_index : -1;
     if( selected_idx < 0 || static_cast<size_t>( selected_idx ) >= recipes.size() ||
@@ -353,7 +354,7 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         return std::nullopt;
     }
 
-    std::set<recipe_id> binder_recipes = ccb::domains::items::get_saved_recipes( *(binder) );
+    std::set<recipe_id> binder_recipes = ccb::domains::items::get_saved_recipes( *( binder ) );
     const std::vector<recipe_id> recipes( binder_recipes.begin(), binder_recipes.end() );
 
     if( binder_recipes.empty() ) {
@@ -387,9 +388,9 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         } );
     }
     const ccb::protocol::ChoiceAnswer *const manage_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::binder_manage_recipe", _( "Manage recipes" ), std::move( manage_options ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::binder_manage_recipe", _( "Manage recipes" ), std::move( manage_options ) ) );
     const int selected_idx = ( manage_ans && !manage_ans->cancelled && manage_ans->selected_index )
                              ? *manage_ans->selected_index : -1;
 
@@ -398,18 +399,19 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
     }
     const recipe_id &rec = recipes[selected_idx];
     const std::string remove_prompt = string_format( _( "Remove the recipe for %1$s?" ),
-        rec->result_name() );
+                                      rec->result_name() );
     const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::confirm( "iuse::binder_remove_recipe", remove_prompt ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::confirm( "iuse::binder_remove_recipe", remove_prompt ) );
     if( !rm_ans || rm_ans->cancelled || !rm_ans->confirmed ) {
         return std::nullopt;
     }
     binder_recipes.erase( rec );
-    ccb::domains::items::set_saved_recipes( *(binder),  binder_recipes );
+    ccb::domains::items::set_saved_recipes( *( binder ),  binder_recipes );
 
     const int pages = bookbinder_copy_activity_actor::pages_for_recipe( *rec );
-    map *const here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
+    map *const here = ( p != nullptr && p->world() != nullptr &&
+                        p->world()->active_map_context() != nullptr )
                       ? &p->world()->current_map()
                       : nullptr;
     ccb::domains::items::ammo_consume( *binder, pages, here, ipos, p );

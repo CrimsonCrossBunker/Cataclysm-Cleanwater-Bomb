@@ -48,6 +48,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_SPELLCASTING( "ACT_SPELLCASTING" );
 static const bionic_id bio_syringe( "bio_syringe" );
@@ -102,9 +103,11 @@ const std::array<vitamin_id, 2> &herbivore_blacklist()
 } // namespace consumption_detail
 
 // Used when determining stomach fullness from eating.
-double ccb::domains::character::compute_effective_food_volume_ratio( const Character &char_self,  const item &food )
+double ccb::domains::character::compute_effective_food_volume_ratio( const Character &char_self,
+        const item &food )
 {
-    const nutrients food_nutrients = ccb::domains::character::compute_effective_nutrients( char_self,  food );
+    const nutrients food_nutrients = ccb::domains::character::compute_effective_nutrients( char_self,
+                                     food );
     units::mass food_weight = ( food.weight() / std::max( 1, food.count() ) );
     double ratio = 1.0f;
     if( units::to_gram( food_weight ) != 0 ) {
@@ -120,7 +123,8 @@ double ccb::domains::character::compute_effective_food_volume_ratio( const Chara
 // Separate the water volume from the food, as that gets absorbed and used as water.
 // If the remaining dry volume of the food is less dense than water, crunch it down to a density equal to water.
 // These maths are made easier by the fact that 1 g = 1 mL. Thanks, metric system.
-std::pair<units::volume, units::volume> ccb::domains::character::masticated_volume( const Character & /*char_self*/, const item &food )
+std::pair<units::volume, units::volume> ccb::domains::character::masticated_volume(
+    const Character & /*char_self*/, const item &food )
 {
     units::volume water_vol = food.get_comestible()->quench * 5_ml;
     units::mass water_weight = units::from_gram( units::to_milliliter( water_vol ) );
@@ -142,7 +146,8 @@ std::pair<units::volume, units::volume> ccb::domains::character::masticated_volu
 }
 
 // Used when displaying effective food satiation values.
-int ccb::domains::character::compute_calories_per_effective_volume( const Character &char_self,  const item &food,
+int ccb::domains::character::compute_calories_per_effective_volume( const Character &char_self,
+        const item &food,
         const nutrients *nutrient /* = nullptr */ )
 {
     /* Understanding how Calories Per Effective Volume are calculated requires a dive into the
@@ -162,9 +167,11 @@ int ccb::domains::character::compute_calories_per_effective_volume( const Charac
     units::volume dry_volume = ccb::domains::character::masticated_volume( char_self,  food ).second;
     // Water is digested more quickly than solid mass, see get_digest_rates().
     // stomach_ratio is 0.278 for a default character, will be higher for mutants.
-    const double stomach_ratio = char_self.metabolism().stomach.capacity( char_self ) / ( 36.000 * 250_ml );
+    const double stomach_ratio = char_self.metabolism().stomach.capacity( char_self ) /
+                                 ( 36.000 * 250_ml );
     water_volume *= stomach_ratio;
-    const double energy_density_ratio = ccb::domains::character::compute_effective_food_volume_ratio( char_self,  food );
+    const double energy_density_ratio = ccb::domains::character::compute_effective_food_volume_ratio(
+                                            char_self,  food );
     dry_volume *= energy_density_ratio;
     const int effective_volume = dry_volume.value() + water_volume.value();
     if( effective_volume == 0 ) {
@@ -188,7 +195,8 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
 {
     const bool hibernate = char_self.has_active_mutation( trait_HIBERNATE );
     if( hibernate ) {
-        if( ( nutr > 0 && char_self.get_hunger() < -60 ) || ( comest.quench > 0 && char_self.get_thirst() < -60 ) ) {
+        if( ( nutr > 0 && char_self.get_hunger() < -60 ) || ( comest.quench > 0 &&
+                char_self.get_thirst() < -60 ) ) {
             // Tell the player what's going on
             char_self.add_msg_if_player( _( "You gorge yourself, preparing to hibernate." ) );
             if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
@@ -196,16 +204,19 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
                 char_self.mod_sleepiness( nutr );
             }
         }
-        if( ( nutr > 0 && char_self.get_hunger() < -200 ) || ( comest.quench > 0 && char_self.get_thirst() < -200 ) ) {
+        if( ( nutr > 0 && char_self.get_hunger() < -200 ) || ( comest.quench > 0 &&
+                char_self.get_thirst() < -200 ) ) {
             // Hibernation should cut burn to 60/day
-            char_self.add_msg_if_player( _( "You feel stocked for a day or two.  Got your bed all ready and secured?" ) );
+            char_self.add_msg_if_player(
+                _( "You feel stocked for a day or two.  Got your bed all ready and secured?" ) );
             if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                 // And another 50%, intended cumulative
                 char_self.mod_sleepiness( nutr );
             }
         }
 
-        if( ( nutr > 0 && char_self.get_hunger() < -400 ) || ( comest.quench > 0 && char_self.get_thirst() < -400 ) ) {
+        if( ( nutr > 0 && char_self.get_hunger() < -400 ) || ( comest.quench > 0 &&
+                char_self.get_thirst() < -400 ) ) {
             char_self.add_msg_if_player(
                 _( "Mmm.  You can still fit some more in… but maybe you should get comfortable and sleep." ) );
             if( !ccb::sim::random::chance( char_self.world(),  3 ) ) {
@@ -213,7 +224,8 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
                 char_self.mod_sleepiness( nutr );
             }
         }
-        if( ( nutr > 0 && char_self.get_hunger() < -600 ) || ( comest.quench > 0 && char_self.get_thirst() < -600 ) ) {
+        if( ( nutr > 0 && char_self.get_hunger() < -600 ) || ( comest.quench > 0 &&
+                char_self.get_thirst() < -600 ) ) {
             char_self.add_msg_if_player( _( "That filled a hole!  Time for bed…" ) );
             // At this point, you're done.  Schlaf gut.
             char_self.mod_sleepiness( nutr );
@@ -294,14 +306,16 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     apply_hibernation_and_slimespawner_effects( char_self, comest, nutr );
 
     nutrients food_nutrients = ccb::domains::character::compute_effective_nutrients( char_self,  food );
-    const units::volume water_vol = ccb::domains::character::masticated_volume( char_self,  food ).first;
+    const units::volume water_vol = ccb::domains::character::masticated_volume( char_self,
+                                    food ).first;
     units::volume food_vol = ccb::domains::character::masticated_volume( char_self,  food ).second;
     if( food.count() == 0 ) {
         debugmsg( "Tried to eat food with count of zero." );
         return false;
     }
     units::mass food_weight = ( food.weight() / food.count() );
-    const double ratio = ccb::domains::character::compute_effective_food_volume_ratio( char_self,  food );
+    const double ratio = ccb::domains::character::compute_effective_food_volume_ratio( char_self,
+                         food );
     food_summary ingested{
         water_vol,
         food_vol * ratio,
@@ -356,7 +370,8 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
 
 bool ccb::domains::character::can_estimate_rot( const Character &char_self )
 {
-    return ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  skill_cooking ) >= 3 ||
+    return ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,
+            skill_cooking ) >= 3 ||
            ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  skill_survival ) >= 4;
 }
 
@@ -387,7 +402,8 @@ item &ccb::domains::character::get_consumable_from( const Character &char_self, 
     return null_item_reference();
 }
 
-time_duration ccb::domains::character::get_consume_time( const Character &char_self,  const item &it )
+time_duration ccb::domains::character::get_consume_time( const Character &char_self,
+        const item &it )
 {
     const int charges = std::max( it.charges, 1 );
     int volume = units::to_milliliter( it.volume() ) / charges;
@@ -395,20 +411,24 @@ time_duration ccb::domains::character::get_consume_time( const Character &char_s
         volume = units::to_milliliter( it.type->volume );
     }
     time_duration time = time_duration::from_seconds( std::max( ( volume /
-        5 ), 1 ) );  //Default 5 mL (1 tablespoon) per second
+                         5 ), 1 ) );  //Default 5 mL (1 tablespoon) per second
     float consume_time_modifier = 1.0f;//only for food and drinks
     const bool eat_verb = it.has_flag( flag_USE_EAT_VERB );
     const std::string comest_type = it.get_comestible() ? it.get_comestible()->comesttype : "";
     if( eat_verb || comest_type == "FOOD" ) {
         time = time_duration::from_seconds( volume / 5 ); //Eat 5 mL (1 teaspoon) per second
-        consume_time_modifier = char_self.enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-            consume_time_modifier );
-        consume_time_modifier *= ccb::domains::character::get_modifier( char_self,  character_modifier_solid_consume_mod );
+        consume_time_modifier = char_self.enchantment_cache->modify_value(
+                                    enchant_vals::mod::CONSUME_TIME_MOD,
+                                    consume_time_modifier );
+        consume_time_modifier *= ccb::domains::character::get_modifier( char_self,
+                                 character_modifier_solid_consume_mod );
     } else if( !eat_verb && comest_type == "DRINK" ) {
         time = time_duration::from_seconds( volume / 15 ); //Drink 15 mL (1 tablespoon) per second
-        consume_time_modifier = char_self.enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-            consume_time_modifier );
-        consume_time_modifier *= ccb::domains::character::get_modifier( char_self,  character_modifier_liquid_consume_mod );
+        consume_time_modifier = char_self.enchantment_cache->modify_value(
+                                    enchant_vals::mod::CONSUME_TIME_MOD,
+                                    consume_time_modifier );
+        consume_time_modifier *= ccb::domains::character::get_modifier( char_self,
+                                 character_modifier_liquid_consume_mod );
     } else if( use_function const *fun = it.type->get_use( "heal" ) ) {
         time = time_duration::from_moves( fun->get_actor_ptr()->healing_move_cost() );
     } else if( it.is_medication() ) {
@@ -442,9 +462,10 @@ time_duration ccb::domains::character::get_consume_time( const Character &char_s
         }
     } else if( ccb::domains::items::get_category_shallow( it ).get_id() == item_category_chems ) {
         time = time_duration::from_seconds( std::max( ( volume / 15 ),
-            1 ) ); //Consume 15 mL (1 tablespoon) per second
-        consume_time_modifier = char_self.enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-            consume_time_modifier );
+                                            1 ) ); //Consume 15 mL (1 tablespoon) per second
+        consume_time_modifier = char_self.enchantment_cache->modify_value(
+                                    enchant_vals::mod::CONSUME_TIME_MOD,
+                                    consume_time_modifier );
         consume_time_modifier *=  it.made_of_from_type( phase_id::LIQUID ) ?
                                   ccb::domains::character::get_modifier( char_self,  character_modifier_liquid_consume_mod ) :
                                   ccb::domains::character::get_modifier( char_self,  character_modifier_solid_consume_mod );
@@ -536,7 +557,8 @@ static bool consume_med( item &target, Character &you )
         for( const auto &vitamin : food_nutrients.vitamins() ) {
             std::map<vitamin_id, int> vitamins;
             vitamins[vitamin.first] = vitamin.second;
-            ccb::domains::character::vitamins_mod( you,  you.effect_vitamin_mod( vitamins ) );
+            ccb::domains::character::vitamins_mod( you,  ccb::domains::character::effect_vitamin_mod( you,
+                                                   vitamins ) );
         }
         activate_consume_eocs( you, target );
     } else {
@@ -552,7 +574,8 @@ static bool consume_med( item &target, Character &you )
     return true;
 }
 
-trinary ccb::domains::character::consume( Character &char_self,  item &target, bool force, bool ownership_confirmed )
+trinary ccb::domains::character::consume( Character &char_self,  item &target, bool force,
+        bool ownership_confirmed )
 {
     const character_action_guard lifetime( char_self );
     const auto target_lifetime = target.get_safe_reference();
@@ -560,7 +583,8 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
         char_self.add_msg_if_player( m_info, _( "You don't have that item." ) );
         return trinary::NONE;
     }
-    if( ( !char_self.has_trait( trait_WATERSLEEP ) && !char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) &&
+    if( ( !char_self.has_trait( trait_WATERSLEEP ) &&
+          !char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) &&
         char_self.cant_do_underwater() ) {
         return trinary::NONE;
     }
@@ -621,7 +645,8 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
     return trinary::NONE;
 }
 
-trinary ccb::domains::character::consume( Character &char_self,  item_location loc, bool force, bool ownership_confirmed )
+trinary ccb::domains::character::consume( Character &char_self,  item_location loc, bool force,
+        bool ownership_confirmed )
 {
     const character_action_guard lifetime( char_self );
     if( !loc ) {

@@ -26,6 +26,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
+#include "domains/creatures/monster_ops.h"
 
 static const mtype_id mon_cow( "mon_cow" );
 static const mtype_id mon_dog_gpyrenees( "mon_dog_gpyrenees" );
@@ -69,7 +70,7 @@ static float true_bmi_at_kcal_ratio( Character &dummy, float kcal_percent )
     dummy.set_stored_kcal( dummy.get_healthy_kcal() * kcal_percent );
     REQUIRE( dummy.get_kcal_percent() == Approx( kcal_percent ).margin( 0.01f ) );
 
-    return dummy.get_bmi();
+    return ccb::domains::character::get_bmi( dummy );
 }
 
 // Return the player's `get_max_healthy` value at the given body mass index
@@ -83,7 +84,7 @@ static int max_healthy_at_bmi( Character &dummy, float bmi )
 static int kcal_speed_penalty_at_bmi( Character &dummy, float bmi )
 {
     set_player_bmi( dummy, bmi );
-    return dummy.kcal_speed_penalty();
+    return ccb::domains::character::kcal_speed_penalty( dummy );
 }
 
 // Return the player's `weight_string` at the given body mass index
@@ -145,8 +146,9 @@ static std::map<creature_size, avatar_ptr> create_dummies_of_all_sizes( int init
         }
         REQUIRE( dummy->get_size() == size );
 
-        ccb::domains::character::mod_base_height( *(dummy),  init_height - dummy->base_height() );
-        REQUIRE( dummy->base_height() == init_height );
+        ccb::domains::character::mod_base_height( *( dummy ),
+                init_height - ccb::domains::character::base_height( *dummy ) );
+        REQUIRE( ccb::domains::character::base_height( *dummy ) == init_height );
 
         dummies[size] = dummy;
     }
@@ -299,13 +301,14 @@ TEST_CASE( "character_height_should_increase_with_their_body_size",
            "[biometrics][height][mutation]" )
 {
     using DummyMap = std::map<creature_size, avatar_ptr>;
-    DummyMap dummies_default_height = create_dummies_of_all_sizes( Character::default_height() );
-    DummyMap dummies_min_height = create_dummies_of_all_sizes( Character::min_height() );
+    DummyMap dummies_default_height = create_dummies_of_all_sizes(
+                                          ccb::domains::character::default_height() );
+    DummyMap dummies_min_height = create_dummies_of_all_sizes( ccb::domains::character::min_height() );
     DummyMap dummies_max_height = create_dummies_of_all_sizes( Character::max_height() );
 
     auto test_absolute_heights = []( DummyMap & dummies ) {
         for_each_size_category( [ &dummies ]( creature_size size ) {
-            CHECK( dummies[size]->height() >= Character::min_height( size ) );
+            CHECK( dummies[size]->height() >= ccb::domains::character::min_height( size ) );
             CHECK( dummies[size]->height() <= Character::max_height( size ) );
             if( size != creature_size::huge ) {
                 creature_size next_size = static_cast< creature_size >( static_cast< int >( size ) + 1 );
@@ -335,8 +338,9 @@ TEST_CASE( "default_character_175_cm_bodyweights_at_various_BMIs", "[biometrics]
     // varies based on body mass index (which in turn depends on the amount of stored calories and strength).
 
     GIVEN( "character height started at 175cm" ) {
-        ccb::domains::character::mod_base_height( dummy,  175 - dummy.base_height() );
-        REQUIRE( dummy.base_height() == 175 );
+        ccb::domains::character::mod_base_height( dummy,
+                175 - ccb::domains::character::base_height( dummy ) );
+        REQUIRE( ccb::domains::character::base_height( dummy ) == 175 );
 
         WHEN( "character is normal-sized (medium)" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_SMALL2 ) );
@@ -361,15 +365,17 @@ TEST_CASE( "character_weight_should_increase_with_their_body_size_and_BMI",
            "[biometrics][bodyweight][mutation]" )
 {
     using DummyMap = std::map<creature_size, avatar_ptr>;
-    DummyMap dummies_default_height = create_dummies_of_all_sizes( Character::default_height() );
-    DummyMap dummies_min_height = create_dummies_of_all_sizes( Character::min_height() );
+    DummyMap dummies_default_height = create_dummies_of_all_sizes(
+                                          ccb::domains::character::default_height() );
+    DummyMap dummies_min_height = create_dummies_of_all_sizes( ccb::domains::character::min_height() );
     DummyMap dummies_max_height = create_dummies_of_all_sizes( Character::max_height() );
 
     auto test_weights = []( DummyMap & dummies ) {
         for_each_size_category( [&dummies]( creature_size size ) {
             if( size != creature_size::huge ) {
                 creature_size next_size = static_cast< creature_size >( static_cast< int >( size ) + 1 );
-                CHECK( ccb::domains::character::bodyweight( *(dummies[size]) ) < ccb::domains::character::bodyweight( *(dummies[next_size]) ) );
+                CHECK( ccb::domains::character::bodyweight( *( dummies[size] ) ) <
+                       ccb::domains::character::bodyweight( *( dummies[next_size] ) ) );
             }
             avatar_ptr &dummy = dummies[size];
             CHECK( bodyweight_kg_at_bmi( *dummy, 3.0f ) < bodyweight_kg_at_bmi( *dummy, 5.0f ) );
@@ -397,13 +403,15 @@ TEST_CASE( "riding_various_creatures_at_various_sizes", "[avatar][bodyweight]" )
     monster average_dog( mon_dog_gshepherd );
 
     using DummyMap = std::map<creature_size, avatar_ptr>;
-    DummyMap dummies_default_height = create_dummies_of_all_sizes( Character::default_height() );
-    DummyMap dummies_min_height = create_dummies_of_all_sizes( Character::min_height() );
+    DummyMap dummies_default_height = create_dummies_of_all_sizes(
+                                          ccb::domains::character::default_height() );
+    DummyMap dummies_min_height = create_dummies_of_all_sizes( ccb::domains::character::min_height() );
     DummyMap dummies_max_height = create_dummies_of_all_sizes( Character::max_height() );
 
     auto can_mount = []( const avatar_ptr & dummy, const monster & steed ) {
         dummy->set_stored_kcal( dummy->get_healthy_kcal() );
-        return ccb::domains::character::bodyweight( *(dummy) ) <= steed.get_weight() * steed.get_mountable_weight_ratio();
+        return ccb::domains::character::bodyweight( *( dummy ) ) <= steed.get_weight() *
+               ccb::domains::creatures::get_mountable_weight_ratio( steed );
     };
 
     SECTION( "default height character can ride all large steeds but not the small ones" ) {
@@ -552,7 +560,7 @@ TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics
 
     // To keep things simple, use normal BMI for all tests
     set_player_bmi( dummy, 5.0f );
-    REQUIRE( dummy.get_bmi() == Approx( 21.0f ).margin( 0.001f ) );
+    REQUIRE( ccb::domains::character::get_bmi( dummy ) == Approx( 21.0f ).margin( 0.001f ) );
 
     // Tests cover:
     // - normal, very fast, and cold-blooded metabolisms for normal body size

@@ -30,6 +30,7 @@ extern "C" {
 #include "domains/computer/computer.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "domains/items/item_group.h"
 #include "scripting/lua_platform/lua_platform_content_text.h"
 #include "scripting/lua_platform/lua_platform_missions.h"
@@ -51,6 +52,8 @@ extern "C" {
 #include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/mapgen/mapgen_internal.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform::mapgen_detail
 {
@@ -163,10 +166,11 @@ bool script_mapgen_context::publish_deferred(
     const scoped_map_world_binding bind_map_world( state.data->m, rt );
     // Zones must exist before native NPC loading/restocking can inspect the shop.
     // These are post-commit native spawns, not mutations inside the Lua transaction.
-    const auto failure = [&state]( const char *kind, const std::string & id ) {
+    const auto failure = [&state, rt]( const char *kind, const std::string & id ) {
         state.publication_succeeded = false;
-        DebugLog( D_ERROR, D_MAP_GEN ) << "Lua-first Mod '" << state.platform_mod_id
-                                       << "' post-commit " << kind << " placement failed: " << id;
+        detail::report_lua_error(
+            state.platform_mod_id, id, "mapgen:post_commit",
+            std::string( "post-commit " ) + kind + " placement failed", {}, rt );
     };
     for( const context_state::deferred_zone &zone : state.zones ) {
         try {
@@ -327,7 +331,7 @@ script_game_id script_mapgen_context::get_nesw( const int index ) const
     consume( 1 );
     return overmap_terrain_id(
                require_state().data->t_nesw[
-                   static_cast<std::size_t>( index )] );
+                static_cast<std::size_t>( index )] );
 }
 
 int script_mapgen_context::zlevel() const

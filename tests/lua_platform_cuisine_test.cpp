@@ -21,6 +21,8 @@
 #include "item.h"
 #include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
@@ -64,6 +66,7 @@
 #include "domains/systems/scenario.h"
 #include "domains/systems/shop_cons_rate.h"
 #include "domains/map/trap.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -175,6 +178,149 @@ TEST_CASE( "lua_platform_canvas_frame_is_bounded_and_expires",
     CHECK_THROWS_AS( frame.text( 0, 0, "expired", 1, 1, 1, 1 ), std::runtime_error );
     CHECK_THROWS_AS( frame.sprite( "rock", 0, 0, 32, 32 ), std::runtime_error );
     CHECK_THROWS_AS( frame.button( "close", "Close", 0, 0, 90, 30, false ), std::runtime_error );
+    CHECK_THROWS_AS( frame.key_down( "w" ), std::runtime_error );
+    CHECK_THROWS_AS( frame.key_pressed( "space" ), std::runtime_error );
+    CHECK_THROWS_AS( frame.mouse(), std::runtime_error );
+}
+
+TEST_CASE( "lua_platform_canvas_input_snapshot_keys_mouse_and_expiry",
+           "[lua][platform][presentation]" )
+{
+    using cata::lua_platform::canvas_input_state;
+    using cata::lua_platform::canvas_key;
+    using cata::lua_platform::canvas_key_bit;
+    using cata::lua_platform::canvas_mouse_state;
+    using cata::lua_platform::platform_canvas_context;
+
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    canvas_input_state input;
+    input.keys_down = canvas_key_bit( canvas_key::w ) |
+                      canvas_key_bit( canvas_key::shift ) |
+                      canvas_key_bit( canvas_key::key_3 ) |
+                      canvas_key_bit( canvas_key::escape );
+    input.keys_pressed = canvas_key_bit( canvas_key::space ) |
+                         canvas_key_bit( canvas_key::key_3 );
+    input.mouse_x = 120.0F;
+    input.mouse_y = 240.0F;
+    input.mouse_inside = true;
+    input.mouse_left_down = true;
+    input.mouse_left_pressed = true;
+    input.mouse_right_down = false;
+    input.mouse_right_pressed = false;
+
+    platform_canvas_context frame( 960, 720, 100, 16, 10.0F, 20.0F, 0.5F, input );
+    CHECK( frame.key_down( "w" ) );
+    CHECK( frame.key_down( "W" ) );
+    CHECK( frame.key_down( "shift" ) );
+    CHECK( frame.key_down( "3" ) );
+    CHECK( frame.key_down( "escape" ) );
+    CHECK_FALSE( frame.key_down( "a" ) );
+    CHECK_FALSE( frame.key_down( "space" ) );
+    CHECK_FALSE( frame.key_down( "" ) );
+    CHECK_FALSE( frame.key_down( "unknown" ) );
+    CHECK_FALSE( frame.key_down( "0" ) );
+    CHECK_FALSE( frame.key_down( std::string_view( "w\0x", 3 ) ) );
+
+    CHECK( frame.key_pressed( "space" ) );
+    CHECK( frame.key_pressed( "3" ) );
+    CHECK_FALSE( frame.key_pressed( "w" ) );
+    CHECK_FALSE( frame.key_pressed( "shift" ) );
+    CHECK_FALSE( frame.key_pressed( "nonexistent" ) );
+
+    const canvas_mouse_state mouse = frame.mouse();
+    CHECK( mouse.x == Approx( 120.0F ) );
+    CHECK( mouse.y == Approx( 240.0F ) );
+    CHECK( mouse.inside );
+    CHECK( mouse.left_down );
+    CHECK( mouse.left_pressed );
+    CHECK_FALSE( mouse.right_down );
+    CHECK_FALSE( mouse.right_pressed );
+
+    canvas_input_state bad_mouse;
+    bad_mouse.mouse_x = nan;
+    bad_mouse.mouse_y = 50.0F;
+    bad_mouse.mouse_inside = true;
+    platform_canvas_context sanitized( 960, 720, 116, 16, 0.0F, 0.0F, 1.0F, bad_mouse );
+    const canvas_mouse_state safe_mouse = sanitized.mouse();
+    CHECK( safe_mouse.x == Approx( 0.0F ) );
+    CHECK( safe_mouse.y == Approx( 0.0F ) );
+    CHECK_FALSE( safe_mouse.inside );
+
+    canvas_input_state oob_mouse;
+    oob_mouse.mouse_x = -24.0F;
+    oob_mouse.mouse_y = 800.0F;
+    oob_mouse.mouse_inside = false;
+    platform_canvas_context oob( 960, 720, 132, 16, 40.0F, 20.0F, 0.5F, oob_mouse );
+    CHECK( oob.mouse().x == Approx( -24.0F ) );
+    CHECK( oob.mouse().y == Approx( 800.0F ) );
+    CHECK_FALSE( oob.mouse().inside );
+
+    const std::string_view all_keys[] = {
+        "w", "a", "s", "d", "up", "down", "left", "right",
+        "space", "enter", "escape", "tab", "shift", "ctrl",
+        "e", "r", "q", "f", "1", "2", "3", "4", "5", "6", "7", "8", "9"
+    };
+    canvas_input_state full_keys;
+    for( const std::string_view k : all_keys ) {
+        const auto parsed = cata::lua_platform::parse_canvas_key( k );
+        REQUIRE( parsed.has_value() );
+        full_keys.keys_down |= canvas_key_bit( *parsed );
+    }
+    platform_canvas_context all_frame( 960, 720, 148, 16, 0.0F, 0.0F, 1.0F, full_keys );
+    for( const std::string_view k : all_keys ) {
+        CHECK( all_frame.key_down( k ) );
+        CHECK_FALSE( all_frame.key_pressed( k ) );
+    }
+
+    frame.invalidate();
+    CHECK_THROWS_AS( frame.key_down( "w" ), std::runtime_error );
+    CHECK_THROWS_AS( frame.key_pressed( "space" ), std::runtime_error );
+    CHECK_THROWS_AS( frame.mouse(), std::runtime_error );
+}
+
+TEST_CASE( "lua_platform_canvas_fps_option_validation",
+           "[lua][platform][presentation]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::clear_active_runtimes();
+    sol::state lua;
+    lua.open_libraries( sol::lib::base, sol::lib::string );
+    sol::table ccb = lua.create_table();
+    const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
+                "ccb_platform_canvas_fps", 6112, lua );
+    const on_out_of_scope clear_runtimes( []() {
+        platform::clear_active_runtimes();
+    } );
+    platform::install_runtime_api( owner, lua, ccb );
+    platform::set_active_runtimes( { owner } );
+    owner->world_is_ready = true;
+    lua["ccb"] = ccb;
+
+    platform::detail::callback_scope active_callback( *owner );
+    const sol::protected_function_result result = lua.safe_script( R"lua(
+local function check_fps_err(val)
+    local ok, err = pcall(ccb.presentation.canvas,
+        { width = 640, height = 480, fps = val }, function() end)
+    assert(not ok, "expected fps rejection for " .. tostring(val))
+    assert(tostring(err):find("canvas fps must be an integer within 15..120", 1, true) ~= nil,
+        "unexpected fps error: " .. tostring(err))
+end
+check_fps_err(10)
+check_fps_err(240)
+check_fps_err(59.5)
+check_fps_err("60")
+local ok_default, avail_default = pcall(ccb.presentation.canvas,
+    { width = 640, height = 480 }, function() end)
+assert(ok_default and avail_default == false)
+local ok_60, avail_60 = pcall(ccb.presentation.canvas,
+    { width = 640, height = 480, fps = 60 }, function() end)
+assert(ok_60 and avail_60 == false)
+)lua", sol::script_pass_on_error );
+    if( !result.valid() ) {
+        const sol::error err = result;
+        INFO( err.what() );
+    }
+    REQUIRE( result.valid() );
 }
 
 TEST_CASE( "lua_platform_presentation_canvas_is_registered_but_not_available_at_load_time",
@@ -505,7 +651,7 @@ ccb.content.add(ccb.content.Enchantment {
     restoring_npc.set_pain( 12 );
     CHECK( strength_bonus() == 11 );
     CHECK( bonus( enchant_vals::mod::PERCEPTION ) == -2 );
-    restoring_npc.set_proficiency_practiced_time( proficiency_id( "prof_test" ), 43200 );
+    ccb::domains::character::set_proficiency_practiced_time( restoring_npc,  proficiency_id( "prof_test" ), 43200 );
     restoring_npc.progression().magic->set_spell_level( spell_id( "test_eoc_spell" ), 4, &restoring_npc );
     // The native maximum requires membership in the school. The sum and
     // individual spell level still count a spell learned without that trait.

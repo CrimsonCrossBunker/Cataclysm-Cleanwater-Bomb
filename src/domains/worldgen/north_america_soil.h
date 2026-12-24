@@ -7,7 +7,13 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/type_id.h"
 
+class map;
 class mapgendata;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace north_america
 {
@@ -39,7 +45,22 @@ inline bool is_detailed_crop_class( char cover )
 int cropland_coverage_at( point_abs_ms position );
 // Smooth visual density; the observed cell above remains the farm eligibility source.
 double cropland_fraction_at( point_abs_ms position );
+struct underground_soil_column {
+    int bedrock_depth_m = -1;
+    bool frozen = false;
+    bool applicable = false;
+};
+
 void place_native_soil( mapgendata &dat );
+underground_soil_column prepare_underground_soil_column( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy );
+void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gridz );
+void place_native_underground_soil_uniform( map &m, int gridz,
+        const underground_soil_column &col );
+ter_str_id resolve_native_underground_soil_uniform( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy, int gridz, const ter_str_id &original );
+void prewarm_soil_atlases();
+void prewarm_soil_atlases_async();
 
 // Use these for legacy exact terrain checks and transitions between the two
 // states of a dirt tile. Classic dirt and dirt mounds remain valid inputs.
