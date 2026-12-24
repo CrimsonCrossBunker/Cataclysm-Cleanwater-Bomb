@@ -314,20 +314,27 @@ void diary::bionic_changes()
 static diary_entry_opt mon_kill_change( const std::pair<const string_id<mtype>, int> &elem,
                                         diary_page *const prevpage )
 {
-    const mtype &m = elem.first.obj();
-    nc_color color = m.color;
-    std::string symbol = m.sym;
-    std::string nname = m.nname( elem.second );
-    int kills = elem.second;
+    const int kills = elem.second;
     const int prevkills = prevpage ? prevpage->kills[ elem.first ] : 0;
-    if( kills > prevkills ) {
-        return { {
-                string_format( "%4d ", kills - prevkills ) +
-                colorize( symbol, color ) + " " +
-                colorize( nname, c_light_gray ), m.get_description()
-            } };
+    if( kills <= prevkills ) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    std::string symbol = "?";
+    nc_color color = c_light_gray;
+    std::string nname = elem.first.str();
+    std::string desc;
+    if( elem.first.is_valid() ) {
+        const mtype &m = elem.first.obj();
+        color = m.color;
+        symbol = m.sym;
+        nname = m.nname( kills );
+        desc = m.get_description();
+    }
+    return { {
+            string_format( "%4d ", kills - prevkills ) +
+            colorize( symbol, color ) + " " +
+            colorize( nname, c_light_gray ), desc
+        } };
 }
 
 void diary::mon_kill_changes()
