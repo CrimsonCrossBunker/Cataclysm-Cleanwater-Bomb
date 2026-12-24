@@ -48,6 +48,7 @@
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_grabbed( "grabbed" );
+static const efftype_id effect_grabbing( "grabbing" );
 static const efftype_id effect_took_flumed( "took_flumed" );
 
 static const itype_id itype_rock( "rock" );
@@ -699,4 +700,47 @@ TEST_CASE( "Unified_grab_break_test", "[mattack][grab]" )
     INFO( message );
     // 2,5% margin
     CHECK( success == Approx( expected_success ).margin( 250 ) );
+}
+
+TEST_CASE( "monster_lua_grab_predicates_check_monster_flags", "[monster][attack][lua]" )
+{
+    clear_avatar();
+    clear_map();
+    clear_creatures();
+    map &here = get_map();
+    Character &you = get_player_character();
+    you.setpos( here, attacker_location + tripoint::east );
+
+    SECTION( "dish_head_blood_drinking_requires_grabbing_and_grabbed" ) {
+        monster &dish = spawn_test_monster( "mon_dish_head", attacker_location );
+        REQUIRE( dish.type->special_attacks.count( "star_vampire_blood_drinking" ) == 1 );
+        const mattack_actor &drink =
+            *dish.type->special_attacks.at( "star_vampire_blood_drinking" );
+        dish.set_dest( you.pos_abs() );
+        dish.set_moves( 100 );
+        CHECK_FALSE( drink.call( dish ) );
+
+        dish.add_effect( effect_grabbing, 1_days );
+        you.add_effect( effect_grabbed, 1_days );
+        REQUIRE( dish.has_flag( flag_id( "GRAB_FILTER" ) ) );
+        REQUIRE( you.has_flag( json_flag_GRAB ) );
+        dish.set_moves( 100 );
+        CHECK( drink.call( dish ) );
+    }
+
+    SECTION( "zombie_brute_smash_requires_grabbing_and_grabbed" ) {
+        monster &brute = spawn_test_monster( "mon_zombie_brute", attacker_location );
+        REQUIRE( brute.type->special_attacks.count( "smash" ) == 1 );
+        const mattack_actor &smash = *brute.type->special_attacks.at( "smash" );
+        brute.set_dest( you.pos_abs() );
+        brute.set_moves( 100 );
+        CHECK_FALSE( smash.call( brute ) );
+
+        brute.add_effect( effect_grabbing, 1_days );
+        you.add_effect( effect_grabbed, 1_days );
+        REQUIRE( brute.has_flag( flag_id( "GRAB_FILTER" ) ) );
+        REQUIRE( you.has_flag( json_flag_GRAB ) );
+        brute.set_moves( 100 );
+        CHECK( smash.call( brute ) );
+    }
 }
