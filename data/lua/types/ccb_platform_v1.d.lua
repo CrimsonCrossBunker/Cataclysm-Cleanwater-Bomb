@@ -13277,8 +13277,18 @@ function CcbPlatformTasks.cancel(task_id) end
 ---@field title? string Nonempty title, at most 256 bytes.
 ---@field width? integer Logical pixel width, 1..2048; default 960.
 ---@field height? integer Logical pixel height, 1..2048; default 720.
+---@field fps? integer Target frame rate, integer 15..120; default 60 (~16ms frame pacing).
 ---@field allow_quit? boolean Allow the native close control and QUIT action; default true. Otherwise the callback must provide a close button.
 ---@field music? string Existing audio file relative to the owning Mod. Canonical paths must remain inside that Mod; temporary music is restored on exit.
+
+---@class PlatformCanvasMouseState
+---@field x number Mouse X position in canvas logical pixels (origin/scale adjusted).
+---@field y number Mouse Y position in canvas logical pixels (origin/scale adjusted).
+---@field inside boolean Whether the cursor is inside [0, width) x [0, height).
+---@field left_down boolean Whether the left mouse button is held while the canvas is focused.
+---@field left_pressed boolean Edge-triggered left mouse click inside the canvas on this frame.
+---@field right_down boolean Whether the right mouse button is held while the canvas is focused.
+---@field right_pressed boolean Edge-triggered right mouse click inside the canvas on this frame.
 
 do
 ---@class PlatformCanvasContext
@@ -13293,6 +13303,22 @@ local PlatformCanvasContext = {}
 function PlatformCanvasContext:is_open() end
 
 function PlatformCanvasContext:close() end
+
+---Check whether a normalized key name is currently held down while the canvas is focused.
+---Supported names (case-insensitive): w/a/s/d, up/down/left/right, space, enter, escape, tab, shift, ctrl, e, r, q, f, 1..9. Unknown names safely return false.
+---@param key string
+---@return boolean down
+function PlatformCanvasContext:key_down(key) end
+
+---Check whether a normalized key name transitioned to pressed on this frame (edge-triggered).
+---Supported names match key_down. Unknown names safely return false.
+---@param key string
+---@return boolean pressed
+function PlatformCanvasContext:key_pressed(key) end
+
+---Return a detached snapshot table of mouse state mapped to canvas logical pixel coordinates.
+---@return PlatformCanvasMouseState mouse
+function PlatformCanvasContext:mouse() end
 
 ---Primitives share a 4096-operation limit per frame and are clipped to the canvas. Coordinates are finite, within +/-8192; sizes within 0..8192. Colors use finite 0..1 RGBA.
 ---@param x number
