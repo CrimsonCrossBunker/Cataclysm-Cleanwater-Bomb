@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:e46cda664b8597423fe39974331ceb4d0134bcc17effb93e755c1f5c51bcd391",
+    "source_fingerprint": "sha256:e984da9b0accda49879c5b950ef1aebe60416fb43dc51aa0b3dd5a8562964fbe",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -169,7 +169,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 354,
+            "line": 355,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -218,7 +218,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 455,
+            "line": 458,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -272,7 +272,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 537,
+            "line": 540,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -321,7 +321,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 456,
+            "line": 459,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -370,7 +370,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 474,
+            "line": 477,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -419,7 +419,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 458,
+            "line": 461,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -468,7 +468,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 554,
+            "line": 557,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -522,7 +522,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 466,
+            "line": 469,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -576,7 +576,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 402,
+            "line": 405,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -625,7 +625,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 562,
+            "line": 565,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -679,7 +679,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 403,
+            "line": 406,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -728,7 +728,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 408,
+            "line": 411,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -777,7 +777,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 469,
+            "line": 472,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -826,7 +826,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 594,
+            "line": 597,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -880,7 +880,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 540,
+            "line": 543,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -929,7 +929,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 544,
+            "line": 547,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -978,7 +978,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 353,
+            "line": 354,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1027,7 +1027,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 602,
+            "line": 605,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1081,7 +1081,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 373,
+            "line": 376,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1135,7 +1135,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 374,
+            "line": 377,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1189,7 +1189,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 369,
+            "line": 372,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1238,7 +1238,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 405,
+            "line": 408,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1292,7 +1292,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 592,
+            "line": 595,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1341,7 +1341,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 416,
+            "line": 419,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1390,7 +1390,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 488,
+            "line": 491,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -1444,7 +1444,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 378,
+            "line": 381,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1493,7 +1493,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 560,
+            "line": 563,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1542,7 +1542,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 379,
+            "line": 382,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1596,7 +1596,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 380,
+            "line": 383,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -1645,7 +1645,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 591,
+            "line": 594,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1694,7 +1694,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 589,
+            "line": 592,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1748,7 +1748,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 579,
+            "line": 582,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1797,7 +1797,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 492,
+            "line": 495,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -1846,7 +1846,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 588,
+            "line": 591,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -1900,7 +1900,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 462,
+            "line": 465,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -1949,7 +1949,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 502,
+            "line": 505,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -1998,7 +1998,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 505,
+            "line": 508,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2047,7 +2047,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 487,
+            "line": 490,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2096,7 +2096,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 597,
+            "line": 600,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -2145,7 +2145,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 552,
+            "line": 555,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -2194,7 +2194,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 603,
+            "line": 606,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -2243,7 +2243,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 358,
+            "line": 361,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -2292,7 +2292,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 497,
+            "line": 500,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2346,7 +2346,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 495,
+            "line": 498,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2395,7 +2395,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 496,
+            "line": 499,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2449,7 +2449,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 607,
+            "line": 610,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -2503,7 +2503,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 606,
+            "line": 609,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -2557,7 +2557,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 534,
+            "line": 537,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2606,7 +2606,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 535,
+            "line": 538,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2655,7 +2655,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 415,
+            "line": 418,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -2704,7 +2704,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 394,
+            "line": 397,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -2753,7 +2753,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 490,
+            "line": 493,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2802,7 +2802,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 489,
+            "line": 492,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -2856,7 +2856,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 371,
+            "line": 374,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -2905,7 +2905,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 412,
+            "line": 415,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -2959,7 +2959,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 417,
+            "line": 420,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3008,7 +3008,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 600,
+            "line": 603,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3062,7 +3062,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 599,
+            "line": 602,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3116,7 +3116,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 370,
+            "line": 373,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3165,7 +3165,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 556,
+            "line": 559,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3214,7 +3214,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 611,
+            "line": 614,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3263,7 +3263,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 359,
+            "line": 362,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3312,7 +3312,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 361,
+            "line": 364,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3361,7 +3361,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 362,
+            "line": 365,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3410,7 +3410,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 364,
+            "line": 367,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3464,7 +3464,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 365,
+            "line": 368,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3518,7 +3518,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 527,
+            "line": 530,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -3567,7 +3567,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 529,
+            "line": 532,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -3616,7 +3616,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 398,
+            "line": 401,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3670,7 +3670,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 574,
+            "line": 577,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3719,7 +3719,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 581,
+            "line": 584,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3773,7 +3773,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 580,
+            "line": 583,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -3822,7 +3822,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 372,
+            "line": 375,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3871,7 +3871,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 413,
+            "line": 416,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3920,7 +3920,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 430,
+            "line": 433,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -3969,7 +3969,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 424,
+            "line": 427,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4023,7 +4023,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 356,
+            "line": 357,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4072,7 +4072,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 587,
+            "line": 590,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4126,7 +4126,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 596,
+            "line": 599,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4180,7 +4180,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 506,
+            "line": 509,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4234,7 +4234,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 531,
+            "line": 534,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4283,7 +4283,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 498,
+            "line": 501,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4337,7 +4337,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 486,
+            "line": 489,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4391,7 +4391,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 377,
+            "line": 380,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4445,7 +4445,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 576,
+            "line": 579,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4494,7 +4494,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 610,
+            "line": 613,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4545,7 +4545,7 @@
           ],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 613,
+            "line": 616,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         },
@@ -4560,7 +4560,7 @@
           ],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 616,
+            "line": 619,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4609,7 +4609,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 475,
+            "line": 478,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4658,7 +4658,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 582,
+            "line": 585,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4707,7 +4707,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 472,
+            "line": 475,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -4756,7 +4756,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 401,
+            "line": 404,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4810,7 +4810,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 391,
+            "line": 394,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4859,7 +4859,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 593,
+            "line": 596,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -4908,7 +4908,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 375,
+            "line": 378,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -4957,7 +4957,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 397,
+            "line": 400,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5011,7 +5011,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 395,
+            "line": 398,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5065,7 +5065,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 396,
+            "line": 399,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5114,7 +5114,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 444,
+            "line": 447,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5163,7 +5163,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 480,
+            "line": 483,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5212,7 +5212,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 557,
+            "line": 560,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -5266,7 +5266,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 558,
+            "line": 561,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -5320,7 +5320,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 507,
+            "line": 510,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5369,7 +5369,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 355,
+            "line": 356,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5423,7 +5423,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 491,
+            "line": 494,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5472,7 +5472,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 494,
+            "line": 497,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5521,7 +5521,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 575,
+            "line": 578,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -5570,7 +5570,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 500,
+            "line": 503,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5619,7 +5619,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 499,
+            "line": 502,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5668,7 +5668,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 501,
+            "line": 504,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5722,7 +5722,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 503,
+            "line": 506,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5776,7 +5776,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 504,
+            "line": 507,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5825,7 +5825,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 493,
+            "line": 496,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -5879,7 +5879,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 585,
+            "line": 588,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -5933,7 +5933,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 388,
+            "line": 391,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -5982,7 +5982,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 570,
+            "line": 573,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -6036,7 +6036,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 360,
+            "line": 363,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6090,7 +6090,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 479,
+            "line": 482,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6139,7 +6139,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 381,
+            "line": 384,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6193,7 +6193,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 382,
+            "line": 385,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6242,7 +6242,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 383,
+            "line": 386,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6291,7 +6291,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 384,
+            "line": 387,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6345,7 +6345,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 385,
+            "line": 388,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6399,7 +6399,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 386,
+            "line": 389,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6453,7 +6453,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 387,
+            "line": 390,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -6502,7 +6502,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 477,
+            "line": 480,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6556,7 +6556,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 476,
+            "line": 479,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6605,7 +6605,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 481,
+            "line": 484,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6654,7 +6654,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 533,
+            "line": 536,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6703,7 +6703,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 517,
+            "line": 520,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6752,7 +6752,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 513,
+            "line": 516,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6801,7 +6801,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 523,
+            "line": 526,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6850,7 +6850,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 515,
+            "line": 518,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6899,7 +6899,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 514,
+            "line": 517,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6948,7 +6948,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 510,
+            "line": 513,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -6997,7 +6997,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 525,
+            "line": 528,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7046,7 +7046,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 511,
+            "line": 514,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7095,7 +7095,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 512,
+            "line": 515,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7144,7 +7144,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 509,
+            "line": 512,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7193,7 +7193,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 519,
+            "line": 522,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7242,7 +7242,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 521,
+            "line": 524,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7291,7 +7291,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 368,
+            "line": 371,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7340,7 +7340,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 363,
+            "line": 366,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7389,7 +7389,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 449,
+            "line": 452,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -7443,7 +7443,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 389,
+            "line": 392,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7492,7 +7492,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 586,
+            "line": 589,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -7541,7 +7541,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 407,
+            "line": 410,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7595,7 +7595,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 414,
+            "line": 417,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7644,7 +7644,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 601,
+            "line": 604,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -7693,7 +7693,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 409,
+            "line": 412,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7742,7 +7742,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 411,
+            "line": 414,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7791,7 +7791,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 410,
+            "line": 413,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7840,7 +7840,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 392,
+            "line": 395,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7889,7 +7889,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 393,
+            "line": 396,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7938,7 +7938,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 421,
+            "line": 424,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -7992,7 +7992,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 564,
+            "line": 567,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8046,7 +8046,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 567,
+            "line": 570,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8095,7 +8095,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 404,
+            "line": 407,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8144,7 +8144,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 390,
+            "line": 393,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8198,7 +8198,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 595,
+            "line": 598,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8247,7 +8247,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 406,
+            "line": 409,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8296,7 +8296,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 590,
+            "line": 593,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8350,7 +8350,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 559,
+            "line": 562,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8399,7 +8399,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 484,
+            "line": 487,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8453,7 +8453,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 463,
+            "line": 466,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8502,7 +8502,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 400,
+            "line": 403,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8556,7 +8556,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 598,
+            "line": 601,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -8610,7 +8610,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 399,
+            "line": 402,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8664,7 +8664,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 464,
+            "line": 467,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8718,7 +8718,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 483,
+            "line": 486,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8772,7 +8772,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 427,
+            "line": 430,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -8821,7 +8821,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 452,
+            "line": 455,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8870,7 +8870,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 453,
+            "line": 456,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8919,7 +8919,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 478,
+            "line": 481,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -8973,7 +8973,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 357,
+            "line": 358,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9022,7 +9022,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 438,
+            "line": 441,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9076,7 +9076,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 443,
+            "line": 446,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9125,7 +9125,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 439,
+            "line": 442,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9174,7 +9174,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 434,
+            "line": 437,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9228,7 +9228,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 435,
+            "line": 438,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9277,7 +9277,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 436,
+            "line": 439,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9326,7 +9326,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 437,
+            "line": 440,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9375,7 +9375,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 440,
+            "line": 443,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9424,7 +9424,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 441,
+            "line": 444,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9473,7 +9473,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 376,
+            "line": 379,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9527,7 +9527,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 605,
+            "line": 608,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -9581,7 +9581,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 485,
+            "line": 488,
             "symbol": "DynamicDataLoader::initialize_world_registrations"
           }
         }
@@ -9635,7 +9635,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 367,
+            "line": 370,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9684,7 +9684,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 366,
+            "line": 369,
             "symbol": "DynamicDataLoader::initialize_core_registrations"
           }
         }
@@ -9733,7 +9733,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 604,
+            "line": 607,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -9782,7 +9782,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 608,
+            "line": 611,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }
@@ -9831,7 +9831,7 @@
           "compile_context": [],
           "source": {
             "path": "src/domains/game/init.cpp",
-            "line": 609,
+            "line": 612,
             "symbol": "DynamicDataLoader::initialize_magic_and_misc_registrations"
           }
         }

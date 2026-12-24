@@ -370,8 +370,9 @@ FieldOpticalState field_optical_state( const field_type &fd_type, const int inte
         return {};
     }
     const field_intensity_level &lvl = fd_type.get_intensity_level( intensity - 1 );
+    const bool is_transparent = lvl.transparent && !fd_type.dirty_transparency_cache;
     return FieldOpticalState{
-        lvl.transparent && !fd_type.dirty_transparency_cache,
+        is_transparent,
         lvl.translucency,
         lvl.light_emitted,
         lvl.local_light_override,

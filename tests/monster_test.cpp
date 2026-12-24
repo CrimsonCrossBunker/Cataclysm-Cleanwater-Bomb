@@ -2152,9 +2152,9 @@ TEST_CASE( "monster_local_cache_caches_missing_helpers_and_has_local_lifetime",
     int queries = 0;
     monster_local_cache<int *, 1, 0> cache;
     for( int i = 0; i < 3; ++i ) {
-        CHECK( cache.get( tripoint::south_west, [&]() -> int * {
+        CHECK( cache.get( tripoint::south_west, [&]() {
             ++queries;
-            return nullptr;
+            return static_cast<int *>( nullptr );
         } ) == nullptr );
     }
     CHECK( queries == 1 );

@@ -152,8 +152,11 @@ std::vector<npc_menu_entry> build_npc_menu_options(
     if( !partner_npc ) {
         entries.push_back( { npc_choice_talk, true, "talk", _( "Talk" ) } );
     }
-    entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), "swap_pos", _( "Swap positions" ) } );
-    entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), "push", _( "Push away" ) } );
+    const bool can_swap = obeys && !who.is_mounted() && !u.is_mounted();
+    const bool can_push = ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) &&
+                          !who.is_mounted();
+    entries.push_back( { npc_choice_swap_pos, can_swap, "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { npc_choice_push, can_push, "push", _( "Push away" ) } );
     const bool mp_active = hooks != nullptr &&
                            ( hooks->is_client_mode( *world ) || hooks->is_hosting( *world ) );
     if( mp_active && partner_npc &&

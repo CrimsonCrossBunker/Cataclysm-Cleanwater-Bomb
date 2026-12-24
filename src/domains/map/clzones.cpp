@@ -593,12 +593,10 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
 zone_query_context zone_query_context::for_character( const Character &who,
         const tripoint_abs_ms &origin, zone_scope scope )
 {
-    return {
-        who.getID(), origin, scope,
-        ( who.world() != nullptr &&who.world()->controls() != nullptr ?
-          who.world()->controls()->controlled( who ) : who.has_native_player_control() ),
-        who.world() != nullptr && &who == &who.world()->u()
-    };
+    const bool is_controlled = who.world() != nullptr && who.world()->controls() != nullptr ?
+                               who.world()->controls()->controlled( who ) : who.has_native_player_control();
+    const bool is_avatar = who.world() != nullptr && &who == &who.world()->u();
+    return { who.getID(), origin, scope, is_controlled, is_avatar };
 }
 
 bool zone_data::matches_query( const zone_query_context &query ) const

@@ -514,8 +514,9 @@ void overmap::populate_connections_out_from_neighbors( const std::vector<const o
             }
         }
     };
-    const auto side_connections = [&]( const om_direction::type dir )
-    -> const std::map<string_id<overmap_connection>, std::vector<tripoint_om_omt>>* {
+    using conn_map_ptr =
+        const std::map<string_id<overmap_connection>, std::vector<tripoint_om_omt>> *;
+    const auto side_connections = [&]( const om_direction::type dir ) -> conn_map_ptr {
         const std::size_t idx = static_cast<std::size_t>( dir );
         if( spec_ctx_ != nullptr )
         {
