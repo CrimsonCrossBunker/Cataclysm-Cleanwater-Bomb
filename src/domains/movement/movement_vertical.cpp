@@ -620,7 +620,7 @@ void execute_vertical( Character &who, const int movez, const bool force,
         return;
     }
     const tripoint_abs_ms destination = here.get_abs( stairs );
-    if( !detail::apply_vertical_destination( who, here, old_abs_pos, destination, force, log ) ) {
+    if( !detail::apply_vertical_destination( who, old_abs_pos, destination, force, log ) ) {
         return;
     }
     detail::finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez,
