@@ -230,8 +230,8 @@ function M.coord_set_global(key, axis, val, op)
 end
 
 function M.has_trait(actor, trait_id) return check_actor_id(services.mutations.has, actor, "mutation", trait_id) end
-function M.grant_trait(actor, trait_id) apply_actor_id(services.mutations.grant, actor, "mutation", trait_id) end
-function M.lose_trait(actor, trait_id) apply_actor_id(services.mutations.remove, actor, "mutation", trait_id) end
+function M.grant_trait(actor, trait_id) apply_actor_id(services.mutations.replace, actor, "mutation", trait_id) end
+function M.lose_trait(actor, trait_id) apply_actor_id(services.mutations.erase, actor, "mutation", trait_id) end
 function M.add_bionic(actor, bid) apply_actor_id(services.bionics.grant, actor, "bionic", bid) end
 function M.lose_bionic(actor, bid) apply_actor_id(services.bionics.remove_type, actor, "bionic", bid) end
 function M.has_flag(actor, flag_id) return check_actor_id(services.characters.has_flag, actor, "json_flag", flag_id) end

@@ -252,12 +252,12 @@ end
 
 function M.grant_trait(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
-    if creature_or_nil(actor) and gid then services.mutations.grant(actor, gid) end
+    if creature_or_nil(actor) and gid then services.mutations.replace(actor, gid) end
 end
 
 function M.lose_trait(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
-    if creature_or_nil(actor) and gid then services.mutations.remove(actor, gid) end
+    if creature_or_nil(actor) and gid then services.mutations.erase(actor, gid) end
 end
 
 function M.has_bionic(actor, bid)

@@ -275,7 +275,7 @@ end
 function core.grant_trait(actor, trait_id)
     local gid = core.safe_id("mutation", trait_id)
     if actor and gid then
-        services.mutations.grant(actor, gid)
+        services.mutations.replace(actor, gid)
     end
 end
 
