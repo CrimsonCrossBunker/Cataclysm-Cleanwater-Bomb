@@ -9,6 +9,7 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/math_parser_diag_value.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_hooks.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
