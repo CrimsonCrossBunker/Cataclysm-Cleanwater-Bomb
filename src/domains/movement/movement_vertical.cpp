@@ -352,14 +352,16 @@ std::vector<shared_ptr_fast<monster>> collect_vertical_followers( const Characte
     }
     const bool ladder = here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos );
     for( const shared_ptr_fast<monster> &critter_ptr : creatures.get_monsters_list() ) {
-        if( !critter_ptr || critter_ptr->is_dead() ) {
+        if( !critter_ptr || critter_ptr->is_dead() || !here.inbounds( critter_ptr->pos_abs() ) ) {
             continue;
         }
         monster &critter = *critter_ptr;
         if( ladder && !critter.climbs() ) {
             continue;
         }
-        Creature *target = critter.attack_target();
+        // A sliding altitude window can leave a tracked target outside its resident layers.
+        // Do not query vision caches for an unloaded observer or target.
+        Creature *target = here.inbounds( critter.get_dest() ) ? critter.attack_target() : nullptr;
         if( ( target == &who ) || ( !critter.has_effect( effect_ridden ) &&
                                     ( critter.is_pet_follow() || critter.has_effect( effect_led_by_leash ) ) &&
                                     !critter.has_effect( effect_tied ) && critter.sees( here, who ) ) ) {
