@@ -52,6 +52,10 @@ permissions:
 jobs:
   release:
     name: Create Release
+    needs:
+      - compile-shaders
+      - compose-tilesets
+      - build-translations
     runs-on: ubuntu-latest
     permissions:
       contents: write

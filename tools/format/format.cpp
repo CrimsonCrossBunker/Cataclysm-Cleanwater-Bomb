@@ -94,9 +94,7 @@ void formatter::format( TextJsonIn &jsin, JsonOut &jsout, int depth, bool force_
             str.replace( pos, nbsp.size(), R"(\u00A0)" );
         }
         // Write the string
-        jsout.write_separator();
-        *jsout.get_stream() << str;
-        jsout.set_need_separator();
+        jsout.write_raw_value( str );
     } else if( jsin.test_number() ) {
         // Have to introspect into the string to distinguish integers from floats.
         // Otherwise they won't serialize correctly.
@@ -124,9 +122,7 @@ void formatter::format( TextJsonIn &jsin, JsonOut &jsout, int depth, bool force_
             if( double_str.back() == '.' ) {
                 double_str += "0";
             }
-            jsout.write_separator();
-            *jsout.get_stream() << double_str;
-            jsout.set_need_separator();
+            jsout.write_raw_value( double_str );
         }
     } else if( jsin.test_bool() ) {
         bool tf = jsin.get_bool();
