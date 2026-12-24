@@ -152,6 +152,17 @@ struct frontier_motion_tracker {
     }
 };
 
+bool is_progress_overlay_fast_forward( const avatar &u )
+{
+    if( u.has_effect( effect_sleep ) ) {
+        return true;
+    }
+    if( !u.mind().activity || u.mind().activity.id() == ACT_AUTODRIVE ) {
+        return false;
+    }
+    return static_cast<bool>( u.mind().activity.get_progress_message( u ) );
+}
+
 frontier_motion_tracker g_frontier_motion;
 
 } // namespace
@@ -196,32 +207,31 @@ void game::handle_progress_ui()
         }
     }
     if( wait_redraw ) {
-        static std::chrono::steady_clock::time_point s_last_ff_redraw =
-            std::chrono::steady_clock::time_point{};
         const bool ff_active = cata_mp::should_fast_forward( runtime() );
-        const bool ff_redraw_due = [&] {
-            if( !ff_active )
-            {
-                return false;
-            }
-            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-            if( first_redraw_since_waiting_started ||
-                std::chrono::duration_cast<std::chrono::milliseconds>( now - s_last_ff_redraw ).count() >= 100 )
-            {
-                s_last_ff_redraw = now;
-                return true;
-            }
-            return false;
-        }();
-        if( ff_redraw_due ||
-            ( !ff_active && ( first_redraw_since_waiting_started ||
-                              calendar::once_every( runtime(), std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
-            if( ff_redraw_due || first_redraw_since_waiting_started ||
-                calendar::once_every( runtime(), wait_refresh_rate ) ) {
+        const bool throttle_by_wall_clock = !test_mode && wait_refresh_rate > 1_turns;
+        const auto now = std::chrono::steady_clock::now();
+        const auto overlay_elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                            now - sim_world().last_wait_overlay_redraw ).count();
+        const auto terrain_elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                            now - sim_world().last_wait_terrain_redraw ).count();
+        const bool overlay_due =
+            first_redraw_since_waiting_started ||
+            ( ff_active
+              ? overlay_elapsed_ms >= 100
+              : ( calendar::once_every( runtime(), std::min( 1_minutes, wait_refresh_rate ) ) &&
+                  ( !throttle_by_wall_clock || overlay_elapsed_ms >= 100 ) ) );
+        if( overlay_due ) {
+            const bool terrain_due =
+                first_redraw_since_waiting_started || ff_active ||
+                ( calendar::once_every( runtime(), wait_refresh_rate ) &&
+                  ( !throttle_by_wall_clock || terrain_elapsed_ms >= 250 ) );
+            if( terrain_due ) {
                 ccb::sim::prompts::redraw_gameplay_ui();
+                sim_world().last_wait_terrain_redraw = std::chrono::steady_clock::now();
             }
 
             ccb::sim::prompts::show_gameplay_wait_overlay( wait_message );
+            sim_world().last_wait_overlay_redraw = std::chrono::steady_clock::now();
             first_redraw_since_waiting_started = false;
         }
     } else {
@@ -515,14 +525,13 @@ void game::present_turn()
         ccb::domains::character::has_distant_destination( u );
     if( ccb::sim::session::on_sim_thread() &&
         ccb::legacy_frontends::is_tileset_render_active() ) {
-        static std::chrono::steady_clock::time_point s_last_async_pub{};
-        if( next_turn_skips_mid_step ) {
+        if( next_turn_skips_mid_step && !is_progress_overlay_fast_forward( u ) ) {
             const auto now = std::chrono::steady_clock::now();
             if( std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - s_last_async_pub ).count() >= 16 ) {
+                    now - sim_world().last_async_render_pub ).count() >= 16 ) {
                 publish_gameplay_render_snapshot();
                 ccb::sim::session::request_viewport_invalidation_from_sim();
-                s_last_async_pub = now;
+                sim_world().last_async_render_pub = std::chrono::steady_clock::now();
             }
         }
     } else if( sim_world().u.get_moves() < 0 &&

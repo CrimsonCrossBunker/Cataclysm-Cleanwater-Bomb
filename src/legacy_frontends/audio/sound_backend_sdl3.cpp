@@ -53,6 +53,8 @@ std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL 
 g_reserved_playing_mirror{};
 std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
 g_reserved_fading_out_mirror{};
+std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
+g_reserved_group_mirror{};
 std::array<std::atomic<int>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
 g_reserved_volume_mirror{};
 
@@ -235,6 +237,9 @@ void shutdown()
     }
     g_reserved_tracks.fill( nullptr );
     clear_reserved_mirrors();
+    for( std::atomic<uint8_t> &slot : g_reserved_group_mirror ) {
+        slot.store( 0, std::memory_order_release );
+    }
 
     // Snapshot under the lock, destroy outside it: calling MIX_* while
     // holding g_oneshots_mutex deadlocks against the mixer thread.
@@ -389,6 +394,8 @@ void tag_reserved_groups( const std::array<sfx::group,
 {
     for( size_t i = 0; i < assignments.size(); ++i ) {
         g_reserved_groups[i] = assignments[i];
+        g_reserved_group_mirror[i].store(
+            static_cast<uint8_t>( assignments[i] ), std::memory_order_release );
         MIX_Track *track = g_reserved_tracks[i];
         if( track == nullptr ) {
             continue;
@@ -497,6 +504,28 @@ bool is_reserved_fading_out_cached( sfx::channel slot ) noexcept
         return false;
     }
     return g_reserved_fading_out_mirror[idx].load( std::memory_order_acquire ) != 0;
+}
+
+bool is_group_playing_cached( sfx::group g, bool exclude_fading_out ) noexcept
+{
+    if( g == sfx::group::none ) {
+        return false;
+    }
+    const uint8_t target = static_cast<uint8_t>( g );
+    for( size_t i = 0; i < g_reserved_playing_mirror.size(); ++i ) {
+        if( g_reserved_group_mirror[i].load( std::memory_order_acquire ) != target ) {
+            continue;
+        }
+        if( g_reserved_playing_mirror[i].load( std::memory_order_acquire ) == 0 ) {
+            continue;
+        }
+        if( exclude_fading_out &&
+            g_reserved_fading_out_mirror[i].load( std::memory_order_acquire ) != 0 ) {
+            continue;
+        }
+        return true;
+    }
+    return false;
 }
 
 int get_reserved_volume_cached( sfx::channel slot ) noexcept

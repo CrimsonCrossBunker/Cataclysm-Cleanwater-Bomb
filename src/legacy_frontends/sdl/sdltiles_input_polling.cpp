@@ -32,6 +32,7 @@
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "session/dev_bridge.h"
 #include "session/input_replay.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
 #endif
@@ -696,7 +697,8 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
     const uint32_t wait_origin_ms = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
     if( needupdate ) {
         refresh_display();
-    } else if( ui_adaptor::has_imgui() ) {
+    } else if( ui_adaptor::has_imgui() &&
+               !( inputdelay == 0 && ccb::sim::prompts::is_gameplay_wait_popup_active() ) ) {
         try_sdl_update();
     }
 

@@ -55,6 +55,11 @@ void show_gameplay_wait_overlay( const std::string &wait_message )
     }
 }
 
+bool is_gameplay_wait_popup_active() noexcept
+{
+    return g_wait_popup_active.load( std::memory_order_acquire );
+}
+
 ScreenDims2D gameplay_terrain_window_dims()
 {
     if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {

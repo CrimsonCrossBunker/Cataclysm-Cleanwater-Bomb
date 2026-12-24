@@ -29,6 +29,7 @@
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/shockwave.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
@@ -740,6 +741,14 @@ bool present_published_gameplay_frame_from_ui_loop()
             ccb::sim::session::signal_key_interrupt_from_ui();
         }
 #endif
+        SDL_Event quit_ev;
+        if( SDL_PeepEvents( &quit_ev, 1, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT ) > 0 ) {
+            ccb::sim::session::signal_cancel_from_ui();
+            ccb::sim::session::signal_key_interrupt_from_ui();
+        }
+    }
+    if( ccb::sim::prompts::is_gameplay_wait_popup_active() ) {
+        return false;
     }
     if( !use_tiles || !tilecontext ) {
         return false;

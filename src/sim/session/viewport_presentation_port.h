@@ -405,6 +405,12 @@ class IAudioPresentationPort
         virtual bool is_reserved_channel_fading_out_cached( const int channel ) const {
             return is_reserved_channel_fading_out( channel );
         }
+        virtual bool is_audio_group_playing_cached( int /*group*/, bool /*exclude_fading_out*/ ) const {
+            return true;
+        }
+        virtual bool is_active_music_synced_cached() const {
+            return false;
+        }
         virtual int set_reserved_channel_volume( int channel, int volume ) = 0;
         virtual void set_reserved_channel_playback_rate( int channel, float rate ) = 0;
         virtual int get_reserved_channel_volume( int channel ) const = 0;
