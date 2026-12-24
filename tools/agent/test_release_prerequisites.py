@@ -133,6 +133,20 @@ class FormatterCheckoutTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_release_creation_waits_for_prerequisite_artifacts(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        release_block = workflow.split(
+            "  release:\n", 1
+        )[1].split("  compose-tilesets:\n", 1)[0]
+        for prereq in (
+            "compile-shaders",
+            "compose-tilesets",
+            "build-translations",
+        ):
+            self.assertIn(f"- {prereq}", release_block)
+        formatter_src = (ROOT / "tools/format/format.cpp").read_text()
+        self.assertNotIn("get_stream(", formatter_src)
+
 
 @unittest.skipUnless(shutil.which("unzip"), "unzip is required")
 class TilesetDownloadTest(unittest.TestCase):
