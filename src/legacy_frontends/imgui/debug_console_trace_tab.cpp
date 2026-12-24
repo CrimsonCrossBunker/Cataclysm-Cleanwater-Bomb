@@ -406,6 +406,8 @@ void tab_trace_view::save_state( JsonOut &jo ) const
 namespace
 {
 
+using trace_row = tab_trace_view::trace_row;
+
 const char *trace_source_name( const int source )
 {
     static const char *const names[] = { "Log", "Event", "Hook" };

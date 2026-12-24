@@ -304,6 +304,14 @@ class tab_trace_view : public console_tab_view
         void save_state( JsonOut &jo ) const override;
         void set_filter( std::string_view filter );
 
+        struct trace_row {
+            int turn;
+            int source;
+            std::string label;
+            std::string body;
+            int log_cat = -1;
+        };
+
     private:
         void draw_monitors_body();
 
@@ -321,13 +329,6 @@ class tab_trace_view : public console_tab_view
 
         // Cached merged feed. Rebuilt only when feed_generation,
         // filter, toggle mask, or log-category mask change.
-        struct trace_row {
-            int turn;
-            int source;
-            std::string label;
-            std::string body;
-            int log_cat = -1;
-        };
         std::vector<trace_row> cached_rows;
         uint64_t cached_feed_gen = static_cast<uint64_t>( -1 );
         std::string cached_filter;
