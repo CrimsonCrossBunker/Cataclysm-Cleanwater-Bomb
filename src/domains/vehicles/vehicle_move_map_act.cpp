@@ -104,7 +104,8 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
             veh_self.turning_arc.reset();
         } else {
             assisted_step = true;
-            veh_self.last_turn = units::from_radians( veh_self.turning_arc->advance( to_radians( veh_self.turn_dir ) ) );
+            veh_self.last_turn = units::from_radians( veh_self.turning_arc->advance( to_radians(
+                                     veh_self.turn_dir ) ) );
             veh_self.turn_dir = normalize( veh_self.turn_dir + veh_self.last_turn );
             if( veh_self.turning_arc->finished() ) {
                 veh_self.turning_arc.reset();
@@ -173,7 +174,7 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
         veh_self.stop( here );
         veh_self.of_turn = 0;
         veh_self.is_falling = false;
-        return (&veh_self);
+        return ( &veh_self );
     }
     if( veh_self.decrement_summon_timer( here ) ) {
         return nullptr;
@@ -184,7 +185,7 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
     if( veh_self.in_deep_water && !veh_self.can_float( here ) ) {
         if( operator_character ) {
             operator_character->add_msg_if_player( m_bad, _( "Your %s sank." ), veh_self.name );
-            if( resolve_remote_vehicle( *operator_character, here ) == (&veh_self) ) {
+            if( resolve_remote_vehicle( *operator_character, here ) == ( &veh_self ) ) {
                 set_remote_vehicle( *operator_character, here, nullptr );
             }
         }
@@ -192,7 +193,7 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
 
         ccb::domains::maps::on_vehicle_moved( here,  veh_self.sm_pos.z() );
         // Destroy vehicle (sank to nowhere)
-        here.destroy_vehicle( (&veh_self) );
+        here.destroy_vehicle( ( &veh_self ) );
         return nullptr;
     }
 
@@ -223,11 +224,12 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
     if( !should_fall && std::abs( veh_self.velocity ) < 20 && veh_self.requested_z_change == 0 ) {
         veh_self.stop( here );
         veh_self.of_turn -= .321f;
-        return (&veh_self);
+        return ( &veh_self );
     }
 
     const float wheel_traction_area = ccb::domains::maps::vehicle_wheel_traction( here,  veh_self );
-    const float traction = ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, wheel_traction_area );
+    const float traction = ccb::domains::vehicles::kinematics::k_traction( veh_self,  here,
+                           wheel_traction_area );
     if( traction < 0.001f ) {
         veh_self.of_turn = 0;
         if( !should_fall ) {
@@ -238,20 +240,22 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
             } else {
                 ccb::sim::messages::push( here.world(),  m_info, _( "Your %s is beached." ), veh_self.name );
             }
-            return (&veh_self);
+            return ( &veh_self );
         }
     }
-    const float turn_cost = ::vehicles::vmiph_per_tile / std::max<float>( 0.0001f, std::abs( veh_self.velocity ) );
+    const float turn_cost = ::vehicles::vmiph_per_tile / std::max<float>( 0.0001f,
+                            std::abs( veh_self.velocity ) );
 
     // Can't afford it this turn?
     // Low speed shouldn't prevent vehicle from falling, though
     bool falling_only = false;
-    if( turn_cost >= veh_self.of_turn && ( ( !veh_self.is_flying && veh_self.requested_z_change == 0 ) ||
-                                  !ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) ) {
+    if( turn_cost >= veh_self.of_turn && ( ( !veh_self.is_flying &&
+                                           veh_self.requested_z_change == 0 ) ||
+                                           !ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) ) {
         if( !should_fall ) {
             veh_self.of_turn_carry = veh_self.of_turn;
             veh_self.of_turn = 0;
-            return (&veh_self);
+            return ( &veh_self );
         }
         falling_only = true;
     }
@@ -320,7 +324,8 @@ bool ccb::domains::vehicles::topology::level_vehicle( vehicle &veh_self,  map &h
         }
     }
     if( adjust_level ) {
-        ccb::domains::maps::displace_vehicle( here,  veh_self, tripoint_rel_ms::below, center_drop, dropped_parts );
+        ccb::domains::maps::displace_vehicle( here,  veh_self, tripoint_rel_ms::below, center_drop,
+                                              dropped_parts );
         return false;
     } else {
         return true;
@@ -335,7 +340,8 @@ void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh
     map &here = veh_self.world()->current_map();
 
     // Buoyancy needs no engine, but rotor lift requires a running, fueled engine.
-    const bool has_lift = veh_self.is_airship( here ) || ( veh_self.engine_on && veh_self.is_rotorcraft( here ) );
+    const bool has_lift = veh_self.is_airship( here ) || ( veh_self.engine_on &&
+                          veh_self.is_rotorcraft( here ) );
     if( veh_self.is_flying && has_lift ) {
         veh_self.is_falling = false;
         veh_self.in_deep_water = false;
@@ -417,7 +423,8 @@ void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh
     }
 }
 
-float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh, bool ignore_movement_modifiers )
+float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh,
+        bool ignore_movement_modifiers )
 {
     if( veh.is_in_water( /* deep_water = */ true ) ) {
         return veh.can_float( map_self ) ? 1.0f : -1.0f;
@@ -492,8 +499,9 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
     return traction_wheel_area;
 }
 
-float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh, const tripoint_bub_ms &at_origin,
-                                   bool ignore_movement_modifiers )
+float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle &veh,
+        const tripoint_bub_ms &at_origin,
+        bool ignore_movement_modifiers )
 {
     if( veh.is_in_water( /* deep_water = */ true ) ) {
         return veh.can_float( map_self ) ? 1.0f : -1.0f;
@@ -564,9 +572,10 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
     return traction_wheel_area;
 }
 
-bool ccb::domains::vehicles::topology::should_enable_fake( const vehicle &/*veh_self*/,  const tripoint_rel_ms &fake_precalc,
-                                  const tripoint_rel_ms &parent_precalc,
-                                  const tripoint_rel_ms &neighbor_precalc )
+bool ccb::domains::vehicles::topology::should_enable_fake( const vehicle &/*veh_self*/,
+        const tripoint_rel_ms &fake_precalc,
+        const tripoint_rel_ms &parent_precalc,
+        const tripoint_rel_ms &neighbor_precalc )
 {
     // if parent's pos is diagonal to neighbor, but fake isn't, fake can fill a gap opened
     tripoint abs_parent_neighbor_diff = ( parent_precalc - neighbor_precalc ).raw().abs();
@@ -597,11 +606,13 @@ void ccb::domains::vehicles::topology::update_active_fakes( vehicle &veh_self )
 
         if( real_edge.forward != -1 ) {
             const tripoint_rel_ms &forward = veh_self.parts.at( real_edge.forward ).precalc[0];
-            part_fake.is_active_fake = ccb::domains::vehicles::topology::should_enable_fake( veh_self,  fake_precalc, real_precalc, forward );
+            part_fake.is_active_fake = ccb::domains::vehicles::topology::should_enable_fake( veh_self,
+                                       fake_precalc, real_precalc, forward );
         }
         if( real_edge.back != -1 && ( !part_fake.is_active_fake || real_edge.forward == -1 ) ) {
             const tripoint_rel_ms &back = veh_self.parts.at( real_edge.back ).precalc[0];
-            part_fake.is_active_fake = ccb::domains::vehicles::topology::should_enable_fake( veh_self,  fake_precalc, real_precalc, back );
+            part_fake.is_active_fake = ccb::domains::vehicles::topology::should_enable_fake( veh_self,
+                                       fake_precalc, real_precalc, back );
         }
         if( is_protrusion && part_fake.fake_protrusion_on >= 0 ) {
             part_fake.is_active_fake = veh_self.parts.at( part_fake.fake_protrusion_on ).is_active_fake;

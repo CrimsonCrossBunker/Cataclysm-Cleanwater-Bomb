@@ -1,5 +1,6 @@
-// Adapted from Cataclysm: Bright Nights PR #1634 (6df28dd845d38f4a2476cdaa86cd30ed213641fc)
-// and PR #2112 (ba9c7bb24140a15dda82a7b390df94ab36111410) by @olanti-p (CC-BY-SA-3.0).
+// Adapted from Cataclysm: Bright Nights PR #1634 (6df28dd845d38f4a2476cdaa86cd30ed213641fc),
+// PR #2112 (ba9c7bb24140a15dda82a7b390df94ab36111410) by @olanti-p (CC-BY-SA-3.0),
+// and CBN main z-level ramp rail check (has_rail_at_vehicle_z).
 
 #include "domains/vehicles/vehicle_rails.h"
 
@@ -50,6 +51,25 @@ int rail_y_offset( const vehicle &veh, int rail_y )
     return static_cast<int>( std::lround( static_cast<double>( rail_y - pivot_y ) / scale ) );
 }
 
+bool has_rail_at_vehicle_z( map &m, const tripoint_bub_ms &p )
+{
+    if( !m.inbounds( p ) ) {
+        return false;
+    }
+    if( m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, p ) ) {
+        return true;
+    }
+    if( !m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
+        return false;
+    }
+    const tripoint_bub_ms above = p + tripoint_rel_ms( 0, 0, 1 );
+    if( m.inbounds( above ) && m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, above ) ) {
+        return true;
+    }
+    const tripoint_bub_ms below = p + tripoint_rel_ms( 0, 0, -1 );
+    return m.inbounds( below ) && m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, below );
+}
+
 bool scan_rails_from_veh_internal( map &m, const vehicle &veh,
                                    const tripoint_bub_ms &scan_initial_pos,
                                    const point &veh_plus_y_vec,
@@ -63,7 +83,7 @@ bool scan_rails_from_veh_internal( map &m, const vehicle &veh,
         const tripoint_bub_ms scan_pos = scan_initial_pos + veh_plus_y_vec * y_rel;
         for( int step = 0; step < 3; ++step ) {
             const tripoint_bub_ms p = scan_pos + scan_vec * step;
-            if( !m.inbounds( p ) || !m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, p ) ) {
+            if( !has_rail_at_vehicle_z( m, p ) ) {
                 return false;
             }
         }
