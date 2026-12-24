@@ -1241,9 +1241,11 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
     main_menu::queued_world_to_load = std::move( cli.world );
 
     while( true ) {
-        main_menu menu;
-        if( !menu.opening_screen() ) {
-            break;
+        {
+            main_menu menu;
+            if( !menu.opening_screen() ) {
+                break;
+            }
         }
         ccb::legacy_frontends::clear_pending_overmap_teleport();
 
