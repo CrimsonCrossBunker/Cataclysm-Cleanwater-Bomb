@@ -38,6 +38,7 @@ class ma_details_ui_impl : public cataimgui::window
                 string_format( _( "Martial art style details - %s" ),
                                style_selected.obj().name.translated().c_str() ),
                 ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav ) {
+            touch_scrollable = true;
             ma_style = style_selected;
         };
         void init_data();

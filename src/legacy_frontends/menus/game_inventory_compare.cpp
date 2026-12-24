@@ -252,6 +252,7 @@ game_menus::inv::compare_item_menu::compare_item_menu( const item &first, const 
     second( second ),
     confirm_message( confirm_message )
 {
+    touch_scrollable = true;
     ctxt.register_action( "HELP_KEYBINDINGS" );
     if( !confirm_message.empty() ) {
         ctxt.register_action( "CONFIRM" );

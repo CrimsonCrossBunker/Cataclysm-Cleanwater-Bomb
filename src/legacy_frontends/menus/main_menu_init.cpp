@@ -106,7 +106,9 @@ class document_viewer : public cataimgui::window
                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                ImGuiWindowFlags_NoSavedSettings ),
-            title( std::move( title ) ), body( std::move( body ) ) {}
+            title( std::move( title ) ), body( std::move( body ) ) {
+            touch_scrollable = true;
+        }
 
         bool take_close_request() {
             const bool result = close_requested;
@@ -238,7 +240,7 @@ static std::string aligned_submenu_shortcut_text( const nc_color shortcut_color,
 
     const size_t separator = std::min( text.find( '|', shortcut_begin ), shortcut_end );
     const std::string shortcut = text.substr( shortcut_begin + 1,
-        separator - shortcut_begin - 1 );
+                                 separator - shortcut_begin - 1 );
     if( shortcut.empty() ) {
         return text;
     }
@@ -400,7 +402,7 @@ void main_menu_detail::init_primary_and_newgame_strings( main_menu &m )
         _( "Creates random character, but lets you preview the generated character and the scenario and change character and/or scenario if needed." ) );
     if( !MAP_SHARING::isSharing() ) {
         m.vNewGameSubItems.emplace_back( pgettext( "Main Menu|New Game",
-                "Play Now!  (<D|d>efault Scenario)" ) );
+                                         "Play Now!  (<D|d>efault Scenario)" ) );
         m.vNewGameHints.emplace_back(
             _( "Puts you right in the game, randomly choosing character's traits, profession, skills and other parameters.  Scenario is fixed to Evacuee." ) );
         m.vNewGameSubItems.emplace_back( pgettext( "Main Menu|New Game", "Play N<o|O>w!" ) );

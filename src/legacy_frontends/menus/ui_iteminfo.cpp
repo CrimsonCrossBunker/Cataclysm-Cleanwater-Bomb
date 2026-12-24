@@ -15,7 +15,8 @@ iteminfo_window::iteminfo_window( item_info_data &info, point pos, int width, in
     cataimgui::window( _( "Item info" ), flags ),
     data( info ), pos( pos ), width( width ), height( height )
 {
-    ctxt = input_context( "default" );
+    touch_scrollable = true;
+    ctxt = input_context( "ITEM_INFO" );
     if( info.handle_scrolling ) {
         ctxt.register_action( "PAGE_UP" );
         ctxt.register_action( "PAGE_DOWN" );

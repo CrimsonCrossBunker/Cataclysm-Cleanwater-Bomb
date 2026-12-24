@@ -576,10 +576,9 @@ void android_sync_touch_input_context()
     touch_input_context = *new_input_context;
     touch_input_context_owner = new_input_context;
     if( screen_changed ) {
-        if( android_ui_mode::is_new_ui_build() ) {
-            android_cancel_imgui_touch();
-        }
+        android_cancel_imgui_touch();
         last_tap_time = 0;
+        android_imgui_touch_state.last_tap_was_imgui = false;
         android_force_full_redraw();
     }
 }
