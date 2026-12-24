@@ -42,6 +42,7 @@ extern "C" {
 #include "domains/game/init.h"
 #include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 
 namespace fs = std::filesystem;
 
@@ -65,8 +66,8 @@ namespace
 {
 bytecode_cache_store &lua_bytecode_cache()
 {
-    static bytecode_cache_store store;
-    return store;
+    loader_detail::loader_session_state &state = loader_detail::session_state();
+    return *static_cast<bytecode_cache_store *>( state.bytecode_cache.get() );
 }
 
 struct bytecode_pack_header {
@@ -313,7 +314,7 @@ sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
         }
         if( mem_bytecode ) {
             sol::load_result loaded = lua.load_buffer( mem_bytecode->data(), mem_bytecode->size(),
-                chunk_name, sol::load_mode::binary );
+                                      chunk_name, sol::load_mode::binary );
             if( loaded.valid() ) {
                 return loaded;
             }
@@ -386,7 +387,7 @@ file_execution_result execute_file( sol::state &lua, const fs::path &path,
         throw std::runtime_error( context + " [" + path.generic_u8string() + "]: " + error.what() );
     }
     sol::protected_function script = loaded;
-    sol::protected_function_result result = script();
+    sol::protected_function_result result = detail::call_protected_with_traceback( script );
     if( !result.valid() ) {
         const sol::error error = result;
         throw std::runtime_error( context + " [" + path.generic_u8string() + "]: " + error.what() );
@@ -399,6 +400,11 @@ file_execution_result execute_file( sol::state &lua, const fs::path &path,
         snapshot.first = result.get<sol::object>();
     }
     return snapshot;
+}
+
+std::shared_ptr<void> make_bytecode_cache_store()
+{
+    return std::make_shared<bytecode_cache_store>();
 }
 
 } // namespace cata::lua_platform::loader_detail

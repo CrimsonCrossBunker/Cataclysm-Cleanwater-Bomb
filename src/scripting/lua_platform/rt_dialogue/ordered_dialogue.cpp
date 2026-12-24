@@ -40,6 +40,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
 #include "scripting/lua_platform/lua_platform_canvas.h"
 #include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_npc_services.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/npc/npc_opinion.h"
@@ -61,8 +62,8 @@ std::optional<ordered_dialogue_handler_lookup> lookup_ordered_dialogue_handler(
     }
     const auto found = owner->handlers.find( std::string( handler_id ) );
     if( found == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first ordered dialogue " << kind
-                                    << " unavailable for '" << mod_id << ":" << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "dialogue:" + std::string( kind ),
+                                  "ordered dialogue handler unavailable" );
         return std::nullopt;
     }
     return ordered_dialogue_handler_lookup{ owner, found->second.callback };
@@ -89,7 +90,8 @@ bool invoke_ordered_live_dialogue_handler(
     } );
     detail::callback_scope scope( *lookup->owner );
     const auto npc_services = npc_services_for_callback( *lookup->owner, d, topic_id );
-    const sol::protected_function_result result = lookup->callback( context );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( lookup->callback, context );
     if( !result.valid() ) {
         detail::report_callback_error( *lookup->owner, handler_id, result );
         return false;
@@ -97,6 +99,71 @@ bool invoke_ordered_live_dialogue_handler(
     on_result( *lookup->owner, result );
     return true;
 }
+
+namespace
+{
+
+void attach_dialogue_lookup_methods(
+    sol::table &methods, sol::state_view lua,
+    const std::function<void()> &require_alive, const const_dialogue *d_ptr )
+{
+    methods.set_function( "get", [require_alive, d_ptr, lua]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        const diag_value *value = d_ptr->maybe_get_value( key );
+        if( value == nullptr ) {
+            return sol::make_object( lua, sol::lua_nil );
+        }
+        if( value->is_empty() ) {
+            return sol::make_object( lua, script_null_value{} );
+        }
+        if( value->is_dbl() ) {
+            return sol::make_object( lua, value->dbl() );
+        }
+        if( value->is_str() ) {
+            return sol::make_object( lua, value->str() );
+        }
+        return sol::make_object( lua, value->to_string() );
+    } );
+    methods.set_function( "get_string", [require_alive, d_ptr, lua]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        const diag_value *value = d_ptr->maybe_get_value( key );
+        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
+               sol::make_object( lua, value->str() );
+    } );
+    methods.set_function( "get_number", [require_alive, d_ptr, lua]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        const diag_value *value = d_ptr->maybe_get_value( key );
+        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
+               sol::make_object( lua, value->dbl() );
+    } );
+    methods.set_function( "evaluate_conditional", [require_alive, d_ptr]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        return d_ptr->evaluate_conditional( key, *d_ptr );
+    } );
+    methods.set_function( "speaker_variable_string", [require_alive, d_ptr, lua]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        const const_talker *actor = d_ptr->has_alpha ? d_ptr->const_actor( false ) : nullptr;
+        const diag_value *value = actor ? actor->maybe_get_value( key ) : nullptr;
+        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
+               sol::make_object( lua, value->str() );
+    } );
+    methods.set_function( "interlocutor_variable_string", [require_alive, d_ptr,
+                                         lua]( const sol::object &,
+    const std::string & key ) {
+        require_alive();
+        const const_talker *actor = d_ptr->has_beta ? d_ptr->const_actor( true ) : nullptr;
+        const diag_value *value = actor ? actor->maybe_get_value( key ) : nullptr;
+        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
+               sol::make_object( lua, value->str() );
+    } );
+}
+
+} // namespace
 
 sol::table make_const_dialogue_predicate_context(
     runtime &owner, const const_dialogue &d,
@@ -172,60 +239,7 @@ sol::table make_const_dialogue_predicate_context(
         require_alive();
         return cur_item;
     } );
-    methods.set_function( "get", [require_alive, d_ptr, lua]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        const diag_value *value = d_ptr->maybe_get_value( key );
-        if( value == nullptr ) {
-            return sol::make_object( lua, sol::lua_nil );
-        }
-        if( value->is_empty() ) {
-            return sol::make_object( lua, script_null_value{} );
-        }
-        if( value->is_dbl() ) {
-            return sol::make_object( lua, value->dbl() );
-        }
-        if( value->is_str() ) {
-            return sol::make_object( lua, value->str() );
-        }
-        return sol::make_object( lua, value->to_string() );
-    } );
-    methods.set_function( "get_string", [require_alive, d_ptr, lua]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        const diag_value *value = d_ptr->maybe_get_value( key );
-        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
-               sol::make_object( lua, value->str() );
-    } );
-    methods.set_function( "get_number", [require_alive, d_ptr, lua]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        const diag_value *value = d_ptr->maybe_get_value( key );
-        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
-               sol::make_object( lua, value->dbl() );
-    } );
-    methods.set_function( "evaluate_conditional", [require_alive, d_ptr]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        return d_ptr->evaluate_conditional( key, *d_ptr );
-    } );
-    methods.set_function( "speaker_variable_string", [require_alive, d_ptr, lua]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        const const_talker *actor = d_ptr->has_alpha ? d_ptr->const_actor( false ) : nullptr;
-        const diag_value *value = actor ? actor->maybe_get_value( key ) : nullptr;
-        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
-               sol::make_object( lua, value->str() );
-    } );
-    methods.set_function( "interlocutor_variable_string", [require_alive, d_ptr,
-            lua]( const sol::object &,
-    const std::string & key ) {
-        require_alive();
-        const const_talker *actor = d_ptr->has_beta ? d_ptr->const_actor( true ) : nullptr;
-        const diag_value *value = actor ? actor->maybe_get_value( key ) : nullptr;
-        return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
-               sol::make_object( lua, value->str() );
-    } );
+    attach_dialogue_lookup_methods( methods, lua, require_alive, d_ptr );
     return methods;
 }
 
@@ -249,9 +263,8 @@ bool invoke_ordered_dialogue_predicate(
             mod_id, handler_id, "predicate", mutable_dialogue, false,
         [&]( const runtime & owner, const sol::protected_function_result & result ) {
             if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-                DebugLog( D_ERROR, D_MAIN ) << "Lua-first ordered dialogue predicate '"
-                                            << owner.mod_id << ':' << handler_id
-                                            << "' must return exactly one boolean";
+                detail::report_lua_error( owner, handler_id, "dialogue:predicate",
+                                          "ordered dialogue predicate must return exactly one boolean" );
                 return;
             }
             answer = result.get<bool>();
@@ -270,15 +283,15 @@ bool invoke_ordered_dialogue_predicate(
     } );
     sol::table context = make_const_dialogue_predicate_context( *lookup->owner, dialogue, alive );
     detail::callback_scope scope( *lookup->owner );
-    const sol::protected_function_result result = lookup->callback( context );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( lookup->callback, context );
     if( !result.valid() ) {
         detail::report_callback_error( *lookup->owner, handler_id, result );
         return false;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first ordered dialogue predicate '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *lookup->owner, handler_id, "dialogue:predicate",
+                                  "ordered dialogue predicate must return exactly one boolean" );
         return false;
     }
     return result.get<bool>();
@@ -303,9 +316,8 @@ std::string invoke_ordered_dialogue_line(
         mod_id, handler_id, "line", dialogue, false,
     [&]( const runtime & owner, const sol::protected_function_result & result ) {
         if( result.return_count() != 1 || result.get_type() != sol::type::string ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first ordered dialogue line '"
-                                        << owner.mod_id << ':' << handler_id
-                                        << "' must return exactly one string";
+            detail::report_lua_error( owner, handler_id, "dialogue:line",
+                                      "ordered dialogue line must return exactly one string" );
             return;
         }
         line = result.get<std::string>();

@@ -528,6 +528,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\loader\loader_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\loader\static_dialogue_types.h" />
     <ClInclude Include="..\src\scripting\lua_platform\loader\static_writers.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\lua_error_reporter.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_achievements.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.h" />
@@ -907,7 +908,12 @@
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_controls.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_creatures_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_data_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_hooks_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_items_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_lua_errors_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_lua_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_monitors.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_persistence.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_snap.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_trace_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_utility_tabs.cpp" />
@@ -1813,6 +1819,11 @@
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_console.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\loader\mod_definition.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
@@ -1934,6 +1945,11 @@
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_error_reporter.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>

@@ -21,6 +21,7 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "scripting/lua_platform/hook_marshalling.h"
 #include "scripting/lua_platform/hook_registry.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/lua_platform_values.h"
@@ -77,7 +78,7 @@ std::uint64_t allocate_migrated_task_id( runtime &target, const std::string &sco
     std::uint64_t candidate = std::max<std::uint64_t>( next_id, 1 );
     auto id_in_use = [&target, &scope]( const std::uint64_t id ) {
         return std::any_of( target.tasks.begin(), target.tasks.end(),
-                            [&scope, id]( const persistent_task & t ) {
+        [&scope, id]( const persistent_task & t ) {
             return t.owner == scope && t.id == id;
         } );
     };
@@ -124,7 +125,8 @@ TaskMigrationStep evaluate_migration_rule(
     } flag_guard{ *reg_rt, prev_migration_flag };
     detail::callback_scope cb_scope( *reg_rt );
 
-    const sol::protected_function_result res = rule.callback( meta, old_payload );
+    const sol::protected_function_result res =
+        detail::call_protected_with_traceback( rule.callback, meta, old_payload );
     if( !res.valid() ) {
         detail::report_callback_error( *reg_rt, task.handler_id, res, "migrate_task_handler" );
         return step;
@@ -138,9 +140,8 @@ TaskMigrationStep evaluate_migration_rule(
         return step;
     }
     if( res.get_type() != sol::type::table ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "migrate_task_handler for '" << owner.mod_id << ":" << task.handler_id
-                << "' returned non-table value";
+        detail::report_lua_error( owner, task.handler_id, "migrate_task_handler",
+                                  "returned non-table value" );
         return step;
     }
     const sol::table out = res.get<sol::table>();
@@ -266,7 +267,8 @@ std::optional<std::int64_t> resolve_character_recurring_interval(
     sol::table payload = owner.lua->create_table();
     payload["actor"] = actor_handle;
     detail::callback_scope scope( owner, &character );
-    const sol::protected_function_result res = reg.interval_fn( payload );
+    const sol::protected_function_result res =
+        detail::call_protected_with_traceback( reg.interval_fn, payload );
     if( res.valid() && res.return_count() >= 1 && res.get_type() == sol::type::number ) {
         const double raw = res.get<double>();
         if( std::isfinite( raw ) && raw >= 1.0 &&
@@ -356,9 +358,8 @@ void migrate_registered_task_handlers(
                     } );
                 }
             } catch( const std::exception &err ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "migrate_task_handler failed for '" << owner->mod_id << ":"
-                        << task.handler_id << "': " << err.what();
+                detail::report_lua_error( *owner, task.handler_id, "migrate_task_handler",
+                                          err.what() );
                 retained.push_back( std::move( task ) );
             }
         }
@@ -402,14 +403,16 @@ bool dispatch_persistent_hook_task(
     const sol::table &participant_handles )
 {
     if( !owner.hook_registry || !owner.hook_registry->is_frozen() ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Cannot dispatch __ccb_hook_task " << task.id << " before hooks_frozen";
+        detail::report_lua_error( owner, "__ccb_hook_task", "task",
+                                  "Cannot dispatch task " + std::to_string( task.id ) +
+                                  " before hooks_frozen" );
         return false;
     }
     const auto hook_it = task.payload.find( "hook_id" );
     if( hook_it == task.payload.end() || !std::holds_alternative<std::string>( hook_it->second ) ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Task " << task.id << " (__ccb_hook_task) is missing string payload.hook_id";
+        detail::report_lua_error( owner, "__ccb_hook_task", "task",
+                                  "Task " + std::to_string( task.id ) +
+                                  " is missing string payload.hook_id" );
         return false;
     }
     const std::string &hook_id = std::get<std::string>( hook_it->second );
@@ -441,9 +444,8 @@ bool dispatch_persistent_hook_task(
                                hook_id, owner, HookValue( std::shared_ptr<const HookTable>( args_table ) ) ) );
         return true;
     } catch( const std::exception &err ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Error executing __ccb_hook_task " << task.id
-                << " ('" << hook_id << "'): " << err.what();
+        detail::report_lua_error( owner, hook_id, "hook_task",
+                                  "Task " + std::to_string( task.id ) + " failed: " + err.what() );
         return false;
     }
 }
@@ -492,7 +494,7 @@ void process_hook_character_recurring(
     auto params_table = std::make_shared<HookTable>();
     params_table->entries.emplace_back(
         std::string( "actor" ),
-        HookValue( HookReboundHandle{
+    HookValue( HookReboundHandle{
         actor_handle, owner.handle_runtime(), detail::runtime_world_generation_storage()
     } ) );
 
@@ -502,8 +504,7 @@ void process_hook_character_recurring(
                                    reg.hook_id, owner,
                                    HookValue( std::shared_ptr<const HookTable>( params_table ) ) ) );
         } catch( const std::exception &err ) {
-            DebugLog( D_ERROR, D_MAIN )
-                    << "Character recurring hook '" << reg.hook_id << "' failed: " << err.what();
+            detail::report_lua_error( owner, reg.hook_id, "recurring_hook", err.what() );
         }
     }
     if( !lifetime ) {

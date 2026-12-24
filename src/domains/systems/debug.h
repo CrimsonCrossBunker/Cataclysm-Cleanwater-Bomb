@@ -346,6 +346,10 @@ namespace ccb::domains::systems
 {
 
 void set_debug_ui_screen_ready( bool ready ) noexcept;
+bool is_debug_ui_screen_ready() noexcept;
+void show_lua_error_popup_if_interactive(
+    const std::string &ignore_key, const std::string &source_label,
+    const std::string &text );
 
 using DevRecordDebugmsgFn =
     void ( * )( const char *filename, const char *line, const char *funcname,

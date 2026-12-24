@@ -63561,7 +63561,7 @@
         "lua_name": "ComputerAccessContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 689,
+          "line": 687,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -64135,7 +64135,7 @@
         "lua_name": "ItemUseContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 674,
+          "line": 672,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -64191,7 +64191,7 @@
         "lua_name": "LocalizedText",
         "registration": {
           "installer": "platform_v1.install_mod_definition",
-          "line": 32,
+          "line": 180,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_loader.cpp"
         },
@@ -64359,7 +64359,7 @@
         "lua_name": "ModDefinition",
         "registration": {
           "installer": "platform_v1.install_mod_definition",
-          "line": 33,
+          "line": 181,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_loader.cpp"
         },
@@ -65381,7 +65381,7 @@
         "lua_name": "StaticDialogueAction",
         "registration": {
           "installer": "platform_v1.initialize_state",
-          "line": 195,
+          "line": 233,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_loader.cpp"
         },
@@ -65395,7 +65395,7 @@
         "lua_name": "StaticDialoguePredicate",
         "registration": {
           "installer": "platform_v1.initialize_state",
-          "line": 193,
+          "line": 231,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_loader.cpp"
         },
@@ -65935,6 +65935,7 @@
       "src/scripting/lua_platform/items/items_vars_flags.cpp",
       "src/scripting/lua_platform/loader/bytecode_cache.cpp",
       "src/scripting/lua_platform/loader/flex_writer.cpp",
+      "src/scripting/lua_platform/loader/mod_console.cpp",
       "src/scripting/lua_platform/loader/mod_definition.cpp",
       "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
       "src/scripting/lua_platform/loader/ordered_data.cpp",

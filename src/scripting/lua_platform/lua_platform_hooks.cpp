@@ -14,6 +14,7 @@
 
 #include "domains/systems/debug.h"
 #include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_creatures.h"
 #include "scripting/lua_platform/lua_platform_dialogue.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
@@ -201,8 +202,7 @@ native_hook_result dispatch_native_hook_result(
     try {
         return dispatch_runtime_hook( name, arguments, {} );
     } catch( const std::exception &exception ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first Platform native hook '"
-                                    << name << "' failed: " << exception.what();
+        detail::report_lua_error( "", name, "native_hook", exception.what() );
         return {};
     }
 }
