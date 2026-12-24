@@ -140,9 +140,7 @@ std::vector<std::pair<std::string, std::string>> ccb::domains::character::get_ov
             continue;
         }
         overlay_id = ( mut.second.powered ? "active_" : "" ) + mut.first.str();
-        if( mut.second.variant != nullptr ) {
-            variant = mut.second.variant->id;
-        }
+        variant = mut.second.variant != nullptr ? mut.second.variant->id : std::string();
         order = get_overlay_order_of_mutation( overlay_id );
         mutation_sorting.emplace( order, std::pair<std::string, std::string> { overlay_id, variant } );
     }

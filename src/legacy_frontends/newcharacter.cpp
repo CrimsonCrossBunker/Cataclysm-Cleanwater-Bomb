@@ -386,6 +386,7 @@ bool create_avatar( Character &u, character_type type, const std::string &tempna
 
     switch( type ) {
         case character_type::CUSTOM:
+            set_chargen_outfit_gender( u, ccb::legacy_frontends::menus::newcharacter_detail::outfit );
             if( !get_option<std::string>( "DEF_CHAR_NAME" ).empty() ) {
                 u.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
             }
@@ -395,15 +396,18 @@ bool create_avatar( Character &u, character_type type, const std::string &tempna
         case character_type::RANDOM:
             //random scenario, default name if exist
             u.randomize( true );
+            sync_outfit_from_world( u );
             //tabs.position.last();
             break;
         case character_type::NOW:
             //default world, fixed scenario, random name
             u.randomize( false, true );
+            sync_outfit_from_world( u );
             break;
         case character_type::FULL_RANDOM:
             //default world, random scenario, random name
             u.randomize( true, true );
+            sync_outfit_from_world( u );
             break;
         case character_type::TEMPLATE:
             if( !load_avatar_template( u, tempname, /*out*/ pool ) ) {
@@ -597,6 +601,10 @@ bool load_avatar_template( Character &u, const std::string &template_name, pool_
             const std::string jobj_start_location = jobj.get_string( "start_location", "" );
 
             ccb::legacy_frontends::menus::newcharacter_detail::outfit = jobj.get_bool( "outfit_gender", true );
+            if( u.world() != nullptr ) {
+                u.world()->transient_state().chargen_outfit_gender =
+                    ccb::legacy_frontends::menus::newcharacter_detail::outfit;
+            }
 
             // get_scenario()->allowed_start( loc.ident() ) is checked once scenario loads in load()
             for( const class start_location &loc : start_locations::get_all() ) {

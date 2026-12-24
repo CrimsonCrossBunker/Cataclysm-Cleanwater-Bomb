@@ -1,29 +1,217 @@
+#include <sstream>
+
 #include "legacy_frontends/menus/newcharacter_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
-#if defined(TILES)
-// Build a throwaway avatar that mirrors the live character's appearance (gender, body,
-// mutations with their variants) and additionally wears the profession's starting outfit, so
-// the preview shows the clothed result. The live creation avatar does not actually wear the
-// profession gear (it is only listed as a preview inventory), so the clothing overlays have to
-// come from a temporary that does. avatar is non-copyable, hence the field-by-field mirror.
-//
-// This must be side-effect-free with respect to the rest of the game: it is a preview, not a
-// commitment. Callers bind dst to an isolated throwaway WorldRuntime (with null events, stats,
-// memorial, and script port) so mutation setup, spell grants, and profession wielding cannot push
-// messages, emit events, invoke Lua hooks, or mutate live world state. Any fallback draws from the
-// global RNG engine are also isolated by saving and restoring rng_get_engine(). Book identification
-// is suppressed via add_profession_items( false ).
-static void build_preview_avatar( const avatar &src, avatar &dst )
+namespace
 {
-    // Snapshot the global RNG engine and restore it afterwards so previewing consumes no RNG.
+bool is_trait_locked_by_hobbies( const avatar &u, const trait_id &tid )
+{
+    for( const profession *hobby : u.identity().hobbies ) {
+        if( hobby != nullptr && hobby->is_locked_trait( tid ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void apply_preview_trait( std::map<trait_id, std::string> &traits_map,
+                          const trait_id &tr, const std::string_view explicit_variant )
+{
+    if( tr.is_null() || !tr.is_valid() ) {
+        return;
+    }
+    std::string inherited_variant;
+    for( auto it = traits_map.begin(); it != traits_map.end(); ) {
+        if( it->first != tr &&
+            ( are_conflicting_traits( tr, it->first ) || are_conflicting_traits( it->first, tr ) ) ) {
+            if( inherited_variant.empty() && !it->second.empty() ) {
+                inherited_variant = it->second;
+            }
+            it = traits_map.erase( it );
+        } else {
+            ++it;
+        }
+    }
+    const auto existing_it = traits_map.find( tr );
+    std::string chosen_variant;
+    if( !explicit_variant.empty() &&
+        tr->variants.find( std::string( explicit_variant ) ) != tr->variants.end() ) {
+        chosen_variant = std::string( explicit_variant );
+    } else if( existing_it != traits_map.end() &&
+               ( existing_it->second.empty() ||
+                 tr->variants.find( existing_it->second ) != tr->variants.end() ) ) {
+        chosen_variant = existing_it->second;
+    } else if( !inherited_variant.empty() &&
+               tr->variants.find( inherited_variant ) != tr->variants.end() ) {
+        chosen_variant = inherited_variant;
+    } else if( !tr->variants.empty() ) {
+        chosen_variant = tr->variants.begin()->first;
+    }
+    traits_map[tr] = std::move( chosen_variant );
+}
+
+void apply_locked_traits( std::map<trait_id, std::string> &traits_map,
+                          const std::vector<trait_and_var> &locked )
+{
+    for( const trait_and_var &tv : locked ) {
+        apply_preview_trait( traits_map, tv.trait, tv.variant );
+    }
+}
+
+void erase_unlocked_prof_traits( std::map<trait_id, std::string> &traits_map,
+                                 const avatar &u, const profession_id &old_prof,
+                                 const scenario *locked_scen )
+{
+    if( old_prof.is_null() || !old_prof.is_valid() ) {
+        return;
+    }
+    for( const trait_and_var &old : old_prof->get_locked_traits() ) {
+        const bool keep_for_scen = locked_scen != nullptr && locked_scen->is_locked_trait( old.trait );
+        if( !keep_for_scen && !is_trait_locked_by_hobbies( u, old.trait ) ) {
+            traits_map.erase( old.trait );
+        }
+    }
+}
+
+void apply_hovered_tab_preview( const avatar &u, const character_creator_uistate &state,
+                                character_preview_state &spec,
+                                std::map<trait_id, std::string> &traits_map )
+{
+    switch( state.selected_tab ) {
+        case CHARCREATOR_SCENARIO: {
+            if( state.selected_scenario_index < 0 ||
+                state.selected_scenario_index >= static_cast<int>( state.sorted_scenarios.size() ) ) {
+                break;
+            }
+            const scenario *hovered = state.sorted_scenarios[state.selected_scenario_index];
+            if( hovered == nullptr || hovered == get_scenario() ) {
+                break;
+            }
+            for( const trait_id &tid : hovered->get_locked_traits() ) {
+                apply_preview_trait( traits_map, tid, std::string_view() );
+            }
+            const std::vector<profession_id> permitted = hovered->permitted_professions();
+            if( !permitted.empty() &&
+                std::find( permitted.begin(), permitted.end(), spec.prof ) == permitted.end() ) {
+                erase_unlocked_prof_traits( traits_map, u, spec.prof, hovered );
+                spec.prof = permitted.front();
+                apply_locked_traits( traits_map, spec.prof->get_locked_traits() );
+            }
+            break;
+        }
+        case CHARCREATOR_PROFESSION: {
+            if( state.selected_profession_index < 0 ||
+                state.selected_profession_index >= static_cast<int>( state.sorted_professions.size() ) ) {
+                break;
+            }
+            const profession_id hovered = state.sorted_professions[state.selected_profession_index];
+            if( hovered.is_null() || !hovered.is_valid() || hovered == spec.prof ) {
+                break;
+            }
+            erase_unlocked_prof_traits( traits_map, u, spec.prof, get_scenario() );
+            spec.prof = hovered;
+            apply_locked_traits( traits_map, hovered->get_locked_traits() );
+            break;
+        }
+        case CHARCREATOR_BACKGROUND: {
+            if( state.selected_hobby_index < 0 ||
+                state.selected_hobby_index >= static_cast<int>( state.sorted_hobbies.size() ) ) {
+                break;
+            }
+            const profession_id hovered = state.sorted_hobbies[state.selected_hobby_index];
+            if( !hovered.is_null() && hovered.is_valid() &&
+                u.identity().hobbies.count( &hovered.obj() ) == 0 ) {
+                apply_locked_traits( traits_map, hovered->get_locked_traits() );
+            }
+            break;
+        }
+        case CHARCREATOR_TRAITS: {
+            if( state.selected_trait_index < 0 ||
+                state.selected_trait_index >= static_cast<int>( state.sorted_traits.size() ) ) {
+                break;
+            }
+            const trait_id hovered = state.sorted_traits[state.selected_trait_index];
+            if( !hovered.is_null() && hovered.is_valid() && traits_map.count( hovered ) == 0 ) {
+                apply_preview_trait( traits_map, hovered, std::string_view() );
+            }
+            break;
+        }
+        default:
+            break;
+    }
+}
+} // namespace
+
+character_preview_state resolve_character_preview_state(
+    const avatar &u, const character_creator_uistate &state, const bool outfit_gender )
+{
+    character_preview_state spec;
+    spec.male = u.get_gender();
+    spec.outfit_gender = outfit_gender;
+    spec.prof = u.identity().prof ? u.identity().prof->ident() : profession_id::NULL_ID();
+
+    std::map<trait_id, std::string> traits_map;
+    for( const trait_and_var &tv : ccb::domains::character::get_mutations_variants( u ) ) {
+        traits_map[tv.trait] = tv.variant;
+    }
+
+    if( state.preview_variant_override.has_value() ) {
+        apply_preview_trait( traits_map, state.preview_variant_override->trait,
+                             state.preview_variant_override->variant_id );
+    } else {
+        apply_hovered_tab_preview( u, state, spec, traits_map );
+    }
+
+    spec.mutations.reserve( traits_map.size() );
+    for( const auto &entry : traits_map ) {
+        spec.mutations.emplace_back( entry.first, entry.second );
+    }
+    std::sort( spec.mutations.begin(), spec.mutations.end(),
+    []( const auto & a, const auto & b ) {
+        return a.first.str() < b.first.str() ||
+               ( a.first.str() == b.first.str() && a.second < b.second );
+    } );
+    return spec;
+}
+
+std::string character_preview_signature(
+    const character_preview_state &spec, const int scale, const std::string_view tileset )
+{
+    std::string sig;
+    sig.reserve( 96 + spec.mutations.size() * 24 );
+    sig += spec.male ? "m|" : "f|";
+    sig += spec.outfit_gender ? "o1|" : "o0|";
+    sig += std::to_string( scale );
+    sig += '|';
+    sig.append( tileset );
+    sig += '|';
+    sig += ( !spec.prof.is_null() ? spec.prof.str() : "none" );
+    sig += '|';
+    for( const auto &mut : spec.mutations ) {
+        sig += mut.first.str();
+        sig += ':';
+        sig += mut.second;
+        sig += ',';
+    }
+    return sig;
+}
+
+// Build a throwaway avatar from a resolved preview spec and wear the profession's starting outfit.
+// Callers bind dst to an isolated throwaway WorldRuntime so mutation setup, spell grants, and
+// profession wielding cannot push messages, emit events, invoke Lua hooks, or mutate live world
+// state. Any fallback draws from the global RNG engine are isolated by saving and restoring
+// rng_get_engine(). Book identification is suppressed via add_profession_items( false ).
+void populate_preview_avatar( const character_preview_state &spec, avatar &dst )
+{
     std::ostringstream saved_rng;
     saved_rng << rng_get_engine();
     const std::string saved_rng_state = saved_rng.str();
@@ -32,26 +220,49 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
         input >> rng_get_engine();
     } );
 
-    dst.set_gender( src.get_gender(), false );
+    dst.set_gender( spec.male, false );
     dst.set_body();
-    dst.identity().prof = src.identity().prof;
+    dst.identity().prof = ( !spec.prof.is_null() && spec.prof.is_valid() ) ?
+                          &spec.prof.obj() : profession::generic();
+    if( dst.world() != nullptr ) {
+        dst.world()->transient_state().chargen_outfit_gender = spec.outfit_gender;
+    }
 
-    // Mirror the visible mutations (with variants) so trait-driven overlays match the live one.
     ccb::domains::character::clear_mutations( dst );
-    for( const trait_and_var &tv : ccb::domains::character::get_mutations_variants( src ) ) {
-        dst.set_mutation( tv.trait, tv.trait->variant( tv.variant ) );
+    for( const auto &entry : spec.mutations ) {
+        if( entry.first.is_null() || !entry.first.is_valid() ) {
+            continue;
+        }
+        const auto var_it = entry.second.empty() ?
+                            entry.first->variants.end() :
+                            entry.first->variants.find( entry.second );
+        const mutation_variant *var = var_it != entry.first->variants.end() ?
+                                      &var_it->second : nullptr;
+        dst.set_mutation( entry.first, var );
     }
     ccb::domains::character::recalc_hp( dst );
 
-    // Wear/wield the profession's starting items onto the temporary so its worn/wielded
-    // overlays populate. Hobbies carry no starting outfit, so this is a no-op for them.
-    // identify_books=false avoids unnecessary book-identification work on the throwaway preview.
     if( dst.identity().prof && !dst.identity().prof->is_hobby() ) {
         ccb::domains::character::add_profession_items( dst, false );
     }
-
 }
 
+void sync_outfit_from_world( const avatar &u )
+{
+    if( u.world() != nullptr ) {
+        outfit = u.world()->transient_state().chargen_outfit_gender;
+    }
+}
+
+void set_chargen_outfit_gender( avatar &u, const bool male )
+{
+    outfit = male;
+    if( u.world() != nullptr ) {
+        u.world()->transient_state().chargen_outfit_gender = male;
+    }
+}
+
+#if defined(TILES)
 // Produce the character paper-doll preview texture (base sprite plus mutation/worn/wielded
 // overlays) via cata_tiles::render_character_preview -- the same overlay path the map uses --
 // into an offscreen texture. Re-rendering is gated on a cheap appearance signature so the
@@ -73,77 +284,36 @@ SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h 
     int preview_scale = static_cast<int>( std::lround( 96.0f * viewport_h / 1080.0f / 16.0f ) ) * 16;
     preview_scale = std::clamp( preview_scale, 48, 160 );
 
-    // Appearance signature: gender, profession, mutations, and the scale (so a resolution change
-    // re-renders). When unchanged the cached texture from the previous render is reused as-is.
-    // last_sig starts empty, which no real signature ever equals (they always begin "m|"/"f|"),
-    // so the first call always renders.
-    static std::string last_sig;
-    static SDL_Texture *cached_tex = nullptr;
-    static int cached_w = 0;
-    static int cached_h = 0;
-    static uint64_t last_renderer_generation = 0;
+    character_preview_cache &cache = cc_uistate.preview_cache;
     const uint64_t renderer_generation = renderer_resource_generation();
-    if( last_renderer_generation != renderer_generation ) {
-        last_sig.clear();
-        cached_tex = nullptr;
-        cached_w = 0;
-        cached_h = 0;
+    if( cache.last_renderer_generation != renderer_generation ) {
+        cache.reset();
+        cache.last_renderer_generation = renderer_generation;
     }
 
-    // This function is called more than once per frame (to size the preview column, then to draw
-    // it) and the creator redraws continuously. Building the signature string -- an allocation plus
-    // a loop over every overlay id -- on each of those calls is pure waste when nothing changed. So
-    // short-circuit when the same avatar is queried again within the same ImGui frame: the scale
-    // and signature cannot have changed since the previous call this frame, so reuse the result.
-    static int last_frame = -1;
-    static const avatar *last_u = nullptr;
-    static int last_scale = 0;
-    const int frame = ImGui::GetFrameCount();
-    if( frame == last_frame && last_u == &u && last_scale == preview_scale &&
-        last_renderer_generation == renderer_generation ) {
-        out_w = cached_w;
-        out_h = cached_h;
-        return cached_tex;
-    }
-    last_frame = frame;
-    last_u = &u;
-    last_scale = preview_scale;
-    last_renderer_generation = renderer_generation;
-
-    std::string sig = std::string( u.get_gender() ? "m|" : "f|" ) + ( outfit ? "o1|" : "o0|" ) +
-                      std::to_string( preview_scale ) + "|" +
-                      ( u.identity().prof ? u.identity().prof->ident().str() : "none" ) + "|";
-    for( const std::pair<std::string, std::string> &ov : ccb::domains::character::get_overlay_ids(
-             u ) ) {
-        sig += ov.first;
-        sig += ',';
-    }
+    const character_preview_state spec = resolve_character_preview_state( u, cc_uistate, outfit );
+    const std::string sig = character_preview_signature(
+                                spec, preview_scale, get_option<std::string>( "TILES" ) );
 
     // Gate purely on the signature, NOT on cached_tex being non-null. A render that legitimately
-    // produces nothing (returns null) records its signature too, so it is not retried every frame
-    // -- otherwise build_preview_avatar (RNG snapshot, mutation rebuild, item equip) would run on
-    // every redraw for any character whose sprite fails to render.
-    if( sig != last_sig ) {
-        // Render a temporary clothed copy inside an isolated throwaway WorldRuntime rather than
-        // binding u.world(), so preview mutations, spell grants, and profession wielding never
-        // leak messages, events, Lua hooks, or RNG draws into the live world.
+    // produces nothing (returns null) records its signature too, so it is not retried every frame.
+    if( sig != cache.last_sig ) {
         ccb::sim::WorldRuntimeServices preview_services;
         if( u.world() != nullptr ) {
             preview_services.options = u.world()->options();
         }
         ccb::sim::WorldRuntime preview_world( preview_services );
-        preview_world.transient_state().chargen_outfit_gender = outfit;
         avatar preview_av;
         preview_av.bind_world( &preview_world );
-        build_preview_avatar( u, preview_av );
-        cached_tex = tilecontext->render_character_preview( preview_av, preview_scale, cached_w,
-                     cached_h );
-        last_sig = sig;
+        populate_preview_avatar( spec, preview_av );
+        cache.cached_tex = tilecontext->render_character_preview(
+                               preview_av, preview_scale, cache.cached_w, cache.cached_h );
+        cache.last_sig = sig;
     }
 
-    out_w = cached_w;
-    out_h = cached_h;
-    return cached_tex;
+    out_w = cache.cached_w;
+    out_h = cache.cached_h;
+    return cache.cached_tex;
 }
 
 // Draw the preview sprite into the current table cell (the list/detail tables' third column,

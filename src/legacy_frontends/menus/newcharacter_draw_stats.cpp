@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -374,12 +375,12 @@ const mutation_variant *variant_trait_selection_menu( const trait_id &cur_trait 
 {
     // Because the keys will change on each loop if I clear the entries, and
     // if I don't clear the entries, the menu bugs out
-    static std::array<int, 60> keys = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                                        'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
-                                        'n', 'o', 'p',/*q */'r', 's', 't',/*u */'v', 'w', 'x', 'y', 'z',
-                                        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
-                                        'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'
-                                      };
+    static constexpr std::array<int, 60> keys = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+                                                  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
+                                                  'n', 'o', 'p',/*q */'r', 's', 't',/*u */'v', 'w', 'x', 'y', 'z',
+                                                  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+                                                  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'
+                                                };
     uilist menu;
     const mutation_variant *ret = nullptr;
     avatar &pc = get_avatar();
@@ -420,6 +421,29 @@ const mutation_variant *variant_trait_selection_menu( const trait_id &cur_trait 
     menu.title = _( "Which trait?" );
     menu.desc_enabled = true;
     menu.allow_cancel = false;
+    class variant_preview_callback : public uilist_callback
+    {
+            trait_id cur_trait;
+            const std::vector<const mutation_variant *> &variants;
+        public:
+            variant_preview_callback( const trait_id &t,
+                                      const std::vector<const mutation_variant *> &vars )
+                : cur_trait( t ), variants( vars ) {}
+            void select( uilist *m ) override {
+                if( m == nullptr || m->selected <= 0 ||
+                    m->selected > static_cast<int>( variants.size() ) ) {
+                    cc_uistate.preview_variant_override.reset();
+                    return;
+                }
+                cc_uistate.preview_variant_override =
+                    preview_trait_override{ cur_trait, variants[m->selected - 1]->id };
+            }
+    };
+    variant_preview_callback preview_cb( cur_trait, variants );
+    menu.callback = &preview_cb;
+    on_out_of_scope clear_variant_preview( []() {
+        cc_uistate.preview_variant_override.reset();
+    } );
     int idx;
     do {
         menu.entries.clear();
