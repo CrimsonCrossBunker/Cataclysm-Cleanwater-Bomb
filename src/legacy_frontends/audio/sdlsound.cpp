@@ -685,7 +685,7 @@ bool find_random_effect( const std::string &id, const std::string &variant,
     }
     // Presentation-only sound variant choice: never mutate gameplay WorldRuntime RNG.
     // NOLINTNEXTLINE(cata-determinism)
-    static std::minstd_rand0 fallback_audio_rng( 0xA0D105EEDu );
+    static std::minstd_rand0 fallback_audio_rng( 0x0D105EEDu );
     std::minstd_rand0 &eng = presentation_rng != nullptr ? *presentation_rng : fallback_audio_rng;
     const size_t index = std::uniform_int_distribution<size_t>( 0, iter->size() - 1 )( eng );
     const sound_effect *selected = &( *iter )[index];
