@@ -34,6 +34,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_drivetrain.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_rails.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_types.h"
 #include "sim/world/world_runtime.h"
@@ -54,7 +55,8 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
                               bool controlled, bool should_fall, bool falling_only,
                               tripoint_rel_ms &dp, tileray &mdir )
 {
-    bool can_use_rails = veh_self.can_use_rails( here );
+    const bool rail_capable = ccb::domains::vehicles::rails::can_use_rails( veh_self );
+    const bool on_rails = ccb::domains::vehicles::rails::is_on_rails( here, veh_self );
     if( ccb::sim::random::chance( here.world(),  10 ) ) {
         if( operator_character ) {
             const character_action_guard driver_lifetime( *operator_character );
@@ -66,8 +68,8 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
         }
 
         // Eventually send it skidding if no control
-        // But not if it's remotely controlled, is in water or can use rails
-        if( !controlled && !( veh_self.is_watercraft() && veh_self.can_float( here ) ) && !can_use_rails &&
+        // But not if it's remotely controlled, is in water or is on rails
+        if( !controlled && !( veh_self.is_watercraft() && veh_self.can_float( here ) ) && !on_rails &&
             !veh_self.is_flying && veh_self.requested_z_change == 0 ) {
             veh_self.skidding = true;
         }
@@ -84,23 +86,21 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
         veh_self.skidding = true;
     }
 
-    bool allow_turn_on_rail = false;
-    if( can_use_rails && !falling_only ) {
-        units::angle corrected_turn_dir;
-        allow_turn_on_rail = ccb::domains::vehicles::kinematics::allow_manual_turn_on_rails( veh_self,  here,  corrected_turn_dir );
-        if( !allow_turn_on_rail ) {
-            allow_turn_on_rail = ccb::domains::vehicles::kinematics::allow_auto_turn_on_rails( veh_self,  here, corrected_turn_dir );
-        }
-        if( allow_turn_on_rail ) {
-            veh_self.turn_dir = corrected_turn_dir;
-        }
+    ccb::domains::vehicles::rails::rail_processing_result rpres;
+    if( rail_capable && !falling_only ) {
+        rpres = ccb::domains::vehicles::rails::process_movement_on_rails( here, veh_self );
+    }
+    if( rpres.do_turn ) {
+        veh_self.turn_dir = rpres.turn_dir;
     }
 
     bool assisted_step = false;
     if( veh_self.turning_arc ) {
         if( !operator_character || veh_self.skidding || should_fall || falling_only ||
-            veh_self.is_flying || veh_self.is_on_ramp || can_use_rails || veh_self.is_autodriving || veh_self.autopilot_on ||
-            veh_self.velocity <= 0 || ccb::domains::vehicles::kinematics::steering_effectiveness( veh_self,  here ) <= 0.0f ) {
+            veh_self.is_flying || veh_self.is_on_ramp || on_rails || veh_self.is_autodriving ||
+            veh_self.autopilot_on ||
+            veh_self.velocity <= 0 ||
+            ccb::domains::vehicles::kinematics::steering_effectiveness( veh_self,  here ) <= 0.0f ) {
             veh_self.turning_arc.reset();
         } else {
             assisted_step = true;
@@ -120,7 +120,7 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
     } else if( assisted_step ) {
         mdir = veh_self.face;
         mdir.redirect( veh_self.turn_dir );
-    } else if( veh_self.turn_dir != veh_self.face.dir() && ( !can_use_rails || allow_turn_on_rail ) ) {
+    } else if( veh_self.turn_dir != veh_self.face.dir() && ( !on_rails || rpres.do_turn ) ) {
         // Driver turned vehicle, get turn_dir
         mdir.init( veh_self.turn_dir );
     } else {
@@ -130,8 +130,13 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
 
     if( std::abs( veh_self.velocity ) >= 20 && !falling_only ) {
         mdir.advance( veh_self.velocity < 0 ? -1 : 1 );
-        dp.x() = mdir.dx();
-        dp.y() = mdir.dy();
+        if( rpres.do_shift ) {
+            dp.x() = rpres.shift_amount.x();
+            dp.y() = rpres.shift_amount.y();
+        } else {
+            dp.x() = mdir.dx();
+            dp.y() = mdir.dy();
+        }
     }
 
     if( should_fall ) {
@@ -427,6 +432,15 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
         return 0.0f;
     }
 
+    if( ccb::domains::vehicles::rails::is_on_rails( map_self, veh ) ) {
+        // Vehicles on rails are considered to have all of their rail wheels on rails
+        float traction_wheel_area = 0.0f;
+        for( const int p : veh.rail_wheelcache ) {
+            traction_wheel_area += veh.part( p ).contact_area();
+        }
+        return traction_wheel_area;
+    }
+
     float traction_wheel_area = 0.0f;
     for( const int wheel_idx : veh.wheelcache ) {
         const vehicle_part &vp = veh.part( wheel_idx );
@@ -490,6 +504,14 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
 
     if( veh.wheelcache.empty() ) {
         return 0.0f;
+    }
+
+    if( ccb::domains::vehicles::rails::is_on_rails( map_self, veh, at_origin ) ) {
+        float traction_wheel_area = 0.0f;
+        for( const int p : veh.rail_wheelcache ) {
+            traction_wheel_area += veh.part( p ).contact_area();
+        }
+        return traction_wheel_area;
     }
 
     float traction_wheel_area = 0.0f;

@@ -28,6 +28,7 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_rails.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
 
@@ -78,10 +79,15 @@ int ccb::domains::vehicles::kinematics::slowdown( const vehicle &veh_self,  map 
         double f_rolling_drag = ccb::domains::vehicles::kinematics::coeff_rolling_drag( veh_self,
                                 here ) * ( ::vehicles::rolling_constant_to_variable +
                                            mps );
-        // increase rolling resistance by up to 25x if the vehicle is skidding at right angle to facing
-        const double skid_factor = 1 + 24 * std::abs( units::sin( veh_self.face.dir() -
-                                   veh_self.move.dir() ) );
-        f_total_drag += f_rolling_drag * skid_factor;
+        if( ccb::domains::vehicles::rails::is_on_rails( here, veh_self ) ) {
+            // vehicles on rails don't skid
+            f_total_drag += f_rolling_drag;
+        } else {
+            // increase rolling resistance by up to 25x if the vehicle is skidding at right angle to facing
+            const double skid_factor = 1.0 + 24.0 * std::abs( units::sin( veh_self.face.dir() -
+                                       veh_self.move.dir() ) );
+            f_total_drag += f_rolling_drag * skid_factor;
+        }
     }
     // check mass to make sure it's not 0 which happens for some reason
     double accel_slowdown = veh_self.total_mass( here ).value() > 0 ? f_total_drag / to_kilogram(

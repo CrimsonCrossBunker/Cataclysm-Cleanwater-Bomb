@@ -215,6 +215,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_power_connection.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_power_grid_solver.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_price.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_rails.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_remove_part_handler.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_selector.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_sleep.h" />
@@ -759,6 +760,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_power_connection.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_price.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_racks_merge.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_rails.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_refresh.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />

@@ -94,10 +94,6 @@ rl_vec2d dir_vec( const vehicle &veh_self );
 void on_move( vehicle &veh_self, map &here );
 vehicle *act_on_map( vehicle &veh_self, map &here );
 void check_falling_or_floating( vehicle &veh_self );
-void precalculate_vehicle_turning( const vehicle &veh_self, map &here, units::angle new_turn_dir, bool check_rail_direction, ter_furn_flag ter_flag_to_check, int &wheels_on_rail, int &turning_wheels_that_are_one_axis_counter );
-bool allow_auto_turn_on_rails( const vehicle &veh_self, map &here, units::angle &corrected_turn_dir );
-bool allow_manual_turn_on_rails( const vehicle &veh_self, map &here, units::angle &corrected_turn_dir );
-bool is_wheel_state_correct_to_turn_on_rails( const vehicle &veh_self, int wheels_on_rail, int wheel_count, int turning_wheels_that_are_one_axis );
 int lift_strength( const vehicle &veh_self, map &here );
 } // namespace ccb::domains::vehicles::kinematics
 

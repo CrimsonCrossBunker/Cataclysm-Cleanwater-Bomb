@@ -56,6 +56,7 @@
 
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_rails.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/character/character.h"
@@ -141,20 +142,7 @@ bool vehicle::is_moving() const
 
 bool vehicle::can_use_rails( map &here ) const
 {
-    // do not allow vehicles without rail wheels or with mixed wheels
-    bool can_use = !rail_wheelcache.empty() && wheelcache.size() == rail_wheelcache.size();
-    if( !can_use ) {
-        return false;
-    }
-    bool is_wheel_on_rail = false;
-    for( int part_index : rail_wheelcache ) {
-        // at least one wheel should be on track
-        if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, bub_part_pos( here, part_index ) ) ) {
-            is_wheel_on_rail = true;
-            break;
-        }
-    }
-    return is_wheel_on_rail;
+    return ccb::domains::vehicles::rails::is_on_rails( here, *this );
 }
 
 int ccb::domains::vehicles::kinematics::ground_acceleration( const vehicle &veh_self,  map &here,

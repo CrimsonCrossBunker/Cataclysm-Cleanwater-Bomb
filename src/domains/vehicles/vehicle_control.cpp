@@ -38,6 +38,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_rails.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -306,6 +307,7 @@ bool brake_vehicle( Character &who, map &here )
     who.add_msg_player_or_npc( _( "You pull a handbrake." ), _( "<npcname> pulls a handbrake." ) );
     target->cruise_velocity = 0;
     if( target->last_turn != 0_degrees &&
+        !ccb::domains::vehicles::rails::is_on_rails( here, *target ) &&
         ccb::sim::random::range( who.world(),  15, 60 ) * 100 < std::abs( target->velocity ) ) {
         target->skidding = true;
         who.add_msg_player_or_npc( m_warning, _( "You lose control of %s." ),
