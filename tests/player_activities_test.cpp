@@ -2328,7 +2328,7 @@ TEST_CASE( "efiledevice_filters_locked_incompatible_and_empty_devices", "[activi
     avatar &who = get_avatar();
     who.wear_item( item( itype_test_backpack ) );
 
-    auto make_charged = []( const std::string &id, const bool browsed ) {
+    auto make_charged = []( const std::string & id, const bool browsed ) {
         item dev( itype_id( id ), calendar::turn );
         const int cap = ccb::domains::items::ammo_capacity( dev, ammotype( "battery" ) );
         if( cap > 0 ) {
@@ -2338,7 +2338,7 @@ TEST_CASE( "efiledevice_filters_locked_incompatible_and_empty_devices", "[activi
         return dev;
     };
 
-    auto query_devs = [&]( item_location &used_loc, const int op_index ) -> ccb::protocol::ChoiceSpec {
+    auto query_devs = [&]( item_location & used_loc, const int op_index ) -> ccb::protocol::ChoiceSpec {
         std::vector<ccb::protocol::ChoiceAnswer> answers;
         ccb::protocol::ChoiceAnswer pick_op;
         pick_op.choice_id = "iuse::manage_efiles";
