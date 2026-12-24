@@ -1,4 +1,5 @@
 #include "domains/movement/movement_system.h"
+#include "domains/movement/vertical_movement_ops.h"
 
 #include <algorithm>
 #include <cmath>
@@ -62,11 +63,9 @@ namespace ccb::domains::movement
 namespace
 {
 
-const climbing_aid_id climbing_aid_ability_WALL_CLING( "ability_WALL_CLING" );
 const climbing_aid_id climbing_aid_default( "default" );
 const climbing_aid_id climbing_aid_furn_CLIMBABLE( "furn_CLIMBABLE" );
 
-const efftype_id effect_gliding( "gliding" );
 const efftype_id effect_led_by_leash( "led_by_leash" );
 const efftype_id effect_ridden( "ridden" );
 const efftype_id effect_tied( "tied" );
@@ -74,21 +73,13 @@ const efftype_id effect_tied( "tied" );
 const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 const flag_id json_flag_WATERWALKING( "WATERWALKING" );
 
-const furn_str_id furn_f_rope_up( "f_rope_up" );
-const furn_str_id furn_f_vine_up( "f_vine_up" );
-const furn_str_id furn_f_web_up( "f_web_up" );
 
-const itype_id itype_manhole_cover( "manhole_cover" );
 const itype_id itype_swim_fins( "swim_fins" );
 
 const json_character_flag json_flag_CLIMB_FLYING( "CLIMB_FLYING" );
 const json_character_flag json_flag_CLIMB_NO_LADDER( "CLIMB_NO_LADDER" );
-const json_character_flag json_flag_VINE_RAPPEL( "VINE_RAPPEL" );
 const json_character_flag json_flag_WALL_CLING( "WALL_CLING" );
-const json_character_flag json_flag_WEB_RAPPEL( "WEB_RAPPEL" );
 
-const ter_str_id ter_t_manhole( "t_manhole" );
-const ter_str_id ter_t_manhole_cover( "t_manhole_cover" );
 
 std::optional<tripoint_bub_ms> find_empty_spot_nearby( const map &here, creature_tracker &creatures,
         const tripoint_bub_ms &pos )
@@ -361,14 +352,16 @@ std::vector<shared_ptr_fast<monster>> collect_vertical_followers( const Characte
     }
     const bool ladder = here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos );
     for( const shared_ptr_fast<monster> &critter_ptr : creatures.get_monsters_list() ) {
-        if( !critter_ptr || critter_ptr->is_dead() ) {
+        if( !critter_ptr || critter_ptr->is_dead() || !here.inbounds( critter_ptr->pos_abs() ) ) {
             continue;
         }
         monster &critter = *critter_ptr;
         if( ladder && !critter.climbs() ) {
             continue;
         }
-        Creature *target = critter.attack_target();
+        // A sliding altitude window can leave a tracked target outside its resident layers.
+        // Do not query vision caches for an unloaded observer or target.
+        Creature *target = here.inbounds( critter.get_dest() ) ? critter.attack_target() : nullptr;
         if( ( target == &who ) || ( !critter.has_effect( effect_ridden ) &&
                                     ( critter.is_pet_follow() || critter.has_effect( effect_led_by_leash ) ) &&
                                     !critter.has_effect( effect_tied ) && critter.sees( here, who ) ) ) {
@@ -376,126 +369,6 @@ std::vector<shared_ptr_fast<monster>> collect_vertical_followers( const Characte
         }
     }
     return monsters_following;
-}
-
-void finalize_vertical_landing( Character &who, map &here, creature_tracker &creatures,
-                                const tripoint_abs_ms &old_abs_pos,
-                                const tripoint_abs_ms &destination, const int movez,
-                                const bool rope_ladder, const bool has_vehicle_stairs,
-                                const int64_t deck_vehicle_uid,
-                                const std::vector<shared_ptr_fast<monster>> &monsters_following,
-                                const std::optional<tripoint_rel_ms> &push_dir,
-                                const character_action_guard &lifetime )
-{
-    const auto landing_context = here.get_context_reference();
-    const tripoint_bub_ms pos = who.pos_bub( here );
-    const tripoint_bub_ms old_pos = here.get_bub( old_abs_pos );
-    const tripoint_bub_ms stairs = here.get_bub( destination );
-
-    if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
-        who.body_state().grab_point.z() -= movez;
-        if( !push_dir ) {
-            who.grab( object_type::NONE );
-        } else {
-            const tripoint_rel_ms new_rel = pos - old_pos - who.body_state().grab_point;
-            if( push_dir->z() == 0 && std::abs( push_dir->x() ) <= 1 && std::abs( push_dir->y() ) <= 1 &&
-                *push_dir != tripoint_rel_ms::zero ) {
-                ccb::internal::game_split::dispatch_grabbed_move( who, new_rel + *push_dir, false, true,
-                        nullptr );
-            }
-        }
-    }
-    if( !lifetime ) {
-        return;
-    }
-    if( who.is_mounted() ) {
-        who.body_state().mounted_creature->setpos( here, pos );
-    }
-    if( rl_dist( pos, old_pos ) <= 1 ) {
-        for( const auto &follower : monsters_following ) {
-            if( follower && !follower->is_dead() &&
-                creatures.find( follower->pos_abs() ) == follower ) {
-                follower->set_dest( who.pos_abs() );
-            }
-        }
-    }
-    if( !lifetime ) {
-        return;
-    }
-    if( rope_ladder ) {
-        if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
-            here.furn_set( pos, furn_f_web_up );
-        } else if( who.has_flag( json_flag_VINE_RAPPEL ) ) {
-            here.furn_set( pos, furn_f_vine_up );
-        } else {
-            here.furn_set( pos, furn_f_rope_up );
-        }
-    }
-    if( here.ter( stairs ) == ter_t_manhole_cover ) {
-        here.spawn_item( stairs + point( ccb::sim::random::range( who.world(),  -1, 1 ),
-                                         ccb::sim::random::range( who.world(),  -1, 1 ) ), itype_manhole_cover );
-        here.ter_set( stairs, ter_t_manhole );
-    }
-    if( !lifetime ) {
-        return;
-    }
-    if( who.is_hauling() ) {
-        ccb::internal::game_split::start_hauling( who, old_pos );
-    }
-    if( !lifetime ) {
-        return;
-    }
-    here.invalidate_map_cache( who.posz() );
-    ccb::domains::maps::build_map_cache( here,  who.posz() );
-    if( has_vehicle_stairs && landing_context && !who.body_state().in_vehicle &&
-        who.pos_abs() == destination ) {
-        const optional_vpart_position landing = here.veh_at( who.pos_bub( here ) );
-        if( landing && landing->vehicle().uid().get_value() == deck_vehicle_uid &&
-            landing.standing_part() ) {
-            ccb::domains::maps::board_vehicle( here,  who.pos_bub( here ), &who );
-        }
-    }
-    if( lifetime ) {
-        who.gravity_check();
-    }
-    if( !lifetime ) {
-        return;
-    }
-    who.body_state().recoil = MAX_RECOIL;
-    cata_event_dispatch::character_moves( old_abs_pos, who, here );
-}
-
-bool prepare_vertical_descent_or_reject( Character &who, map &here, const tripoint_bub_ms &pos,
-        const int movez, const bool force, const bool has_vehicle_stairs, const bool wall_cling,
-        bool &climbing, climbing_aid_id &climbing_aid, int &move_cost )
-{
-    if( !force && !has_vehicle_stairs && movez == -1 &&
-        !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) &&
-        !who.is_underwater() && !here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, pos ) &&
-        !who.has_effect( effect_gliding ) ) {
-        tripoint_bub_ms dest_phase = pos;
-        dest_phase.z() -= 1;
-        if( wall_cling && !ccb::domains::maps::has_floor_or_support( here, pos ) ) {
-            climbing = true;
-            climbing_aid = climbing_aid_ability_WALL_CLING;
-            ccb::domains::character::set_activity_level( who, EXTRA_EXERCISE );
-            ccb::domains::character::burn_energy_all( who, -750 );
-            move_cost += 500;
-            return true;
-        }
-        if( ccb::internal::game_split::phasing_move_enchant(
-                who, dest_phase, who.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
-            return false;
-        }
-        who.add_msg_if_player( m_info, _( "You can't go down here!" ) );
-        return false;
-    }
-    if( !climbing && !force && !has_vehicle_stairs && movez == 1 &&
-        !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) && !who.is_underwater() ) {
-        who.add_msg_if_player( m_info, _( "You can't go up here!" ) );
-        return false;
-    }
-    return true;
 }
 
 template<typename AtOriginFn, typename MapContext>
@@ -641,11 +514,9 @@ void spend_vertical_move_cost( Character &who, const int move_cost )
     }
 }
 
-} // namespace
-
-void MovementSystem::execute_vertical( Character &who, const int movez, const bool force,
-                                       const bool peeking, const vertical_move_choices *const choices,
-                                       ccb::sim::WorldMutationLog *const log ) const
+void execute_vertical( Character &who, const int movez, const bool force,
+                       const bool peeking, const vertical_move_choices *const choices,
+                       ccb::sim::WorldMutationLog *const log, const bool resolve_gravity )
 {
     const character_action_guard lifetime( who );
     if( !lifetime || who.world() == nullptr || who.world()->creatures() == nullptr ) {
@@ -688,7 +559,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
                                climbing, climbing_aid, move_cost ) ) {
         return;
     }
-    if( !prepare_vertical_descent_or_reject( who, here, pos, movez, force, vehicle_stairs.has_value(),
+    if( !detail::prepare_vertical_descent_or_reject( who, here, pos, movez, force,
+            vehicle_stairs.has_value(),
             wall_cling, climbing, climbing_aid, move_cost ) ) {
         return;
     }
@@ -748,21 +620,27 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     const tripoint_abs_ms destination = here.get_abs( stairs );
-    const bool z_level_changed = ( who.world() != nullptr &&
-                                   who.world()->primary_character() == &who )
-                                 ? ccb::domains::game::vertical_shift( *who.world(), destination.z() )
-                                 : destination.z() != origin.z();
-    who.setpos( destination, false );
-    if( !lifetime ) {
+    if( !detail::apply_vertical_destination( who, old_abs_pos, destination, force, log ) ) {
         return;
     }
-    detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
-    if( who.world() != nullptr && who.world()->primary_character() == &who && !force ) {
-        ccb::domains::game::update_map( *who.world(), who, z_level_changed );
-    }
-    finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez,
-                               rope_ladder, vehicle_stairs.has_value(), deck_vehicle_uid,
-                               monsters_following, push_dir, lifetime );
+    detail::finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez,
+                                       rope_ladder, vehicle_stairs.has_value(), deck_vehicle_uid,
+                                       monsters_following, push_dir, lifetime, resolve_gravity );
+}
+
+} // namespace
+
+void MovementSystem::execute_vertical( Character &who, const int movez, const bool force,
+                                       const bool peeking, const vertical_move_choices *const choices,
+                                       ccb::sim::WorldMutationLog *const log ) const
+{
+    movement::execute_vertical( who, movez, force, peeking, choices, log, true );
+}
+
+void move_falling_character( Character &who, const int movez )
+{
+    // The outer fall loop owns gravity and the accumulated impact across windows.
+    execute_vertical( who, movez, true, false, nullptr, nullptr, false );
 }
 
 } // namespace ccb::domains::movement
