@@ -269,15 +269,15 @@ dialogue_choice_status resolve_dialogue_choice(
     if( ans.cancelled ) {
         return dialogue_choice_status::stop;
     }
-    constexpr std::string_view special_prefix = "special::";
-    if( !ans.selected_index &&
-        ans.selected_id.rfind( special_prefix, 0 ) == 0 ) {
-        const std::string action = ans.selected_id.substr( special_prefix.size() );
-        out_topic = d.select_special_talk(
-                        action, d.response_revision(),
-                        is_computer, is_not_conversation, is_remote );
-        return out_topic ? dialogue_choice_status::advance
-               : dialogue_choice_status::retry;
+    if( !ans.selected_index ) {
+        if( const std::optional<std::string> action =
+                ccb::domains::dialogue_choice::parse_special_choice_id( ans.selected_id ) ) {
+            out_topic = d.select_special_talk(
+                            *action, d.response_revision(),
+                            is_computer, is_not_conversation, is_remote );
+            return out_topic ? dialogue_choice_status::advance
+                   : dialogue_choice_status::retry;
+        }
     }
     if( !ans.selected_index || *ans.selected_index < 0 ||
         static_cast<std::size_t>( *ans.selected_index ) >= d.responses.size() ) {
@@ -342,10 +342,14 @@ avatar_talk_to_result ccb::domains::character::talk_to(
         const std::string prompt = speaker.empty()
                                    ? d.prepared_challenge()
                                    : string_format( "%s: %s", speaker, d.prepared_challenge() );
+        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+                                             "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
+                                             prompt, std::move( options ) );
+        spec.default_text = ccb::domains::dialogue_choice::encode_ui_flags( {
+            is_computer, is_not_conversation, !remote_name.empty()
+        } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( who.world(), ccb::protocol::ChoiceSpec::select_one(
-                        "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
-                        prompt, std::move( options ) ) );
+            ccb::sim::ChoiceSession::consume_active( who.world(), std::move( spec ) );
         if( !ans ) {
             break;
         }
