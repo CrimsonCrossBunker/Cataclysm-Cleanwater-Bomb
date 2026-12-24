@@ -117,6 +117,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
 #include "domains/character/character.h"
@@ -153,7 +154,8 @@ namespace
 
 drop_locations pick_efile_devices( Character *p, const item_location &used_edevice,
                                    const std::string &choice_id, const bool browse_equals,
-                                   const bool auto_include_used, const bool unusable_only )
+                                   const bool auto_include_used, const bool unusable_only,
+                                   const efile_action action )
 {
     drop_locations out;
     if( p == nullptr || p->world() == nullptr || p->world()->active_map_context() == nullptr ) {
@@ -167,6 +169,14 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
             !loc->is_owned_by( *p, true ) || !p->sees( here, loc.pos_bub( here ) ) ) {
             return;
         }
+        for( const pocket_data &pocket : loc->type->pockets ) {
+            if( pocket.type == pocket_type::E_FILE_STORAGE && pocket.forbidden ) {
+                return;
+            }
+        }
+        if( loc->is_tool() && !ccb::domains::items::ammo_sufficient( *loc, p ) ) {
+            return;
+        }
         if( !auto_include_used && loc == used_edevice ) {
             return;
         }
@@ -174,6 +184,23 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
             return;
         }
         if( browse_equals != ccb::domains::items::is_browsed( *loc ) ) {
+            return;
+        }
+        const efile_activity_actor::edevice_compatible compat =
+            efile_activity_actor::edevices_compatible( used_edevice, loc );
+        const bool fast_transfer =
+            compat == efile_activity_actor::edevice_compatible::ECOMPAT_FAST;
+        const bool compatible_check =
+            ( action == efile_action::EF_BROWSE && browse_equals ) ||
+            ( action == efile_action::EF_READ && fast_transfer ) ||
+            compat != efile_activity_actor::edevice_compatible::ECOMPAT_NONE;
+        if( !compatible_check ) {
+            return;
+        }
+        if( ( action == efile_action::EF_MOVE_ONTO_THIS ||
+              action == efile_action::EF_COPY_ONTO_THIS ) &&
+            ( !ccb::domains::items::is_browsed( *loc ) ||
+              ccb::domains::items::efiles( *loc ).empty() ) ) {
             return;
         }
         opts.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
@@ -188,16 +215,31 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
         }
     }
     if( candidates.empty() ) {
+        const std::string action_name = efile_activity_actor::efile_action_name( action, false, true );
+        ccb::sim::messages::push( p->world(), m_info,
+                                  string_format( _( "You have no eligible devices to %s." ), action_name ) );
         return out;
     }
+    const bool single_select = action == efile_action::EF_READ ||
+                               efile_activity_actor::efile_action_is_from( action );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 p->world(),
-                ccb::protocol::ChoiceSpec::select_many(
+                single_select
+                ? ccb::protocol::ChoiceSpec::select_one(
+                    choice_id, _( "Select storage device:" ), std::move( opts ) )
+                : ccb::protocol::ChoiceSpec::select_many(
                     choice_id, _( "Select storage devices:" ), std::move( opts ) ) );
     if( ans && !ans->cancelled ) {
-        for( const int idx : ans->selected_indices ) {
-            if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
-                out.emplace_back( candidates[idx], 1 );
+        if( single_select ) {
+            if( ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                out.emplace_back( candidates[*ans->selected_index], 1 );
+            }
+        } else {
+            for( const int idx : ans->selected_indices ) {
+                if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                    out.emplace_back( candidates[idx], 1 );
+                }
             }
         }
     }
@@ -256,7 +298,8 @@ void read_efile_from_device( Character *p, const item_location &used_edevice,
     }
     if( edevice_selection ) {
         drop_locations edevices = pick_efile_devices(
-                                      p, used_edevice, "iuse::manage_efiles_read_dev", true, false, true );
+                                      p, used_edevice, "iuse::manage_efiles_read_dev", true, false, true,
+                                      efile_action::EF_READ );
         if( edevices.empty() ) {
             return;
         }
@@ -419,7 +462,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     const bool not_browsing = new_action != efile_action::EF_BROWSE;
     drop_locations processed_devices = pick_efile_devices(
                                            p, used_edevice, "iuse::manage_efiles_devs",
-                                           not_browsing, auto_include_used_device, false );
+                                           not_browsing, auto_include_used_device, false, new_action );
     if( processed_devices.empty() ) {
         return std::nullopt;
     }
