@@ -624,8 +624,8 @@ def main(argv: list[str] | None = None) -> int:
         if toolchain.compiler_tag == "clang" and not args.dry_run:
             profdata_tool = toolchain.profdata or ""
             if not profdata_tool or (
-                shutil.which(profdata_tool) is None
-                and not Path(profdata_tool).is_file()
+                shutil.which(profdata_tool) is None and
+                not Path(profdata_tool).is_file()
             ):
                 print(
                     "[pgo-release] ERROR: required profdata tool not found: "

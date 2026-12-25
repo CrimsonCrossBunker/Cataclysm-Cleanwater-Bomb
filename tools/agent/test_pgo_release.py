@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,8 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPTS_DIR = ROOT / "build-scripts"
 if str(BUILD_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(BUILD_SCRIPTS_DIR))
-
-import importlib.util
 
 _SPEC = importlib.util.spec_from_file_location(
     "pgo_release", BUILD_SCRIPTS_DIR / "pgo-release.py"
@@ -226,15 +225,15 @@ class PgoReleaseScriptTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue(
                 any(
-                    "--preset release-pgo-gen" in c
-                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    "--preset release-pgo-gen" in c and
+                    "-DCATA_PREBUILT_SHADERS=ON" in c
                     for c in recorded
                 )
             )
             self.assertTrue(
                 any(
-                    "--preset release-pgo " in c
-                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    "--preset release-pgo " in c and
+                    "-DCATA_PREBUILT_SHADERS=ON" in c
                     for c in recorded
                 )
             )
