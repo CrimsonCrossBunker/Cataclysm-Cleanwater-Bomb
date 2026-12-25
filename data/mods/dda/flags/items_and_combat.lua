@@ -589,6 +589,16 @@ return {
         info = ccb.content.text("This weapon requires you to cock the hammer of a firearm manually, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are."),
     },
     {
+        id = "DA_SA",
+        -- TRANSLATORS: Leave the tags in angle brackets unchanged.
+        info = ccb.content.text("This weapon supports both double-action (fires immediately with a heavier, less accurate pull) and single-action (cock the hammer first for a crisp, accurate shot) via firing mode switching.  On semi-automatic pistols, recoil automatically cocks the hammer for follow-up shots."),
+    },
+    {
+        id = "DAO",
+        -- TRANSLATORS: Leave the tags in angle brackets unchanged.
+        info = ccb.content.text("This weapon is double-action-only: every trigger pull cocks and releases an internal or bobbed hammer, incurring a <bad>slight accuracy and speed penalty</bad>."),
+    },
+    {
         id = "PUMP_ACTION",
         -- TRANSLATORS: Leave the tags in angle brackets unchanged.
         info = ccb.content.text("This weapon requires you to manually pull and insert cartridge into the chamber by sliding a handguard, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are."),

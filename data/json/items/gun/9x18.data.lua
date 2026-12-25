@@ -4,6 +4,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "makarov",
     copy_from = "gun_base_handgun_semi",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Makarov pistol"),
     description = ccb.content.text("The Makarov was developed by the Soviet Union to replace the Red Army's obsolete WWII-era handguns.  It uses the 9x18mm cartridge, which remains in use among various former Soviet countries."),

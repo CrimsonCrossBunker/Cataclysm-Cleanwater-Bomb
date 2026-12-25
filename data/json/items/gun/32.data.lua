@@ -3,6 +3,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "walther_ppk",
     copy_from = "gun_base_32_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.plural_text("Walther PPK pistol", "Walther PPK pistol"),
     description = ccb.content.text("One of the most famous handguns of the 20th century.  Your name is not Bond, but you might find this little gun still useful."),
@@ -30,6 +31,7 @@ ccb.content.define_item {
     id = "lws32",
     looks_like = "glock_17",
     copy_from = "gun_base_32_semi_pistol",
+    inheritance = { add = { flags = { "DAO" } } },
     name = ccb.content.text("micro conceal carry pistol"),
     description = ccb.content.text("A very small pistol chambered in .32 ACP.  Due to its intended role, it lacks any sights."),
     variant_kind = "gun",

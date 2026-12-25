@@ -4,6 +4,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "460_xvr",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.text(".460 S&W Magnum revolver"),
     description = ccb.content.text("A behemoth of a revolver, with an 8.38\" barrel, weighing over 2 kilograms, and sporting an impressive muzzle break.  With how powerful the .460 S&W Magnum round is, those features won't be taken for granted.  Often used as a hunting handgun, or as a bush gun, this large revolver is a formidable threat."),

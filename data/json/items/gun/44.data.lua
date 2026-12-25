@@ -29,7 +29,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     symbol = "(",
     color = "light_gray",
-    flags = { "ALLOWS_BODY_BLOCK", "NO_TURRET" },
+    flags = { "ALLOWS_BODY_BLOCK", "NO_TURRET", "SINGLE_ACTION" },
     weapon_categories = { "AUTOMATIC_PISTOLS" },
     faults = {
         { fault = "fault_gun_blackpowder" },
@@ -125,6 +125,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sw629",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.text(".44 revolver"),
     description = ccb.content.text("A stainless steel, six-shot, double-action revolver with a matte black plastic handle manufactured by Smith & Wesson.  Though hardly the most powerful handgun in the world anymore, it could still blow a zombie's head clean off."),
@@ -174,6 +175,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "colt_anaconda_8",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.text(".44 long barrel hunting revolver"),
     description = ccb.content.text("A large-frame revolver with a modern plastic handle.  Too large for law enforcement, it was mostly used by sport shooters and hunters, for the manufacturer deemed it to be the most accurate .44-caliber revolver in their line.  This one has an extended 8-inch barrel."),

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -283,6 +284,7 @@ struct render_snapshot_capture_request {
 
 struct render_world_snapshot_producer {
     ccb::session::TripleBufferChannel<render_world_snapshot> channel;
+    mutable std::mutex vfx_mutex;
     ccb::session::SpscEventRing<ccb::session::RenderVfxEvent, 256> vfx_ring;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_creature_abs;
     std::unordered_map<std::uint64_t, std::pair<double, double>> prev_vehicle_exact;
@@ -308,7 +310,10 @@ struct render_world_snapshot_producer {
 
     void reset() {
         channel.reset();
-        vfx_ring.clear_consumer();
+        {
+            std::lock_guard<std::mutex> lock( vfx_mutex );
+            vfx_ring.clear_consumer();
+        }
         prev_creature_abs.clear();
         prev_vehicle_abs.clear();
         prev_vehicle_exact.clear();

@@ -229,6 +229,17 @@ struct islot_gun : common_ranged_data {
      */
     std::string bolt_release_sound = "bolt_release";
 
+    /** Base moves to manually cock the hammer (0 uses action default). */
+    int hammer_cock_time = 0;
+    /** Sound description emitted when manually cocking the hammer. */
+    translation hammer_cock_noise = to_translation( "click." );
+    /** Hearing volume of manually cocking the hammer. */
+    int hammer_cock_noise_volume = 4;
+    /** Soundpack variant key under "fire_gun" played when cocking the hammer. */
+    std::string hammer_cock_sound = "hammer_cock";
+    /** Dispersion penalty for double-action trigger pulls (0 uses action default). */
+    int da_dispersion_penalty = 0;
+
     std::map<ammotype, std::set<itype_id>> cached_ammos; // NOLINT(cata-serialize)
 
     /**

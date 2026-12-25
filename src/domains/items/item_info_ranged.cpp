@@ -303,6 +303,36 @@ std::string gun_capacity_label( const item *mod, const ammotype &at, bool annota
     return _( "Capacity: " );
 }
 
+void append_gun_hammer_info( const item *mod, std::vector<iteminfo> &info,
+                             const ccb::sim::WorldRuntime *const world )
+{
+    static const flag_id json_flag_SINGLE_ACTION( "SINGLE_ACTION" );
+    static const flag_id json_flag_DA_SA( "DA_SA" );
+    static const flag_id json_flag_DAO( "DAO" );
+    const bool is_sa = mod->has_flag( json_flag_SINGLE_ACTION );
+    const bool is_da_sa = mod->has_flag( json_flag_DA_SA );
+    const bool is_dao = mod->has_flag( json_flag_DAO );
+    if( !is_sa && !is_da_sa && !is_dao ) {
+        return;
+    }
+    info.emplace_back( "GUN", _( "Trigger: " ), is_dao ? _( "double-action only (DAO)" ) :
+                       is_da_sa ? _( "double-action / single-action (DA/SA)" ) :
+                       _( "single-action (manual hammer)" ) );
+    if( is_sa || is_da_sa ) {
+        const bool cocked = ccb::domains::items::is_hammer_cocked( *mod );
+        const bool need_cock = !cocked && ccb::domains::items::requires_manual_hammer_cock( *mod );
+        info.emplace_back( "GUN", _( "Hammer: " ), cocked ? _( "<good>cocked</good>" ) :
+                           need_cock ? _( "<bad>uncocked (needs cocking)</bad>" ) :
+                           _( "<info>uncocked (double-action pull)</info>" ) );
+        info.emplace_back( "GUN", _( "Hammer cock time: " ), _( "<num> moves" ),
+                           iteminfo::lower_is_better, ccb::domains::items::hammer_cock_moves( world->u(), *mod ) );
+    }
+    if( is_da_sa || is_dao ) {
+        info.emplace_back( "GUN", _( "Double-action dispersion: " ), _( "+<num>" ),
+                           iteminfo::lower_is_better, ccb::domains::items::da_dispersion_penalty( *mod, &world->u() ) );
+    }
+}
+
 void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
                               const ccb::sim::WorldRuntime *const world )
 {
@@ -394,6 +424,7 @@ void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
     }
     if( mod->is_gun() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
         append_gun_chamber_info( mod, info, world );
+        append_gun_hammer_info( mod, info, world );
     }
 }
 

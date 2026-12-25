@@ -4,6 +4,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "tokarev",
     copy_from = "gun_base_handgun_semi",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Tokarev handgun"),
     description = ccb.content.text("A symbol of Soviet pride and favored sidearm of Red Army officers, this is a compact pistol firing the punchy 7.62x25mm cartridge.  featuring an uncomfortable grip angle reminiscent of brandishing an unusually irate capital L at one's opponents, it is nevertheless a commendably accurate and durable handgun."),

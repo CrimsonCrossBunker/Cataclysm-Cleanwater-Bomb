@@ -495,9 +495,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         return false;
     }
     if( curshot == 0 && !ammo &&
-        ( ccb::domains::items::has_spent_chamber_casing( gun ) ||
-          !ccb::domains::items::is_open_bolt_in_current_mode( gun ) ) &&
-        ccb::internal::combat_split::handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
+        ccb::internal::combat_split::prepare_manual_action_before_shot( char_self, here, gun ) ) {
         cycled_bolt = true;
         return false;
     }
@@ -576,11 +574,13 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
                                          burst_recoil, delay );
     const itype_id current_ammo = gun.ammo_current();
     if( !consume_gun_shot_resources( char_self, here, gun ) ) {
+        ccb::internal::combat_split::update_hammer_after_shot( gun );
         return false;
     }
     if( !current_ammo.is_null() && !ccb::domains::items::is_manual_bolt_action( gun ) ) {
         cycle_action( gun, current_ammo, &here, char_self.pos_bub( here ) );
     }
+    ccb::internal::combat_split::update_hammer_after_shot( gun );
     return true;
 }
 

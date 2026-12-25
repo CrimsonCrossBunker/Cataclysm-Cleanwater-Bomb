@@ -161,8 +161,17 @@ int action_time( const Character &p, const item &gun )
     if( !gun.is_gun() ) {
         return 0;
     }
-    if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
+    if( ccb::domains::items::is_manual_bolt_action( gun ) ||
+        ccb::domains::items::requires_manual_hammer_cock( gun ) ) {
         return 0;
+    }
+    if( ccb::domains::items::is_double_action_shot( gun ) ) {
+        float operation_time = ccb::domains::items::supports_chamber( gun ) ? 10.f : 15.f;
+        const float operation_skill =
+            std::min( p.get_skill_level( skill_gun ) + p.get_skill_level( gun.type->gun->skill_used ),
+                      10.f );
+        operation_time *= 1.f - ( 0.05f * operation_skill );
+        return static_cast<int>( operation_time );
     }
     if( gun.has_flag( json_flag_BOLT_ACTION ) ) {
         float operation_time = 160.f;
