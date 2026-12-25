@@ -94,6 +94,26 @@ void display::invalidate_overmap_cache()
     overmap_cache_epoch.fetch_add( 1, std::memory_order_release );
 }
 
+namespace
+{
+std::string format_vehicle_drivetrain_status( const vehicle &veh )
+{
+    if( !veh.uses_road_transmission() ) {
+        return {};
+    }
+    const std::string gear = veh.transmission_gear == 0 ? "N" :
+                             veh.velocity < 0 ? "R" : std::to_string( veh.transmission_gear );
+    int rpm = 0;
+    for( const int p : veh.engines ) {
+        const vehicle_part &vp = veh.part( p );
+        if( ccb::domains::vehicles::fuel::is_engine_on( veh, vp ) ) {
+            rpm = std::max( rpm, static_cast<int>( veh.engine_rpm( vp ) ) );
+        }
+    }
+    return string_format( " %s%s %d rpm", veh.transmission().type, gear, rpm );
+}
+} // namespace
+
 std::string display::vehicle_azimuth_text( const Character &u )
 {
     vehicle *veh = display::vehicle_driven( u );
@@ -127,6 +147,7 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
         const double current = convert_velocity( veh->velocity, VU_VEHICLE );
         vel_text = string_format( "%s < %s %s", three_digit_display( target ),
                                   three_digit_display( current ), velocity_units( VU_VEHICLE ) );
+        vel_text += format_vehicle_drivetrain_status( *veh );
 
         const float strain = ccb::domains::vehicles::kinematics::strain( *( veh ),  here );
         if( strain <= 0 ) {
