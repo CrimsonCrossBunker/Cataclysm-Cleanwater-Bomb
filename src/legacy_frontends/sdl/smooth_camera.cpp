@@ -19,6 +19,7 @@ constexpr std::array<int, 12> kSmoothZoomLevels = {
     4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64
 };
 constexpr int kDefaultZoomScale = 16;
+constexpr int64_t kStaleGlideGapMs = 350;
 
 int64_t now_steady_ms()
 {
@@ -83,7 +84,8 @@ struct smooth_pan_channel {
         }
         const double raw_dx = target_x - cur_x;
         const double raw_dy = target_y - cur_y;
-        const bool need_snap = !initialized || target_z != last_z ||
+        const bool stale_glide_gap = last_ms.has_value() && ( now_ms - *last_ms > kStaleGlideGapMs );
+        const bool need_snap = !initialized || target_z != last_z || stale_glide_gap ||
                                std::hypot( raw_dx, raw_dy ) > snap_dist_tiles;
         if( need_snap ) {
             cur_x = target_x;

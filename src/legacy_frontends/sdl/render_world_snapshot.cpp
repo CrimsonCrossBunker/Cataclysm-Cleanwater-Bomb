@@ -223,23 +223,20 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
         }
         double exact_x = static_cast<double>( cur_abs.x() );
         double exact_y = static_cast<double>( cur_abs.y() );
-        if( is_player_veh ) {
-            const int seat_idx = veh.find_passenger_part( you );
-            if( seat_idx >= 0 ) {
-                const vehicle_part &seat = veh.part( seat_idx );
-                exact_x = static_cast<double>( cur_abs.x() ) + seat.world_offset[0].x;
-                exact_y = static_cast<double>( cur_abs.y() ) + seat.world_offset[0].y;
-                if( veh.is_subtile() && you.mind().view_offset == tripoint_rel_ms::zero ) {
-                    snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
-                    snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
-                }
-            }
-        } else if( veh.is_subtile() ) {
+        if( veh.is_subtile() ) {
             const rl_vec2d origin_off = veh.coord_translate_exact(
                                             veh.pivot_rotation[0], veh.pivot_anchor[0],
                                             point_rel_ms::zero );
             exact_x = static_cast<double>( cur_abs.x() ) + origin_off.x;
             exact_y = static_cast<double>( cur_abs.y() ) + origin_off.y;
+            if( is_player_veh && you.mind().view_offset == tripoint_rel_ms::zero ) {
+                const int seat_idx = veh.find_passenger_part( you );
+                if( seat_idx >= 0 ) {
+                    const vehicle_part &seat = veh.part( seat_idx );
+                    snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
+                    snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
+                }
+            }
         }
         const auto prev_it = producer.prev_vehicle_abs.find( vid );
         const auto prev_ex_it = producer.prev_vehicle_exact.find( vid );
@@ -429,7 +426,8 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                                  const render_snapshot_capture_request &req,
                                  const bool elevation_active, const bool zones_open,
                                  const bool legacy_no_fog, const bool nv_active,
-                                 const bool has_vehicles_on_z, const int cur_z,
+                                 const bool has_vehicles_on_z, const bool has_veh_ladders_on_z,
+                                 const int cur_z,
                                  std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cache,
                                  std::unordered_map<tripoint_bub_ms, memorized_tile> *mem_builder,
                                  tile_render_info &tri, render_world_snapshot &snap )
@@ -647,7 +645,7 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
 
     ccb::legacy_frontends::sdl_snapshot::capture_tile_override_layers(
         here, you, tri, *var, req, legacy_no_fog, nv_active,
-        has_vehicles_on_z, snap );
+        has_veh_ladders_on_z, snap );
 }
 
 } // namespace
@@ -726,6 +724,8 @@ void capture_and_publish_render_world_snapshot(
             continue;
         }
         const bool has_vehicles_on_z = !here.access_cache( zlevel ).vehicle_list.empty();
+        const bool has_veh_ladders_on_z =
+            ccb::legacy_frontends::sdl_snapshot::has_vehicle_ladders_on_z( here, zlevel );
         for( int row = req.min_row; row < req.max_row; ++row ) {
             draw_points_cache_t::row_vec *points = snap.draw_points_cache.tiles[zlevel].find( row );
             if( points == nullptr ) {
@@ -734,8 +734,8 @@ void capture_and_publish_render_world_snapshot(
             for( const std::size_t index : points->sprite_indices() ) {
                 capture_dynamic_tile_entry(
                     here, you, weather, creatures, req, elevation_active, zones_open,
-                    legacy_no_fog, nv_active, has_vehicles_on_z, zlevel, snow_cache,
-                    mem_map.get(), ( *points )[index], snap );
+                    legacy_no_fog, nv_active, has_vehicles_on_z, has_veh_ladders_on_z, zlevel,
+                    snow_cache, mem_map.get(), ( *points )[index], snap );
             }
         }
     }
