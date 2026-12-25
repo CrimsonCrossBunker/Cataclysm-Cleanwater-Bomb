@@ -44,6 +44,8 @@ void temp_equalizer( Character &char_self, const bodypart_id &bp1, const bodypar
 int visibility( const Character &char_self, bool check_color = false, int stillness = 0 );
 float active_light( const Character &char_self );
 bool sees_with_specials( const Character &char_self, const Creature &critter );
+// Broken legs require a wielded walking aid to support an upright stance.
+bool has_leg_support( const Character &char_self );
 bool movement_mode_is( const Character &char_self, const move_mode_id &mode );
 bool is_walking( const Character &char_self );
 int footstep_sound( const Character &char_self );

@@ -32,6 +32,7 @@
 #include "domains/creatures/mtype.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
+#include "domains/movement/move_mode.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/map/map.h"
 
@@ -115,24 +116,29 @@ int apply_desired_move_mode_before_action( ccb::sim::WorldRuntime &wr,
         const bool is_move_mode_action )
 {
     Character &player_character = wr.u();
-    int desired_move_mode_cost = 0;
-    if( ccb::domains::character::is_waiting_to_change_mode_mode( player_character ) &&
-        !is_move_mode_action ) {
-        const move_mode_id desired_move = ccb::domains::character::get_desired_move_mode(
-                                              player_character );
-        if( ccb::domains::character::can_switch_to( player_character,  desired_move ) ) {
-            desired_move_mode_cost = ccb::domains::character::move_mode_switch_cost( player_character,
-                                     player_character.body_state().move_mode, desired_move );
-            player_character.set_movement_mode( desired_move );
-            if( player_character.body_state().move_mode == desired_move ) {
-                player_character.mod_moves( -desired_move_mode_cost );
-            } else {
-                debugmsg( "Player unable to change from move_mode(%s) to desired_move_mode(%s)",
-                          player_character.body_state().move_mode.c_str(), desired_move.c_str() );
-            }
-        }
+    if( is_move_mode_action || !character::is_waiting_to_change_mode_mode( player_character ) ) {
+        return 0;
     }
-    return desired_move_mode_cost;
+    const move_mode_id desired_move = character::get_desired_move_mode( player_character );
+    if( !character::can_switch_to( player_character, desired_move ) ) {
+        return 0;
+    }
+    // A step would force the actor straight back down. Keep the requested
+    // mode queued until the legs heal or the actor wields a walking aid.
+    if( !player_character.is_mounted() && desired_move->type() != move_mode_type::PRONE &&
+        !character::has_leg_support( player_character ) ) {
+        return 0;
+    }
+    const int cost = character::move_mode_switch_cost( player_character,
+                     player_character.current_movement_mode(), desired_move );
+    player_character.set_movement_mode( desired_move );
+    if( player_character.current_movement_mode() != desired_move ) {
+        debugmsg( "Player unable to change from move_mode(%s) to desired_move_mode(%s)",
+                  player_character.current_movement_mode().c_str(), desired_move.c_str() );
+        return 0;
+    }
+    player_character.mod_moves( -cost );
+    return cost;
 }
 
 void start_open_tile_activity( Character &who )

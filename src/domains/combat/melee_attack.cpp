@@ -26,7 +26,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "sim/combat/combat_pipeline.h"
 #include "sim/world/choice_session.h"
@@ -73,7 +72,6 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
@@ -613,6 +611,17 @@ void finalize_melee_attack_costs_and_events(
     } );
 }
 
+bool ensure_melee_stance( Character &attacker )
+{
+    if( attacker.is_prone() || attacker.is_mounted() ||
+        ccb::domains::character::has_leg_support( attacker ) ) {
+        return true;
+    }
+    attacker.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
+    attacker.set_movement_mode( move_mode_prone );
+    return false;
+}
+
 } // namespace
 
 bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creature &t,
@@ -627,10 +636,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
         char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
         return false;
     }
-    if( !ccb::domains::character::enough_working_legs( char_self ) &&
-        !ccb::domains::character::movement_mode_is( char_self, move_mode_prone ) ) {
-        char_self.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
-        char_self.set_movement_mode( move_mode_prone );
+    if( !ensure_melee_stance( char_self ) ) {
         return false;
     }
 

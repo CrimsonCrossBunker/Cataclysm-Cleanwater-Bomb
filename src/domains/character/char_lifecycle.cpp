@@ -2,7 +2,6 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,7 +24,6 @@
 #include "domains/character/character_martial_arts.h"
 #include "domains/character/character_types.h"
 #include "domains/character/effect.h"
-#include "domains/character/pimpl.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
 #include "domains/items/flag.h"
@@ -291,10 +289,15 @@ int ccb::domains::character::swim_speed( const Character &char_self )
     return ret;
 }
 
+bool ccb::domains::character::has_leg_support( const Character &char_self )
+{
+    return enough_working_legs( char_self ) ||
+           char_self.inventory_state().weapon.has_flag( flag_CRUTCHES );
+}
+
 bool Character::is_on_ground() const
 {
-    return ( !ccb::domains::character::enough_working_legs( *this ) &&
-             !inventory_.weapon.has_flag( flag_CRUTCHES ) ) ||
+    return !ccb::domains::character::has_leg_support( *this ) ||
            has_effect( effect_downed ) || is_prone();
 }
 
