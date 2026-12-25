@@ -590,6 +590,24 @@ bool ccb::domains::character::use_active_technique( Character &char_self,
     return true;
 }
 
+static bool technique_path_clear( const Character &attacker, const Creature &target,
+                                  const item_location &weapon )
+{
+    // Spears can pass through thin obstacles, but never through another creature.
+    map &here = target_map( attacker );
+    creature_tracker *const tracker = attacker.world() ? attacker.world()->creatures() : nullptr;
+    std::vector<tripoint_bub_ms> path = line_to( attacker.pos_bub(), target.pos_bub() );
+    path.pop_back();
+    for( const tripoint_bub_ms &point : path ) {
+        if( ( tracker && tracker->creature_at( point, true ) ) ||
+            ( here.impassable( point ) && !( weapon && weapon->has_flag( flag_SPEAR ) &&
+                                             here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, point ) ) ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool ccb::domains::character::use_active_technique( Character &char_self,  Creature &target,
         const matec_id &technique )
 {
@@ -604,7 +622,10 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
         char_self.pos_bub().z() != target.pos_bub().z() ) {
         return false;
     }
-    if( !ccb::domains::character::active_technique_availability( char_self,  technique ).success() ||
+    // Limb techniques and attack vectors are sampled before the slow-weapon prompt.
+    auto &rng = ccb::sim::random::engine( char_self.world() );
+    restore_on_out_of_scope restore_rng( rng );
+    if( !active_technique_availability( char_self, technique ).success() ||
         !technique->activation_allowed( char_self, "start" ) ) {
         return false;
     }
@@ -618,20 +639,11 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
         return false;
     }
 
-    // Keep reach attacks from passing through walls or intervening creatures.
-    // Spears retain their normal ability to stab through thin obstacles.
-    map &here = target_map( char_self );
-    std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), target.pos_bub() );
-    path.pop_back();
-    for( const tripoint_bub_ms &point : path ) {
-        if( ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr &&
-              char_self.world()->creatures()->creature_at( point, true ) ) ||
-            ( here.impassable( point ) && !( weapon && weapon->has_flag( flag_SPEAR ) &&
-                                             here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, point ) ) ) ) {
-            return false;
-        }
+    if( !technique_path_clear( char_self, target, weapon ) ) {
+        return false;
     }
 
+    const character_action_guard actor( char_self );
     restore_on_out_of_scope restore_reach( char_self.body_state().reach_attacking );
     char_self.body_state().reach_attacking = technique->reach_tec || distance > 1;
     const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> selected =
@@ -641,9 +653,19 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
         return false;
     }
     const time_duration cooldown = technique->activation_cooldown( char_self );
-    const bool executed = !technique->grapple_action.empty() ?
+    const auto before_attack = rng;
+    const bool grapple = !technique->grapple_action.empty();
+    const bool executed = grapple ?
                           use_grapple_technique( char_self, target, *technique ) :
                           char_self.melee_attack( target, false, technique, true, -1, selected );
+    // Refusing a prompt rewinds selection, but a counterattack owns its rolls.
+    if( executed || grapple || rng != before_attack ) {
+        restore_rng.cancel();
+    }
+    if( !actor ) {
+        restore_reach.cancel();
+        return executed;
+    }
     if( executed ) {
         char_self.progression().martial_arts_data->start_technique_cooldown( technique, cooldown,
                 calendar::now( char_self.world() ) );
