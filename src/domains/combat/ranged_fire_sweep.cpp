@@ -574,6 +574,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
                                          burst_recoil, delay );
     const itype_id current_ammo = gun.ammo_current();
     if( !consume_gun_shot_resources( char_self, here, gun ) ) {
+        ccb::internal::combat_split::update_hammer_after_shot( gun );
         return false;
     }
     if( !current_ammo.is_null() && !ccb::domains::items::is_manual_bolt_action( gun ) ) {

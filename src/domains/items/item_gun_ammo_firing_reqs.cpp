@@ -652,7 +652,8 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
         const auto def_it = res.find( gun_mode_DEFAULT );
         if( def_it != res.end() && def_it->second.target == &item_self &&
             !def_it->second.melee() && def_it->second.rpm == 0 && def_it->second.qty == 1 ) {
-            def_it->second = gun_mode( to_translation( "double-action" ),
+            const bool da_cocked = ccb::domains::items::is_hammer_cocked( item_self );
+            def_it->second = gun_mode( to_translation( da_cocked ? "DA/SA (cocked)" : "double-action" ),
                                        const_cast<item *>( &item_self ), 1, { "DA_MODE" }, 0 );
         }
         res.emplace( gun_mode_SA, gun_mode( to_translation( "single-action" ),
