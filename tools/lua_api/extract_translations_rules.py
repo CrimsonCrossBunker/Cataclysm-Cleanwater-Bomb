@@ -638,8 +638,8 @@ def _collect_native_paths(
             if "craving_morale" in tbl.fields or "sated_turns" in tbl.fields:
                 for f in _ADDICTION_FIELDS:
                     _add_field(
-                    edits, tokens, tbl, f, allow_snake=(f == "type_name")
-                )
+                        edits, tokens, tbl, f, allow_snake=(f == "type_name")
+                    )
     if norm_path.endswith("/core_json_flags.lua"):
         for tbl in tables.values():
             if "id" in tbl.fields:
