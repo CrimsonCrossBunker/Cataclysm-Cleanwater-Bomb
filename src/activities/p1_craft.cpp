@@ -32,6 +32,16 @@
 
 namespace
 {
+const activity_id ACT_CRAFT( "ACT_CRAFT" );
+
+void pop_stale_craft_backlog( Character &crafter, const std::size_t backlog_before )
+{
+    if( crafter.mind().backlog.size() > backlog_before &&
+        crafter.mind().backlog.front().id() == ACT_CRAFT ) {
+        crafter.mind().backlog.pop_front();
+    }
+}
+
 map &target_map( const Creature &who )
 {
     if( who.world() == nullptr ) {
@@ -172,11 +182,19 @@ void craft_activity_actor::deliver_owned_results( Character &who,
                     std::nullopt : std::make_optional( craft_item.pos_abs() );
     const safe_reference<Creature> lifetime = who.get_safe_reference();
     const std::uint64_t identity = who.mind().activity.identity_generation();
+    const std::size_t backlog_before = who.mind().backlog.size();
     // Completion callbacks can replace the activity. Do not give them a
     // reference to storage owned by this actor, which they may destroy.
     item_location workpiece = craft_item;
     const bool done = deliver_owned_craft( who, workpiece, liquids );
-    if( !lifetime || who.mind().activity.identity_generation() != identity ) {
+    if( !lifetime ) {
+        return;
+    }
+    if( !who.mind().activity || who.mind().activity.identity_generation() != identity ) {
+        if( done && workpiece ) {
+            workpiece.remove_item();
+        }
+        pop_stale_craft_backlog( who, backlog_before );
         return;
     }
     craft_item = workpiece;
@@ -486,16 +504,35 @@ void complete_local_craft_turn(
     pending_keep_practicing_query = false;
     const bool will_continue = is_long;
     const int batch_size = ccb::domains::items::get_making_batch_size( craft );
-    if( !ccb::domains::character::complete_craft_for_workpiece(
-            crafter, craft_item, location, !will_continue ) ) {
+    const safe_reference<Creature> lifetime = crafter.get_safe_reference();
+    const std::uint64_t prev_gen = crafter.mind().activity.identity_generation();
+    const std::size_t backlog_before = crafter.mind().backlog.size();
+    // Completion callbacks can replace the activity. Do not give them a
+    // reference to storage owned by this actor, which they may destroy.
+    item_location workpiece = craft_item;
+    const bool done = ccb::domains::character::complete_craft_for_workpiece(
+                          crafter, workpiece, location, !will_continue );
+    if( !lifetime ) {
+        return;
+    }
+    if( !crafter.mind().activity ||
+        crafter.mind().activity.identity_generation() != prev_gen ) {
+        if( workpiece ) {
+            workpiece.remove_item();
+        }
+        pop_stale_craft_backlog( crafter, backlog_before );
+        return;
+    }
+    craft_item = workpiece;
+    if( !done ) {
         // Liquid container prompt is pending; keep ACT_CRAFT and craft_item alive.
         pending_keep_practicing_query = true;
         return;
     }
     if( will_continue && ccb::domains::character::making_would_work(
             crafter, crafter.inventory_state().lastrecipe, batch_size ) ) {
-        const std::size_t backlog_before = crafter.mind().backlog.size();
-        const std::uint64_t prev_gen = crafter.mind().activity.identity_generation();
+        const std::size_t repeat_backlog_before = crafter.mind().backlog.size();
+        const std::uint64_t repeat_prev_gen = crafter.mind().activity.identity_generation();
         item_location finished_craft = craft_item;
         crafter.inventory_state().last_craft->execute( location );
         const ccb::sim::ChoiceSession *const cs =
@@ -505,12 +542,12 @@ void complete_local_craft_turn(
             return;
         }
         const bool started_next = crafter.mind().activity &&
-                                  crafter.mind().activity.identity_generation() != prev_gen;
+                                  crafter.mind().activity.identity_generation() != repeat_prev_gen;
         if( finished_craft ) {
             finished_craft.remove_item();
         }
         if( started_next ) {
-            if( crafter.mind().backlog.size() > backlog_before ) {
+            if( crafter.mind().backlog.size() > repeat_backlog_before ) {
                 crafter.mind().backlog.pop_front();
             }
             return;
