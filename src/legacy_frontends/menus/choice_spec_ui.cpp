@@ -177,6 +177,37 @@ void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
     }
 }
 
+std::vector<tripoint_bub_ms> collect_choice_option_locations(
+    const protocol::ChoiceSpec &spec, const bool append_fallback_entry )
+{
+    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
+        return {};
+    }
+    const bool has_location = std::any_of( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return option.location.has_value();
+    } );
+    if( !has_location ) {
+        return {};
+    }
+    map &here = get_map();
+    const tripoint_bub_ms fallback = g->sim_world().u.pos_bub( here );
+    std::vector<tripoint_bub_ms> locations;
+    locations.reserve( spec.options.size() + ( append_fallback_entry ? 1 : 0 ) );
+    for( const protocol::ChoiceOption &opt : spec.options ) {
+        if( opt.location ) {
+            const tripoint_abs_ms abs_p( opt.location->x, opt.location->y, opt.location->z );
+            locations.push_back( here.inbounds( abs_p ) ? here.get_bub( abs_p ) : fallback );
+        } else {
+            locations.push_back( fallback );
+        }
+    }
+    if( append_fallback_entry ) {
+        locations.push_back( fallback );
+    }
+    return locations;
+}
+
 protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
         const std::string &prompt )
 {
@@ -186,9 +217,15 @@ protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
             choice_ui_detail::try_present_rich_select_one( spec, prompt ) ) {
         return *rich;
     }
+    const std::vector<tripoint_bub_ms> locations = collect_choice_option_locations( spec, false );
+    std::optional<pointmenu_cb> point_cb;
     uilist menu;
     menu.text = prompt;
     configure_choice_menu( menu, spec );
+    if( !locations.empty() ) {
+        point_cb.emplace( locations );
+        menu.callback = &*point_cb;
+    }
     for( std::size_t i = 0; i < spec.options.size(); ++i ) {
         const protocol::ChoiceOption &opt = spec.options[i];
         menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN, opt.label,
@@ -213,12 +250,20 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
 {
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
+    const std::vector<tripoint_bub_ms> locations = collect_choice_option_locations( spec, true );
+    std::optional<pointmenu_cb> point_cb;
+    if( !locations.empty() ) {
+        point_cb.emplace( locations );
+    }
     std::vector<int> picked;
     int last_idx = 0;
     for( int iter = 0; iter < 256; ++iter ) {
         uilist menu;
         menu.text = prompt;
         configure_choice_menu( menu, spec );
+        if( point_cb ) {
+            menu.callback = &*point_cb;
+        }
         if( iter > 0 ) {
             menu.selected = last_idx;
         }

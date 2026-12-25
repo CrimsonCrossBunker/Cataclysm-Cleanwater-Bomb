@@ -9,7 +9,7 @@ namespace ccb::protocol
 bool ChoiceOption::operator==( const ChoiceOption &other ) const noexcept
 {
     return id == other.id && label == other.label && enabled == other.enabled &&
-           description == other.description;
+           description == other.description && location == other.location;
 }
 
 bool ChoiceOption::operator!=( const ChoiceOption &other ) const noexcept

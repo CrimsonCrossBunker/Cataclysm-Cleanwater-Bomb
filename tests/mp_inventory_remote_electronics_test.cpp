@@ -881,3 +881,131 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     CHECK( rng_get_engine() == rng );
     CHECK( g->runtime().transient_state().current_winddir == wind );
 }
+
+
+TEST_CASE( "locked_vehicle_allows_turning_off_lights_but_blocks_enabling_and_submenus",
+           "[multiplayer][vehicle_electronics_owned]" )
+{
+    vehicle_control_fixture fixture;
+    map &here = get_map();
+    const auto spawn_locked_policecar = [&]( Character & actor ) -> vehicle & {
+        vehicle &car = owned_test_vehicle( actor, tripoint_bub_ms( 60, 60, 0 ), "policecar" );
+        const auto ctrl = car.get_avail_parts( "CTRL_ELECTRONIC" );
+        REQUIRE_FALSE( empty( ctrl ) );
+        actor.setpos( here, ctrl.begin()->pos_bub( here ) );
+        actor.set_moves( 100 );
+        for( const vpart_reference &part : car.get_avail_parts( "CONE_LIGHT" ) ) {
+            part.part().enabled = true;
+        }
+        for( const vpart_reference &part : car.get_avail_parts( "CIRCLE_LIGHT" ) ) {
+            part.part().enabled = true;
+        }
+        car.is_locked = true;
+        return car;
+    };
+
+    SECTION( "native electronics menu allows turning off lights on locked police car" ) {
+        avatar &player = get_avatar();
+        vehicle &target = spawn_locked_policecar( player );
+
+        veh_menu menu( target, "test locked electronics" );
+        ccb::domains::vehicles::interaction::build_electronics_menu( target, here, menu );
+        const auto entries = menu.get_items();
+        const auto find_action = [&]( const std::string & action ) {
+            return std::find_if( entries.begin(), entries.end(), [&]( const veh_menu_item & entry ) {
+                return entry._hotkey_action == action;
+            } );
+        };
+        const auto headlights = find_action( "TOGGLE_HEADLIGHT" );
+        const auto overhead = find_action( "TOGGLE_OVERHEAD_LIGHT" );
+        REQUIRE( headlights != entries.end() );
+        REQUIRE( overhead != entries.end() );
+        CHECK_FALSE( headlights->_check_locked );
+        CHECK_FALSE( overhead->_check_locked );
+        REQUIRE( overhead->_on_submit );
+        overhead->_on_submit();
+        for( const vpart_reference &part : target.get_avail_parts( "CIRCLE_LIGHT" ) ) {
+            CHECK_FALSE( part.part().enabled );
+        }
+
+        veh_menu locked_menu( target, "test locked electronics after off" );
+        ccb::domains::vehicles::interaction::build_electronics_menu( target, here, locked_menu );
+        const auto locked_entries = locked_menu.get_items();
+        const auto find_locked = [&]( const std::string & action ) {
+            return std::find_if( locked_entries.begin(), locked_entries.end(),
+            [&]( const veh_menu_item & entry ) {
+                return entry._hotkey_action == action;
+            } );
+        };
+        const auto overhead_on = find_locked( "TOGGLE_OVERHEAD_LIGHT" );
+        REQUIRE( overhead_on != locked_entries.end() );
+        CHECK( overhead_on->_check_locked );
+        const auto stereo_on = find_locked( "TOGGLE_STEREO" );
+        REQUIRE( stereo_on != locked_entries.end() );
+        CHECK( stereo_on->_check_locked );
+    }
+
+    SECTION( "multiplayer command allows turning off lights on locked police car" ) {
+        npc &who = fixture.remote();
+        bind_feedback_player( who, 'a', 701 );
+        vehicle &mp_target = spawn_locked_policecar( who );
+        fixture.run( who, control_request( fixture, who,
+                                           electronic_choice( who, mp_target, "CONE_LIGHT", false ) ) );
+        require_lights( mp_target, false );
+        fixture.run( who, control_request( fixture, who,
+                                           electronic_choice( who, mp_target, "CIRCLE_LIGHT", false ) ) );
+        for( const vpart_reference &part : mp_target.get_avail_parts( "CIRCLE_LIGHT" ) ) {
+            CHECK_FALSE( part.part().enabled );
+        }
+        fixture.run( who, control_request( fixture, who,
+                                           electronic_choice( who, mp_target, "CONE_LIGHT", true ) ) );
+        require_lights( mp_target, false );
+        fixture.run( who, control_request( fixture, who,
+                                           electronic_choice( who, mp_target, "CONE_LIGHT", false, 123456 ) ) );
+        CHECK_FALSE( vehicle_electronics_allowed_when_locked(
+                         vehicle_electronics_selection{ "doors_open", 0, false } ) );
+        CHECK_FALSE( vehicle_electronics_allowed_when_locked(
+                         vehicle_electronics_selection{ "CONE_LIGHT", 123456, false } ) );
+        CHECK_FALSE( vehicle_electronics_allowed_when_locked(
+                         vehicle_electronics_selection{ "CONE_LIGHT", 0, true } ) );
+    }
+}
+
+
+TEST_CASE( "vehicle_interact_menu_places_board_seat_after_examine_and_tracking",
+           "[vehicle_interact_menu][vehicle_electronics_owned]" )
+{
+    vehicle_control_fixture fixture;
+    map &here = get_map();
+    avatar &player = get_avatar();
+    vehicle &target = owned_test_vehicle( player, tripoint_bub_ms( 60, 60, 0 ) );
+    std::optional<tripoint_bub_ms> seat_pos;
+    std::optional<tripoint_bub_ms> outside_pos;
+    for( const vpart_reference &part : target.get_avail_parts( "SEAT" ) ) {
+        const tripoint_bub_ms pos = part.pos_bub( here );
+        const optional_vpart_position vp = here.veh_at( pos );
+        if( !vp || !vp->part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+            continue;
+        }
+        for( const tripoint_bub_ms &adj : here.points_in_radius( pos, 1 ) ) {
+            if( adj.z() == pos.z() && !here.veh_at( adj ) ) {
+                seat_pos = pos;
+                outside_pos = adj;
+                break;
+            }
+        }
+        if( seat_pos && outside_pos ) {
+            break;
+        }
+    }
+    REQUIRE( seat_pos.has_value() );
+    REQUIRE( outside_pos.has_value() );
+    player.setpos( here, *outside_pos );
+    veh_menu menu( target, "test interact order" );
+    ccb::domains::vehicles::interaction::build_interact_menu( target, menu, &here, *seat_pos, false );
+    const auto entries = menu.get_items();
+    REQUIRE( entries.size() >= 3 );
+    CHECK( entries[0]._hotkey_action == "EXAMINE_VEHICLE" );
+    CHECK( entries[1]._hotkey_action == "TOGGLE_TRACKING" );
+    CHECK( entries[2]._text == _( "Board seat" ) );
+}

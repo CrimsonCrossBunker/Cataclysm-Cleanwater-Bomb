@@ -186,7 +186,7 @@ bool vehicle_security_control_accessible( const Character &who, map &here, const
 
 bool vehicle_control_accessible( const Character &who, map &here, const vehicle &target,
                                  const tripoint_abs_ms &position, const std::string &action,
-                                 const item_location *remote_source )
+                                 const item_location *remote_source, const bool allow_locked )
 {
     if( who.is_dead_state() || !here.inbounds( position ) ) {
         return false;
@@ -252,7 +252,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
             vehicle_utility_control_accessible( who, here, target, position, at, action, remote_source ) ) {
         return *utility_ok;
     }
-    if( ( target.is_locked && !security ) ||
+    if( ( target.is_locked && !security && !( electronics && allow_locked ) ) ||
         ( action == "stop_driving" && !target.player_in_control( here, who ) ) ) {
         return false;
     }
@@ -287,9 +287,10 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
 
 std::optional<vehicle_control_selection> query_vehicle_control( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const std::string &action,
-        const item_location *remote_source )
+        const item_location *remote_source, const bool allow_locked )
 {
-    if( !vehicle_control_accessible( who, here, target, position, action, remote_source ) ) {
+    if( !vehicle_control_accessible( who, here, target, position, action, remote_source,
+                                     allow_locked ) ) {
         who.add_msg_if_player( _( "You cannot operate these vehicle controls right now." ) );
         return std::nullopt;
     }

@@ -699,14 +699,18 @@ std::vector < int > npcs_select_menu( const std::vector < Character * > &npc_lis
     ccb::sim::WorldRuntime *wr = nullptr;
     std::vector<std::string> names;
     std::vector<bool> enabled;
+    std::vector<tripoint_abs_ms> locations;
     names.reserve( npc_list.size() );
     enabled.reserve( npc_list.size() );
+    locations.reserve( npc_list.size() );
     for( const Character *candidate : npc_list ) {
         if( wr == nullptr ) {
             wr = candidate->world();
         }
         names.push_back( candidate->name_and_maybe_activity() );
         enabled.push_back( !exclude_func || !exclude_func( candidate ) );
+        locations.push_back( candidate->pos_abs() );
     }
-    return ccb::internal::dialogue_split::npcs_select_menu( wr, names, prompt, enabled );
+    return ccb::internal::dialogue_split::npcs_select_menu(
+               wr, names, prompt, enabled, locations );
 }

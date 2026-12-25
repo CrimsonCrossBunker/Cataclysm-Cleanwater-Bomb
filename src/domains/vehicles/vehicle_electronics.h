@@ -39,8 +39,10 @@ struct vehicle_electronics_option {
 
 bool can_enable_vehicle_part( const Character &who, map &here, const vehicle &target,
                               const vehicle_part &part, bool alert = false );
+bool vehicle_electronics_allowed_when_locked( const vehicle_electronics_selection &choice );
 std::optional<tripoint_abs_ms> vehicle_electronics_position( const Character &who, map &here,
-        const vehicle &target, const item_location *remote_source = nullptr );
+        const vehicle &target, const item_location *remote_source = nullptr,
+        bool allow_locked = false );
 std::vector<vehicle_electronics_option> vehicle_electronics_options( const Character &who,
         map &here, const vehicle &target, const std::string &submenu = {} );
 bool valid_vehicle_electronics_selection( const Character &who, map &here, const vehicle &target,

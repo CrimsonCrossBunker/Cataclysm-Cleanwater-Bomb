@@ -90,10 +90,24 @@ static int npc_select_menu( ccb::sim::WorldRuntime *const wr,
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( npc_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
-        options.push_back( { std::to_string( i ), npc_list[i]->name_and_activity(), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = npc_list[i]->name_and_activity();
+        opt.enabled = true;
+        const tripoint_abs_ms pos = npc_list[i]->pos_abs();
+        opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        options.push_back( std::move( opt ) );
     }
     if( npc_count > 1 && everyone ) {
-        options.push_back( { "everyone", _( "Everyone" ), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = "everyone";
+        opt.label = _( "Everyone" );
+        opt.enabled = true;
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            const tripoint_abs_ms pos = wr->player().pos_abs();
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const std::optional<int> idx = query_indexed_option(
                                        wr, "npctalk::npc_select_menu", "npc_select", prompt,
@@ -120,11 +134,24 @@ static int creature_select_menu( ccb::sim::WorldRuntime *const wr,
     options.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
         const Creature *elem = talker_list[i];
-        const std::string label = elem->display_name_and_activity();
-        options.push_back( { std::to_string( i ), label, true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = elem->display_name_and_activity();
+        opt.enabled = true;
+        const tripoint_abs_ms pos = elem->pos_abs();
+        opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        options.push_back( std::move( opt ) );
     }
     if( npc_count > 1 && everyone ) {
-        options.push_back( { "everyone", _( "Everyone" ), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = "everyone";
+        opt.label = _( "Everyone" );
+        opt.enabled = true;
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            const tripoint_abs_ms pos = wr->player().pos_abs();
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const std::optional<int> idx = query_indexed_option(
                                        wr, "npctalk::creature_select_menu", "creature_select", prompt,
@@ -349,7 +376,8 @@ namespace ccb::internal::dialogue_split
 
 std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *const world,
                                    const std::vector<std::string> &names,
-                                   const std::string &prompt, const std::vector<bool> &enabled )
+                                   const std::string &prompt, const std::vector<bool> &enabled,
+                                   const std::vector<tripoint_abs_ms> &locations )
 {
     std::vector<int> picked;
     if( names.empty() ) {
@@ -360,7 +388,15 @@ std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *const world,
     options.reserve( npc_count );
     for( int i = 0; i < npc_count; ++i ) {
         const bool is_enabled = enabled.empty() || enabled[i];
-        options.push_back( { std::to_string( i ), names[i], is_enabled } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = names[i];
+        opt.enabled = is_enabled;
+        if( static_cast<std::size_t>( i ) < locations.size() ) {
+            const tripoint_abs_ms &pos = locations[i];
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 world,

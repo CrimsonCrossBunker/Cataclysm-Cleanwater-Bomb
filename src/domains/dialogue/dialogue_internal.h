@@ -315,7 +315,8 @@ void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *world, const std::s
 std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *world,
                                    const std::vector<std::string> &names,
                                    const std::string &prompt,
-                                   const std::vector<bool> &enabled = {} );
+                                   const std::vector<bool> &enabled = {},
+                                   const std::vector<tripoint_abs_ms> &locations = {} );
 int prompt_pick_bodypart( ccb::sim::WorldRuntime *world, const std::string &title,
                           const std::vector<bodypart_id> &final_bp, bool allow_cancel );
 std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *world, bool is_avatar,

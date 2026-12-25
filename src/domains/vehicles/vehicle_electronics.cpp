@@ -125,12 +125,18 @@ void vehicle_electronics_selection::deserialize( const JsonObject &data )
     data.read( "enabled", enabled, true );
 }
 
+bool vehicle_electronics_allowed_when_locked( const vehicle_electronics_selection &choice )
+{
+    return !choice.enabled && choice.part_id == 0 &&
+           ( device_system( choice.system ) || choice.system == "camera" );
+}
+
 std::optional<tripoint_abs_ms> vehicle_electronics_position( const Character &who, map &here,
-        const vehicle &target, const item_location *remote_source )
+        const vehicle &target, const item_location *remote_source, const bool allow_locked )
 {
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( vehicle_control_accessible( who, here, target, part.pos_abs(), "electronics",
-                                        remote_source ) ) {
+                                        remote_source, allow_locked ) ) {
             return part.pos_abs();
         }
     }

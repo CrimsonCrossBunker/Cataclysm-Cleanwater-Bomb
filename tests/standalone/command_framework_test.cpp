@@ -112,9 +112,38 @@ void test_json_roundtrips()
         choice.options.push_back( ChoiceOption{ "yes", "Yes", true } );
         choice.options.push_back( ChoiceOption{ "no", "No", true } );
         const CommandResult r_choice = CommandResult::need_choice( choice );
-        const auto decoded_choice = command_result_from_json( to_json( r_choice ) );
+        const std::string r_choice_json = to_json( r_choice );
+        assert( r_choice_json.find( "\"location\"" ) == std::string::npos );
+        const auto decoded_choice = command_result_from_json( r_choice_json );
         assert( decoded_choice.has_value() );
         assert( *decoded_choice == r_choice );
+        assert( !decoded_choice->choice->options[0].location.has_value() );
+
+        ChoiceSpec located = ChoiceSpec::select_one( "pick_npc", "Talk to whom?", {} );
+        ChoiceOption npc_opt;
+        npc_opt.id = "0";
+        npc_opt.label = "Alice";
+        npc_opt.enabled = true;
+        npc_opt.location = world_coord{ 12, -34, 1 };
+        located.options.push_back( npc_opt );
+        located.options.push_back( ChoiceOption{ "1", "Bob", true } );
+        const CommandResult r_loc = CommandResult::need_choice( located );
+        const std::string r_loc_json = to_json( r_loc );
+        assert( r_loc_json.find( R"("location":{"x":12,"y":-34,"z":1})" ) != std::string::npos );
+        const auto decoded_loc = command_result_from_json( r_loc_json );
+        assert( decoded_loc.has_value() && decoded_loc->choice && *decoded_loc->choice == located );
+        assert( decoded_loc->choice->options[0].location == npc_opt.location );
+        assert( !decoded_loc->choice->options[1].location.has_value() );
+
+        const std::string legacy_json =
+            R"({"status":"need_choice","reason_code":"","detail":"","moves_spent":0,)"
+            R"("choice":{"choice_id":"legacy","kind":"select_one","prompt_key":"",)"
+            R"("prompt_fallback":"Pick","suggested_target":null,"allow_cancel":true,)"
+            R"("options":[{"id":"0","label":"Old","enabled":true}]}})";
+        const auto decoded_legacy = command_result_from_json( legacy_json );
+        assert( decoded_legacy.has_value() && decoded_legacy->choice );
+        assert( decoded_legacy->choice->options.size() == 1 );
+        assert( !decoded_legacy->choice->options[0].location.has_value() );
 
         const ChoiceSpec int_def = ChoiceSpec::integer_input( "qty", "How many?", true, 7 );
         const auto dec_int = command_result_from_json( to_json( CommandResult::need_choice( int_def ) ) );

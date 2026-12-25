@@ -590,6 +590,10 @@ std::string to_json( const CommandResult &result )
                 os << ",\"description\":";
                 write_escaped( os, c.options[i].description );
             }
+            if( c.options[i].location ) {
+                os << ",\"location\":";
+                write_coord( os, *c.options[i].location );
+            }
             os << '}';
         }
         os << "]}";
