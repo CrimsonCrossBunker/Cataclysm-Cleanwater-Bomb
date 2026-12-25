@@ -252,6 +252,14 @@ std::vector<overmap_special_locations> fixed_overmap_special_data::required_loca
     return result;
 }
 
+bool fixed_overmap_special_data::requires_rail_connection() const
+{
+    return std::any_of( connections.begin(), connections.end(),
+    []( const overmap_special_connection & con ) {
+        return con.terrain.str() == "railroad" || con.connection.str() == "local_railroad";
+    } );
+}
+
 int fixed_overmap_special_data::score_rotation_at( const overmap &om, const tripoint_om_omt &p,
         om_direction::type r ) const
 {

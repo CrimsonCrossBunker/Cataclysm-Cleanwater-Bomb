@@ -1,7 +1,1 @@
-require("region_settings")
-
-require("overmap_locations")
-
-require("overmap_connections")
-
-require("migrations")
+-- Compatibility shim: surface railroad data now lives in data/json/ and data/mods/dda/.

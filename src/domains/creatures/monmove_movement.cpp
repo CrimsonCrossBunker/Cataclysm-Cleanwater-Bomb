@@ -329,6 +329,9 @@ static void run_monster_turn_specials(
     monster &mon, std::map<std::string, mon_special_attack, std::less<>> &special_attacks,
     const bool pacified, monster_motion_profile::scope &timing )
 {
+    if( mon.is_dead_state() ) {
+        return;
+    }
     namespace profile = monster_motion_profile;
     timing.next( profile::stage::move_behavior );
     const behavior::node_t *const root_goal = mon.type->get_goals();
@@ -349,6 +352,9 @@ static void run_monster_turn_specials(
         return;
     }
     for( const auto &sp_type : mon.type->special_attacks ) {
+        if( mon.is_dead_state() ) {
+            return;
+        }
         const auto local_iter = special_attacks.find( sp_type.first );
         if( local_iter == special_attacks.end() || !local_iter->second.enabled ) {
             continue;

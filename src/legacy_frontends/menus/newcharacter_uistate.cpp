@@ -253,6 +253,8 @@ void character_creator_uistate::reset()
     scrolled_down = false;
     quit_to_main_menu = false;
     finished_character_creator = false;
+    preview_variant_override.reset();
+    preview_cache.reset();
 }
 
 

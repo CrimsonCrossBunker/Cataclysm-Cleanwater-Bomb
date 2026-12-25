@@ -193,7 +193,7 @@ class vehicle
         units::power extra_drag = 0_W; // NOLINT(cata-serialize)
         std::optional < time_point > theft_time;
         std::array < units::angle, 2 > pivot_rotation = { { 0_degrees, 0_degrees } };
-        bounding_box rail_wheel_bounding_box; // NOLINT(cata-serialize)
+        std::vector < int > rail_profile; // NOLINT(cata-serialize)
         point_rel_ms front_left; // NOLINT(cata-serialize)
         point_rel_ms front_right; // NOLINT(cata-serialize)
         towing_data tow_data;
@@ -223,7 +223,6 @@ class vehicle
         bool is_patrolling = false;
         std::optional < character_id > following_character;
         faction_id patrol_faction = your_fac;
-        bool all_wheels_on_one_axis = false; // NOLINT(cata-serialize)
         bool engine_on = false;
         bool tracking_on = false;
         bool is_locked = false;

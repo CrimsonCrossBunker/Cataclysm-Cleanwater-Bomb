@@ -12,6 +12,7 @@ ccb.content.define_fixed_overmap_special {
         { point = { 1, 1, -1 }, terrain = "mine_shaft_middle_east_north" },
         { point = { 0, 1, -2 }, terrain = "mine_shaft_lower_north" },
         { point = { 1, 1, -2 }, terrain = "mine_shaft_lower_east_north" },
+        { point = { 0, 2, -2 }, terrain = "mine_shaft_lower_sub_station_north" },
         { point = { -1, 1, -2 }, terrain = "mine_spiral_east_north" },
         { point = { -2, 1, -2 }, terrain = "mine_spiral_central_north" },
         { point = { -3, 1, -2 }, terrain = "mine_spiral_west_north" },
@@ -32,6 +33,7 @@ ccb.content.define_fixed_overmap_special {
     connections = {
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 0, 0, 0 } },
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 1, 1, 0 } },
+        { point = { 0, 3, -2 }, terrain = "subway", connection = "subway_tunnel", from = { 0, 2, -2 } },
     },
     locations = { "wilderness" },
     city_distance = { 10, 40 },
@@ -52,6 +54,7 @@ ccb.content.define_fixed_overmap_special {
         { point = { 1, 1, -1 }, terrain = "mine_shaft_middle_east_north" },
         { point = { 0, 1, -2 }, terrain = "mine_shaft_lower_north" },
         { point = { 1, 1, -2 }, terrain = "mine_shaft_lower_east_north" },
+        { point = { 0, 2, -2 }, terrain = "mine_shaft_lower_sub_station_north" },
         { point = { -1, 1, -2 }, terrain = "mine_amigara_east_north" },
         { point = { -2, 1, -2 }, terrain = "mine_amigara_central_north" },
         { point = { -3, 1, -2 }, terrain = "mine_amigara_west_north" },
@@ -66,6 +69,7 @@ ccb.content.define_fixed_overmap_special {
     connections = {
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 0, 0, 0 } },
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 1, 1, 0 } },
+        { point = { 0, 3, -2 }, terrain = "subway", connection = "subway_tunnel", from = { 0, 2, -2 } },
     },
     locations = { "wilderness" },
     city_distance = { 10, 40 },
@@ -86,6 +90,7 @@ ccb.content.define_fixed_overmap_special {
         { point = { 1, 1, -1 }, terrain = "mine_shaft_middle_east_north" },
         { point = { 0, 1, -2 }, terrain = "mine_shaft_lower_north" },
         { point = { 1, 1, -2 }, terrain = "mine_shaft_lower_east_north" },
+        { point = { 0, 2, -2 }, terrain = "mine_shaft_lower_sub_station_north" },
         { point = { -1, 1, -2 }, terrain = "mine_wyrms_east_north" },
         { point = { -2, 1, -2 }, terrain = "mine_wyrms_central_north" },
         { point = { -3, 1, -2 }, terrain = "mine_wyrms_west_north" },
@@ -95,6 +100,7 @@ ccb.content.define_fixed_overmap_special {
     connections = {
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 0, 0, 0 } },
         { point = { 1, 0, 0 }, terrain = "road", connection = "local_road", from = { 1, 1, 0 } },
+        { point = { 0, 3, -2 }, terrain = "subway", connection = "subway_tunnel", from = { 0, 2, -2 } },
     },
     locations = { "wilderness" },
     city_distance = { 10, 40 },

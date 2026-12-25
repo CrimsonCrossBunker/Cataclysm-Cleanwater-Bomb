@@ -103,3 +103,52 @@ ccb.content.define_mapgen {
         monster_group_glyphs = { [" "] = { group = "GROUP_MINER", chance = 1, density = 0.0005 } },
     },
 }
+
+-- Adapted from Cataclysm: Bright Nights PR #7162 (CC-BY-SA-3.0).
+ccb.content.define_mapgen {
+    kind = "overmap",
+    id = "mine_shaft_lower_sub_station",
+    weight = 1000,
+    layout = {
+        rows = {
+            "#######        ##   ####",
+            "######         ##   ####",
+            "####                 ###",
+            "###p                p###",
+            "###                  ###",
+            "###                  ###",
+            "###p                p###",
+            "###                  ###",
+            "##                    ##",
+            "##                    ##",
+            "## gbgggbg    gbgggbg ##",
+            "#  g|ggg|g    g|ggg|g  #",
+            "#  g|ggg|g    g|ggg|g  #",
+            "#  -+---+-    -+---+-  #",
+            "   g|ggg|g    g|ggg|g   ",
+            "   g|ggg|g    g|ggg|g   ",
+            "   -+---+-    -+---+-   ",
+            "   g|ggg|g    g|ggg|g   ",
+            "   g|ggg|g    g|ggg|g   ",
+            "   -+---+-    -+---+-   ",
+            "   g|ggg|g    g|ggg|g   ",
+            "   g|ggg|g    g|ggg|g   ",
+            "   -+---+-    -+---+-   ",
+            "   g|ggg|g    g|ggg|g   ",
+        },
+        terrain = {
+            [" "] = "t_rock_floor",
+            ["#"] = "t_rock",
+            ["|"] = "t_railroad_track",
+            ["-"] = "t_railroad_tie",
+            ["+"] = "t_railroad_track_on_tie",
+            b = "t_buffer_stop",
+            g = "t_railroad_rubble",
+            p = "t_pillar",
+        },
+        vehicle_placements = {
+            { id = "trains_mine_shaft", x = 7, y = { 16, 20 }, chance = 25, rotation = 90 },
+            { id = "trains_mine_shaft", x = 16, y = { 13, 18 }, chance = 25, rotation = 270 },
+        },
+    },
+}

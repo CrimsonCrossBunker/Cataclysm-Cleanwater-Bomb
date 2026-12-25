@@ -29,7 +29,7 @@ bool sim_thread_enabled_from_env() noexcept
             return true;
         }
     }
-#if defined(TILES) && !defined(__ANDROID__) && !defined(EMSCRIPTEN)
+#if defined(TILES) && !defined(EMSCRIPTEN)
     return true;
 #else
     return false;

@@ -57,7 +57,7 @@ void add_android_joystick_options( options_manager &mgr )
 {
     mgr.add( "ANDROID_VIBRATION", "android", to_translation( "Vibration duration" ),
              to_translation( "If non-zero, vibrate the device for this long on input, in milliseconds.  Ignored if hardware keyboard connected." ),
-             0, 200, 10 );
+             0, 200, 0 );
     mgr.add_empty_line( "android" );
 
     mgr.add_option_group( "android", options_manager::Group( "joystick_android_opts",
@@ -82,18 +82,18 @@ void add_android_joystick_options( options_manager &mgr )
         mgr.add( "ANDROID_REPEAT_DELAY_MAX", page_id,
                  to_translation( "Virtual joystick repeat rate (centered)" ),
                  to_translation( "When the virtual joystick is centered, how fast should input events repeat, in milliseconds." ),
-                 50, 1000, 500 );
+                 50, 1000, 50 );
         mgr.add( "ANDROID_REPEAT_DELAY_MIN", page_id,
                  to_translation( "Virtual joystick repeat rate (deflected)" ),
                  to_translation( "When the virtual joystick is fully deflected, how fast should input events repeat, in milliseconds." ),
-                 50, 1000, 100 );
+                 50, 1000, 50 );
         mgr.add( "ANDROID_SENSITIVITY_POWER", page_id,
                  to_translation( "Virtual joystick repeat rate sensitivity" ),
                  to_translation( "As the virtual joystick moves from centered to fully deflected, this value is an exponent that controls the blend between the two repeat rates defined above.  1.0 = linear." ),
-                 0.1f, 5.0f, 0.75f, 0.05f, options_manager::COPT_NO_HIDE, "%.2f" );
+                 0.1f, 5.0f, 0.10f, 0.05f, options_manager::COPT_NO_HIDE, "%.2f" );
         mgr.add( "ANDROID_INITIAL_DELAY", page_id, to_translation( "Input repeat delay" ),
                  to_translation( "While touching the screen, wait this long before showing the virtual joystick and repeating input, in milliseconds.  Also used to determine tap/double-tap detection, flick detection and toggling quick shortcuts." ),
-                 150, 1000, 300 );
+                 150, 1000, 250 );
         mgr.add( "ANDROID_HIDE_HOLDS", page_id, to_translation( "Virtual joystick hides shortcuts" ),
                  to_translation( "If true, hides on-screen keyboard shortcuts while using the virtual joystick.  Helps keep the view uncluttered while traveling long distances and navigating menus." ),
                  true );

@@ -36,6 +36,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 using namespace sdltiles_shared;
 
@@ -97,13 +98,14 @@ void android_scan_tile_actions( Character &player_character, map &here, const in
     }
 }
 
-void android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl )
+bool android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl, const std::string &category )
 {
     static int last_moves_since_last_save = -1;
     if( last_moves_since_last_save == g->get_moves_since_last_save() ) {
-        return;
+        return false;
     }
     last_moves_since_last_save = g->get_moves_since_last_save();
+    bool changed = false;
     std::set<action_id> actions;
     std::set<action_id> actions_remove;
     Character &player_character = get_player_character();
@@ -159,18 +161,19 @@ void android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl )
         actions.insert( ACTION_SLEEP );
     }
     for( const action_id action : actions ) {
-        if( add_best_key_for_action_to_quick_shortcuts( action, touch_input_context.get_category(),
+        if( add_best_key_for_action_to_quick_shortcuts( action, category,
                 !get_option<bool>( "ANDROID_SHORTCUT_AUTOADD_FRONT" ) ) ) {
-            needupdate = true;
+            changed = true;
         }
     }
     const size_t old_size = qsl.size();
     for( const action_id action_remove : actions_remove ) {
-        remove_action_from_quick_shortcuts( action_remove, touch_input_context.get_category() );
+        remove_action_from_quick_shortcuts( action_remove, category );
     }
     if( qsl.size() != old_size ) {
-        needupdate = true;
+        changed = true;
     }
+    return changed;
 }
 
 void android_handle_two_finger_release( const bool is_default_mode )
@@ -207,7 +210,7 @@ void android_handle_two_finger_release( const bool is_default_mode )
             } else {
                 last_input = input_event( get_key_event_from_string(
                                               get_option<std::string>( yavg > 0 && yavg > std::abs( xavg )
-                                                      ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
+                                                  ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
                                           input_event_t::keyboard_char );
             }
         }
@@ -488,9 +491,9 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
             android_handle_single_finger_release( ticks, is_default_mode );
         }
         third_finger_down_x = third_finger_curr_x = second_finger_down_x = second_finger_curr_x =
-                                  finger_down_x = finger_curr_x = -1.0f;
+        finger_down_x = finger_curr_x = -1.0f;
         third_finger_down_y = third_finger_curr_y = second_finger_down_y = second_finger_curr_y =
-                                  finger_down_y = finger_curr_y = -1.0f;
+        finger_down_y = finger_curr_y = -1.0f;
         is_two_finger_touch = false;
         is_three_finger_touch = false;
         pinch_start_distance = 0.0f;
@@ -502,7 +505,6 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
             android_request_imgui_touch_frame();
         } else {
             android_request_repaint();
-            refresh_display();
         }
     } else if( slot == 1 && is_two_finger_touch ) {
         second_finger_curr_x = GetFingerX( ev, WindowWidth );
@@ -551,7 +553,9 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
         return false;
     }
     if( is_default_mode && get_option<bool>( "ANDROID_SHORTCUT_AUTOADD" ) ) {
-        android_autoadd_surrounding_shortcuts( qsl );
+        if( android_autoadd_surrounding_shortcuts( qsl, touch_input_context.get_category() ) ) {
+            needupdate = true;
+        }
     }
     if( remove_expired_actions_from_quick_shortcuts( touch_input_context.get_category() ) ) {
         needupdate = true;
@@ -615,13 +619,13 @@ void update_android_hover_mouse_source( const SDL_Event &ev )
         android_hover_mouse_input.deactivate();
     } else if( ev.type == CATA_MOUSEMOTION ) {
         ev.motion.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-        : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         ev.button.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-        : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEWHEEL ) {
         ev.wheel.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-        : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     }
 }
 
@@ -753,6 +757,22 @@ void handle_android_touch_hold_repeat( const uint32_t ticks, const bool allow_to
     if( !precision_hold && ticks - finger_repeat_time > finger_repeat_delay ) {
         handle_finger_input( ticks );
         finger_repeat_time = ticks;
+    }
+}
+
+void android_refresh_surrounding_shortcuts( const std::string &category )
+{
+    if( !android_has_active_world() ) {
+        return;
+    }
+    quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name( category )];
+    bool changed = false;
+    if( get_option<bool>( "ANDROID_SHORTCUT_AUTOADD" ) ) {
+        changed = android_autoadd_surrounding_shortcuts( qsl, category ) || changed;
+    }
+    changed = remove_expired_actions_from_quick_shortcuts( category ) || changed;
+    if( changed ) {
+        android_display_refresh_sequence.fetch_add( 1, std::memory_order_release );
     }
 }
 

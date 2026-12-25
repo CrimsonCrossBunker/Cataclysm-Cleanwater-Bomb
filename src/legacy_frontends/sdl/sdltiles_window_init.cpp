@@ -1,3 +1,4 @@
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
 #if defined(TILES)
@@ -182,6 +183,18 @@ bool SetupRenderTarget()
         }
     }
     display_buffer = std::move( staged );
+#if defined(__ANDROID__)
+    const SDL_Rect dst = get_android_render_rect( static_cast<float>( buffer_dims.x ),
+                         static_cast<float>( buffer_dims.y ) );
+    constexpr bool is_android = true;
+#else
+    const SDL_Rect dst = get_display_buffer_render_rect();
+    constexpr bool is_android = false;
+#endif
+    SDL_SetTextureScaleMode( display_buffer.get(),
+                             resolve_display_buffer_scale_mode(
+                                 get_option<std::string>( "SCALING_MODE" ),
+                                 buffer_dims.x, buffer_dims.y, dst.w, dst.h, is_android ) );
     return true;
 }
 
@@ -379,9 +392,6 @@ static Uint32 configure_window_creation_flags( FullscreenMode &desired_fullscree
 static void configure_android_window_hints()
 {
 #if defined(__ANDROID__)
-    SDL_GL_SetAttribute( SDL_GL_RED_SIZE, 5 );
-    SDL_GL_SetAttribute( SDL_GL_GREEN_SIZE, 6 );
-    SDL_GL_SetAttribute( SDL_GL_BLUE_SIZE, 5 );
 #if defined(SDL_HINT_ANDROID_TRAP_BACK_BUTTON )
     const bool trap_back_button = get_option<bool>( "ANDROID_TRAP_BACK_BUTTON" );
     SDL_SetHint( SDL_HINT_ANDROID_TRAP_BACK_BUTTON, trap_back_button ? "1" : "0" );

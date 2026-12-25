@@ -506,8 +506,8 @@ android {
                     } else {
                         arguments "-DCMAKE_BUILD_TYPE=Release"
                     }
-                    cFlags "-DNDEBUG", "-DRELEASE", "-Os"
-                    cppFlags "-DNDEBUG", "-DRELEASE", "-Os"
+                    cFlags "-DNDEBUG", "-DRELEASE", "-O2"
+                    cppFlags "-DNDEBUG", "-DRELEASE", "-O2"
                 }
             }
             ndk {
