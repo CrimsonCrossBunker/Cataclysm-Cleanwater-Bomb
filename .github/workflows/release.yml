@@ -633,7 +633,7 @@ jobs:
           fi
           make COMPILER=clang++-18 -j$((`nproc`+0)) CCACHE=1 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=${{ matrix.sdl3 == 1 && '1' || '0' }} RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=1 LIBBACKTRACE=${{ matrix.libbacktrace }} WARN_STALE_DATA=1 PCH=0 bindist
           ccache --show-stats
-          mv cataclysmdda-0.J.tar.gz ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz
+          mv Cataclysm-Cleanwater-Bomb.tar.gz ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz
       - name: Trim ccache (linux)
         id: trim-linux-ccache
         if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && (matrix.pgo != 1 || needs.release.outputs.channel == 'experimental') && steps.linux-ccache.outcome == 'success' }}
@@ -694,7 +694,7 @@ jobs:
         shell: pwsh
         run: |
           .\build-scripts\windist.ps1
-          mv cataclysmdda-0.J.zip ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.zip
+          mv Cataclysm-Cleanwater-Bomb.zip ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.zip
       - name: Package CDDA sounds (windows msvc, SDL3)
         if: runner.os == 'Windows' && matrix.sdl3 == 1 && matrix.sounds_artifact != ''
         shell: pwsh

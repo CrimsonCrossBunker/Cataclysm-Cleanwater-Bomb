@@ -13,7 +13,6 @@ import argparse
 from dataclasses import dataclass
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +21,7 @@ import tempfile
 
 DEFAULT_SEED = 424242
 DEFAULT_HEADLESS_TURNS = 120
+BINDIST_ROOT_NAME = "Cataclysm-Cleanwater-Bomb"
 MODE_PRESETS = {
     "tiles": (
         "release-pgo-gen",
@@ -136,24 +136,6 @@ def _clean_profile_dir(pgo_dir: Path, dry_run: bool) -> None:
             for stale in pgo_dir.rglob(pattern):
                 stale.unlink(missing_ok=True)
     pgo_dir.mkdir(parents=True, exist_ok=True)
-
-
-def _read_release_version(root: Path) -> str:
-    version_file = root / "VERSION"
-    if version_file.is_file():
-        for line in version_file.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if stripped:
-                return stripped
-    makefile = root / "Makefile"
-    if makefile.is_file():
-        for line in makefile.read_text(encoding="utf-8").splitlines():
-            match = re.match(r"^VERSION\s*=\s*(\S+)", line)
-            if match:
-                return match.group(1)
-    raise RuntimeError(
-        "Unable to determine release version from VERSION or Makefile"
-    )
 
 
 def _common_cmake_flags(
@@ -410,12 +392,11 @@ def _stage_bindist(
     env: dict[str, str],
     dry_run: bool,
 ) -> None:
-    release_ver = _read_release_version(root)
     bindist_dir = root / "bindist"
     if dry_run:
         print(
-            f"[pgo-release] Would stage Linux bindist ({release_ver}) -> "
-            f"{archive_path}",
+            f"[pgo-release] Would stage Linux bindist ({BINDIST_ROOT_NAME})"
+            f" -> {archive_path}",
             flush=True,
         )
         return
@@ -498,7 +479,7 @@ def _stage_bindist(
     _run_cmd(
         [
             "tar",
-            f"--transform=s@^bindist@cataclysmdda-{release_ver}@",
+            f"--transform=s@^bindist@{BINDIST_ROOT_NAME}@",
             "-czf",
             str(archive_path),
             "bindist",

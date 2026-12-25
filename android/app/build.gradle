@@ -345,7 +345,7 @@ android {
     }
 
     base {
-        archivesName = "cataclysmdda-" + new File("$version_header_path").text.split('\"')[1]
+        archivesName = "Cataclysm-Cleanwater-Bomb-" + new File("$version_header_path").text.split('\"')[1]
     }
 
     packaging {

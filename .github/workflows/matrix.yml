@@ -383,7 +383,7 @@ jobs:
           find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
         fi
         make CCACHE=1 CROSS="${CROSS_COMPILATION:-}" LINTJSON=0 DEBUG_SYMBOLS=1 LANGUAGES="${pr_langs}" bindist
-        cp -- cataclysmdda-0.J.tar.gz "ccb-pr-linux-tiles-${PR_NUMBER}.tar.gz"
+        cp -- Cataclysm-Cleanwater-Bomb.tar.gz "ccb-pr-linux-tiles-${PR_NUMBER}.tar.gz"
     - name: upload PR Linux tiles artifact
       id: upload-pr-linux-tiles
       if: ${{ steps.package-pr-linux-tiles.outcome == 'success' }}
