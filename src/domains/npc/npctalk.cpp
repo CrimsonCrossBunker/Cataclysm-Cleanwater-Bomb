@@ -222,11 +222,11 @@ static int npc_activities_menu( ccb::sim::WorldRuntime *const wr )
 namespace ccb::domains::game
 {
 
-static void run_chat_activities( ccb::sim::WorldRuntime &wr, const game_chat_context &ctx )
+static bool run_chat_activities( ccb::sim::WorldRuntime &wr, const game_chat_context &ctx )
 {
     const int activity = npc_activities_menu( &wr );
     if( activity < 0 ) {
-        return;
+        return false;
     }
     std::vector<int> npcs_selected;
     if( ctx.available_for_activities.size() == 1 ) {
@@ -241,6 +241,7 @@ static void run_chat_activities( ccb::sim::WorldRuntime &wr, const game_chat_con
         npcs_selected = npcs_select_menu( clist, _( "Who should we assign?" ), nullptr );
     }
     apply_game_chat_activity( activity, ctx.available_for_activities, npcs_selected );
+    return true;
 }
 
 static bool prompt_chat_text( ccb::sim::WorldRuntime &wr, const std::string &choice_id,
@@ -363,7 +364,9 @@ void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
             apply_game_chat_vehicle_order( wr, menu_ret );
             break;
         case NPC_CHAT_ACTIVITIES:
-            run_chat_activities( wr, ctx );
+            if( !run_chat_activities( wr, ctx ) ) {
+                return;
+            }
             break;
         default:
             return;
