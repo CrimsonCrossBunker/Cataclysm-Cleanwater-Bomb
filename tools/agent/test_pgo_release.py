@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,8 +17,6 @@ BUILD_SCRIPTS_DIR = ROOT / "build-scripts"
 if str(BUILD_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(BUILD_SCRIPTS_DIR))
 
-import importlib.util
-
 _SPEC = importlib.util.spec_from_file_location(
     "pgo_release", BUILD_SCRIPTS_DIR / "pgo-release.py"
 )
@@ -28,7 +27,7 @@ _SPEC.loader.exec_module(pgo_release)
 
 
 class ReleasePresetsContractTest(unittest.TestCase):
-    """Verify release-only LTO/PGO presets stay isolated from dev/PR workflows."""
+    """Verify release-only LTO/PGO presets stay isolated from dev/PR."""
 
     def setUp(self) -> None:
         self.presets = json.loads(
@@ -69,7 +68,9 @@ class ReleasePresetsContractTest(unittest.TestCase):
             "USE",
         )
         self.assertEqual(
-            self.by_name["release-headless-pgo"]["cacheVariables"]["CATA_CCACHE"],
+            self.by_name["release-headless-pgo"]["cacheVariables"][
+                "CATA_CCACHE"
+            ],
             "OFF",
         )
 
@@ -98,7 +99,7 @@ class ReleasePresetsContractTest(unittest.TestCase):
             self.by_name["release-lto"]["cacheVariables"]["LTO"], "ON"
         )
 
-    def test_dev_presets_and_pr_workflows_do_not_enable_pgo_or_lto(self) -> None:
+    def test_dev_presets_and_pr_workflows_skip_pgo_and_lto(self) -> None:
         for name in ("dev-fast", "dev-headless", "dev-tests"):
             vars_map = self.by_name[name]["cacheVariables"]
             self.assertNotIn("LTO", vars_map)
@@ -119,6 +120,10 @@ class ReleasePresetsContractTest(unittest.TestCase):
         )
         self.assertIn("build-scripts/pgo-release.py", text)
         self.assertIn("--prebuilt-shaders", text)
+        self.assertIn("--lto-only", text)
+        self.assertIn("--use-ccache", text)
+        self.assertIn("needs.release.outputs.channel == 'experimental'", text)
+        self.assertIn("needs.release.outputs.channel != 'experimental'", text)
         self.assertIn("patchelf", text)
         self.assertNotIn("-p:CDDA_LTO=true", text)
         props = (ROOT / "msvc-full-features/Cataclysm-common.props").read_text(
@@ -158,7 +163,9 @@ class PgoReleaseScriptTest(unittest.TestCase):
             )
             self.assertEqual(rc_tiles, 0)
             tiles_cmds = [" ".join(cmd) for cmd, _ in recorded]
-            self.assertTrue(any("--preset release-pgo-gen" in c for c in tiles_cmds))
+            self.assertTrue(
+                any("--preset release-pgo-gen" in c for c in tiles_cmds)
+            )
             self.assertFalse(
                 any(
                     "--preset release-pgo-gen" in c and "ccb_headless" in c
@@ -169,7 +176,9 @@ class PgoReleaseScriptTest(unittest.TestCase):
                 any("A_day C_real_drive determinism" in c for c in tiles_cmds)
             )
             self.assertTrue(any("merge -output" in c for c in tiles_cmds))
-            self.assertTrue(any("--preset release-pgo" in c for c in tiles_cmds))
+            self.assertTrue(
+                any("--preset release-pgo" in c for c in tiles_cmds)
+            )
 
             recorded.clear()
             rc_headless = pgo_release.main(
@@ -187,11 +196,17 @@ class PgoReleaseScriptTest(unittest.TestCase):
             self.assertEqual(rc_headless, 0)
             headless_cmds = [" ".join(cmd) for cmd, _ in recorded]
             self.assertTrue(
-                any("--preset release-headless-pgo-gen" in c for c in headless_cmds)
+                any(
+                    "--preset release-headless-pgo-gen" in c
+                    for c in headless_cmds
+                )
             )
             self.assertTrue(any("--turns 120" in c for c in headless_cmds))
             self.assertTrue(
-                any("--preset release-headless-pgo" in c for c in headless_cmds)
+                any(
+                    "--preset release-headless-pgo" in c
+                    for c in headless_cmds
+                )
             )
             for _, env in recorded:
                 assert env is not None
@@ -210,15 +225,15 @@ class PgoReleaseScriptTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue(
                 any(
-                    "--preset release-pgo-gen" in c
-                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    "--preset release-pgo-gen" in c and
+                    "-DCATA_PREBUILT_SHADERS=ON" in c
                     for c in recorded
                 )
             )
             self.assertTrue(
                 any(
-                    "--preset release-pgo " in c
-                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    "--preset release-pgo " in c and
+                    "-DCATA_PREBUILT_SHADERS=ON" in c
                     for c in recorded
                 )
             )
@@ -227,7 +242,15 @@ class PgoReleaseScriptTest(unittest.TestCase):
         presets_built: list[str] = []
 
         def fake_cfg_build(
-            root, *, preset, targets, cmake_args, expected_cxx, jobs, env, dry_run
+            root,
+            *,
+            preset,
+            targets,
+            cmake_args,
+            expected_cxx,
+            jobs,
+            env,
+            dry_run,
         ):
             presets_built.append(preset)
             return root / "out" / "build" / preset
@@ -240,7 +263,9 @@ class PgoReleaseScriptTest(unittest.TestCase):
                     return_value="/usr/bin/llvm-profdata-18",
                 ),
                 mock.patch.object(
-                    pgo_release, "_configure_and_build", side_effect=fake_cfg_build
+                    pgo_release,
+                    "_configure_and_build",
+                    side_effect=fake_cfg_build,
                 ),
                 mock.patch.object(
                     pgo_release,
@@ -294,6 +319,53 @@ class PgoReleaseScriptTest(unittest.TestCase):
                     ]
                 )
                 self.assertEqual(rc_strict, 1)
+
+    def test_lto_only_skips_pgo_and_gates_ccache(self) -> None:
+        recorded: list[tuple[list[str], dict[str, str] | None]] = []
+
+        def fake_run(cmd, *, cwd, env=None, dry_run=False):
+            recorded.append((list(cmd), env))
+
+        with mock.patch.object(pgo_release, "_run_cmd", side_effect=fake_run):
+            rc_no_cache = pgo_release.main(
+                ["--lto-only", "--skip-bindist", "--dry-run"]
+            )
+            self.assertEqual(rc_no_cache, 0)
+            cmds = [" ".join(cmd) for cmd, _ in recorded]
+            self.assertEqual(len(cmds), 2)
+            self.assertTrue(all("release-lto" in c for c in cmds))
+            self.assertFalse(any("release-pgo" in c for c in cmds))
+            self.assertIn("-DCATA_CCACHE=OFF", cmds[0])
+            for _, env in recorded:
+                assert env is not None
+                self.assertEqual(env.get("CCACHE_DISABLE"), "1")
+
+            recorded.clear()
+            with mock.patch.dict(os.environ, {"CCACHE_DISABLE": "1"}):
+                rc_cache = pgo_release.main(
+                    [
+                        "--lto-only",
+                        "--use-ccache",
+                        "--skip-bindist",
+                        "--dry-run",
+                    ]
+                )
+            self.assertEqual(rc_cache, 0)
+            cmds = [" ".join(cmd) for cmd, _ in recorded]
+            self.assertEqual(len(cmds), 2)
+            self.assertTrue(all("release-lto" in c for c in cmds))
+            self.assertFalse(any("release-pgo" in c for c in cmds))
+            self.assertIn("-DCATA_CCACHE=ON", cmds[0])
+            for _, env in recorded:
+                assert env is not None
+                self.assertNotIn("CCACHE_DISABLE", env)
+
+            recorded.clear()
+            rc_invalid = pgo_release.main(
+                ["--use-ccache", "--skip-bindist", "--dry-run"]
+            )
+            self.assertEqual(rc_invalid, 2)
+            self.assertEqual(recorded, [])
 
 
 if __name__ == "__main__":
