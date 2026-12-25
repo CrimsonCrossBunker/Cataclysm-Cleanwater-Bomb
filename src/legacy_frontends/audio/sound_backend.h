@@ -57,6 +57,7 @@ void set_reserved_position( sfx::channel slot, int angle_deg, int distance );
 // the simulation thread can query reserved-channel state without blocking.
 bool is_reserved_playing_cached( sfx::channel slot ) noexcept;
 bool is_reserved_fading_out_cached( sfx::channel slot ) noexcept;
+bool is_group_playing_cached( sfx::group g, bool exclude_fading_out ) noexcept;
 int  get_reserved_volume_cached( sfx::channel slot ) noexcept;
 
 using bool_predicate = bool ( * )();

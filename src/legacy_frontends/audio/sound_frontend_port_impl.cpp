@@ -1,5 +1,6 @@
 #include "sim/session/viewport_presentation_port.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -133,35 +134,43 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
             return music::get_music_id_string();
         }
         void activate_music_id( const ss::SoundMusicId id ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             if( id != ss::SoundMusicId::last ) {
                 music::activate_music_id( to_music_id( id ) );
             }
         }
         void activate_music_id_by_name( const std::string_view name ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             music::activate_music_id( std::string( name ) );
         }
         void deactivate_music_id( const ss::SoundMusicId id ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             if( id != ss::SoundMusicId::last ) {
                 music::deactivate_music_id( to_music_id( id ) );
             }
         }
         void deactivate_music_id_by_name( const std::string_view name ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             music::deactivate_music_id( std::string( name ) );
         }
         void deactivate_music_id_all() override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             music::deactivate_music_id_all();
         }
         void update_music_id_is_empty_flag(
             const ss::SoundMusicId id, const bool non_empty ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             if( id != ss::SoundMusicId::last ) {
                 music::update_music_id_is_empty_flag( to_music_id( id ), non_empty );
             }
         }
         void update_music_id_is_empty_flag_by_name(
             const std::string_view name, const bool non_empty ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
             music::update_music_id_is_empty_flag( std::string( name ), non_empty );
         }
         void play_music( const std::string_view playlist ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             ::play_music( playlist );
 #else
@@ -169,11 +178,18 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
         }
         void play_active_music() override {
+            const ss::SoundMusicId id = active_music_id();
 #if defined(SDL_SOUND)
             ::play_music( music::get_music_id_string() );
 #endif
+            synced_active_music_id_.store( static_cast<int>( id ), std::memory_order_release );
+        }
+        bool is_active_music_synced_cached() const override {
+            return synced_active_music_id_.load( std::memory_order_acquire ) ==
+                   static_cast<int>( active_music_id() );
         }
         void set_temporary_music( const std::string_view playlist ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             ::set_temporary_music( playlist );
 #else
@@ -181,16 +197,19 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
         }
         void clear_temporary_music() override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             ::clear_temporary_music();
 #endif
         }
         void stop_music() override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             ::stop_music();
 #endif
         }
         void update_music_volume() override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             ::update_music_volume();
 #endif
@@ -412,6 +431,18 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
             return false;
         }
+        bool is_audio_group_playing_cached(
+            const int group, const bool exclude_fading_out ) const override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::group> grp = to_sfx_group( group ) ) {
+                return sound_backend::is_group_playing_cached( *grp, exclude_fading_out );
+            }
+#else
+            ( void )group;
+            ( void )exclude_fading_out;
+#endif
+            return false;
+        }
         int set_reserved_channel_volume( const int channel, const int volume ) override {
 #if defined(SDL_SOUND)
             if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
@@ -487,12 +518,16 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
         }
         void load_playlist( const JsonObject &jsobj ) override {
+            synced_active_music_id_.store( -1, std::memory_order_release );
 #if defined(SDL_SOUND)
             sfx::load_playlist( jsobj );
 #else
             ( void )jsobj;
 #endif
         }
+
+    private:
+        std::atomic<int> synced_active_music_id_{ -1 };
 };
 
 LegacySoundFrontendPort legacy_sound_frontend_port;
