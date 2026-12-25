@@ -196,7 +196,7 @@ void cata_tiles::load_tileset( const std::string &tileset_id, const bool prechec
                                          precheck ? nullptr : &quarantine, &interrupt );
         }
         if( interrupt == atlas_upload_interrupt::none ) {
-            tileset_ptr = loaded;
+            store_tileset_ptr( loaded );
             platform_sprite_sheet_generation_at_load = current_platform_sprite_sheet_generation;
             published = true;
             break;

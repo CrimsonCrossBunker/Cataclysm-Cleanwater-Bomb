@@ -102,7 +102,7 @@ std::unique_ptr<cata_tiles> renderer_recovery_test_support::make_test_tiles(
     const std::shared_ptr<const tileset> &ts )
 {
     std::unique_ptr<cata_tiles> tiles = std::make_unique<cata_tiles>( renderer, geometry, ts_cache );
-    tiles->tileset_ptr = ts;
+    tiles->store_tileset_ptr( ts );
     tiles->set_draw_scale( 16 );
     return tiles;
 }
@@ -241,7 +241,7 @@ bool renderer_recovery_test_support::install_character_preview_targets()
     if( tilecontext ) {
         return false;
     }
-    tilecontext = std::make_unique<cata_tiles>( renderer, geometry, ts_cache );
+    store_tilecontext_safe( std::make_shared<cata_tiles>( renderer, geometry, ts_cache ) );
     tilecontext->char_preview_work_tex = CreateTexture( renderer, SDL_PIXELFORMAT_ARGB8888,
                                          SDL_TEXTUREACCESS_TARGET, 8, 8 );
     tilecontext->char_preview_tex = CreateTexture( renderer, SDL_PIXELFORMAT_ARGB8888,
@@ -261,7 +261,7 @@ bool renderer_recovery_test_support::tile_preparation_used_workers()
 
 void renderer_recovery_test_support::remove_character_preview_context()
 {
-    tilecontext.reset();
+    store_tilecontext_safe( nullptr );
 }
 
 void renderer_recovery_test_support::teardown_software_renderer()
@@ -415,7 +415,7 @@ point renderer_recovery_test_support::character_preview_size( const Character &c
     ts->create_tile_type( "player_male", tile_type( player_tile ) );
     ts->create_tile_type( "player_female", tile_type( player_tile ) );
     cata_tiles preview( renderer, geometry, ts_cache );
-    preview.tileset_ptr = ts;
+    preview.store_tileset_ptr( ts );
     point size;
     preview.render_character_preview( ch, scale, size.x, size.y );
     return size;

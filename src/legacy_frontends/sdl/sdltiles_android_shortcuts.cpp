@@ -369,7 +369,7 @@ void reorder_quick_shortcut( quick_shortcuts_t &qsl, int key, bool back )
     for( const auto &event : qsl ) {
         if( event.get_first_input() == key ) {
             input_event event_copy = event;
-            qsl.remove( event );
+            qsl.remove( event_copy );
             add_quick_shortcut( qsl, event_copy, back, false );
             break;
         }

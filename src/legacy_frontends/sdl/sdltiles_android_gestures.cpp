@@ -466,21 +466,24 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
         } else if( is_quick_shortcut_touch ) {
             input_event *qs = get_quick_shortcut_under_finger();
             if( qs ) {
+                if( g ) {
+                    qs->shortcut_last_used_action_counter = g->get_user_action_counter();
+                }
                 last_input = *qs;
                 if( get_option<bool>( "ANDROID_SHORTCUT_MOVE_FRONT" ) ) {
                     quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
                                                  touch_input_context.get_category() )];
                     reorder_quick_shortcut( qsl, qs->get_first_input(), false );
                 }
-                qs->shortcut_last_used_action_counter = g->get_user_action_counter();
             } else {
                 qs = get_quick_shortcut_under_finger( true );
                 if( qs && ticks - finger_down_time <= static_cast<uint32_t>
                     ( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) &&
                     finger_curr_y < finger_down_y &&
                     finger_down_y - finger_curr_y > std::abs( finger_down_x - finger_curr_x ) ) {
+                    const input_event to_remove = *qs;
                     quick_shortcuts_map[get_quick_shortcut_name(
-                                            touch_input_context.get_category() )].remove( *qs );
+                                            touch_input_context.get_category() )].remove( to_remove );
                 }
             }
         } else if( is_two_finger_touch ) {
