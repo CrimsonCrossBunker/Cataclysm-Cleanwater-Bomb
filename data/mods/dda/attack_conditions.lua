@@ -178,14 +178,21 @@ ccb.runtime.handler("allow_while_grabbing", function(attack)
 end)
 
 local shock_charge = services.types.id("effect", "effect_shocker_zombie_charge_up")
+local shock_charge_removal = services.types.id("effect", "effect_shocker_zombie_charge_up_removal")
 
 ccb.runtime.handler("shocker_can_charge", function(attack)
     return (checked(services.effects.exact_intensity(attack.attacker, shock_charge)) or -1) <= 5
+        and checked(services.effects.exact_intensity(attack.attacker, shock_charge_removal)) == nil
 end)
 
 ccb.runtime.handler("shocker_charge", function(hit)
     -- An omitted intensity increments an existing charge through the native effect rules.
-    checked(services.effects.add(hit.attacker, shock_charge, services.time.duration(12, "turn")))
+    -- Blocked or immune targets (such as charge-up removal cooldown or CANNOT_GAIN_EFFECTS)
+    -- reject the effect natively without raising a script error.
+    local result = services.effects.add(hit.attacker, shock_charge, services.time.duration(12, "turn"))
+    if not result.ok and result.error.code ~= "rejected" then
+        error(result.error.message)
+    end
 end)
 
 ccb.runtime.handler("hekatonkheire_rend", function(attack)
