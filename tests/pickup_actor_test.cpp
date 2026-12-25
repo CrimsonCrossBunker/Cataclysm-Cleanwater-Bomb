@@ -11,6 +11,7 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "domains/items/inventory.h"
 #include "item.h"
 #include "domains/items/item_location.h"
@@ -790,4 +791,75 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     session.reset();
     CHECK( session.client_pickup.pending_request == 0 );
     CHECK( session.client_pickup.revision == 0 );
+}
+
+TEST_CASE( "mp_client_apply_message_catches_invalid_pickup_and_delta_responses",
+           "[pickup][multiplayer][regression]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    auto &session = g->multiplayer_session();
+    session.reset();
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
+    const bool previous_mode = cata_mp::is_client_mode();
+    const on_out_of_scope cleanup( [&]() {
+        cata_mp::set_client_mode( previous_mode );
+        session.reset();
+    } );
+    g->sim_world().uquit = QUIT_NO;
+    cata_mp::set_client_mode( true );
+    session.client_pickup.pending_request = 1;
+    session.client_pickup.revision = 0;
+
+    std::string packet;
+    SECTION( "malformed pickup_result" ) {
+        packet = R"({"type":"pickup_result","request":"bad"})";
+    }
+    SECTION( "mismatched inventory_delta" ) {
+        packet = R"({"type":"inventory_delta","inventory_revision":1,"base_revision":99,"items":[]})";
+    }
+    SECTION( "unknown last_item in pickup_result" ) {
+        packet = R"({"type":"pickup_result","complete":true,"request":1,"inventory_revision":1,"recoil":0,"last_item":"nonexistent_item_for_mp_test"})";
+    }
+    CHECK( cata_mp::client_apply_message( packet ) );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
+    CHECK_FALSE( session.client_turn.exit_reason.empty() );
+}
+
+TEST_CASE( "mp_host_pickup_rejects_invalid_request_without_advancing_sequence",
+           "[pickup][multiplayer][world_session][regression]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    auto &session = g->multiplayer_session();
+    session.reset();
+    const on_out_of_scope cleanup( [&]() {
+        session.reset();
+        clear_npcs();
+        cata_mp::get_mp_queue().clear();
+    } );
+    npc &remote = spawn_npc( { 60, 60 }, "test_talker" );
+    prepare_pickup_actor( remote );
+    const cata_mp::player_id player( std::string( 32, '8' ) );
+    remote.set_value( "mp_proxy", std::string( "1" ) );
+    remote.set_value( "mp_player_id", player.str() );
+    make_test_remote( session );
+    only_test_remote( session ).actor.bind_player( remote, player, g->npc_lifetimes(),
+            g->player_controls().claim( player, remote ) );
+    only_test_remote( session ).connected = true;
+    set_test_admission( session, cata_mp::peer_admission::create( 701 ) );
+    only_test_remote( session ).turn.remote_moves = 100;
+    const int64_t before_request = only_test_remote( session ).pickup.last_request;
+
+    REQUIRE( cata_mp::get_mp_queue().push( {
+        cata_mp::mp_event::type::action,
+        "player",
+        test_granted_action(
+            R"({"type":"action","action":"pickup","request":99,"inventory_revision":0,"targets":[]})",
+            only_test_remote( session ).turn.grant_seq ),
+        only_test_remote( session ).admission
+    } ) );
+    CHECK_NOTHROW( cata_mp::process_mp_events() );
+    CHECK( only_test_remote( session ).pickup.last_request == before_request );
+    CHECK_FALSE( only_test_remote( session ).turn.client_acted_this_turn );
 }

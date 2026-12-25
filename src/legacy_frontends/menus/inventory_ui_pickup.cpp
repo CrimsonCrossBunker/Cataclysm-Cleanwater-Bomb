@@ -100,12 +100,18 @@
 #include <vector>
 
 #include "legacy_frontends/menus/inventory_ui_internal.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_equipment.h"
+#include "session/multiplayer/mp_gamestate.h"
 
 using namespace ccb::legacy_frontends::menus::inv_ui_detail;
 
 void pickup_selector::apply_selection( std::vector<drop_location> selection )
 {
     for( drop_location &loc : selection ) {
+        if( !loc.first ) {
+            continue;
+        }
         inventory_entry *entry = find_entry_by_location( loc.first );
         if( entry != nullptr ) {
             set_chosen_count( *entry, loc.second + entry->chosen_count );
@@ -188,6 +194,11 @@ bool pickup_selector::wield( int &count )
 
     if( u.can_wield( *it ).success() ) {
         remove_from_to_use( it );
+        if( cata_mp::is_client_mode() ) {
+            cata_mp::client_select_equipment( "wield", it, true,
+                                              it->count_by_charges() ? charges : 0 );
+            return true;
+        }
         const item_location next_item = get_item_to_highlight_after_use( get_active_column(), it );
         reopen_menu( next_item );
         u.assign_activity( wield_activity_actor( it, charges ) );
@@ -211,6 +222,10 @@ bool pickup_selector::wear()
 
     if( u.can_wear( *items.front() ).success() ) {
         remove_from_to_use( items.front() );
+        if( cata_mp::is_client_mode() ) {
+            cata_mp::client_select_wear( items, quantities );
+            return true;
+        }
         const item_location next_item = get_item_to_highlight_after_use( get_active_column(),
                                         items.front() );
         reopen_menu( next_item );
@@ -260,6 +275,9 @@ inventory_selector::header_stats pickup_selector::get_raw_stats() const
 
     // sum selected items; this assumes that you can't have an item selected at the same time as its ancestor
     for( const drop_location &loc : to_use ) {
+        if( !loc.first ) {
+            continue;
+        }
         if( loc.first->count_by_charges() ) {
             item copy( *loc.first.get_item() );
             copy.charges = loc.second;

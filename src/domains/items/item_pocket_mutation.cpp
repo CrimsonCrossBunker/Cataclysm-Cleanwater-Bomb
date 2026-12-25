@@ -251,7 +251,13 @@ void item_pocket::on_pickup( Character &guy, item *avoid )
 {
     if( will_spill() ) {
         while( !empty() ) {
+            const size_t before_size = contents.size();
+            const int before_charges = contents.front().charges;
             handle_liquid_or_spill( guy, avoid );
+            if( !empty() && contents.size() == before_size &&
+                contents.front().charges == before_charges ) {
+                break;
+            }
         }
         restack();
     }
