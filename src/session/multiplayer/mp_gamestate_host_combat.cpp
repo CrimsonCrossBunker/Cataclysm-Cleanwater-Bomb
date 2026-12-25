@@ -131,13 +131,16 @@ void handle_remote_pickup( ccb::sim::WorldRuntime &rt, remote_player_session &re
         rt.commands().dispatch( rt, action_log, pickup_cmd );
         publish_mutation_log( rt, action_log );
         if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
-            srv->post_send( recipient.admission, ctx.raw_response );
+            if( !ctx.raw_response.empty() ) {
+                srv->post_send( recipient.admission, ctx.raw_response + "\n" );
+            }
         }
         if( previous != recipient.pickup.last_request ) {
             rt.multiplayer_session()->presentation.last_client_action_label = "pickup";
             srv_emit_ack( rt, recipient, "pickup" );
         }
-    } catch( const JsonError & ) {
+    } catch( const std::exception &error ) {
+        mp_log( std::string( "[ccb-mp] rejected pickup intent: " ) + error.what() );
         if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
             srv->post_reject( recipient.admission,
                               "Invalid pickup request; reconnect to resynchronize." );

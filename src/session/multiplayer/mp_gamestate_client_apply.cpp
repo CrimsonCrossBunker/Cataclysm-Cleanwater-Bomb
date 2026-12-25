@@ -106,7 +106,8 @@ bool try_apply_firearm_result( ccb::sim::WorldRuntime &rt, const std::string &ms
                          firearm_view_phase::aiming : firearm_view_phase::rejected;
         }
         return true;
-    } catch( const JsonError & ) {
+    } catch( const std::exception &error ) {
+        mp_log( std::string( "[ccb-mp] invalid firearm response: " ) + error.what() );
         leave_client_replica( rt,
                               _( "Invalid firearm response.  Reconnect to synchronize your character." ) );
         return true;
@@ -127,7 +128,8 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
                 apply_player_resume_result( you, message, session.client_pickup );
                 return true;
             }
-        } catch( const JsonError & ) {
+        } catch( const std::exception &error ) {
+            mp_log( std::string( "[ccb-mp] invalid player resume response: " ) + error.what() );
             leave_client_replica( rt,
                                   _( "Could not restore your saved character from the host.  Reconnect to retry." ) );
             return true;
@@ -142,7 +144,8 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
             if( apply_inventory_activity_result( rt, response ) ) {
                 return true;
             }
-        } catch( const JsonError & ) {
+        } catch( const std::exception &error ) {
+            mp_log( std::string( "[ccb-mp] invalid inventory activity response: " ) + error.what() );
             leave_client_replica( rt,
                                   _( "Invalid inventory activity response.  Reconnect to synchronize your character." ) );
             return true;
@@ -161,7 +164,8 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
                 apply_combat_result( you, message, session.client_pickup );
                 return true;
             }
-        } catch( const JsonError & ) {
+        } catch( const std::exception &error ) {
+            mp_log( std::string( "[ccb-mp] invalid combat response: " ) + error.what() );
             leave_client_replica( rt,
                                   _( "Invalid combat response.  Reconnect to synchronize your character." ) );
             return true;
@@ -190,7 +194,8 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
                 }
                 return true;
             }
-        } catch( const JsonError & ) {
+        } catch( const std::exception &error ) {
+            mp_log( std::string( "[ccb-mp] invalid pickup response: " ) + error.what() );
             leave_client_replica( rt,
                                   _( "Invalid pickup response.  Reconnect to synchronize your inventory." ) );
             return true;

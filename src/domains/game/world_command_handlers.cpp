@@ -432,6 +432,7 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
             return protocol::CommandResult::rejected( "partner_missing", "MP hooks unavailable" );
         }
         JsonValue jv = json_loader::from_string( pa.raw_request_json );
+        jv.bind_world( &rt );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         bool transferred = false;
@@ -531,6 +532,7 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
     const tripoint_abs_ms actor_pos = who->pos_abs();
     const int actor_id = who->getID().get_value();
     JsonValue jv = json_loader::from_string( inv_act.raw_request_json );
+    jv.bind_world( &rt );
     JsonObject jo = jv.get_object();
     jo.allow_omitted_members();
     ctx->raw_response = rt.mp_hooks()->execute_inventory_activity_request(

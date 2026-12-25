@@ -150,6 +150,7 @@ protocol::CommandResult handle_pickup( sim::WorldRuntime &rt, sim::WorldMutation
         }
         const int before_moves = who->get_moves();
         JsonValue jv = json_loader::from_string( pickup.raw_request_json );
+        jv.bind_world( &rt );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         exec_ctx->raw_response =
