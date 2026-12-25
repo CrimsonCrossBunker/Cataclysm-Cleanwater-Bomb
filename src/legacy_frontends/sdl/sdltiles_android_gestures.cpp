@@ -210,7 +210,7 @@ void android_handle_two_finger_release( const bool is_default_mode )
             } else {
                 last_input = input_event( get_key_event_from_string(
                                               get_option<std::string>( yavg > 0 && yavg > std::abs( xavg )
-                                                  ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
+                                                      ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
                                           input_event_t::keyboard_char );
             }
         }
@@ -477,13 +477,15 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
                 }
             } else {
                 qs = get_quick_shortcut_under_finger( true );
-                if( qs && ticks - finger_down_time <= static_cast<uint32_t>
-                    ( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) &&
+                const uint32_t delay =
+                    static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
+                if( qs && ticks - finger_down_time <= delay &&
                     finger_curr_y < finger_down_y &&
                     finger_down_y - finger_curr_y > std::abs( finger_down_x - finger_curr_x ) ) {
                     const input_event to_remove = *qs;
-                    quick_shortcuts_map[get_quick_shortcut_name(
-                                            touch_input_context.get_category() )].remove( to_remove );
+                    const std::string list_name =
+                        get_quick_shortcut_name( touch_input_context.get_category() );
+                    quick_shortcuts_map[list_name].remove( to_remove );
                 }
             }
         } else if( is_two_finger_touch ) {
@@ -494,9 +496,9 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
             android_handle_single_finger_release( ticks, is_default_mode );
         }
         third_finger_down_x = third_finger_curr_x = second_finger_down_x = second_finger_curr_x =
-        finger_down_x = finger_curr_x = -1.0f;
+            finger_down_x = finger_curr_x = -1.0f;
         third_finger_down_y = third_finger_curr_y = second_finger_down_y = second_finger_curr_y =
-        finger_down_y = finger_curr_y = -1.0f;
+            finger_down_y = finger_curr_y = -1.0f;
         is_two_finger_touch = false;
         is_three_finger_touch = false;
         pinch_start_distance = 0.0f;
@@ -579,7 +581,8 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
             android_imgui_touch_state.last_tap_was_imgui = false;
         } else {
             if( is_default_mode ) {
-                last_input = input_event( get_key_event_from_string( get_option<std::string>( "ANDROID_TAP_KEY" ) ),
+                const std::string tap_key = get_option<std::string>( "ANDROID_TAP_KEY" );
+                last_input = input_event( get_key_event_from_string( tap_key ),
                                           input_event_t::keyboard_char );
             } else if( !android_ui_mode::is_new_ui_build() ) {
                 last_input = input_event( '\n', input_event_t::keyboard_char );
@@ -622,13 +625,13 @@ void update_android_hover_mouse_source( const SDL_Event &ev )
         android_hover_mouse_input.deactivate();
     } else if( ev.type == CATA_MOUSEMOTION ) {
         ev.motion.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                : android_hover_mouse_input.activate();
+                                             : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         ev.button.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                : android_hover_mouse_input.activate();
+                                             : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEWHEEL ) {
         ev.wheel.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                : android_hover_mouse_input.activate();
+                                            : android_hover_mouse_input.activate();
     }
 }
 

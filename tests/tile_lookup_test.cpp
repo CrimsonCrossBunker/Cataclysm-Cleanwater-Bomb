@@ -388,12 +388,13 @@ TEST_CASE( "sim_thread_tile_lookup_bypasses_ui_frame_and_survives_concurrent_swa
                 return;
             }
             for( int i = 0; i < 200; ++i ) {
-                if( tiles->find_bullet_sprite_id( "animation_bullet_9mm",
-                                                  TILE_CATEGORY::BULLET ) != "animation_bullet_9mm" ) {
+                const std::string direct =
+                    tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET );
+                if( direct != "animation_bullet_9mm" ) {
                     sim_ok = false;
                 }
-                if( !tiles->find_bullet_sprite_id( "animation_bullet_missing_" + std::to_string( i ),
-                                                   TILE_CATEGORY::BULLET ).empty() ) {
+                const std::string missing_id = "animation_bullet_missing_" + std::to_string( i );
+                if( !tiles->find_bullet_sprite_id( missing_id, TILE_CATEGORY::BULLET ).empty() ) {
                     sim_ok = false;
                 }
                 if( !tiles->find_tile_with_season( "seasonal_probe" ) ) {
@@ -446,7 +447,7 @@ TEST_CASE( "sim_thread_tile_lookup_bypasses_ui_frame_and_survives_concurrent_swa
             const std::shared_ptr<const tileset> next_ts =
                 phase == 0 ? std::static_pointer_cast<const tileset>( bundle_a )
                 : phase == 1 ? std::static_pointer_cast<const tileset>( bundle_b )
-                : std::shared_ptr<const tileset>{};
+                : std::shared_ptr<const tileset>();
             tiles->store_tileset_ptr( next_ts );
             if( phase == 2 ) {
                 store_tilecontext_safe( nullptr );
@@ -467,7 +468,9 @@ TEST_CASE( "sim_thread_tile_lookup_bypasses_ui_frame_and_survives_concurrent_swa
 
         CHECK( sim_ok.load() );
         tiles->store_tileset_ptr( nullptr );
-        CHECK( tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET ).empty() );
+        const std::string cleared =
+            tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET );
+        CHECK( cleared.empty() );
         CHECK_FALSE( tiles->find_tile_with_season( "seasonal_probe" ).has_value() );
     }
 
