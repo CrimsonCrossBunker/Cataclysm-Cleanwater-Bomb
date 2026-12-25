@@ -68,6 +68,10 @@ add_executable(arch_foundation_test
 target_include_directories(arch_foundation_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME arch_foundation COMMAND arch_foundation_test)
 
+add_executable(stats_watcher_set_test stats_watcher_set_test.cpp)
+target_include_directories(stats_watcher_set_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME stats_watcher_set COMMAND stats_watcher_set_test)
+
 add_executable(protocol_contracts_test
     protocol_contracts_test.cpp)
 target_include_directories(protocol_contracts_test PRIVATE "${CCB_ROOT}/src")
