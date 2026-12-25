@@ -176,8 +176,8 @@ game_mid_step_render_key build_mid_step_render_key(
     key.lighting_cond = g_inst.displaying_lighting_condition;
 #if defined(TILES)
     key.tileset_zoom = uistate.tileset_zoom;
-    if( tilecontext ) {
-        const ccb::session::RenderViewportGeometry vp = tilecontext->latest_viewport_geometry();
+    if( const std::shared_ptr<cata_tiles> ctx = load_tilecontext_safe() ) {
+        const ccb::session::RenderViewportGeometry vp = ctx->latest_viewport_geometry();
         key.vp_tile_w = vp.tile_w;
         key.vp_tile_h = vp.tile_h;
         key.vp_width = vp.width;
@@ -351,8 +351,10 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_snap =
         capture_weather_overlay_snapshot( *this, here, u );
     mark( weather_ms );
-    tilecontext->capture_sim_snapshot_async(
-        ter_view_p, std::move( sidebar ), std::move( weather_snap ) );
+    if( const std::shared_ptr<cata_tiles> ctx = load_tilecontext_safe() ) {
+        ctx->capture_sim_snapshot_async(
+            ter_view_p, std::move( sidebar ), std::move( weather_snap ) );
+    }
     mark( snap_ms );
     if( slow_ms > 0.0 ) {
         const double total_ms = cache_ms + sidebar_ms + weather_ms + snap_ms;

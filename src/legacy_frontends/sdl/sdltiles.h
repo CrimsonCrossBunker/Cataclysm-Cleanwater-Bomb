@@ -39,6 +39,8 @@ class window;
 } // namespace catacurses
 
 extern std::shared_ptr<cata_tiles> tilecontext;
+std::shared_ptr<cata_tiles> load_tilecontext_safe();
+void store_tilecontext_safe( std::shared_ptr<cata_tiles> next );
 extern std::shared_ptr<cata_tiles> closetilecontext;
 extern std::shared_ptr<cata_tiles> fartilecontext;
 extern std::unique_ptr<cata_tiles> overmap_tilecontext;

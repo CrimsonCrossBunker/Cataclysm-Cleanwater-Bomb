@@ -265,7 +265,7 @@ void init_initial_tile_contexts()
         ui_adaptor dummy( ui_adaptor::disable_uis_below{} );
         closetilecontext->load_tileset( get_option<std::string>( "TILES" ),
                                         true, false, true, false );
-        tilecontext = closetilecontext;
+        store_tilecontext_safe( closetilecontext );
     } catch( const std::exception &err ) {
         dbg( D_ERROR ) << "failed to check for tileset: " << err.what();
         use_tiles = false;
@@ -534,7 +534,7 @@ void load_tileset()
         fartilecontext->load_tileset( get_option<std::string>( "DISTANT_TILES" ),
                                       false, false, true, false );
     }
-    tilecontext = closetilecontext;
+    store_tilecontext_safe( closetilecontext );
     tilecontext->do_tile_loading_report();
     if( overmap_tilecontext ) {
         overmap_tilecontext->load_tileset( get_option<std::string>( "OVERMAP_TILES" ),
@@ -548,7 +548,7 @@ void load_tileset()
 
 void catacurses::endwin()
 {
-    tilecontext.reset();
+    store_tilecontext_safe( nullptr );
     closetilecontext.reset();
     fartilecontext.reset();
     overmap_tilecontext.reset();
@@ -575,9 +575,9 @@ void rescale_tileset( int size )
 {
     const cata_tiles *const prev_ctx = tilecontext.get();
     if( size <= pow( 2, get_option<int>( "SWAP_ZOOM" ) + 1 ) && use_far_tiles ) {
-        tilecontext = fartilecontext;
+        store_tilecontext_safe( fartilecontext );
     } else {
-        tilecontext = closetilecontext;
+        store_tilecontext_safe( closetilecontext );
     }
     const bool context_switched = prev_ctx != nullptr && tilecontext.get() != prev_ctx;
     if( !context_switched && !test_mode && get_option<bool>( "ANIMATIONS" ) &&

@@ -30,6 +30,8 @@
 #include "legacy_frontends/sdl/shockwave.h" // IWYU pragma: keep
 
 #if defined(TILES)
+    #include <memory>
+
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "session/render_snapshot_types.h"
@@ -387,6 +389,11 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
     const tripoint_bub_ms center( static_cast<int>( std::lround( cx ) ),
                                   static_cast<int>( std::lround( cy ) ), center_z );
 
+    const std::shared_ptr<cata_tiles> ctx = load_tilecontext_safe();
+    if( !ctx ) {
+        return;
+    }
+
     if( eff.screen_shake_magnitude > 0.0f && eff.screen_shake_duration_ms > 0.0f ) {
         const uint32_t seed = ( static_cast<uint32_t>( center.x() ) * 73856093U ) ^
                               ( static_cast<uint32_t>( center.y() ) * 19349663U );
@@ -395,7 +402,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
         shake_ev.fparam0 = eff.screen_shake_magnitude;
         shake_ev.fparam1 = eff.screen_shake_duration_ms;
         shake_ev.iparam0 = static_cast<int>( seed );
-        tilecontext->enqueue_vfx_event( std::move( shake_ev ) );
+        ctx->enqueue_vfx_event( std::move( shake_ev ) );
     }
 
     shockwave_state::sw_shape shock_shape = shockwave_state::sw_shape::disc;
@@ -426,7 +433,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
     for( const auto &kv : radial ) {
         blast_ev.radial_tiles.emplace_back( kv.first, kv.second );
     }
-    tilecontext->enqueue_vfx_event( std::move( blast_ev ) );
+    ctx->enqueue_vfx_event( std::move( blast_ev ) );
     if( ccb::sim::session::on_sim_thread() ) {
         ccb::sim::session::request_viewport_invalidation_from_sim();
     }

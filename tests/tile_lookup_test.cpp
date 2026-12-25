@@ -1,17 +1,26 @@
 #if defined(TILES)
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <future>
 #include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
 
-#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "legacy_frontends/sdl/cata_tiles.h"
 #include "domains/map/mapdata.h"
-#include "legacy_frontends/sdl/tile_lookup.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/type_id.h"
+#include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/tile_lookup.h"
+#include "legacy_frontends/tileset_bridge.h"
+#include "session/sim_thread_runner.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 static_assert( std::is_same_v<decltype( std::declval<const tile_lookup_res &>().tile() ),
                const tile_type &>, "Resolved metadata must remain read-only" );
@@ -309,5 +318,163 @@ TEST_CASE( "subtile_availability_and_independent_frames_preserve_owner_boundarie
     auto second = std::async( std::launch::async, run, bundle );
     CHECK( first.get() );
     CHECK( second.get() );
+}
+
+namespace
+{
+
+class probe_cata_tiles : public cata_tiles
+{
+    public:
+        using cata_tiles::cata_tiles;
+        using cata_tiles::find_tile_looks_like;
+        using cata_tiles::find_tile_with_season;
+        using cata_tiles::load_tileset_ptr;
+        using cata_tiles::store_tileset_ptr;
+
+        void set_lookup_frame( tile_lookup_frame *frame ) {
+            lookup_frame_ = frame;
+        }
+};
+
+} // namespace
+
+TEST_CASE( "sim_thread_tile_lookup_bypasses_ui_frame_and_survives_concurrent_swaps",
+           "[tiles][tile_lookup]" )
+{
+    software_render_fixture fx;
+    if( !fx.available() ) {
+        WARN( "dummy SDL video backend unavailable; skipping" );
+        return;
+    }
+
+    auto bundle_a = std::make_shared<tileset>();
+    add_tile( *bundle_a, "animation_bullet_9mm", 5 );
+    add_tile( *bundle_a, "animation_bullet_normal_0deg", 6 );
+    add_tile( *bundle_a, "seasonal_probe", 10 );
+    add_tile( *bundle_a, "seasonal_probe_season_winter", 20 );
+    for( int i = 0; i < 64; ++i ) {
+        add_tile( *bundle_a, "ui_tile_" + std::to_string( i ), 100 + i );
+    }
+
+    auto bundle_b = std::make_shared<tileset>();
+    add_tile( *bundle_b, "animation_bullet_9mm", 7 );
+    add_tile( *bundle_b, "seasonal_probe", 12 );
+
+    tileset_cache cache;
+    const std::shared_ptr<cata_tiles> prev_ctx = load_tilecontext_safe();
+    const on_out_of_scope restore_ctx( [&prev_ctx]() {
+        store_tilecontext_safe( prev_ctx );
+    } );
+
+    GeometryRenderer_Ptr geom = std::make_unique<DefaultGeometryRenderer>();
+    auto tiles = std::make_shared<probe_cata_tiles>( get_sdl_renderer(), geom, cache );
+    tiles->store_tileset_ptr( bundle_a );
+    store_tilecontext_safe( tiles );
+
+    SECTION( "sim thread does not touch ui lookup_frame" ) {
+        tile_lookup_frame ui_frame( bundle_a, WINTER );
+        tiles->set_lookup_frame( &ui_frame );
+        const on_out_of_scope clear_frame( [&tiles]() {
+            tiles->set_lookup_frame( nullptr );
+        } );
+
+        bool sim_ok = true;
+        std::atomic<int> ui_ticks{ 0 };
+        ccb::session::run_with_sim_thread(
+        [&]() {
+            if( !ccb::sim::session::on_sim_thread() ) {
+                sim_ok = false;
+                return;
+            }
+            for( int i = 0; i < 200; ++i ) {
+                const std::string direct =
+                    tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET );
+                if( direct != "animation_bullet_9mm" ) {
+                    sim_ok = false;
+                }
+                const std::string missing_id = "animation_bullet_missing_" + std::to_string( i );
+                if( !tiles->find_bullet_sprite_id( missing_id, TILE_CATEGORY::BULLET ).empty() ) {
+                    sim_ok = false;
+                }
+                if( !tiles->find_tile_with_season( "seasonal_probe" ) ) {
+                    sim_ok = false;
+                }
+                if( ccb::legacy_frontends::find_bullet_sprite_id_bridge(
+                        "9mm", false, "" ) != "animation_bullet_9mm" ) {
+                    sim_ok = false;
+                }
+            }
+        },
+        [&]( bool & rendered ) {
+            ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+            rendered = true;
+        },
+        std::chrono::microseconds( 1000 ) );
+
+        CHECK( sim_ok );
+        REQUIRE( ui_frame.requests() == 0 );
+        REQUIRE( ui_frame.cached_ids() == 0 );
+    }
+
+    SECTION( "concurrent ui frame churn and bundle/context swaps are safe" ) {
+        std::atomic<bool> sim_ok{ true };
+        std::atomic<int> ui_ticks{ 0 };
+        ccb::session::run_with_sim_thread(
+        [&]() {
+            for( int i = 0; i < 1500; ++i ) {
+                const std::string direct =
+                    tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET );
+                if( !direct.empty() && direct != "animation_bullet_9mm" ) {
+                    sim_ok.store( false, std::memory_order_relaxed );
+                }
+                const std::string bridged =
+                    ccb::legacy_frontends::find_bullet_sprite_id_bridge( "9mm", false, "" );
+                if( !bridged.empty() && bridged != "animation_bullet_9mm" ) {
+                    sim_ok.store( false, std::memory_order_relaxed );
+                }
+                const std::optional<tile_lookup_res> seasonal =
+                    tiles->find_tile_with_season( "seasonal_probe" );
+                if( seasonal && seasonal->id() != "seasonal_probe" &&
+                    seasonal->id() != "seasonal_probe_season_winter" ) {
+                    sim_ok.store( false, std::memory_order_relaxed );
+                }
+            }
+        },
+        [&]( bool & rendered ) {
+            const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+            const int phase = tick % 3;
+            const std::shared_ptr<const tileset> next_ts =
+                phase == 0 ? std::static_pointer_cast<const tileset>( bundle_a )
+                : phase == 1 ? std::static_pointer_cast<const tileset>( bundle_b )
+                : std::shared_ptr<const tileset>();
+            tiles->store_tileset_ptr( next_ts );
+            if( phase == 2 ) {
+                store_tilecontext_safe( nullptr );
+            } else {
+                store_tilecontext_safe( tiles );
+            }
+            if( next_ts ) {
+                tile_lookup_frame frame( next_ts, phase == 0 ? WINTER : SPRING );
+                tiles->set_lookup_frame( &frame );
+                for( int j = 0; j < 64; ++j ) {
+                    ( void )frame.find( "ui_tile_" + std::to_string( j ), TILE_CATEGORY::NONE, "" );
+                }
+                tiles->set_lookup_frame( nullptr );
+            }
+            rendered = true;
+        },
+        std::chrono::microseconds( 200 ) );
+
+        CHECK( sim_ok.load() );
+        tiles->store_tileset_ptr( nullptr );
+        const std::string cleared =
+            tiles->find_bullet_sprite_id( "animation_bullet_9mm", TILE_CATEGORY::BULLET );
+        CHECK( cleared.empty() );
+        CHECK_FALSE( tiles->find_tile_with_season( "seasonal_probe" ).has_value() );
+    }
+
+    store_tilecontext_safe( prev_ctx );
+    tiles.reset();
 }
 #endif // TILES

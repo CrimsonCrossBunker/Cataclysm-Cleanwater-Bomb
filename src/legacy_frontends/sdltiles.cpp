@@ -17,6 +17,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "domains/systems/options.h"
 #include "game.h"
@@ -50,7 +51,20 @@ renderer_resource_coordinator renderer_coordinator;
 namespace
 {
 bool render3d_camera_redraw_pending = false;
+std::mutex tilecontext_mutex;
 } // namespace
+
+std::shared_ptr<cata_tiles> load_tilecontext_safe()
+{
+    std::lock_guard<std::mutex> lock( tilecontext_mutex );
+    return tilecontext;
+}
+
+void store_tilecontext_safe( std::shared_ptr<cata_tiles> next )
+{
+    std::lock_guard<std::mutex> lock( tilecontext_mutex );
+    tilecontext = std::move( next );
+}
 
 namespace sdltiles_shared
 {

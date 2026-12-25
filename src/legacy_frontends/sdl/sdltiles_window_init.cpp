@@ -553,7 +553,7 @@ void WinDestroy()
 #endif
     imclient.reset();
     shutdown_sound();
-    tilecontext.reset();
+    store_tilecontext_safe( nullptr );
     sdltiles_3d::on_renderer_destroyed();
     gamepad::quit();
     geometry.reset();

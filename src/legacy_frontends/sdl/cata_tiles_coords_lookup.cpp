@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -22,6 +23,7 @@
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 point cata_tiles::get_window_base_tile_counts(
     const point &size, const point &tile_size, const bool iso )
@@ -372,9 +374,15 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, const trip
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_with_season( const std::string &id ) const
 {
-    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+    const bool sim = ccb::sim::session::on_sim_thread();
+    const std::shared_ptr<const tileset> ts = sim ? load_tileset_ptr() : tileset_ptr;
+    if( !ts ) {
+        return std::nullopt;
+    }
+    const season_type season = ( !sim && active_snapshot_ != nullptr )
+                               ? active_snapshot_->header.season
                                : season_of_year( calendar::turn );
-    return tileset_ptr->find_tile_type_by_season( id, season );
+    return ts->find_tile_type_by_season( id, season );
 }
 
 std::string cata_tiles::find_bullet_sprite_id( const std::string &id, TILE_CATEGORY category )
@@ -388,14 +396,21 @@ cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                                   const std::string &variant,
                                   const int looks_like_jumps_limit ) const
 {
-    if( lookup_frame_ ) {
+    const bool sim = ccb::sim::session::on_sim_thread();
+    if( !sim && lookup_frame_ ) {
         return lookup_frame_->find( id, category, variant, looks_like_jumps_limit );
     }
-    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+    const std::shared_ptr<const tileset> ts = sim ? load_tileset_ptr() : tileset_ptr;
+    if( !ts ) {
+        return std::nullopt;
+    }
+    const season_type season = ( !sim && active_snapshot_ != nullptr )
+                               ? active_snapshot_->header.season
                                : season_of_year( calendar::turn );
-    const season_type foliage = active_snapshot_ != nullptr ? active_snapshot_->header.foliage_season
+    const season_type foliage = ( !sim && active_snapshot_ != nullptr )
+                                ? active_snapshot_->header.foliage_season
                                 : foliage_season_of_year( calendar::turn );
-    tile_lookup_frame query( tileset_ptr, season, false, foliage );
+    tile_lookup_frame query( ts, season, false, foliage );
     return query.find( id, category, variant, looks_like_jumps_limit );
 }
 

@@ -238,7 +238,7 @@ void game::reload_tileset()
                                         false, true, true, false );
         closetilecontext->do_tile_loading_report();
 
-        tilecontext = closetilecontext;
+        store_tilecontext_safe( closetilecontext );
         if( !test_mode && tilecontext ) {
             tilecontext->prewarm_smooth_lighting();
         }

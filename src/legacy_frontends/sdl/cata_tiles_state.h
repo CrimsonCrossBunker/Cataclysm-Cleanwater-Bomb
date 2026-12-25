@@ -9,9 +9,11 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "domains/map/cuboid_rectangle.h"
@@ -145,6 +147,17 @@ struct cata_tiles_render_state {
     // Variant pass is process-lifetime, owned alongside the renderer.
     // Consumers reach it via get_shared_variant_pass in sdltiles.h.
     std::shared_ptr<const tileset> tileset_ptr;
+    mutable std::mutex tileset_ptr_mutex_;
+
+    std::shared_ptr<const tileset> load_tileset_ptr() const {
+        std::lock_guard<std::mutex> lock( tileset_ptr_mutex_ );
+        return tileset_ptr;
+    }
+
+    void store_tileset_ptr( std::shared_ptr<const tileset> next ) {
+        std::lock_guard<std::mutex> lock( tileset_ptr_mutex_ );
+        tileset_ptr = std::move( next );
+    }
     // Borrowed only while draw() owns its stack-local query frame. The
     // restoration guard also handles nested draws and exceptional exits.
     tile_lookup_frame *lookup_frame_ = nullptr;

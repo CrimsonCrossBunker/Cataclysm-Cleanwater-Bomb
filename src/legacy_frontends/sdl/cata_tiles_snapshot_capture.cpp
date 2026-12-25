@@ -305,7 +305,8 @@ void cata_tiles::capture_sim_snapshot(
     const bool capture_minimap,
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather )
 {
-    if( !g || !tileset_ptr ) {
+    const std::shared_ptr<const tileset> ts = load_tileset_ptr();
+    if( !g || !ts ) {
         return;
     }
     const render_viewport_seqlock::payload vp = viewport_geom_.load();
@@ -314,7 +315,7 @@ void cata_tiles::capture_sim_snapshot(
     if( eff_tw <= 0 || eff_th <= 0 || width <= 0 || height <= 0 ) {
         return;
     }
-    const bool iso = vp.valid ? vp.geom.iso : is_isometric();
+    const bool iso = vp.valid ? vp.geom.iso : ts->is_isometric();
     const int eff_scale = vp.valid ? vp.geom.draw_scale : current_draw_scale_;
     const int eff_mm_brightness = vp.valid ? vp.geom.minimap_brightness : minimap->brightness();
     const bool smooth_avail = vp.valid ? vp.smooth_lighting_available :
@@ -388,12 +389,12 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.smooth_filtered = lighting_mode == "smooth_filtered";
     cap_req.tint_overlay_enabled = !tint_overlay_disabled();
     cap_req.do_draw_shadow = vp.valid ? vp.has_shadow_tile :
-                             ( tileset_ptr->find_tile_type( "shadow" ) != nullptr );
+                             ( ts->find_tile_type( "shadow" ) != nullptr );
     cap_req.line_active = do_draw_line && is_target_line;
     cap_req.line_pos = line_pos;
     cap_req.capture_minimap = capture_minimap;
     cap_req.minimap_brightness = eff_mm_brightness;
-    cap_req.tileset_ptr = tileset_ptr;
+    cap_req.tileset_ptr = ts;
     cap_req.upper_wall_points = upper_wall_points_shared_;
     cap_req.overlay_strings = overlay_strings_shared_;
     cap_req.color_blocks = color_blocks_shared_;
