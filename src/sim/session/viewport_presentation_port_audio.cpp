@@ -102,8 +102,10 @@ struct SimAudioAsyncState {
     std::atomic<std::uint32_t> group_fade_needed_mask{ 0 };
     std::atomic<std::uint32_t> group_fade_queued_mask{ 0 };
     std::atomic<std::uint8_t> music_id_pending_activate_mask{ 0 };
+    std::atomic<std::uint8_t> music_id_deactivate_queued_mask{ 0 };
     std::atomic<std::uint64_t> music_mutation_seq{ 0 };
-    std::atomic<std::uint64_t> last_queued_play_music_seq{ 0 };
+    std::atomic<std::uint64_t> last_queued_play_music_seq{ ~std::uint64_t{ 0 } };
+    std::atomic<std::uint64_t> last_applied_play_music_seq{ ~std::uint64_t{ 0 } };
     std::atomic<std::uint32_t> pending_play_active_music{ 0 };
 
     void reset() noexcept {
@@ -115,8 +117,10 @@ struct SimAudioAsyncState {
         group_fade_needed_mask.store( 0, std::memory_order_release );
         group_fade_queued_mask.store( 0, std::memory_order_release );
         music_id_pending_activate_mask.store( 0, std::memory_order_release );
+        music_id_deactivate_queued_mask.store( 0, std::memory_order_release );
         music_mutation_seq.store( 0, std::memory_order_release );
-        last_queued_play_music_seq.store( 0, std::memory_order_release );
+        last_queued_play_music_seq.store( ~std::uint64_t{ 0 }, std::memory_order_release );
+        last_applied_play_music_seq.store( ~std::uint64_t{ 0 }, std::memory_order_release );
         pending_play_active_music.store( 0, std::memory_order_release );
     }
 };
@@ -181,8 +185,10 @@ std::string active_music_id_string()
 void activate_music_id( const SoundMusicId id )
 {
     if( on_sim_thread() ) {
-        sim_audio_state.music_id_pending_activate_mask.fetch_or(
-            music_id_bit( id ), std::memory_order_acq_rel );
+        const std::uint8_t bit = music_id_bit( id );
+        sim_audio_state.music_id_pending_activate_mask.fetch_or( bit, std::memory_order_acq_rel );
+        sim_audio_state.music_id_deactivate_queued_mask.fetch_and(
+            static_cast<std::uint8_t>( ~bit ), std::memory_order_acq_rel );
         sim_audio_state.music_mutation_seq.fetch_add( 1, std::memory_order_acq_rel );
     }
     post_async_to_ui_thread( [id]() {
@@ -193,6 +199,7 @@ void activate_music_id_by_name( const std::string_view name )
 {
     if( on_sim_thread() ) {
         sim_audio_state.music_id_pending_activate_mask.store( 0xFFu, std::memory_order_release );
+        sim_audio_state.music_id_deactivate_queued_mask.store( 0, std::memory_order_release );
         sim_audio_state.music_mutation_seq.fetch_add( 1, std::memory_order_acq_rel );
         post_async_to_ui_thread( [s = std::string( name )]() {
             active_audio_presentation_port().activate_music_id_by_name( s );
@@ -208,9 +215,13 @@ void deactivate_music_id( const SoundMusicId id )
         const bool had_pending = ( sim_audio_state.music_id_pending_activate_mask.fetch_and(
                                        static_cast<std::uint8_t>( ~bit ), std::memory_order_acq_rel ) &
                                    bit ) != 0;
-        if( !had_pending && !is_active_music_id( id ) ) {
+        const bool deactivate_queued =
+            ( sim_audio_state.music_id_deactivate_queued_mask.load( std::memory_order_acquire ) &
+              bit ) != 0;
+        if( !had_pending && ( deactivate_queued || !is_active_music_id( id ) ) ) {
             return;
         }
+        sim_audio_state.music_id_deactivate_queued_mask.fetch_or( bit, std::memory_order_acq_rel );
         sim_audio_state.music_mutation_seq.fetch_add( 1, std::memory_order_acq_rel );
     }
     post_async_to_ui_thread( [id]() {
@@ -232,6 +243,9 @@ void deactivate_music_id_all()
 {
     if( on_sim_thread() ) {
         sim_audio_state.music_id_pending_activate_mask.store( 0, std::memory_order_release );
+        sim_audio_state.music_id_deactivate_queued_mask.store(
+            static_cast<std::uint8_t>( 0xFFu & ~music_id_bit( SoundMusicId::title ) ),
+            std::memory_order_release );
         sim_audio_state.music_mutation_seq.fetch_add( 1, std::memory_order_acq_rel );
     }
     post_async_to_ui_thread( []() {
@@ -272,8 +286,7 @@ void play_music( const std::string_view playlist )
 void play_active_music()
 {
     if( on_sim_thread() ) {
-        if( !is_sound_enabled() ||
-            active_audio_presentation_port().is_active_music_synced_cached() ) {
+        if( !is_sound_enabled() ) {
             return;
         }
         const std::uint64_t cur_seq =
@@ -282,9 +295,13 @@ void play_active_music()
             sim_audio_state.last_queued_play_music_seq.load( std::memory_order_acquire ) == cur_seq ) {
             return;
         }
+        if( sim_audio_state.last_applied_play_music_seq.load( std::memory_order_acquire ) == cur_seq &&
+            active_audio_presentation_port().is_active_music_synced_cached() ) {
+            return;
+        }
         sim_audio_state.last_queued_play_music_seq.store( cur_seq, std::memory_order_release );
         sim_audio_state.pending_play_active_music.fetch_add( 1, std::memory_order_acq_rel );
-        post_async_to_ui_thread( []() {
+        post_async_to_ui_thread( [cur_seq]() {
             struct PendingGuard {
                 ~PendingGuard() noexcept {
                     sim_audio_state.pending_play_active_music.fetch_sub(
@@ -292,6 +309,7 @@ void play_active_music()
                 }
             } guard;
             active_audio_presentation_port().play_active_music();
+            sim_audio_state.last_applied_play_music_seq.store( cur_seq, std::memory_order_release );
         } );
         return;
     }
