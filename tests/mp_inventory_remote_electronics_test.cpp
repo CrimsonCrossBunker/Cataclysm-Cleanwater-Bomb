@@ -178,9 +178,9 @@ TEST_CASE( "radio_car_moves_only_for_its_operator_and_retains_identity", "[mp_ra
     const tripoint_bub_ms origin( 52, 50, 0 );
     const item_location car = toy_car( here, origin );
     const int64_t uid = car->uid().get_value();
-    REQUIRE( ccb::domains::items::magazine_current( *(car) ) );
-    const int battery_ammo = ccb::domains::items::magazine_current( *(car) )->ammo_remaining();
-    const int64_t battery_uid = ccb::domains::items::magazine_current( *(car) )->uid().get_value();
+    REQUIRE( ccb::domains::items::magazine_current( *( car ) ) );
+    const int battery_ammo = ccb::domains::items::magazine_current( *( car ) )->ammo_remaining();
+    const int64_t battery_uid = ccb::domains::items::magazine_current( *( car ) )->uid().get_value();
     const auto actor_position = who.pos_abs();
     const auto host_position = get_avatar().pos_abs();
     const int host_moves = get_avatar().get_moves();
@@ -440,7 +440,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
     const bool consent = GENERATE( false, true );
     const int charges = controller->charges;
     const int ammo = controller->ammo_remaining();
-    const int battery_ammo = ccb::domains::items::magazine_current( *(controller) )->ammo_remaining();
+    const int battery_ammo = ccb::domains::items::magazine_current( *( controller ) )->ammo_remaining();
     const auto answer = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "remote_security", consent );
     } );
@@ -452,7 +452,8 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         const int effort = ( 1000 - who.get_moves() ) / 100;
         CHECK( controller->charges == charges - effort );
         CHECK( controller->ammo_remaining() == ammo - effort - 1 );
-        CHECK( ccb::domains::items::magazine_current( *(controller) )->ammo_remaining() == battery_ammo - 1 );
+        CHECK( ccb::domains::items::magazine_current( *( controller ) )->ammo_remaining() == battery_ammo -
+               1 );
         CHECK( who.get_moves() <= 800 );
         CHECK( who.get_moves() >= 200 );
     } else {
@@ -461,7 +462,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         CHECK( who.get_moves() == 900 );
         CHECK( controller->charges == charges - 1 );
         CHECK( controller->ammo_remaining() == ammo - 1 );
-        CHECK( ccb::domains::items::magazine_current( *(controller) )->ammo_remaining() == battery_ammo );
+        CHECK( ccb::domains::items::magazine_current( *( controller ) )->ammo_remaining() == battery_ammo );
         CHECK( rng_get_engine() == scanned );
     }
     const auto final_rng = rng_get_engine();
@@ -641,7 +642,7 @@ TEST_CASE( "owned_vehicle_device_choices_are_read_only_and_replay_once",
     const auto initial_rng = rng_get_engine();
     const auto options = vehicle_electronics_options( who, here, target );
     const auto lights = std::find_if( options.begin(),
-    options.end(), []( const vehicle_electronics_option & option ) {
+                                      options.end(), []( const vehicle_electronics_option & option ) {
         return option.choice.system == "CONE_LIGHT";
     } );
     REQUIRE( lights != options.end() );
@@ -713,7 +714,8 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
     bind_feedback_player( who, 'a', 701 );
     vehicle &target = electronic_vehicle( who );
     SECTION( "camera state is explicit and refreshes visibility" ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero, vpart_id( "cam_control" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero,
+                vpart_id( "cam_control" ) ) >= 0 );
         target.camera_on = false;
         const auto request = control_request( fixture, who, electronic_choice( who, target, "camera",
             true ) );
@@ -725,7 +727,8 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
         fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
                 false ) ) );
         CHECK_FALSE( target.camera_on );
-        ccb::domains::vehicles::power_grid::discharge_battery( target,  here, target.fuel_left( here, itype_id( "battery" ) ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( target,  here, target.fuel_left( here,
+                itype_id( "battery" ) ) );
         REQUIRE( target.fuel_left( here, itype_id( "battery" ) ) == 0 );
         fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
                 true ) ) );
@@ -733,8 +736,10 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
     }
     SECTION( "removed reactor never addresses its replacement" ) {
         const point_rel_ms mount = next_electronic_mount( target );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "frame" ) ) >= 0 );
-        const int index = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "compact_ASRG_containment" ) );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount,
+                vpart_id( "frame" ) ) >= 0 );
+        const int index = ccb::domains::vehicles::topology::install_part( target,  here, mount,
+            vpart_id( "compact_ASRG_containment" ) );
         REQUIRE( index >= 0 );
         target.part( index ).enabled = false;
         const int64_t id = target.part( index ).get_base().uid().get_value();
@@ -742,7 +747,8 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
         fixture.run( who, control_request( fixture, who, choice ) );
         CHECK( target.part( index ).enabled );
         ccb::domains::vehicles::topology::remove_part( target,  target.part( index ) );
-        const int replacement = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "compact_ASRG_containment" ) );
+        const int replacement = ccb::domains::vehicles::topology::install_part( target,  here, mount,
+            vpart_id( "compact_ASRG_containment" ) );
         REQUIRE( replacement >= 0 );
         target.part( replacement ).enabled = false;
         REQUIRE( target.part( replacement ).get_base().uid().get_value() != id );
@@ -764,10 +770,12 @@ TEST_CASE( "owned_motorized_doors_keep_native_blocking_locking_and_group_rules",
     REQUIRE_FALSE( empty( doors ) );
     const int door = doors.begin()->part_index();
     const point_rel_ms mount = target.part( door ).mount;
-    const int motor = ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "door_motor" ) );
+    const int motor = ccb::domains::vehicles::topology::install_part( target,  here, mount,
+        vpart_id( "door_motor" ) );
     REQUIRE( motor >= 0 );
     if( !ccb::domains::vehicles::interaction::part_has_lock( target,  door ) ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "door_lock" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount,
+                vpart_id( "door_lock" ) ) >= 0 );
     }
     const int64_t id = target.part( door ).get_base().uid().get_value();
     ccb::domains::vehicles::interaction::open( target,  here, door );
@@ -843,7 +851,7 @@ TEST_CASE( "native_electronics_menu_dispatches_the_same_operator_command",
     require_lights( target, false );
     const auto entries = menu.get_items();
     const auto lights = std::find_if( entries.begin(),
-    entries.end(), []( const veh_menu_item & entry ) {
+                                      entries.end(), []( const veh_menu_item & entry ) {
         return entry._hotkey_action == "TOGGLE_HEADLIGHT";
     } );
     REQUIRE( lights != entries.end() );
@@ -861,7 +869,8 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     npc &who = fixture.remote();
     map &here = get_map();
     vehicle &target = electronic_vehicle( who );
-    const int planter = ccb::domains::vehicles::topology::install_part( target,  here, next_electronic_mount( target ),
+    const int planter = ccb::domains::vehicles::topology::install_part( target,  here,
+        next_electronic_mount( target ),
         vpart_id( "seed_drill" ) );
     REQUIRE( planter >= 0 );
     who.setpos( here, tripoint_bub_ms( 50, 50, 0 ), false );
@@ -883,30 +892,35 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
 }
 
 
+namespace
+{
+vehicle &spawn_locked_policecar( map &here, Character &actor )
+{
+    vehicle &car = owned_test_vehicle( actor, tripoint_bub_ms( 60, 60, 0 ), "policecar" );
+    const auto ctrl = car.get_avail_parts( "CTRL_ELECTRONIC" );
+    REQUIRE_FALSE( empty( ctrl ) );
+    actor.setpos( here, ctrl.begin()->pos_bub( here ) );
+    actor.set_moves( 100 );
+    for( const vpart_reference &part : car.get_avail_parts( "CONE_LIGHT" ) ) {
+        part.part().enabled = true;
+    }
+    for( const vpart_reference &part : car.get_avail_parts( "CIRCLE_LIGHT" ) ) {
+        part.part().enabled = true;
+    }
+    car.is_locked = true;
+    return car;
+}
+} // namespace
+
 TEST_CASE( "locked_vehicle_allows_turning_off_lights_but_blocks_enabling_and_submenus",
            "[multiplayer][vehicle_electronics_owned]" )
 {
     vehicle_control_fixture fixture;
     map &here = get_map();
-    const auto spawn_locked_policecar = [&]( Character & actor ) -> vehicle & {
-        vehicle &car = owned_test_vehicle( actor, tripoint_bub_ms( 60, 60, 0 ), "policecar" );
-        const auto ctrl = car.get_avail_parts( "CTRL_ELECTRONIC" );
-        REQUIRE_FALSE( empty( ctrl ) );
-        actor.setpos( here, ctrl.begin()->pos_bub( here ) );
-        actor.set_moves( 100 );
-        for( const vpart_reference &part : car.get_avail_parts( "CONE_LIGHT" ) ) {
-            part.part().enabled = true;
-        }
-        for( const vpart_reference &part : car.get_avail_parts( "CIRCLE_LIGHT" ) ) {
-            part.part().enabled = true;
-        }
-        car.is_locked = true;
-        return car;
-    };
 
     SECTION( "native electronics menu allows turning off lights on locked police car" ) {
         avatar &player = get_avatar();
-        vehicle &target = spawn_locked_policecar( player );
+        vehicle &target = spawn_locked_policecar( here, player );
 
         veh_menu menu( target, "test locked electronics" );
         ccb::domains::vehicles::interaction::build_electronics_menu( target, here, menu );
@@ -933,7 +947,7 @@ TEST_CASE( "locked_vehicle_allows_turning_off_lights_but_blocks_enabling_and_sub
         const auto locked_entries = locked_menu.get_items();
         const auto find_locked = [&]( const std::string & action ) {
             return std::find_if( locked_entries.begin(), locked_entries.end(),
-            [&]( const veh_menu_item & entry ) {
+                                 [&]( const veh_menu_item & entry ) {
                 return entry._hotkey_action == action;
             } );
         };
@@ -948,7 +962,7 @@ TEST_CASE( "locked_vehicle_allows_turning_off_lights_but_blocks_enabling_and_sub
     SECTION( "multiplayer command allows turning off lights on locked police car" ) {
         npc &who = fixture.remote();
         bind_feedback_player( who, 'a', 701 );
-        vehicle &mp_target = spawn_locked_policecar( who );
+        vehicle &mp_target = spawn_locked_policecar( here, who );
         fixture.run( who, control_request( fixture, who,
                                            electronic_choice( who, mp_target, "CONE_LIGHT", false ) ) );
         require_lights( mp_target, false );
