@@ -6,8 +6,8 @@ local content = ccb.content
 
 content.add(content.Bionic {
     id = "bio_adrenaline",
-    name = "Adrenaline Pump",
-    description = "A stimulator system has been surgically implanted alongside your adrenal glands, allowing you to trigger your body's adrenaline response at the cost of some bionic power.",
+    name = ccb.content.text("Adrenaline Pump"),
+    description = ccb.content.text("A stimulator system has been surgically implanted alongside your adrenal glands, allowing you to trigger your body's adrenaline response at the cost of some bionic power."),
     activation_energy_millijoules = 5000,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 4 },
@@ -16,8 +16,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_blood_filter",
-    name = "Blood Filter",
-    description = "A filtration system near your heart allows you to actively filter out chemical impurities, primarily drugs.  It will have limited impact on viruses.  Note that it is not a targeted filter; ALL drugs in your system will be affected.",
+    name = ccb.content.text("Blood Filter"),
+    description = ccb.content.text("A filtration system near your heart allows you to actively filter out chemical impurities, primarily drugs.  It will have limited impact on viruses.  Note that it is not a targeted filter; ALL drugs in your system will be affected."),
     activation_energy_millijoules = 600000,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 5 },
@@ -26,8 +26,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_mp3",
-    name = "WearMan",
-    description = "Surgically implanted into your skull near the eardrums are two speakers, as well as a small port behind the left earlobe.  They can pick up local radio waves and play downloaded music in concert hall quality.  It came pre-installed with \"Rubik's Mickse\".",
+    name = ccb.content.text("WearMan"),
+    description = ccb.content.text("Surgically implanted into your skull near the eardrums are two speakers, as well as a small port behind the left earlobe.  They can pick up local radio waves and play downloaded music in concert hall quality.  It came pre-installed with \"Rubik's Mickse\"."),
     activation_energy_millijoules = 1000,
     over_time_energy_millijoules = 1000,
     charge_time_turns = 1,
@@ -39,8 +39,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_ethanol",
-    name = "Ethanol Burner",
-    description = "You burn alcohol as fuel in an extremely efficient reaction.",
+    name = ccb.content.text("Ethanol Burner"),
+    description = ccb.content.text("You burn alcohol as fuel in an extremely efficient reaction."),
     charge_time_turns = 1,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 20 },
@@ -54,8 +54,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_lampoil",
-    name = "Oil Generator",
-    description = "Slowly generates bionic power out of kerosene or motor oil.",
+    name = ccb.content.text("Oil Generator"),
+    description = ccb.content.text("Slowly generates bionic power out of kerosene or motor oil."),
     charge_time_turns = 5,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 20 },
@@ -69,8 +69,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_hydraulics",
-    name = "Hydraulic Muscles",
-    description = "While activated, your muscles will be greatly enhanced, increasing  your strength by 10, with a minimum setting to 20.",
+    name = ccb.content.text("Hydraulic Muscles"),
+    description = ccb.content.text("While activated, your muscles will be greatly enhanced, increasing  your strength by 10, with a minimum setting to 20."),
     activation_energy_millijoules = 10000000,
     over_time_energy_millijoules = 10000000,
     charge_time_turns = 1,
@@ -87,8 +87,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_metabolics",
-    name = "Metabolic Interchange",
-    description = "Your digestive system and power supply are interconnected; bionic energy is replenished by burning calories.  Can be toggled on and off at will.",
+    name = ccb.content.text("Metabolic Interchange"),
+    description = ccb.content.text("Your digestive system and power supply are interconnected; bionic energy is replenished by burning calories.  Can be toggled on and off at will."),
     charge_time_turns = 1,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 20 },
@@ -100,8 +100,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_sonar",
-    name = "Subaquatic Navigation System",
-    description = "While active, a tiny device in your inner ear periodically generates ultrasonic pulses which aid in navigation, provided you are underwater and able to hear.",
+    name = ccb.content.text("Subaquatic Navigation System"),
+    description = ccb.content.text("While active, a tiny device in your inner ear periodically generates ultrasonic pulses which aid in navigation, provided you are underwater and able to hear."),
     activation_energy_millijoules = 1000,
     trigger_energy_millijoules = 5000,
     occupied_bodyparts = {
@@ -112,8 +112,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_time_freeze",
-    name = "Time Dilation",
-    description = "At the cost of all stored bionic power, you may increase your body speed and reactions dramatically, essentially freezing time.  You are still delicate, however, and violent or rapid movements may damage you due to friction.",
+    name = ccb.content.text("Time Dilation"),
+    description = ccb.content.text("At the cost of all stored bionic power, you may increase your body speed and reactions dramatically, essentially freezing time.  You are still delicate, however, and violent or rapid movements may damage you due to friction."),
     activation_energy_millijoules = 50000000,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 12 },
@@ -131,8 +131,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_fuel_cell_gasoline",
-    name = "Gasoline Fuel Cell",
-    description = "A small gasoline fuel cell fixed to your scapula.  Despite its limited energy output compared to other fuel cells, this device still produces a significant amount of heat dissipated through a heat exhaust protruding from your back.  A diffuse network of bio-plastic bladders has been meshed with your circulatory system and serves as a fuel tank.",
+    name = ccb.content.text("Gasoline Fuel Cell"),
+    description = ccb.content.text("A small gasoline fuel cell fixed to your scapula.  Despite its limited energy output compared to other fuel cells, this device still produces a significant amount of heat dissipated through a heat exhaust protruding from your back.  A diffuse network of bio-plastic bladders has been meshed with your circulatory system and serves as a fuel tank."),
     charge_time_turns = 1,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 8 },
@@ -149,8 +149,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_nl_dimensional_anchor",
-    name = "Dimensional Anchor",
-    description = "Your body has been wired with advanced technology that locks you into your native dimensionality, protecting you from unwanted teleportation and some other phase altering effects.",
+    name = ccb.content.text("Dimensional Anchor"),
+    description = ccb.content.text("Your body has been wired with advanced technology that locks you into your native dimensionality, protecting you from unwanted teleportation and some other phase altering effects."),
     activation_energy_millijoules = 50000,
     over_time_energy_millijoules = 50000,
     charge_time_turns = 1,
@@ -166,8 +166,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_nl_hair",
-    name = "Artificial Hair",
-    description = "Your hair follicles have been replaced with mechanical sphincters that control the extrusion and retraction of advanced nanotube hair technology.  Activate this to change the style or color of your artificial hair.",
+    name = ccb.content.text("Artificial Hair"),
+    description = ccb.content.text("Your hair follicles have been replaced with mechanical sphincters that control the extrusion and retraction of advanced nanotube hair technology.  Activate this to change the style or color of your artificial hair."),
     activation_energy_millijoules = 1000,
     occupied_bodyparts = {
         { bodypart = "head", slots = 1 },
@@ -214,8 +214,8 @@ content.add(content.Bionic {
 
 content.add(content.Bionic {
     id = "bio_nl_blood_factory",
-    name = "Bone Marrow Bio-Factory",
-    description = "Your bone marrow is now home to several specialized nanorobots.  Activating them will increase blood cell production at the cost of stored calories and bionic energy.",
+    name = ccb.content.text("Bone Marrow Bio-Factory"),
+    description = ccb.content.text("Your bone marrow is now home to several specialized nanorobots.  Activating them will increase blood cell production at the cost of stored calories and bionic energy."),
     activation_energy_millijoules = 40000,
     over_time_energy_millijoules = 40000,
     charge_time_turns = 1,

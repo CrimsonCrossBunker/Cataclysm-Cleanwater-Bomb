@@ -16,7 +16,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_STR_UP_2>]"),
             next_topic = "TALK_PERK_MENU_SELECT",
             when = predicates.negate(predicates.has_trait("speaker", "perk_STR_UP_2")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_STR_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_STR_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_STR_UP_2" }), actions.set_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_STR_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_9") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_STR_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_STR_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_STR_UP_2" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_STR_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_9") },
         },
         {
             text = ccb.content.text("Gain [<trait_name:perk_DEX_UP>]"),
@@ -28,7 +28,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_DEX_UP_2>]"),
             next_topic = "TALK_PERK_MENU_SELECT",
             when = predicates.negate(predicates.has_trait("speaker", "perk_DEX_UP_2")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_DEX_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_DEX_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_DEX_UP_2" }), actions.set_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_DEX_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_4") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_DEX_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_DEX_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_DEX_UP_2" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_DEX_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_4") },
         },
         {
             text = ccb.content.text("Gain [<trait_name:perk_INT_UP>]"),
@@ -40,7 +40,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_INT_UP_2>]"),
             next_topic = "TALK_PERK_MENU_SELECT",
             when = predicates.negate(predicates.has_trait("speaker", "perk_INT_UP_2")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_INT_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_INT_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_INT_UP_2" }), actions.set_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_INT_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_54") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_INT_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_INT_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_INT_UP_2" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_INT_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_54") },
         },
         {
             text = ccb.content.text("Gain [<trait_name:perk_PER_UP>]"),
@@ -52,7 +52,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_PER_UP_2>]"),
             next_topic = "TALK_PERK_MENU_SELECT",
             when = predicates.negate(predicates.has_trait("speaker", "perk_PER_UP_2")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_PER_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_PER_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_PER_UP_2" }), actions.set_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_PER_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_7") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_PER_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_PER_UP_2>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_PER_UP_2" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "Must have the <trait_name:perk_PER_UP> perk and perk level 20" }), actions.handler("dlg_act_perk_menu_main_perk_menu_select_7") },
         },
         {
             text = ccb.content.text("Gain [<trait_name:perk_sight_beyond_sight>]"),

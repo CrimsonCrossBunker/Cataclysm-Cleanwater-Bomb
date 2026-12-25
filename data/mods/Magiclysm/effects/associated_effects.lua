@@ -25,8 +25,8 @@ content.add(content.EffectType {
 -- Remove after 0.J
 content.add(content.EffectType {
     id = "effect_feral_technomancer_mage_blade",
-    name = "Wielding Mage Blade",
-    description = "You are a monster wielding a mage blade, as this effect indicates.",
+    name = ccb.content.text("Wielding Mage Blade"),
+    description = ccb.content.text("You are a monster wielding a mage blade, as this effect indicates."),
     show_in_info = true,
 })
 
@@ -40,7 +40,7 @@ content.add(content.EffectType {
 content.add(content.EffectType {
     id = "effect_feral_technomancer_mage_armor",
     name = ccb.content.text("Mage Armor"),
-    description = "You are a monster wearing conjured armor, as this effect indicates.",
+    description = ccb.content.text("You are a monster wearing conjured armor, as this effect indicates."),
     show_in_info = true,
 }
     :enchantment("INLINE_ENCH_effect_feral_technomancer_mage_armor_0"))
@@ -62,8 +62,8 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "effect_dragon_deep_breath",
-    name = "Deep Breath",
-    description = "You are ready to use your breath weapon.",
+    name = ccb.content.text("Deep Breath"),
+    description = ccb.content.text("You are ready to use your breath weapon."),
 })
 
 content.add(content.EffectType {

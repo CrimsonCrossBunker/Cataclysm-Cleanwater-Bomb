@@ -445,8 +445,8 @@ end)
 
 content.add(content.Mutation {
     id = "AMOG",
-    name = "Alpha Member of the Group",
-    description = "You are the natural leader of any group.  It's just part of who you are, groups naturally form around you and you need these groups to energize you.  Sometimes however, you give in to your worst impulses and this trait will flip.",
+    name = ccb.content.text("Alpha Member of the Group"),
+    description = ccb.content.text("You are the natural leader of any group.  It's just part of who you are, groups naturally form around you and you need these groups to energize you.  Sometimes however, you give in to your worst impulses and this trait will flip."),
     categories = { "ALPHA" },
     types = { "SOCIAL" },
     prerequisites = { "INT_ALPHA", "PER_ALPHA", "STR_ALPHA", "DEX_ALPHA" },
@@ -482,8 +482,8 @@ end)
 
 content.add(content.Mutation {
     id = "DARK_TRIAD",
-    name = "Dark Triad",
-    description = "You are a god among mortals and they are all so very disappointing.  Why should you even bother to hide your disappointment in their failures?",
+    name = ccb.content.text("Dark Triad"),
+    description = ccb.content.text("You are a god among mortals and they are all so very disappointing.  Why should you even bother to hide your disappointment in their failures?"),
     categories = { "ALPHA" },
     types = { "SOCIAL" },
     cancels = { "ASOCIAL1", "ASOCIAL2", "SOCIAL1", "SOCIAL2" },
@@ -512,8 +512,8 @@ end)
 
 content.add(content.Mutation {
     id = "HYDE",
-    name = "Violent Monster",
-    description = "Anger clouds your mind; you can't think straight, but you feel strong.",
+    name = ccb.content.text("Violent Monster"),
+    description = ccb.content.text("Anger clouds your mind; you can't think straight, but you feel strong."),
     categories = { "MEDICAL" },
     points = -1,
     mixed_effect = true,

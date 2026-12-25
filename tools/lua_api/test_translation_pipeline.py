@@ -40,6 +40,9 @@ class TranslationWorkflowTest(unittest.TestCase):
         self.assertEqual(
             overlay.count("tools/lua_api/extract_translations.py"), 2,
         )
+        self.assertEqual(
+            overlay.count("tools/lua_api/extract_translations_rules.py"), 2,
+        )
         self.assertNotIn("data/", overlay)
 
 
@@ -59,6 +62,10 @@ class LuaPotPipelineTest(unittest.TestCase):
         extractor = self.root / "tools/lua_api/extract_translations.py"
         extractor.parent.mkdir(parents=True)
         shutil.copy2(ROOT / "tools/lua_api/extract_translations.py", extractor)
+        shutil.copy2(
+            ROOT / "tools/lua_api/extract_translations_rules.py",
+            self.root / "tools/lua_api/extract_translations_rules.py",
+        )
         self.git("init", "-q")
 
     def git(self, *arguments):
