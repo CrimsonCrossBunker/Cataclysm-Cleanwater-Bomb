@@ -392,6 +392,59 @@ class PgoReleaseScriptTest(unittest.TestCase):
             self.assertIn("Cataclysm-Cleanwater-Bomb", text, rel)
             self.assertNotIn("cataclysmdda-0.J", text, rel)
 
+    def test_release_presets_and_bindist_use_portable_userdir(self) -> None:
+        presets = json.loads(
+            (ROOT / "CMakePresets.json").read_text(encoding="utf-8")
+        )
+        by_name = {p["name"]: p for p in presets["configurePresets"]}
+
+        def resolved_vars(name: str) -> dict[str, str]:
+            preset = by_name[name]
+            merged: dict[str, str] = {}
+            parents = preset.get("inherits", [])
+            if isinstance(parents, str):
+                parents = [parents]
+            for parent in parents:
+                merged.update(resolved_vars(parent))
+            merged.update(preset.get("cacheVariables", {}))
+            return merged
+
+        for name in (
+            "release-linux-tiles",
+            "release-lto",
+            "release-pgo-gen",
+            "release-pgo",
+            "release-headless",
+            "release-headless-lto",
+            "release-headless-pgo-gen",
+            "release-headless-pgo",
+            "windows-release-pgo-gen",
+            "windows-release-pgo",
+        ):
+            vars_map = resolved_vars(name)
+            self.assertEqual(vars_map.get("USE_HOME_DIR"), "OFF", name)
+            self.assertEqual(vars_map.get("USE_XDG_DIR"), "OFF", name)
+
+        recorded: list[str] = []
+
+        def fake_run(cmd, *, cwd, env=None, dry_run=False):
+            recorded.append(" ".join(cmd))
+
+        with mock.patch.object(pgo_release, "_run_cmd", side_effect=fake_run):
+            rc = pgo_release.main(
+                [
+                    "--lto-only",
+                    "--bindist-archive",
+                    "out/ccb-portable-test.tar.gz",
+                    "--dry-run",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            cfg_cmds = [c for c in recorded if "cmake --preset" in c]
+            self.assertEqual(len(cfg_cmds), 1)
+            self.assertIn("-DUSE_HOME_DIR=OFF", cfg_cmds[0])
+            self.assertIn("-DUSE_XDG_DIR=OFF", cfg_cmds[0])
+
 
 if __name__ == "__main__":
     unittest.main()
