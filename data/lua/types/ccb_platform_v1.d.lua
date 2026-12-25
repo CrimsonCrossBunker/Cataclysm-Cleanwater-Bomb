@@ -9902,6 +9902,11 @@ function CcbPlatformContent.Item(options) end
 ---@field bolt_cycle_noise_volume? integer Volume of the bolt-cycling / chambering sound.
 ---@field bolt_cycle_sound? string Soundpack SFX variant name under "fire_gun" played when cycling the bolt.
 ---@field bolt_release_sound? string Soundpack SFX variant name under "fire_gun" played when releasing a locked-open bolt. Defaults to "bolt_release".
+---@field hammer_cock_time? integer Base moves required to manually cock the hammer (0 uses action default: 60 semi-auto, 75 revolver).
+---@field hammer_cock_noise? string|LocalizedText Sound description emitted when manually cocking the hammer. Defaults to "click.".
+---@field hammer_cock_noise_volume? integer Hearing volume of manually cocking the hammer. Defaults to 4.
+---@field hammer_cock_sound? string Soundpack SFX variant name under "fire_gun" played when manually cocking the hammer. Defaults to "hammer_cock".
+---@field da_dispersion_penalty? integer Dispersion penalty for double-action trigger pulls (0 uses action default: 55 semi-auto, 90 revolver).
 ---@field barrel_volume? string
 ---@field barrel_length? string
 ---@field built_in_mods? string[]

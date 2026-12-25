@@ -645,6 +645,20 @@ std::map<gun_mode_id, gun_mode> ccb::domains::items::gun_all_modes( const item &
         }
     }
 
+    static const flag_id json_flag_DA_SA( "DA_SA" );
+    static const gun_mode_id gun_mode_SA( "SA" );
+    if( item_self.is_gun() && !item_self.is_gunmod() && item_self.has_flag( json_flag_DA_SA ) &&
+        !res.count( gun_mode_SA ) ) {
+        const auto def_it = res.find( gun_mode_DEFAULT );
+        if( def_it != res.end() && def_it->second.target == &item_self &&
+            !def_it->second.melee() && def_it->second.rpm == 0 && def_it->second.qty == 1 ) {
+            def_it->second = gun_mode( to_translation( "double-action" ),
+                                       const_cast<item *>( &item_self ), 1, { "DA_MODE" }, 0 );
+        }
+        res.emplace( gun_mode_SA, gun_mode( to_translation( "single-action" ),
+                                            const_cast<item *>( &item_self ), 1, { "SA_MODE" }, 0 ) );
+    }
+
     return res;
 }
 

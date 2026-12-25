@@ -525,6 +525,9 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
 {
     int weapon_dispersion = ccb::domains::items::gun_dispersion( obj, char_self.world(), true, true );
     dispersion_sources dispersion( weapon_dispersion );
+    if( ccb::domains::items::is_double_action_shot( obj ) ) {
+        dispersion.add_range( ccb::domains::items::da_dispersion_penalty( obj, &char_self ) );
+    }
     dispersion.add_range( ccb::domains::character::ranged_dex_mod( char_self ) );
 
     dispersion.add_range( ccb::domains::character::get_modifier( char_self,
