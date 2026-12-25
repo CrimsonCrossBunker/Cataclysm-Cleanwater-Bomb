@@ -484,6 +484,91 @@ say(actor, "You hunt for cans.")
         self.assertNotIn("<context_val:id>", output)
         self.assertNotIn("<npc_name>", output)
 
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_nested_inheritance_mapgen_overmap_and_logic_fields(self):
+        data_file = self.root / "extra.data.lua"
+        data_file.write_text(
+            """
+ccb.content.define_monster {
+    id = "mon_boss",
+    inheritance = {
+        add = {
+            attacks = {
+                { avatar_hit = "Boss hits your %2$s!" },
+            },
+        },
+    },
+}
+ccb.content.define_item {
+    id = "sword",
+    tick_actions = {
+        {
+            noise_message = "The blade hums.",
+            charges_extinguish_message = "The Light Fades.",
+        },
+    },
+}
+ccb.content.define_mapgen {
+    object = {
+        computer_glyphs = {
+            ["!"] = {
+                name = "Lab PC",
+                access_denied = "Credentials Unrecognized.",
+            },
+        },
+        graffiti_placements = {
+            { x = 1, y = 2, text = "Cargo Bay 01" },
+        },
+    },
+}
+ccb.content.define_overmap_special {
+    id = "om_forge",
+    overmaps = {
+        { point = { 0, 0, 0 }, camp_name = "Forge of Wonders" },
+    },
+}
+""",
+            encoding="utf-8",
+        )
+        logic_file = self.root / "logic" / "extra.lua"
+        logic_file.parent.mkdir(parents=True)
+        logic_file.write_text(
+            """
+local specs = {
+    { msg_not_cloudy = "Rain begins to fall.", spiritual_msg = "Ethereal." },
+    { notice = "A wave approaches." },
+}
+H.emit_sound(pos, 15, "movement", "*ENGINE IDLES*", false)
+helpers.expand_text("Your mind steadies.", actor)
+""",
+            encoding="utf-8",
+        )
+        dlg_file = self.root / "dialogue" / "handlers.lua"
+        dlg_file.parent.mkdir(parents=True)
+        dlg_file.write_text(
+            '{ id = "d1", msg = "Attack repelled!" }\n',
+            encoding="utf-8",
+        )
+        output = extract([data_file, logic_file, dlg_file])
+        for expected in (
+            'msgid "Boss hits your %2$s!"',
+            'msgid "The blade hums."',
+            'msgid "The Light Fades."',
+            'msgid "Lab PC"',
+            'msgid "Credentials Unrecognized."',
+            'msgid "Cargo Bay 01"',
+            'msgid "Forge of Wonders"',
+            'msgid "Rain begins to fall."',
+            'msgid "Ethereal."',
+            'msgid "A wave approaches."',
+            'msgid "*ENGINE IDLES*"',
+            'msgid "Your mind steadies."',
+            'msgid "Attack repelled!"',
+        ):
+            self.assertIn(expected, output)
+
 
 if __name__ == "__main__":
     unittest.main()

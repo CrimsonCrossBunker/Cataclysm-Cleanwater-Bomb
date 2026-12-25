@@ -83,9 +83,9 @@ local function schedule_assassin_far(actor, far_hook)
     end
 end
 
-local function run_assassin_premonition(actor, msg, far_hook, near_hook)
+local function run_assassin_premonition(actor, spec, far_hook, near_hook)
     if helpers.has_effect(actor, "effect_clair_premonition") or helpers.has_effect(actor, "effect_clair_sense_hostile_creatures") then
-        helpers.notice(msg, actor)
+        helpers.notice(spec.msg, actor)
         schedule_assassin_far(actor, far_hook)
         return true
     end
@@ -203,7 +203,7 @@ hooks.define({
     run = function(p)
         return run_assassin_premonition(
             helpers.resolve_actor(p),
-            "You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you.",
+            { msg = "You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you." },
             "mom:psionic_learning.bandit_assassin_1_actual_far",
             "mom:psionic_learning.bandit_assassin_1_actual_near"
         )
@@ -217,7 +217,7 @@ hooks.define({
     run = function(p)
         return run_assassin_premonition(
             helpers.resolve_actor(p),
-            "You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you.",
+            { msg = "You feel hostile eyes watching you and rapidly getting closer.  Someone has it in for you." },
             "mom:psionic_learning.bandit_assassin_2_actual_far",
             "mom:psionic_learning.bandit_assassin_2_actual_near"
         )
@@ -231,7 +231,7 @@ hooks.define({
     run = function(p)
         return run_assassin_premonition(
             helpers.resolve_actor(p),
-            "You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you.",
+            { msg = "You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you." },
             "mom:psionic_learning.bandit_assassin_3_actual_far",
             "mom:psionic_learning.bandit_assassin_3_actual_near"
         )
@@ -310,7 +310,7 @@ hooks.define({
     run = function(p)
         return run_assassin_premonition(
             helpers.resolve_actor(p),
-            "You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you.",
+            { msg = "You feel several sets of hostile eyes watching you and rapidly getting closer.  Someone has it in for you." },
             "mom:psionic_learning.old_guard_assassin_actual_far",
             "mom:psionic_learning.old_guard_assassin_actual_near"
         )

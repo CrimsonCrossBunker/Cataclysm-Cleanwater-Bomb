@@ -80,10 +80,10 @@ local function anathema_should_withdraw(actor)
     return false
 end
 
-local function check_anathema_phase(actor, effect_id, hp_cap, spell_id, msg)
+local function check_anathema_phase(actor, effect_id, hp_cap, spell_id, spec)
     if not core.has_effect(actor, effect_id) and core.char_hp(actor, "ALL", false) < hp_cap then
         core.cast_spell(actor, spell_id, false)
-        core.msg(msg, "bad", actor)
+        core.msg(spec.msg, "bad", actor)
         return true
     end
     return false
@@ -140,14 +140,14 @@ hooks.define({
 hooks.define({
     id = "xedra:labyrinth_world.anathema_check_for_later", kind = "action", params = { actor = "creature?" },
     run = function(p)
-        return check_anathema_phase(core.resolve_actor(p), "effect_anathema_final_form", 100, "VAMPIRE_ANATHEMA_FINAL_FORM", "The vampiric anathema accelerates to the point your eyes struggle to follow and heal their wounds as shadows surround their body!")
+        return check_anathema_phase(core.resolve_actor(p), "effect_anathema_final_form", 100, "VAMPIRE_ANATHEMA_FINAL_FORM", { msg = "The vampiric anathema accelerates to the point your eyes struggle to follow and heal their wounds as shadows surround their body!" })
     end,
 })
 
 hooks.define({
     id = "xedra:labyrinth_world.anathema_check_for_start", kind = "action", params = { actor = "creature?" },
     run = function(p)
-        return check_anathema_phase(core.resolve_actor(p), "effect_anathema_battle_started", 200, "VAMPIRE_ANATHEMA_STARTS_BATTLE", "The vampiric anathema's movements are much quicker now!")
+        return check_anathema_phase(core.resolve_actor(p), "effect_anathema_battle_started", 200, "VAMPIRE_ANATHEMA_STARTS_BATTLE", { msg = "The vampiric anathema's movements are much quicker now!" })
     end,
 })
 
@@ -155,8 +155,8 @@ hooks.define({
     id = "xedra:labyrinth_world.anathema_buff_on_hit", kind = "action", params = { actor = "creature?" },
     run = function(p)
         local actor = core.resolve_actor(p)
-        check_anathema_phase(actor, "effect_anathema_battle_started", 200, "VAMPIRE_ANATHEMA_STARTS_BATTLE", "The vampiric anathema's movements are much quicker now!")
-        check_anathema_phase(actor, "effect_anathema_final_form", 100, "VAMPIRE_ANATHEMA_FINAL_FORM", "The vampiric anathema accelerates to the point your eyes struggle to follow and heal their wounds as shadows surround their body!")
+        check_anathema_phase(actor, "effect_anathema_battle_started", 200, "VAMPIRE_ANATHEMA_STARTS_BATTLE", { msg = "The vampiric anathema's movements are much quicker now!" })
+        check_anathema_phase(actor, "effect_anathema_final_form", 100, "VAMPIRE_ANATHEMA_FINAL_FORM", { msg = "The vampiric anathema accelerates to the point your eyes struggle to follow and heal their wounds as shadows surround their body!" })
         return true
     end,
 })

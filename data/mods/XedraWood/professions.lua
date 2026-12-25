@@ -23,8 +23,10 @@ do
 end
 ccb.content.add(ccb.content.Profession {
     id = "pattern_tattoo_mountain_prof",
-    name = "Aspirant of the Mountain",
-    description = "You are one of the warrior companions to the Wise, and have received the sacred tattoos that bond your soul with the spirits of the land.  In your case, the spirits of the Mountain, granting you resilience and skill in unarmed combat.  Hopefully these talents will help you now.",
+    name_male = ccb.content.text("Aspirant of the Mountain", "profession_male"),
+    name_female = ccb.content.text("Aspirant of the Mountain", "profession_female"),
+    description_male = ccb.content.text("You are one of the warrior companions to the Wise, and have received the sacred tattoos that bond your soul with the spirits of the land.  In your case, the spirits of the Mountain, granting you resilience and skill in unarmed combat.  Hopefully these talents will help you now.", "prof_desc_male"),
+    description_female = ccb.content.text("You are one of the warrior companions to the Wise, and have received the sacred tattoos that bond your soul with the spirits of the land.  In your case, the spirits of the Mountain, granting you resilience and skill in unarmed combat.  Hopefully these talents will help you now.", "prof_desc_female"),
     points = 7,
     proficiencies = { "prof_unarmed_familiar", "prof_unarmed_pro", "prof_gross_anatomy" },
     skills = {

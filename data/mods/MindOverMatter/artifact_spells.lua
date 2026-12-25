@@ -18,8 +18,8 @@ end
 
 add_spell {
     id = "MoM_AEA_BIOKINETIC_AWAKENING",
-    name = "MoM Artifact Biokinetic Awakening",
-    description = "Causes the artifact to awaken you as a biokinetic.",
+    name = ccb.content.text("MoM Artifact Biokinetic Awakening"),
+    description = ccb.content.text("Causes the artifact to awaken you as a biokinetic."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -32,8 +32,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_EXTRA_CALORIE_COST",
-    name = "MoM Artifact Extra calories",
-    description = "Causes the artifact to take even more calories than usual.",
+    name = ccb.content.text("MoM Artifact Extra calories"),
+    description = ccb.content.text("Causes the artifact to take even more calories than usual."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -46,8 +46,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_NETHER_ATTUNEMENT",
-    name = "MoM Artifact Nether Attunement",
-    description = "Causes the artifact to give you a whack of Nether Attunement.",
+    name = ccb.content.text("MoM Artifact Nether Attunement"),
+    description = ccb.content.text("Causes the artifact to give you a whack of Nether Attunement."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -60,8 +60,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_PSI_STUN",
-    name = "MoM Artifact Psi Stunned",
-    description = "Causes the artifact to stun you briefly.",
+    name = ccb.content.text("MoM Artifact Psi Stunned"),
+    description = ccb.content.text("Causes the artifact to stun you briefly."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -94,8 +94,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ADRENALINE",
-    name = "MoM Artifact Adrenaline",
-    description = "Causes a surge of adrenaline to flow throughout your body.",
+    name = ccb.content.text("MoM Artifact Adrenaline"),
+    description = ccb.content.text("Causes a surge of adrenaline to flow throughout your body."),
     message = ccb.content.text("You're filled with a roaring energy!"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -111,8 +111,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_REMOVE_PAIN",
-    name = "MoM Artifact Remove Pain",
-    description = "Nice, that doesn't hurt as much.",
+    name = ccb.content.text("MoM Artifact Remove Pain"),
+    description = ccb.content.text("Nice, that doesn't hurt as much."),
     message = ccb.content.text("It doesn't hurt as much anymore!"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -128,8 +128,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_VOMIT",
-    name = "Artifact Vomit",
-    description = "Causes the caster to vomit.",
+    name = ccb.content.text("Artifact Vomit"),
+    description = ccb.content.text("Causes the caster to vomit."),
     message = ccb.content.text("A wave of nausea passes through you!"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -142,8 +142,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_STAMINA_EMPTY",
-    name = "Artifact Stamina Empty",
-    description = "Does a variable amount of stamina damage.",
+    name = ccb.content.text("Artifact Stamina Empty"),
+    description = ccb.content.text("Does a variable amount of stamina damage."),
     message = ccb.content.text("Your body feels like jelly."),
     skill = "metaphysics",
     flags = { "RANDOM_DAMAGE", "NO_EXPLOSION_SFX" },
@@ -159,8 +159,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_SPEED_BURST",
-    name = "MoM AEA Add Extra Speed",
-    description = "Add a speed boost.",
+    name = ccb.content.text("MoM AEA Add Extra Speed"),
+    description = ccb.content.text("Add a speed boost."),
     message = ccb.content.text("The movements of everything nearby slow to a crawl."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -176,8 +176,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_STAMINA_BURST",
-    name = "MoM AEA Stamina Restore",
-    description = "Add a variable amount of stamina.",
+    name = ccb.content.text("MoM AEA Stamina Restore"),
+    description = ccb.content.text("Add a variable amount of stamina."),
     message = ccb.content.text("Your body is filled with vigor."),
     flags = { "RANDOM_DAMAGE", "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
@@ -193,8 +193,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_PHYSICAL_ENHANCEMENT",
-    name = "MoM AEA Add Physical Boost",
-    description = "Add a Strength/Dexterity boost.",
+    name = ccb.content.text("MoM AEA Add Physical Boost"),
+    description = ccb.content.text("Add a Strength/Dexterity boost."),
     message = ccb.content.text("You feel more capable."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -210,8 +210,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_HARDEN_SKIN",
-    name = "MoM AEA Add Hardened skin",
-    description = "Add a slight armor boost.",
+    name = ccb.content.text("MoM AEA Add Hardened skin"),
+    description = ccb.content.text("Add a slight armor boost."),
     message = ccb.content.text("Your skin itches."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -227,8 +227,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_EXTRA_MOVEMENT_EXERTION",
-    name = "MoM AEA Extra Movement Exertion",
-    description = "Make it harder to move, briefly.",
+    name = ccb.content.text("MoM AEA Extra Movement Exertion"),
+    description = ccb.content.text("Make it harder to move, briefly."),
     message = ccb.content.text("Walking seems harder."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -244,8 +244,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_MAP",
-    name = "MoM Artifact Map",
-    description = "Reveals an area around you on the overmap.",
+    name = ccb.content.text("MoM Artifact Map"),
+    description = ccb.content.text("Reveals an area around you on the overmap."),
     message = ccb.content.text("You have a vision of the surrounding area…"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -261,8 +261,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_CLAIRVOYANCE",
-    name = "Artifact Local Clairvoyance",
-    description = "Reveals an area around you on the local map.",
+    name = ccb.content.text("Artifact Local Clairvoyance"),
+    description = ccb.content.text("Reveals an area around you on the local map."),
     message = ccb.content.text("You have a vision of the nearby area…"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -282,8 +282,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_PERCEPTION_ENHANCEMENT",
-    name = "MoM AEA Add Perception Boost",
-    description = "Add a Perception boost.",
+    name = ccb.content.text("MoM AEA Add Perception Boost"),
+    description = ccb.content.text("Add a Perception boost."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -299,8 +299,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ZAPPED",
-    name = "MoM AEA Zap Self",
-    description = "Zaps the user of the artifact.",
+    name = ccb.content.text("MoM AEA Zap Self"),
+    description = ccb.content.text("Zaps the user of the artifact."),
     message = ccb.content.text("A jolt passes through your body!"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -317,8 +317,8 @@ add_spell {
 -- currently doesn't work
 add_spell {
     id = "MoM_AEA_APPLIANCE_RECHARGE",
-    name = "MoM AEA Appliance Recharge",
-    description = "Recharges nearby vehicles and power grids.",
+    name = ccb.content.text("MoM AEA Appliance Recharge"),
+    description = ccb.content.text("Recharges nearby vehicles and power grids."),
     message = ccb.content.text("Sparks crackle over the nearby ground."),
     valid_targets = { "ground" },
     skill = "metaphysics",
@@ -335,8 +335,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_FIELD_OF_LIGHTNING",
-    name = "MoM AEA Field of Lightning",
-    description = "Spawns a bunch of electricity around you.",
+    name = ccb.content.text("MoM AEA Field of Lightning"),
+    description = ccb.content.text("Spawns a bunch of electricity around you."),
     message = ccb.content.text("The air erupts with lightning!"),
     valid_targets = { "ground" },
     skill = "metaphysics",
@@ -355,8 +355,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_AREA_PARALYSIS",
-    name = "MoM AEA Area Paralysis",
-    description = "Paralyzes all nearby targets.",
+    name = ccb.content.text("MoM AEA Area Paralysis"),
+    description = ccb.content.text("Paralyzes all nearby targets."),
     message = ccb.content.text("The air crackles."),
     valid_targets = { "hostile", "ally" },
     skill = "metaphysics",
@@ -374,8 +374,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ROBOT_KILL",
-    name = "MoM AEA Robot Kill",
-    description = "Blows up all nearby robots.",
+    name = ccb.content.text("MoM AEA Robot Kill"),
+    description = ccb.content.text("Blows up all nearby robots."),
     message = ccb.content.text("The air crackles."),
     teachable = false,
     valid_targets = { "hostile", "ground", "ally" },
@@ -396,8 +396,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ELECTRICAL_ZAP_ATTACK",
-    name = "MoM AEA Electrical Zap Attack",
-    description = "Charges the character so their next attack does a ton of extra electrical damage.",
+    name = ccb.content.text("MoM AEA Electrical Zap Attack"),
+    description = ccb.content.text("Charges the character so their next attack does a ton of extra electrical damage."),
     message = ccb.content.text("Your hair stands on end."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -413,8 +413,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ILLUMINATION_BURST",
-    name = "MoM AEA Illumination Burst",
-    description = "Blinds everyone in the light radius.",
+    name = ccb.content.text("MoM AEA Illumination Burst"),
+    description = ccb.content.text("Blinds everyone in the light radius."),
     message = ccb.content.text("The crystal blazes with light!"),
     valid_targets = { "ally", "hostile" },
     skill = "metaphysics",
@@ -432,8 +432,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_DIM",
-    name = "MoM AEA Dim",
-    description = "Darkens the sky.",
+    name = ccb.content.text("MoM AEA Dim"),
+    description = ccb.content.text("Darkens the sky."),
     message = ccb.content.text("The sky starts to dim."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -449,8 +449,8 @@ add_spell {
 -- duration is only because the shadow needs to disappear upon death
 add_spell {
     id = "MoM_AEA_ILLUSIONARY_ARMY",
-    name = "MoM AEA Summon Duplicates",
-    description = "Summons illusionary duplicates of the user.",
+    name = ccb.content.text("MoM AEA Summon Duplicates"),
+    description = ccb.content.text("Summons illusionary duplicates of the user."),
     message = ccb.content.text("Perfect duplicates of you appear nearby."),
     valid_targets = { "ground" },
     effect = "summon",
@@ -469,8 +469,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_ILLUMINATE_TARGETS",
-    name = "MoM AEA Illuminate Targets",
-    description = "Makes everyone hit by the effect glow slightly.",
+    name = ccb.content.text("MoM AEA Illuminate Targets"),
+    description = ccb.content.text("Makes everyone hit by the effect glow slightly."),
     message = ccb.content.text("The crystal glows softly!"),
     valid_targets = { "ally", "hostile" },
     skill = "metaphysics",
@@ -488,8 +488,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_STUN_ROBOT",
-    name = "MoM AEA Stun Robot",
-    description = "Stuns all robots hit by the effect.",
+    name = ccb.content.text("MoM AEA Stun Robot"),
+    description = ccb.content.text("Stuns all robots hit by the effect."),
     message = ccb.content.text("The crystal's light rapidly pulses."),
     valid_targets = { "ally", "hostile" },
     skill = "metaphysics",
@@ -508,8 +508,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_HOT_AIR_BURST",
-    name = "MoM AEA Heat Emit",
-    description = "Causes a hot air around you.",
+    name = ccb.content.text("MoM AEA Heat Emit"),
+    description = ccb.content.text("Causes a hot air around you."),
     message = ccb.content.text("The crystal grows very warm for a moment."),
     flags = { "NO_LEGS", "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
@@ -522,8 +522,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_BURNING_CLOAK",
-    name = "MoM AEA Burning Cloak",
-    description = "Causes heated air around you that damages enemies.",
+    name = ccb.content.text("MoM AEA Burning Cloak"),
+    description = ccb.content.text("Causes heated air around you that damages enemies."),
     message = ccb.content.text("The air around you wavers like summer heat!"),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -539,8 +539,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_FIRE_IMMUNITY",
-    name = "MoM AEA Fire Immunity",
-    description = "Makes you totally immune to fire and heat.",
+    name = ccb.content.text("MoM AEA Fire Immunity"),
+    description = ccb.content.text("Makes you totally immune to fire and heat."),
     message = ccb.content.text("The air around suddenly cools off."),
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -556,8 +556,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_FIERY_BURST_EXPLOSION",
-    name = "MoM AEA Fiery Burst Explosion",
-    description = "Causes a blast of flame all around you.",
+    name = ccb.content.text("MoM AEA Fiery Burst Explosion"),
+    description = ccb.content.text("Causes a blast of flame all around you."),
     message = ccb.content.text("The crystal grows searing hot for a moment!"),
     flags = { "NO_LEGS", "LOUD", "RANDOM_DAMAGE", "RANDOM_AOE", "EXTRA_EFFECTS_FIRST" },
     valid_targets = { "hostile", "ground", "ally" },
@@ -580,8 +580,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_AoE_KNOCKDOWN",
-    name = "MoM AEA AoE Knockdown",
-    description = "Unleash a wave of force and knock targets down.",
+    name = ccb.content.text("MoM AEA AoE Knockdown"),
+    description = ccb.content.text("Unleash a wave of force and knock targets down."),
     message = ccb.content.text("A soundless explosion bursts out from you!"),
     teachable = false,
     valid_targets = { "hostile" },
@@ -598,8 +598,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_LEVITATION",
-    name = "MoM AEA Artifact Levitation",
-    description = "Causes you to levitate briefly",
+    name = ccb.content.text("MoM AEA Artifact Levitation"),
+    description = ccb.content.text("Causes you to levitate briefly"),
     valid_targets = { "self" },
     effect = "attack",
     effect_str = "effect_mom_artifact_levitation",
@@ -613,8 +613,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_AEGIS",
-    name = "MoM AEA Artifact Aegis",
-    description = "Makes you immune to physical damage briefly.",
+    name = ccb.content.text("MoM AEA Artifact Aegis"),
+    description = ccb.content.text("Makes you immune to physical damage briefly."),
     message = ccb.content.text("The air around you shimmers."),
     valid_targets = { "self" },
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
@@ -628,8 +628,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_MIND_SIGHT",
-    name = "MoM AEA Artifact Mind Sight",
-    description = "Lets you see nearby sapient minds.",
+    name = ccb.content.text("MoM AEA Artifact Mind Sight"),
+    description = ccb.content.text("Lets you see nearby sapient minds."),
     message = ccb.content.text("Your senses expand."),
     valid_targets = { "self" },
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
@@ -643,8 +643,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_TEEP_SHIELD",
-    name = "MoM AEA Artifact Telepathic Shield",
-    description = "Gives you a telepathic shield.",
+    name = ccb.content.text("MoM AEA Artifact Telepathic Shield"),
+    description = ccb.content.text("Gives you a telepathic shield."),
     message = ccb.content.text("For just a moment you hear a low hum in your mind."),
     valid_targets = { "self" },
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
@@ -658,8 +658,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_PSYCHIC_SCREAM",
-    name = "MoM AEA Artifact Psychic Scream",
-    description = "Unleashes an uncontrolled psychic scream",
+    name = ccb.content.text("MoM AEA Artifact Psychic Scream"),
+    description = ccb.content.text("Unleashes an uncontrolled psychic scream"),
     message = ccb.content.text("You hear loud static in the back of your mind."),
     teachable = false,
     valid_targets = { "hostile", "ally" },
@@ -678,8 +678,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_BLINK",
-    name = "MoM AEA Artifact Blink",
-    description = "Causes you to teleport to a random nearby point",
+    name = ccb.content.text("MoM AEA Artifact Blink"),
+    description = ccb.content.text("Causes you to teleport to a random nearby point"),
     valid_targets = { "none" },
     effect = "short_range_teleport",
     flags = { "CONCENTRATE", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_AOE" },
@@ -694,8 +694,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_AOE_SLOW",
-    name = "MoM AEA Artifact AoE Slow",
-    description = "Causes you to slow nearby enemies",
+    name = ccb.content.text("MoM AEA Artifact AoE Slow"),
+    description = ccb.content.text("Causes you to slow nearby enemies"),
     valid_targets = { "hostile", "ally" },
     effect = "attack",
     effect_str = "effect_mom_artifact_slow",
@@ -709,8 +709,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_REALITY_TEMPORARY_TEAR",
-    name = "MoM AEA Artifact Temporary Reality Tear",
-    description = "Causes you to open a temporary tear in reality.",
+    name = ccb.content.text("MoM AEA Artifact Temporary Reality Tear"),
+    description = ccb.content.text("Causes you to open a temporary tear in reality."),
     valid_targets = { "ground", "hostile", "ally", "self" },
     effect = "attack",
     flags = { "CONCENTRATE", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_TARGET" },
@@ -727,8 +727,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_MAJOR_HEAL",
-    name = "MoM AEA Artifact Heal",
-    description = "Will heal injuries all over your body.",
+    name = ccb.content.text("MoM AEA Artifact Heal"),
+    description = ccb.content.text("Will heal injuries all over your body."),
     message = ccb.content.text("You feel healed."),
     valid_targets = { "self" },
     effect = "attack",
@@ -742,8 +742,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_REMOVE_SLEEPINESS",
-    name = "MoM AEA Remove Sleepiness",
-    description = "Removes Sleepiness, but not sleep deprivation.",
+    name = ccb.content.text("MoM AEA Remove Sleepiness"),
+    description = ccb.content.text("Removes Sleepiness, but not sleep deprivation."),
     message = ccb.content.text("Your tiredness falls away."),
     valid_targets = { "self" },
     effect = "recover_energy",
@@ -758,8 +758,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_AOE_DOT_AND_EFFECT",
-    name = "MoM AEA DoT and Debuff",
-    description = "Puts a slow DoT and healing debuff on anyone in the area.",
+    name = ccb.content.text("MoM AEA DoT and Debuff"),
+    description = ccb.content.text("Puts a slow DoT and healing debuff on anyone in the area."),
     message = ccb.content.text("A ripple in the air washes out from you."),
     valid_targets = { "ally", "hostile" },
     effect = "attack",
@@ -779,8 +779,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_HEALTH_CHANGER",
-    name = "MoM AEA Health Changer",
-    description = "Increases or Decreases your health.  Weighted towards increasing but could decrease it.",
+    name = ccb.content.text("MoM AEA Health Changer"),
+    description = ccb.content.text("Increases or Decreases your health.  Weighted towards increasing but could decrease it."),
     message = ccb.content.text("You skin flushes."),
     valid_targets = { "self" },
     flags = { "NO_PROJECTILE", "NO_EXPLOSION_SFX" },
@@ -792,8 +792,8 @@ add_spell {
 
 add_spell {
     id = "MoM_AEA_REGENERATION",
-    name = "MoM AEA Regeneration",
-    description = "Gives you Regeneration for a bit.",
+    name = ccb.content.text("MoM AEA Regeneration"),
+    description = ccb.content.text("Gives you Regeneration for a bit."),
     message = ccb.content.text("Your skin crawls."),
     valid_targets = { "self" },
     effect = "attack",
@@ -808,8 +808,8 @@ add_spell {
 
 add_spell {
     id = "mom_aea_artifact_add_future_pain",
-    name = "MoM AEA Add future Pain",
-    description = "Increase the amount of pain you receive for a period of time.",
+    name = ccb.content.text("MoM AEA Add future Pain"),
+    description = ccb.content.text("Increase the amount of pain you receive for a period of time."),
     message = "",
     valid_targets = { "self" },
     spell_class = "NONE",
@@ -823,8 +823,8 @@ add_spell {
 
 add_spell {
     id = "mom_aea_artifact_electricity_immune",
-    name = "MoM Artifact Lightning Immune",
-    description = "Makes you immune to electricity.",
+    name = ccb.content.text("MoM Artifact Lightning Immune"),
+    description = ccb.content.text("Makes you immune to electricity."),
     message = "",
     valid_targets = { "self" },
     skill = "metaphysics",
@@ -839,8 +839,8 @@ add_spell {
 
 add_spell {
     id = "mom_aea_artifact_illumination_on_self",
-    name = "MoM AEA Illumination On Self",
-    description = "Add a short-duration illumination for the crystal's light.",
+    name = ccb.content.text("MoM AEA Illumination On Self"),
+    description = ccb.content.text("Add a short-duration illumination for the crystal's light."),
     message = "",
     valid_targets = { "self" },
     spell_class = "NONE",

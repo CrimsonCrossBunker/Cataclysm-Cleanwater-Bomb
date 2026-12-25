@@ -77,29 +77,29 @@ bool handle_photograph_badge( map &here, monster *z, const Character &player_cha
 bool check_photograph_badges( map &here, monster *z, const Character &pc, bool &action_result )
 {
     if( handle_photograph_badge( here, z, pc, trait_PROF_POLICE, itype_badge_deputy, 3,
-                                 "The %s flashes a LED and departs.  Human officer on scene.",
-                                 "The %s acknowledges you as an officer responding, but hangs around to watch.",
-                                 "Probably some now-obsolete Internal Affairs subroutine…",
+                                 translate_marker( "The %s flashes a LED and departs.  Human officer on scene." ),
+                                 translate_marker( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
+                                 translate_marker( "Probably some now-obsolete Internal Affairs subroutine…" ),
                                  action_result ) ) {
         return true;
     }
     if( handle_photograph_badge( here, z, pc, trait_PROF_PD_DET, itype_badge_detective, 4,
-                                 "The %s flashes a LED and departs.  Human officer on scene.",
-                                 "The %s acknowledges you as an officer responding, but hangs around to watch.",
-                                 "Ops used to do that in case you needed backup…",
+                                 translate_marker( "The %s flashes a LED and departs.  Human officer on scene." ),
+                                 translate_marker( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
+                                 translate_marker( "Ops used to do that in case you needed backup…" ),
                                  action_result ) ) {
         return true;
     }
     if( !pc.has_trait( trait_PROF_PD_DET ) &&
         handle_photograph_badge( here, z, pc, trait_PROF_SWAT, itype_badge_swat, 3,
-                                 "The %s flashes a LED and departs.  SWAT's working the area.",
-                                 "The %s acknowledges you as SWAT onsite, but hangs around to watch.",
-                                 "Probably some now-obsolete Internal Affairs subroutine…",
+                                 translate_marker( "The %s flashes a LED and departs.  SWAT's working the area." ),
+                                 translate_marker( "The %s acknowledges you as SWAT onsite, but hangs around to watch." ),
+                                 translate_marker( "Probably some now-obsolete Internal Affairs subroutine…" ),
                                  action_result ) ) {
         return true;
     }
     return handle_photograph_badge( here, z, pc, trait_PROF_FED, itype_badge_marshal, 1,
-                                    "The %s flashes a LED and departs.  The Feds got this.",
+                                    translate_marker( "The %s flashes a LED and departs.  The Feds got this." ),
                                     nullptr, nullptr, action_result );
 }
 } // namespace

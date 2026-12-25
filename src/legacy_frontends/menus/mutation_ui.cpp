@@ -236,9 +236,9 @@ std::string build_active_mutation_label(
         resource_unit += _( " kcal" );
         number_of_resource++;
     }
-    append_resource( md.thirst, " thirst" );
-    append_resource( md.sleepiness, " sleepiness" );
-    append_resource( md.stamina, " stamina" );
+    append_resource( md.thirst, translate_marker( " thirst" ) );
+    append_resource( md.sleepiness, translate_marker( " sleepiness" ) );
+    append_resource( md.stamina, translate_marker( " stamina" ) );
     if( md.mana ) {
         resource_unit += _( " mana" );
         number_of_resource++;

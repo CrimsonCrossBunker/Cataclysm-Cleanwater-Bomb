@@ -36,8 +36,9 @@ _ITEM_SINGULAR_FIELDS = frozenset({
 })
 _ITEM_NESTED_KEYS = frozenset({
     "pockets", "use_action", "use_actions", "actions", "gun", "armor", "tool",
-    "seed", "book", "relic_data", "tick_action", "mod_targets", "gunmod",
-    "pocket_data", "firing_modes", "modes", "snippets", "snippet_category",
+    "seed", "book", "relic_data", "tick_action", "tick_actions",
+    "mod_targets", "gunmod", "pocket_data", "firing_modes", "modes",
+    "snippets", "snippet_category", "inheritance", "add", "extend",
 })
 _MON_FIELDS = frozenset({
     "description", "message", "npc_message", "miss_msg_u", "miss_msg_npc",
@@ -48,7 +49,7 @@ _MON_FIELDS = frozenset({
 })
 _MON_NESTED_KEYS = frozenset({
     "special_attacks", "attacks", "gun", "spell", "effects", "effect",
-    "death_function", "outcome", "outcomes",
+    "death_function", "outcome", "outcomes", "inheritance", "add", "extend",
 })
 _ADDICTION_FIELDS = frozenset({"name", "type_name", "description"})
 _OTHER_DEFINE_KINDS = frozenset({
@@ -71,8 +72,10 @@ _OTHER_DEFINE_FIELDS = frozenset({
 _MAPGEN_KINDS = frozenset({"define_mapgen", "define_mapgen_palette"})
 _LOGIC_UI_FIELDS = frozenset({
     "label", "desc", "description", "title", "fail", "fail_msg", "start_msg",
-    "init_msg", "active_msg", "fade_msg", "bio_label", "bio_desc", "mem_label",
-    "travel_label", "choice_label", "msg", "text", "prompt",
+    "init_msg", "active_msg", "fade_msg", "gain_msg", "bio_label", "bio_desc",
+    "mem_label", "travel_label", "choice_label", "msg", "text", "prompt",
+    "notice", "msg_not_cloudy", "msg_cloudy", "spiritual_msg", "rare_msg",
+    "normal_msg", "cloudy_msg", "name_debug", "id_debug",
 })
 _MOD_MSG_FIELDS = frozenset({
     "msg_on", "msg_off", "msg_no_mana", "msg_no_blood", "msg_maint",
@@ -95,6 +98,10 @@ _FILTERED_CALLS = (
     (["helpers", ".", "expand_text"], 1),
     (["core", ".", "expand_text"], 1),
     (["H", ".", "expand_text"], 1),
+    (["H", ".", "emit_sound"], 4),
+    (["H", ".", "emit_sound_at"], 4),
+    (["helpers", ".", "emit_sound"], 4),
+    (["core", ".", "emit_sound"], 4),
     (["player_message"], 2),
     (["say"], 2),
 )
@@ -357,37 +364,57 @@ def _collect_mapgen(
             lambda opt: _add_field(edits, tokens, opt, "label"),
         )
 
-    def visit_glyph_map(keys: tuple[str, ...], visitor: Any) -> None:
-        for key in keys:
-            for idx in tbl.fields.get(key, []):
-                gmap = tables.get(idx)
-                if gmap is None:
-                    continue
-                for val_idxs in gmap.fields.values():
-                    for v_idx in val_idxs:
-                        entry = tables.get(v_idx)
-                        if entry is not None:
-                            visitor(entry)
+    def collect_scope(scope: Any) -> None:
+        def visit_glyph_map(keys: tuple[str, ...], visitor: Any) -> None:
+            for key in keys:
+                for idx in scope.fields.get(key, []):
+                    gmap = tables.get(idx)
+                    if gmap is None or gmap.end_token_index is None:
+                        continue
+                    depth = 0
+                    j = gmap.token_index + 1
+                    while j < gmap.end_token_index:
+                        val = tokens[j].value
+                        if val == "{" and depth == 0 and j in tables:
+                            child = tables[j]
+                            visitor(child)
+                            if child.end_token_index is not None:
+                                j = child.end_token_index + 1
+                                continue
+                        if val in ("{", "(", "["):
+                            depth += 1
+                        elif val in ("}", ")", "]") and depth > 0:
+                            depth -= 1
+                        j += 1
 
-    _walk_nested(
-        tokens, tables, tbl,
-        frozenset({
-            "computer", "computers", "place_computers", "computer_placements",
-        }),
-        visit_comp,
-    )
-    visit_glyph_map(("computer_glyphs",), visit_comp)
-    _walk_nested(
-        tokens, tables, tbl,
-        frozenset({
-            "sign", "signs", "signage", "place_signs", "sign_placements",
-        }),
-        lambda sign: _add_field(edits, tokens, sign, "text"),
-    )
-    visit_glyph_map(
-        ("sign_glyphs",),
-        lambda sign: _add_field(edits, tokens, sign, "text"),
-    )
+        _walk_nested(
+            tokens, tables, scope,
+            frozenset({
+                "computer", "computers", "place_computers",
+                "computer_placements",
+            }),
+            visit_comp,
+        )
+        visit_glyph_map(("computer_glyphs",), visit_comp)
+        _walk_nested(
+            tokens, tables, scope,
+            frozenset({
+                "sign", "signs", "signage", "place_signs", "sign_placements",
+                "graffiti", "place_graffiti", "graffiti_placements",
+            }),
+            lambda sign: _add_field(edits, tokens, sign, "text"),
+        )
+        visit_glyph_map(
+            ("sign_glyphs", "graffiti_glyphs"),
+            lambda sign: _add_field(edits, tokens, sign, "text"),
+        )
+
+    collect_scope(tbl)
+    for container in ("object", "layout"):
+        for obj_idx in tbl.fields.get(container, []):
+            obj = tables.get(obj_idx)
+            if obj is not None:
+                collect_scope(obj)
 
 
 def _collect_call_args(
@@ -472,7 +499,8 @@ def _collect_static_defines(
     kinds = _OTHER_DEFINE_KINDS | _MAPGEN_KINDS | frozenset({
         "define_spell", "define_martial_art", "define_technique",
         "define_item", "define_monster", "define_addiction_type",
-        "define_pet_slot", "define_magic_type",
+        "define_pet_slot", "define_magic_type", "define_overmap_special",
+        "define_fixed_overmap_special",
     })
     for tbl in tables.values():
         kind = _match_define(tokens, tbl, kinds)
@@ -523,6 +551,13 @@ def _collect_static_defines(
             _add_field(edits, tokens, tbl, "cannot_cast_message")
         elif kind in _MAPGEN_KINDS:
             _collect_mapgen(edits, tokens, tables, tbl)
+        elif kind in (
+            "define_overmap_special", "define_fixed_overmap_special"
+        ):
+            _walk_nested(
+                tokens, tables, tbl, frozenset({"overmaps", "tiles"}),
+                lambda elem: _add_field(edits, tokens, elem, "camp_name"),
+            )
         elif kind in _OTHER_DEFINE_KINDS:
             min_wl = 2 if kind == "define_widget" else 1
             for f in _OTHER_DEFINE_FIELDS:
@@ -658,6 +693,9 @@ def _collect_native_paths(
         for tbl in tables.values():
             for f in _MOD_MSG_FIELDS:
                 _add_field(edits, tokens, tbl, f)
+    if norm_path.endswith("/dialogue/handlers.lua"):
+        for tbl in tables.values():
+            _add_field(edits, tokens, tbl, "msg", min_word_len=2)
 
 
 def collect_rule_edits(
