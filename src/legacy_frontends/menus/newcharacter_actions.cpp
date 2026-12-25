@@ -75,8 +75,7 @@ void randomize_char_description( avatar &you )
 {
     const bool gender_selection = one_in( 2 );
     you.set_gender( gender_selection, false );
-    ccb::legacy_frontends::menus::newcharacter_detail::outfit = one_in( 10 ) ? !gender_selection :
-            gender_selection;
+    set_chargen_outfit_gender( you, one_in( 10 ) ? !gender_selection : gender_selection );
     if( !MAP_SHARING::isSharing() ) {
         ccb::domains::character::pick_name( you );
     }
@@ -215,8 +214,7 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_OUTFIT" ) {
-        ccb::legacy_frontends::menus::newcharacter_detail::outfit =
-            !ccb::legacy_frontends::menus::newcharacter_detail::outfit;
+        set_chargen_outfit_gender( you, !ccb::legacy_frontends::menus::newcharacter_detail::outfit );
         return true;
     }
     if( action == "CHANGE_NAME" ) {
@@ -583,10 +581,12 @@ bool character_creator_ui::handle_action( const std::string &action )
     } else if( action == "REROLL_CHARACTER" ) {
         cc_uistate.reset();
         you.randomize( true );
+        sync_outfit_from_world( you );
         update_uilist_entries();
     } else if( action == "REROLL_CHARACTER_WITH_SCENARIO" ) {
         cc_uistate.reset();
         you.randomize( false );
+        sync_outfit_from_world( you );
         update_uilist_entries();
     } else if( action == "INCREASE_VALUE" || action == "DECREASE_VALUE" ) {
         const int delta = action == "INCREASE_VALUE" ? 1 : -1;
