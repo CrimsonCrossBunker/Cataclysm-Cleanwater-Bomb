@@ -87,6 +87,21 @@ ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const boo
     return spec;
 }
 
+ChoiceSpec ChoiceSpec::notice( std::string choice_id, std::string prompt_key,
+                               std::string prompt_fallback, const int popup_flags )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( choice_id );
+    spec.kind = ChoiceKind::notice;
+    spec.prompt_key = std::move( prompt_key );
+    spec.prompt_fallback = std::move( prompt_fallback );
+    if( popup_flags != 0 ) {
+        spec.default_int = popup_flags;
+    }
+    spec.allow_cancel = false;
+    return spec;
+}
+
 bool ChoiceSpec::operator==( const ChoiceSpec &other ) const noexcept
 {
     return choice_id == other.choice_id && kind == other.kind &&

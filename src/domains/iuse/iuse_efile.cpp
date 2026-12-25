@@ -77,6 +77,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/output_text.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
@@ -152,6 +153,17 @@ void ccb::domains::items::ItemExtendedPhotoDef::serialize( JsonOut &jsout ) cons
 namespace
 {
 
+void notify_efile_popup_or_msg( const ccb::sim::WorldRuntime *const world,
+                                const char *const source, const std::string &msg )
+{
+    if( world != nullptr && world->can_invoke_interactive_choice() ) {
+        ( void )world->invoke_interactive_choice(
+            ccb::protocol::ChoiceSpec::notice( source, msg, msg, static_cast<int>( PF_GET_KEY ) ) );
+        return;
+    }
+    ccb::sim::messages::push( world, m_info, "%s", msg );
+}
+
 drop_locations pick_efile_devices( Character *p, const item_location &used_edevice,
                                    const std::string &choice_id, const bool browse_equals,
                                    const bool auto_include_used, const bool unusable_only,
@@ -216,8 +228,9 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
     }
     if( candidates.empty() ) {
         const std::string action_name = efile_activity_actor::efile_action_name( action, false, true );
-        ccb::sim::messages::push( p->world(), m_info,
-                                  string_format( _( "You have no eligible devices to %s." ), action_name ) );
+        notify_efile_popup_or_msg(
+            p->world(), "iuse::efile_no_devices",
+            string_format( _( "You have no eligible devices to %s." ), action_name ) );
         return out;
     }
     const bool single_select = action == efile_action::EF_READ ||
@@ -267,6 +280,10 @@ drop_locations pick_efile_items( const Character *p, const std::string &choice_i
         }
     }
     if( candidates.empty() ) {
+        const std::string action_name = efile_activity_actor::efile_action_name( action, false, true );
+        notify_efile_popup_or_msg(
+            p != nullptr ? p->world() : nullptr, "iuse::efile_no_files",
+            string_format( _( "You have no files to %s." ), action_name ) );
         return out;
     }
     ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
@@ -373,6 +390,56 @@ int query_efile_operation( const Character *p, const item_location &used_edevice
     return -1;
 }
 
+bool dispatch_efile_menu_choice( Character *p, item_location &used_edevice,
+                                const int choice, efile_action &new_action, efile_combo &new_combo )
+{
+    switch( choice ) {
+        case efd_combo_bm:
+            new_action = efile_action::EF_BROWSE;
+            new_combo = efile_combo::COMBO_MOVE_ONTO_BROWSE;
+            return true;
+        case efd_browse:
+            new_action = efile_action::EF_BROWSE;
+            return true;
+        case efd_read_this:
+            read_efile_from_device( p, used_edevice, false );
+            return false;
+        case efd_read_external:
+            read_efile_from_device( p, used_edevice, true );
+            return false;
+        case efd_read_all_map_caches:
+            if( ( p->world() != nullptr &&
+                  p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+                      *p ) : p->has_native_player_control() ) ) {
+                for( item *efile : ccb::domains::items::efiles( *( used_edevice ) ) ) {
+                    if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
+                        p->use( item_location( used_edevice, efile ) );
+                    }
+                }
+            } else {
+                debugmsg( "NPC attempted to read e-file; not yet supported" );
+            }
+            return false;
+        case efd_move_onto_this:
+            new_action = efile_action::EF_MOVE_ONTO_THIS;
+            return true;
+        case efd_move_off_this:
+            new_action = efile_action::EF_MOVE_FROM_THIS;
+            return true;
+        case efd_copy_onto_this:
+            new_action = efile_action::EF_COPY_ONTO_THIS;
+            return true;
+        case efd_copy_from_this:
+            new_action = efile_action::EF_COPY_FROM_THIS;
+            return true;
+        case efd_wipe:
+            new_action = efile_action::EF_WIPE;
+            return true;
+        default:
+            return false;
+    }
+}
+
 } // namespace
 
 std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub_ms & )
@@ -411,50 +478,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     efile_action new_action = efile_action::EF_INVALID;
     efile_combo new_combo = efile_combo::COMBO_NONE;
 
-    switch( choice ) {
-        case efd_combo_bm:
-            new_action = efile_action::EF_BROWSE;
-            new_combo = efile_combo::COMBO_MOVE_ONTO_BROWSE;
-            break;
-        case efd_browse:
-            new_action = efile_action::EF_BROWSE;
-            break;
-        case efd_read_this:
-            read_efile_from_device( p, used_edevice, false );
-            return std::nullopt;
-        case efd_read_external:
-            read_efile_from_device( p, used_edevice, true );
-            return std::nullopt;
-        case efd_read_all_map_caches:
-            if( ( p->world() != nullptr &&
-                  p->world()->controls() != nullptr ? p->world()->controls()->controlled(
-                      *p ) : p->has_native_player_control() ) ) {
-                for( item *efile : ccb::domains::items::efiles( *( used_edevice ) ) ) {
-                    if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
-                        p->use( item_location( used_edevice, efile ) );
-                    }
-                }
-            } else {
-                debugmsg( "NPC attempted to read e-file; not yet supported" );
-            }
-            return std::nullopt;
-        case efd_move_onto_this:
-            new_action = efile_action::EF_MOVE_ONTO_THIS;
-            break;
-        case efd_move_off_this:
-            new_action = efile_action::EF_MOVE_FROM_THIS;
-            break;
-        case efd_copy_onto_this:
-            new_action = efile_action::EF_COPY_ONTO_THIS;
-            break;
-        case efd_copy_from_this:
-            new_action = efile_action::EF_COPY_FROM_THIS;
-            break;
-        case efd_wipe:
-            new_action = efile_action::EF_WIPE;
-            break;
-        default:
-            return std::nullopt;
+    if( !dispatch_efile_menu_choice( p, used_edevice, choice, new_action, new_combo ) ) {
+        return std::nullopt;
     }
 
     const bool auto_include_used_device = !efile_activity_actor::efile_action_exclude_used(

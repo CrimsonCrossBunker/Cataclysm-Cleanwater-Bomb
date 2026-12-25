@@ -19,9 +19,14 @@ map &target_map( ccb::sim::WorldRuntime *const wr, const Character &who )
     return map_wr->current_map();
 }
 
-void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
-                      const std::string &msg, const PopupFlags /*flags*/ = PF_NONE )
+void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &source,
+                      const std::string &msg, const PopupFlags flags = PF_NONE )
 {
+    if( world != nullptr && world->can_invoke_interactive_choice() ) {
+        ( void )world->invoke_interactive_choice(
+            ccb::protocol::ChoiceSpec::notice( source, msg, msg, static_cast<int>( flags ) ) );
+        return;
+    }
     ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 

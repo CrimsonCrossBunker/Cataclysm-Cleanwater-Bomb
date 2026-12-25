@@ -258,6 +258,8 @@ bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
         out.kind = ChoiceKind::integer_input;
     } else if( kstr == "text_input" ) {
         out.kind = ChoiceKind::text_input;
+    } else if( kstr == "notice" ) {
+        out.kind = ChoiceKind::notice;
     } else {
         err = "unknown choice kind";
         return false;

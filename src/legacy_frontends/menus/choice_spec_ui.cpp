@@ -415,6 +415,13 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
         }
         case protocol::ChoiceKind::text_input:
             return present_text_input_spec( spec, prompt );
+        case protocol::ChoiceKind::notice: {
+            const int flags = spec.default_int.value_or( 0 );
+            menus::notify_popup( spec.choice_id.c_str(), prompt, flags, /*headless_add_msg=*/true );
+            ans.confirmed = true;
+            ans.cancelled = false;
+            return ans;
+        }
     }
     ans.cancelled = true;
     return ans;

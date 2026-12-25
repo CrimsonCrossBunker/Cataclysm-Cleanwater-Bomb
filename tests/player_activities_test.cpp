@@ -56,6 +56,8 @@
 #include "domains/items/item_reload.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/output_text.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/choice_session.h"
 
@@ -2440,5 +2442,92 @@ TEST_CASE( "efiledevice_filters_locked_incompatible_and_empty_devices", "[activi
         CHECK( all_labels.find( "memory card" ) != std::string::npos );
         CHECK( all_labels.find( "USB" ) == std::string::npos );
         CHECK( all_labels.find( "smartphone" ) == std::string::npos );
+    }
+}
+
+TEST_CASE( "efiledevice_empty_devices_and_files_emit_notice_popup", "[activity][edevice][popup]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &who = get_avatar();
+    who.wear_item( item( itype_test_backpack ) );
+
+    item dev( itype_id( "smart_phone" ), calendar::turn );
+    const int cap = ccb::domains::items::ammo_capacity( dev, ammotype( "battery" ) );
+    if( cap > 0 ) {
+        dev.ammo_set( itype_id( "battery" ), cap );
+    }
+    ccb::domains::items::set_browsed( dev, true );
+    item_location phone = who.i_add( dev );
+    REQUIRE( phone );
+
+    auto run_with_op = [&]( const int op_index, const bool with_interactive,
+    const bool select_phone_dev ) {
+        std::vector<ccb::protocol::ChoiceSpec> notices;
+        std::vector<ccb::protocol::ChoiceAnswer> answers;
+        ccb::protocol::ChoiceAnswer pick_op;
+        pick_op.choice_id = "iuse::manage_efiles";
+        pick_op.selected_index = op_index;
+        answers.push_back( pick_op );
+        if( select_phone_dev ) {
+            ccb::protocol::ChoiceAnswer pick_dev;
+            pick_dev.choice_id = "iuse::manage_efiles_devs";
+            pick_dev.selected_indices = { 0 };
+            answers.push_back( pick_dev );
+        }
+        ccb::sim::ChoiceSession session( answers );
+        const ccb::sim::ScopedChoiceSession bind_choices( *who.world(), &session );
+        std::optional<ccb::sim::ScopedInteractiveChoiceHandler> handler_guard;
+        if( with_interactive ) {
+            handler_guard.emplace(
+                *who.world(),
+            [&notices]( const ccb::protocol::ChoiceSpec & spec ) {
+                notices.push_back( spec );
+                ccb::protocol::ChoiceAnswer ans;
+                ans.choice_id = spec.choice_id;
+                ans.confirmed = true;
+                return ans;
+            },
+            false );
+        }
+        iuse::efiledevice( &who, phone.get_item(), who.pos_bub() );
+        return notices;
+    };
+
+    SECTION( "no_eligible_devices_emits_notice_and_fallback_message" ) {
+        // op_index 4 == efd_move_onto_this (excludes used device, no other device carried).
+        const std::vector<ccb::protocol::ChoiceSpec> notices = run_with_op( 4, true, false );
+        REQUIRE( notices.size() == 1 );
+        CHECK( notices[0].kind == ccb::protocol::ChoiceKind::notice );
+        CHECK( notices[0].choice_id == "iuse::efile_no_devices" );
+        CHECK( notices[0].default_int == static_cast<int>( PF_GET_KEY ) );
+        CHECK( notices[0].prompt_fallback.find( "You have no eligible devices to " ) !=
+               std::string::npos );
+
+        ccb::sim::messages::clear( who.world() );
+        CHECK( run_with_op( 4, false, false ).empty() );
+        std::string combined;
+        for( const auto &msg : ccb::sim::messages::recent( who.world(), 10 ) ) {
+            combined += msg.second + "\n";
+        }
+        CHECK( combined.find( "You have no eligible devices to " ) != std::string::npos );
+    }
+
+    SECTION( "no_files_emits_notice_and_fallback_message" ) {
+        // op_index 9 == efd_wipe (auto-includes browsed empty phone -> pick_efile_items empty).
+        const std::vector<ccb::protocol::ChoiceSpec> notices = run_with_op( 9, true, true );
+        REQUIRE( notices.size() == 1 );
+        CHECK( notices[0].kind == ccb::protocol::ChoiceKind::notice );
+        CHECK( notices[0].choice_id == "iuse::efile_no_files" );
+        CHECK( notices[0].default_int == static_cast<int>( PF_GET_KEY ) );
+        CHECK( notices[0].prompt_fallback.find( "You have no files to " ) != std::string::npos );
+
+        ccb::sim::messages::clear( who.world() );
+        CHECK( run_with_op( 9, false, true ).empty() );
+        std::string combined;
+        for( const auto &msg : ccb::sim::messages::recent( who.world(), 10 ) ) {
+            combined += msg.second + "\n";
+        }
+        CHECK( combined.find( "You have no files to " ) != std::string::npos );
     }
 }

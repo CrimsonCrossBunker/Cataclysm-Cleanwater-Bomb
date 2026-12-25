@@ -127,6 +127,8 @@ const char *choice_kind_str( const ChoiceKind kind ) noexcept
             return "integer_input";
         case ChoiceKind::text_input:
             return "text_input";
+        case ChoiceKind::notice:
+            return "notice";
     }
     return "confirm";
 }
