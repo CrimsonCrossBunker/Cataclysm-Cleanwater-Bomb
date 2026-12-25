@@ -268,7 +268,8 @@ bool handle_world_start_action( avatar &you, const std::string &action )
     if( action == "CHANGE_START_OF_GAME" ) {
         const scenario *scen = get_scenario();
         scen->change_start_of_game( calendar_ui::select_time_point( scen->start_of_game(),
-                                    _( "Select game start date" ), calendar_ui::granularity::hour, true ) );
+                                    _( "Select game start date" ), calendar_ui::granularity::hour, true,
+                                    scen->start_of_cataclysm() ) );
         return true;
     }
     if( action == "RESET_CALENDAR" ) {
