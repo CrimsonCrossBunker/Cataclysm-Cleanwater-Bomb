@@ -5,10 +5,12 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "domains/combat/explosion_light.h"
 #include "domains/systems/cached_options.h"
@@ -130,6 +132,7 @@ cata_tiles::latest_minimap_snapshot() const
 void cata_tiles::enqueue_vfx_event( ccb::session::RenderVfxEvent ev )
 {
     if( snapshot_producer_ ) {
+        std::lock_guard<std::mutex> lock( snapshot_producer_->vfx_mutex );
         snapshot_producer_->vfx_ring.try_push( std::move( ev ) );
     }
 }
@@ -139,8 +142,15 @@ void cata_tiles::drain_vfx_events()
     if( !snapshot_producer_ ) {
         return;
     }
+    std::vector<ccb::session::RenderVfxEvent> pending;
+    {
+        std::lock_guard<std::mutex> lock( snapshot_producer_->vfx_mutex );
+        snapshot_producer_->vfx_ring.drain( [&pending]( ccb::session::RenderVfxEvent && ev ) {
+            pending.push_back( std::move( ev ) );
+        } );
+    }
     using ccb::session::RenderVfxKind;
-    snapshot_producer_->vfx_ring.drain( [this]( ccb::session::RenderVfxEvent && ev ) {
+    for( ccb::session::RenderVfxEvent &ev : pending ) {
         switch( ev.kind ) {
             case RenderVfxKind::creature_hit:
                 init_draw_hit( ev.creature_stable_id, ev.abs_pos, ev.fparam0, ev.delta,
@@ -187,7 +197,7 @@ void cata_tiles::drain_vfx_events()
                 void_async_anim();
                 break;
         }
-    } );
+    }
 }
 
 bool cata_tiles::draw_from_published_snapshot(
