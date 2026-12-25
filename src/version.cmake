@@ -10,7 +10,7 @@ set(DESCRIBE_RESULT "unavailable")
 if (GIT_EXECUTABLE)
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" -c core.safecrlf=false
-                describe --tags --always --match "cdda-*"
+                describe --tags --always --match "ccb-*"
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         RESULT_VARIABLE DESCRIBE_RESULT
         OUTPUT_VARIABLE BUILD_VERSION
@@ -48,7 +48,8 @@ if (DESCRIBE_RESULT STREQUAL "0" AND NOT BUILD_VERSION STREQUAL "")
 build type: Release\n\
 build number: ${BUILD_TIMESTAMP}\n\
 commit sha: ${COMMIT_SHA}\n\
-commit url: https://github.com/CleverRaven/Cataclysm-DDA/commit/${COMMIT_SHA}")
+commit url: \
+https://github.com/CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb/commit/${COMMIT_SHA}")
 else ()
     # Preserve version metadata shipped in a source archive. A fresh export
     # without Git or a generated header must still compile on every platform.
@@ -57,8 +58,8 @@ else ()
         set(BUILD_VERSION "${CMAKE_MATCH_1}")
         set(NEW_HEADER "${OLD_HEADER}")
     else ()
-        set(BUILD_VERSION "unknown")
-        set(NEW_HEADER "// NOLINT(cata-header-guard)\n#define VERSION \"unknown\"\n")
+        set(BUILD_VERSION "CCB")
+        set(NEW_HEADER "// NOLINT(cata-header-guard)\n#define VERSION \"CCB\"\n")
     endif ()
 endif ()
 

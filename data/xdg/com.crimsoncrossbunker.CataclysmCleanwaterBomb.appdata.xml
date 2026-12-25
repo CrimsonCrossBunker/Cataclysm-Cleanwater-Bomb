@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+  <id>com.crimsoncrossbunker.CataclysmCleanwaterBomb</id>
+  <metadata_license>CC-BY-SA-3.0</metadata_license>
+  <project_license>CC-BY-SA-3.0</project_license>
+  <name>Cataclysm: Cleanwater Bomb</name>
+  <summary>
+    A turn-based survival game set in a post-apocalyptic world
+  </summary>
+  <description>
+    <p>
+      Struggle to survive in a harsh, persistent, procedurally
+      generated world. Scavenge the remnants of a dead civilization
+      for food, equipment, or, if you are lucky, a vehicle with a full
+      tank of gas to get you out of danger. Fight to defeat or escape
+      from a wide variety of powerful monstrosities, from zombies to
+      giant insects to killer robots and things far stranger and
+      deadlier.
+    </p>
+  </description>
+  <categories>
+    <category>Game</category>
+    <category>RolePlaying</category>
+  </categories>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">intense</content_attribute>
+    <content_attribute id="violence-bloodshed">intense</content_attribute>
+    <content_attribute id="violence-sexual">intense</content_attribute>
+    <content_attribute id="violence-desecration">intense</content_attribute>
+    <content_attribute id="violence-slavery">intense</content_attribute>
+    <content_attribute id="violence-worship">intense</content_attribute>
+    <content_attribute id="drugs-alcohol">moderate</content_attribute>
+    <content_attribute id="drugs-narcotics">moderate</content_attribute>
+    <content_attribute id="drugs-tobacco">moderate</content_attribute>
+    <content_attribute id="sex-nudity">intense</content_attribute>
+    <content_attribute id="sex-themes">intense</content_attribute>
+    <content_attribute id="sex-homosexuality">intense</content_attribute>
+    <content_attribute id="sex-prostitution">intense</content_attribute>
+    <content_attribute id="sex-adultery">intense</content_attribute>
+    <content_attribute id="sex-appearance">intense</content_attribute>
+    <content_attribute id="language-profanity">moderate</content_attribute>
+    <content_attribute id="language-humor">mild</content_attribute>
+    <content_attribute id="language-discrimination">intense</content_attribute>
+  </content_rating>
+  <url type="homepage">
+    https://github.com/CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb
+  </url>
+  <url type="bugtracker">
+    https://github.com/CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb/issues
+  </url>
+  <url type="translate">
+    https://github.com/CrimsonCrossBunker/CCB-Translations
+  </url>
+  <url type="vcs-browser">
+    https://github.com/CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb
+  </url>
+  <url type="contribute">
+    https://crimsoncrossbunker.github.io/CCB-Docs/
+  </url>
+  <launchable type="desktop-id">com.crimsoncrossbunker.CataclysmCleanwaterBomb.desktop</launchable>
+  <provides>
+    <binary>cataclysm-tiles</binary>
+  </provides>
+  <developer id="com.crimsoncrossbunker">
+    <name>CrimsonCrossBunker and Contributors</name>
+  </developer>
+  <releases>
+    <release version="CCB" date="2026-12-25" />
+  </releases>
+</component>

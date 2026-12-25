@@ -148,7 +148,7 @@ export CCACHE_COMMENTS=1
 # Explicitly let 'char' to be 'signed char' to fix #18776
 OTHERS += -fsigned-char
 
-VERSION = 0.J
+VERSION = CCB
 
 TARGET_NAME = cataclysm
 TILES_TARGET_NAME = $(TARGET_NAME)-tiles
@@ -1300,7 +1300,7 @@ version:
 	@( BUILD_DATE=$$(date +%Y-%m-%d) ; \
 	   VERSION_STRING="$$BUILD_DATE-$(VERSION)" ; \
         [ -e ".git" ] && \
-          GITVERSION=$$( git describe --tags --always --match "[0-9A-Z]*.[0-9A-Z]*" --match "cdda-experimental-*" --exact-match 2>/dev/null || true ) && \
+          GITVERSION=$$( git describe --tags --always --match "[0-9A-Z]*.[0-9A-Z]*" --match "ccb-*" --exact-match 2>/dev/null || true ) && \
           GITSHA=$$( git rev-parse --short HEAD ) && \
           DIRTYFLAG=$$( [ -z "$$(git -c core.autocrlf=input -c core.safecrlf=false diff --numstat | grep -v lang/po/)" ] || echo "-dirty") && \
           VERSION_STRING="$$GITVERSION $$GITSHA$$DIRTYFLAG" && \
@@ -1469,9 +1469,9 @@ ifeq ($(CATA_ENABLE_LUA_PLATFORM),1)
 endif
 ifeq ($(TILES), 1)
 	cp -R --no-preserve=ownership gfx $(DATA_PREFIX)
-	install -Dm755 -t $(SHARE_DIR)/applications/ data/xdg/org.cataclysmdda.CataclysmDDA.desktop
-	install -Dm644 -t $(SHARE_DIR)/metainfo/ data/xdg/org.cataclysmdda.CataclysmDDA.appdata.xml
-	install -Dm644 -t $(SHARE_DIR)/icons/hicolor/scalable/apps/ data/xdg/org.cataclysmdda.CataclysmDDA.svg
+	install -Dm755 -t $(SHARE_DIR)/applications/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.desktop
+	install -Dm644 -t $(SHARE_DIR)/metainfo/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.appdata.xml
+	install -Dm644 -t $(SHARE_DIR)/icons/hicolor/scalable/apps/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.svg
 endif
 ifeq ($(SOUND), 1)
 	cp -R --no-preserve=ownership data/sound $(DATA_PREFIX)
@@ -1509,9 +1509,9 @@ endif
 	cp -R --no-preserve=ownership data/title $(DATA_PREFIX)
 ifeq ($(TILES), 1)
 	cp -R --no-preserve=ownership gfx $(DATA_PREFIX)
-	install -Dm755 -t $(SHARE_DIR)/applications/ data/xdg/org.cataclysmdda.CataclysmDDA.desktop
-	install -Dm644 -t $(SHARE_DIR)/metainfo/ data/xdg/org.cataclysmdda.CataclysmDDA.appdata.xml
-	install -Dm644 -t $(SHARE_DIR)/icons/hicolor/scalable/apps/ data/xdg/org.cataclysmdda.CataclysmDDA.svg
+	install -Dm755 -t $(SHARE_DIR)/applications/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.desktop
+	install -Dm644 -t $(SHARE_DIR)/metainfo/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.appdata.xml
+	install -Dm644 -t $(SHARE_DIR)/icons/hicolor/scalable/apps/ data/xdg/com.crimsoncrossbunker.CataclysmCleanwaterBomb.svg
 endif
 ifeq ($(SOUND), 1)
 	cp -R --no-preserve=ownership data/sound $(DATA_PREFIX)
@@ -1528,7 +1528,7 @@ endif
 
 
 ifeq ($(NATIVE), osx)
-APPTARGETDIR=Cataclysm.app
+APPTARGETDIR=Cataclysm-Cleanwater-Bomb.app
 APPRESOURCESDIR=$(APPTARGETDIR)/Contents/Resources
 APPDATADIR=$(APPRESOURCESDIR)/data
 appclean:
@@ -1607,7 +1607,7 @@ ifdef OSXCROSS
 	dmg dmg Cataclysm-uncompressed.dmg Cataclysm.dmg
 	rm Cataclysm-uncompressed.dmg
 else
-	plutil -convert binary1 Cataclysm.app/Contents/Info.plist
+	plutil -convert binary1 $(APPTARGETDIR)/Contents/Info.plist
 ifeq ($(TILES), 1)
 	# Sign AFTER plutil rewrites Info.plist; signing earlier would be
 	# invalidated by the plist edit. dmgbuild does not modify the bundle.

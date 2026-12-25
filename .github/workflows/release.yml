@@ -472,6 +472,8 @@ jobs:
         with:
           path: msvc-full-features/vcpkg_installed
           key: vcpkg-installed-sdl3-${{ hashFiles('msvc-full-features/vcpkg.json', 'msvc-full-features/vcpkg-configuration.json', '.github/vcpkg_overlay_ports/**', '.github/vcpkg_triplets/x64-windows-static.cmake') }}-f6672d8e480ccdecddfad3fd1b838ba369ffe6cd
+          restore-keys: |
+            vcpkg-installed-sdl3-
       - name: Install vcpkg packages (Windows, SDL3)
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         shell: pwsh
@@ -748,7 +750,7 @@ jobs:
           # LGPL gate: mpg123 must ship as a standalone dylib in the bundle so
           # it stays user-replaceable. Empty match means dylibbundler did not
           # bundle it and the build must fail rather than ship a violation.
-          if ! ls Cataclysm.app/Contents/Resources/libmpg123*.dylib >/dev/null 2>&1; then
+          if ! ls Cataclysm-Cleanwater-Bomb.app/Contents/Resources/libmpg123*.dylib >/dev/null 2>&1; then
               echo "ERROR: libmpg123 dylib missing from app bundle Resources" >&2
               exit 1
           fi
