@@ -149,6 +149,8 @@ jobs:
       with:
         path: msvc-full-features/vcpkg_installed
         key: vcpkg-installed-sdl3-${{ hashFiles('msvc-full-features/vcpkg.json', 'msvc-full-features/vcpkg-configuration.json', '.github/vcpkg_overlay_ports/**', '.github/vcpkg_triplets/x64-windows-static.cmake') }}-f6672d8e480ccdecddfad3fd1b838ba369ffe6cd
+        restore-keys: |
+          vcpkg-installed-sdl3-
 
     - name: Install vcpkg packages
       shell: pwsh
