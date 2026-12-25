@@ -186,26 +186,30 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
 
     // check NPCs that can hear the source of the music
     ccb::sim::WorldRuntime *const rt = p != nullptr ? p->world() : nullptr;
-    if( rt == nullptr || rt->creatures() == nullptr ) {
-        throw std::logic_error( "iuse::play_music requires bound WorldRuntime creatures" );
+    if( rt == nullptr ) {
+        return;
     }
-    for( npc &guy : rt->creatures()->all_npcs() ) {
-        if( guy.is_active() && lambda_should_do_effects( &guy ) ) {
-            lambda_add_music_effects( guy );
+    if( rt->creatures() != nullptr ) {
+        for( npc &guy : rt->creatures()->all_npcs() ) {
+            if( guy.is_active() && lambda_should_do_effects( &guy ) ) {
+                lambda_add_music_effects( guy );
+            }
         }
     }
 
     // player is not a NPC so they need to check separately
-    Character &player_character = rt->player();
-    if( lambda_should_do_effects( &player_character ) ) {
-        lambda_add_music_effects( player_character );
+    if( rt->primary_character() != nullptr ) {
+        Character &player_character = rt->player();
+        if( lambda_should_do_effects( &player_character ) ) {
+            lambda_add_music_effects( player_character );
+        }
     }
 
     if( calendar::once_every( rt, time_duration::from_minutes(
-                                  options_manager::get_option<int>( rt != nullptr ? rt->options() :
-                                          nullptr,  "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
+                                  options_manager::get_option<int>( rt->options(),
+                                          "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
         // Every X minutes, describe the music
-        const std::string music = get_music_description( p->world() );
+        const std::string music = get_music_description( rt );
         if( !music.empty() ) {
             sound = music;
             // descriptions aren't printed for sounds at our position
@@ -241,16 +245,27 @@ void iuse::make_music( Character *p, const tripoint_bub_ms &source, int volume, 
 
 std::optional<int> iuse::mp3_on( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    const ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( it != nullptr ? it->runtime_state().world : nullptr );
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         if( p ) {
             p->add_msg_if_player( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         }
         return std::nullopt;
     }
 
+    // Earbuds can only be listened to while carried by a character.
+    if( p == nullptr ) {
+        return 0;
+    }
+
     // mp3 player in inventory, we can listen
     play_music( p, pos, 0, 20 );
-    ccb::sim::session::activate_music_id( ccb::sim::session::SoundMusicId::mp3 );
+    if( p->world() != nullptr && p == p->world()->primary_character() ) {
+        ccb::sim::session::activate_music_id( ccb::sim::session::SoundMusicId::mp3 );
+    }
     return 0;
 }
 
