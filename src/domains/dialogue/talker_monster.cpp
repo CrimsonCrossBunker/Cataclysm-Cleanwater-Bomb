@@ -81,19 +81,21 @@ void talker_monster::add_effect( const efftype_id &new_effect, const time_durati
                                  const std::string &bp, bool permanent, bool force,
                                  int intensity )
 {
-    me_mon->add_effect( new_effect, dur, bodypart_str_id( bp ), permanent, intensity, force );
+    const bodypart_id target_part = bp.empty() ?
+                                    bodypart_str_id::NULL_ID() : bodypart_str_id( bp );
+    me_mon->add_effect( new_effect, dur, target_part, permanent, intensity, force );
 }
 
 void talker_monster::remove_effect( const efftype_id &old_effect, const std::string &bp )
 {
-    bodypart_id target_part;
+    bodypart_id target_part = bodypart_str_id::NULL_ID();
     if( "RANDOM" == bp ) {
         const ccb::sim::WorldRuntime *const wr = me_mon != nullptr ? me_mon->world() : nullptr;
         if( wr == nullptr || wr->primary_character() == nullptr ) {
             return;
         }
         target_part = wr->player().random_body_part( true );
-    } else {
+    } else if( !bp.empty() ) {
         target_part = bodypart_str_id( bp );
     }
     me_mon->remove_effect( old_effect, target_part );
