@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "domains/systems/color.h"
 #include "protocol/command.h"
 
 namespace ccb::sim
@@ -27,6 +28,18 @@ protocol::ChoiceAnswer present_overmap_coord_spec( const protocol::ChoiceSpec &s
 
 protocol::ChoiceAnswer present_look_around_spec( const protocol::ChoiceSpec &spec,
         const std::string &prompt );
+
+struct text_input_popup_layout {
+    int width = 55;
+    std::string title;
+    std::string description;
+    nc_color description_color = c_green;
+    bool description_monofont = false;
+    std::string identifier;
+};
+
+text_input_popup_layout build_text_input_popup_layout(
+    const protocol::ChoiceSpec &spec, const std::string &prompt, int screen_cols );
 
 std::optional<protocol::ChoiceAnswer> try_present_rich_select_one(
     const protocol::ChoiceSpec &spec, const std::string &prompt );

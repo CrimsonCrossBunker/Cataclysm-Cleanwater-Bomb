@@ -18,12 +18,14 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "domains/items/gun_mode.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ranged_target_ui.h"
-#include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/surroundings_menu.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/ui_prompt_hook.h"
@@ -297,7 +299,80 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
     return ans;
 }
 
+protocol::ChoiceAnswer present_text_input_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt )
+{
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    const choice_ui_detail::text_input_popup_layout layout =
+        choice_ui_detail::build_text_input_popup_layout( spec, prompt, TERMX );
+    string_input_popup_imgui pop( layout.width, spec.default_text, layout.title );
+    if( !layout.description.empty() ) {
+        pop.set_description(
+            layout.description, layout.description_color, layout.description_monofont );
+    }
+    if( !layout.identifier.empty() ) {
+        pop.set_identifier( layout.identifier );
+    }
+    const std::string entered = pop.query();
+    if( pop.cancelled() ) {
+        ans.cancelled = true;
+        return ans;
+    }
+    ans.confirmed = true;
+    ans.text_value = entered;
+    return ans;
+}
+
 } // namespace
+
+namespace choice_ui_detail
+{
+
+text_input_popup_layout build_text_input_popup_layout(
+    const protocol::ChoiceSpec &spec, const std::string &prompt, const int screen_cols )
+{
+    text_input_popup_layout layout;
+    const bool is_loot_filter = ( spec.choice_id == "clzones::query_loot" );
+    const int base_width = is_loot_filter ? 70 : 55;
+    layout.width = screen_cols > 0
+                   ? std::min( base_width, std::max( 40, screen_cols - 4 ) )
+                   : base_width;
+
+    const int max_title_width = std::max( 16, layout.width - 6 );
+    const std::size_t nl = prompt.find( '\n' );
+    if( nl != std::string::npos ) {
+        const std::string first_line = prompt.substr( 0, nl );
+        const std::string rest = prompt.substr( nl + 1 );
+        const bool first_fits_title = !first_line.empty() &&
+                                      first_line.find( "<color" ) == std::string::npos &&
+                                      utf8_width( first_line, true ) <= max_title_width;
+        if( first_fits_title ) {
+            layout.title = first_line;
+            layout.description = rest;
+        } else {
+            layout.description = prompt;
+        }
+    } else {
+        const bool fits_title = prompt.find( "<color" ) == std::string::npos &&
+                                utf8_width( prompt, true ) <= max_title_width;
+        if( fits_title ) {
+            layout.title = prompt;
+        } else {
+            layout.description = prompt;
+            layout.description_color = c_light_red;
+        }
+    }
+
+    if( is_loot_filter ) {
+        layout.description_color = c_white;
+        layout.description_monofont = true;
+        layout.identifier = "item_filter";
+    }
+    return layout;
+}
+
+} // namespace choice_ui_detail
 
 protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
 {
@@ -338,18 +413,8 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             ans.int_value = entered_val;
             return ans;
         }
-        case protocol::ChoiceKind::text_input: {
-            std::string text = spec.default_text;
-            string_input_popup pop;
-            pop.title( prompt ).text( text ).query();
-            if( pop.canceled() ) {
-                ans.cancelled = true;
-                return ans;
-            }
-            ans.confirmed = true;
-            ans.text_value = pop.text();
-            return ans;
-        }
+        case protocol::ChoiceKind::text_input:
+            return present_text_input_spec( spec, prompt );
     }
     ans.cancelled = true;
     return ans;
