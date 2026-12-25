@@ -129,17 +129,17 @@ do
 end
 do
     local item = ccb.content.Item { id = "afs_backpack_shieldgen", copy_from = "afs_backpack_shieldgen" }
-    item:on_use("item_use_afs_backpack_shieldgen_activate", "Activate", nil, { ammo_scale = 1 })
+    item:on_use("item_use_afs_backpack_shieldgen_activate", ccb.content.text("Activate"), nil, { ammo_scale = 1 })
     ccb.content.replace(item)
 end
 do
     local item = ccb.content.Item { id = "afs_backpack_shieldgen_on", copy_from = "afs_backpack_shieldgen_on" }
-    item:on_use("item_use_afs_backpack_shieldgen_deactivate", "Deactivate", nil, { ammo_scale = 0 })
+    item:on_use("item_use_afs_backpack_shieldgen_deactivate", ccb.content.text("Deactivate"), nil, { ammo_scale = 0 })
     item:on_tick("item_tick_afs_backpack_shieldgen_tick")
     ccb.content.replace(item)
 end
 do
     local item = ccb.content.Item { id = "afs_shuttle_radiobeacon", copy_from = "afs_shuttle_radiobeacon" }
-    item:on_use("item_use_afs_call_augustmoon_shuttle", "Activate", "Call a shuttle.")
+    item:on_use("item_use_afs_call_augustmoon_shuttle", ccb.content.text("Activate"), ccb.content.text("Call a shuttle."))
     ccb.content.replace(item)
 end

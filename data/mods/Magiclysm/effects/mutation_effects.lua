@@ -24,8 +24,8 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "dragon_acidburn",
-    name = "Dragon Acid burn",
-    description = "Burned with a black dragon's acid",
+    name = ccb.content.text("Dragon Acid burn"),
+    description = ccb.content.text("Burned with a black dragon's acid"),
     maximum_intensity = 4,
     intensity_add_value = 1,
 }
@@ -35,8 +35,8 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "lesser_dragon_acidburn",
-    name = "Lesser Dragon Acid burn",
-    description = "Burned with a less potent version of a black dragon's acid",
+    name = ccb.content.text("Lesser Dragon Acid burn"),
+    description = ccb.content.text("Burned with a less potent version of a black dragon's acid"),
     maximum_intensity = 4,
     intensity_add_value = 1,
 }
@@ -46,8 +46,8 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "effect_biomancer_npc_wretch_polymorph",
-    name = "Fleshwarped Wretch NPC penalties",
-    description = "Limb score penalties from being fleshwarped",
+    name = ccb.content.text("Fleshwarped Wretch NPC penalties"),
+    description = ccb.content.text("Limb score penalties from being fleshwarped"),
 }
     :flag("EFFECT_LIMB_SCORE_MOD")
     :limb_score("manip", { multiplier = 0.2 })

@@ -119,7 +119,7 @@ ccb.runtime.on("game:character_finished_activity", "finish_mountain_meditation")
 content.add(content.Spell {
     id = "pattern_tattoo_mountain_meditation",
     name = ccb.content.text("Anima Meditations"),
-    description = "Meditate to regain anima.",
+    description = ccb.content.text("Meditate to regain anima."),
     message = ccb.content.text("You cast %s!"),
     sound_description = ccb.content.text("an explosion."),
     valid_targets = { "self" },

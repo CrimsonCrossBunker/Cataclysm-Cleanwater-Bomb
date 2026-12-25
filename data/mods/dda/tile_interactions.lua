@@ -326,16 +326,16 @@ ccb.runtime.handler("examine_f_bulletin_evac", function(ctx)
 end)
 
 local nether_lily_messages = {
-    "You admire the lily.  Isn't it beautiful?",
-    "You worship the lily, and feel truly fulfilled.",
-    "You bow to the lily, and gain immense satisfaction in having done so.",
-    "You focus on the lily and realize it truly is perfection *incarnate*.",
+    function() return ccb.services.translate("You admire the lily.  Isn't it beautiful?") end,
+    function() return ccb.services.translate("You worship the lily, and feel truly fulfilled.") end,
+    function() return ccb.services.translate("You bow to the lily, and gain immense satisfaction in having done so.") end,
+    function() return ccb.services.translate("You focus on the lily and realize it truly is perfection *incarnate*.") end,
 }
 
 ccb.runtime.handler("examine_f_nm_nether_lily", function(ctx)
     local choice = services.random.weighted_index({ 15, 10, 5, 2 })
     if choice then
-        message(ctx, ccb.services.translate(nether_lily_messages[choice]), "neutral", false)
+        message(ctx, nether_lily_messages[choice](), "neutral", false)
     end
 end)
 

@@ -6,8 +6,8 @@ local services = ccb.services
 -- Bionics definitions (preserved from eoc_bionics.lua)
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_calorie_storage",
-    name = "Calorie Etherealization System",
-    description = "The best place to store calories is inside your own body.  Unfortunately, caloric oversaturation causes issues that impede this perfect storage.  Thanks to magnets, orbital trajectories and your own ingenuity, your calories are now close to you and will be consumed as needed without penalties.  The process is imperfect and the orbit can't be maintained without power, but nothing preserves calories this well.",
+    name = ccb.content.text("Calorie Etherealization System"),
+    description = ccb.content.text("The best place to store calories is inside your own body.  Unfortunately, caloric oversaturation causes issues that impede this perfect storage.  Thanks to magnets, orbital trajectories and your own ingenuity, your calories are now close to you and will be consumed as needed without penalties.  The process is imperfect and the orbit can't be maintained without power, but nothing preserves calories this well."),
     activation_energy_millijoules = 10000000,
     over_time_energy_millijoules = 100000,
     charge_time_turns = 10,
@@ -19,8 +19,8 @@ ccb.content.add(ccb.content.Bionic {
 
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_creative_fuel",
-    name = "Creative-Electric Converter",
-    description = "Blood is fuel?  More like everything is fuel.  This device drains your very creativity to produce power for your bionics.  It's somehow simultaneously among your best and worst ideas.",
+    name = ccb.content.text("Creative-Electric Converter"),
+    description = ccb.content.text("Blood is fuel?  More like everything is fuel.  This device drains your very creativity to produce power for your bionics.  It's somehow simultaneously among your best and worst ideas."),
     activation_energy_millijoules = 1000,
     occupied_bodyparts = {
         { bodypart = "head", slots = 4 },
@@ -30,8 +30,8 @@ ccb.content.add(ccb.content.Bionic {
 
 ccb.content.add(ccb.content.Bionic {
     id = "bio_inventor_book_burn_boost",
-    name = "Book Burner's Buddy",
-    description = "Probably the most selfish thing you ever made, constantly burning countless pieces of written media for fleeting knowledge.  You might think it is worth the price, but the false knowledge this so-called buddy fills you with will leave little room to learn anything else, coercing you to burn books further and forevermore for a simulacrum of smarts.",
+    name = ccb.content.text("Book Burner's Buddy"),
+    description = ccb.content.text("Probably the most selfish thing you ever made, constantly burning countless pieces of written media for fleeting knowledge.  You might think it is worth the price, but the false knowledge this so-called buddy fills you with will leave little room to learn anything else, coercing you to burn books further and forevermore for a simulacrum of smarts."),
     activation_energy_millijoules = 15000000,
     occupied_bodyparts = {
         { bodypart = "torso", slots = 6 },
@@ -184,11 +184,11 @@ ccb.runtime.handler("item_use_check_to_summon_revenant", function(payload)
 end)
 
 local ITEM_ON_USE_SPECS = {
-    { id = "winch_stone", handler = "item_use_winch_teleport", name = "Activate", desc = "Jump." },
-    { id = "item_hedge_witchlight", handler = "item_use_item_hedge_witchlight_dismiss", name = "Activate", desc = "Dismiss the witchlight" },
-    { id = "inventor_fists_plus", handler = "item_use_cqc_attack", name = "Activate", desc = "Activate to read the file." },
-    { id = "xedra_inventor_damage_reversal_device", handler = "item_use_xedra_damage_reversal", name = "Activate", desc = "Reverse your last injury." },
-    { id = "revenant_effigy", handler = "item_use_check_to_summon_revenant", name = "Activate", desc = "Complete the ritual." },
+    { id = "winch_stone", handler = "item_use_winch_teleport", name = ccb.content.text("Activate"), desc = ccb.content.text("Jump.") },
+    { id = "item_hedge_witchlight", handler = "item_use_item_hedge_witchlight_dismiss", name = ccb.content.text("Activate"), desc = ccb.content.text("Dismiss the witchlight") },
+    { id = "inventor_fists_plus", handler = "item_use_cqc_attack", name = ccb.content.text("Activate"), desc = ccb.content.text("Activate to read the file.") },
+    { id = "xedra_inventor_damage_reversal_device", handler = "item_use_xedra_damage_reversal", name = ccb.content.text("Activate"), desc = ccb.content.text("Reverse your last injury.") },
+    { id = "revenant_effigy", handler = "item_use_check_to_summon_revenant", name = ccb.content.text("Activate"), desc = ccb.content.text("Complete the ritual.") },
 }
 
 for _, spec in ipairs(ITEM_ON_USE_SPECS) do

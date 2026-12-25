@@ -73,7 +73,7 @@ if not content.is_mod_active("mindovermatter") then
             if services.random.native_probability(1, 2) then
                 if target_kind == "avatar" then
                     services.messages.add(
-                        "Your head prickles.  It feels like spiders crawling across the surface of your brain.",
+                        services.translate("Your head prickles.  It feels like spiders crawling across the surface of your brain."),
                         "bad"
                     )
                 end
@@ -85,7 +85,7 @@ if not content.is_mod_active("mindovermatter") then
                     value(services.characters.cast_spell(target, self_spell, { hit_self = true }))
                 end
                 if target_kind == "avatar" then
-                    services.messages.add("Your mind reels!", "bad")
+                    services.messages.add(services.translate("Your mind reels!"), "bad")
                 end
             end
         elseif payload.damage_taken > 0 and not blocked then

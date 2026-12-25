@@ -67,8 +67,8 @@ content.add(content.Bionic {
 })
 content.add(content.Bionic {
     id = "mountain_tattoo_two",
-    name = "Base of the Mountain",
-    description = "The second element of the mountain pattern, the lower paths and foothills of a mountain on the lower back.  When activated, your unarmed attacks hit harder.  The damage increases as you complete more of the mountain pattern.",
+    name = ccb.content.text("Base of the Mountain"),
+    description = ccb.content.text("The second element of the mountain pattern, the lower paths and foothills of a mountain on the lower back.  When activated, your unarmed attacks hit harder.  The damage increases as you complete more of the mountain pattern."),
     activation_energy_millijoules = 50000,
     over_time_energy_millijoules = 35000,
     charge_time_turns = 1,
@@ -81,8 +81,8 @@ content.add(content.Bionic {
 })
 content.add(content.Bionic {
     id = "mountain_tattoo_six",
-    name = "The Crown of the Mountain",
-    description = "The sixth element of the mountain pattern, the lofty summit beneath the sky.  You may activate this element to turn your skin into stone, slowing you slightly but greatly increasing your resilience",
+    name = ccb.content.text("The Crown of the Mountain"),
+    description = ccb.content.text("The sixth element of the mountain pattern, the lofty summit beneath the sky.  You may activate this element to turn your skin into stone, slowing you slightly but greatly increasing your resilience"),
     activation_energy_millijoules = 195000,
     over_time_energy_millijoules = 195000,
     charge_time_turns = 1,

@@ -12,6 +12,6 @@ end)
 
 do
     local item = ccb.content.Item { id = "salt", copy_from = "salt" }
-    item:on_use("item_use_perk_absit_invidia_salt", "Activate", "Throw some salt over your shoulder.")
+    item:on_use("item_use_perk_absit_invidia_salt", ccb.content.text("Activate"), ccb.content.text("Throw some salt over your shoulder."))
     ccb.content.replace(item)
 end

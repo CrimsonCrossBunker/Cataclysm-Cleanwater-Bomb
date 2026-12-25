@@ -44,11 +44,11 @@ ccb.runtime.handler("item_use_psi_transporter_remote_teleport", function(payload
 end)
 
 local ITEM_USE_BINDINGS = {
-    { id = "force_field_generator", handler = "item_use_force_field_generator_activation", name = "Activate", msg = "Insert a black matrix crystal and flip the toggle." },
-    { id = "translation_stone", handler = "item_use_nether_effect_apply_teleport_misjump", name = "Activate", msg = "Seems like movement in solid form." },
-    { id = "abjuration_stone", handler = "item_use_mom_abjuration_stone_effects", name = "Activate", msg = "Seems like a localized disruption." },
-    { id = "cascade_stone", handler = "item_use_mom_cascade_stone_effects", name = "Activate", msg = "Seems like compressed power." },
-    { id = "psionic_transporter_remote_on", handler = "item_use_psi_transporter_remote_teleport", name = "Activate the remote", msg = "Begin the transportation process.  It will take several minutes for the remote to zero in on the beacon location." },
+    { id = "force_field_generator", handler = "item_use_force_field_generator_activation", name = ccb.content.text("Activate"), msg = ccb.content.text("Insert a black matrix crystal and flip the toggle.") },
+    { id = "translation_stone", handler = "item_use_nether_effect_apply_teleport_misjump", name = ccb.content.text("Activate"), msg = ccb.content.text("Seems like movement in solid form.") },
+    { id = "abjuration_stone", handler = "item_use_mom_abjuration_stone_effects", name = ccb.content.text("Activate"), msg = ccb.content.text("Seems like a localized disruption.") },
+    { id = "cascade_stone", handler = "item_use_mom_cascade_stone_effects", name = ccb.content.text("Activate"), msg = ccb.content.text("Seems like compressed power.") },
+    { id = "psionic_transporter_remote_on", handler = "item_use_psi_transporter_remote_teleport", name = ccb.content.text("Activate the remote"), msg = ccb.content.text("Begin the transportation process.  It will take several minutes for the remote to zero in on the beacon location.") },
 }
 
 for _, spec in ipairs(ITEM_USE_BINDINGS) do
