@@ -195,8 +195,9 @@ TEST_CASE( "replicated_vehicle_cargo_keeps_item_ancestry_for_authoritative_picku
     vehicle *original = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                           veh_spawn_status::UNDAMAGED );
     REQUIRE( original );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(original),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int part = ccb::domains::vehicles::topology::install_part( *(original),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    using ccb::domains::vehicles::topology::install_part;
+    REQUIRE( install_part( *original, here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int part = install_part( *original, here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( part >= 0 );
     original->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  original );
@@ -427,7 +428,8 @@ TEST_CASE( "carried_item_snapshot_preserves_identity_and_rejects_partial_input",
         JsonValue value = json_loader::from_string(
                               R"({"outfit":{"worn":[]},"inventory":[],"has_weapon":true})" );
         const auto rng_before = rng_get_engine();
-        CHECK_THROWS_AS( ccb::domains::character::load_carried_items( who,  value.get_object() ), JsonError );
+        using ccb::domains::character::load_carried_items;
+        CHECK_THROWS_AS( load_carried_items( who, value.get_object() ), JsonError );
         CHECK( snapshot() == before );
         CHECK( who.weight_carried() == weight );
         CHECK( rng_get_engine() == rng_before );
@@ -760,8 +762,9 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     vehicle *target = here.add_vehicle( vproto_id( "none" ), cargo_position, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int trunk = ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    using ccb::domains::vehicles::topology::install_part;
+    REQUIRE( install_part( *target, here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    const int trunk = install_part( *target, here, point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto rock = target->add_item( here, target->part( trunk ), item( itype_id( "rock" ) ) );
@@ -819,7 +822,8 @@ TEST_CASE( "mp_client_apply_message_catches_invalid_pickup_and_delta_responses",
         packet = R"({"type":"inventory_delta","inventory_revision":1,"base_revision":99,"items":[]})";
     }
     SECTION( "unknown last_item in pickup_result" ) {
-        packet = R"({"type":"pickup_result","complete":true,"request":1,"inventory_revision":1,"recoil":0,"last_item":"nonexistent_item_for_mp_test"})";
+        packet = R"({"type":"pickup_result","complete":true,"request":1,"inventory_revision":1,)"
+                 R"("recoil":0,"last_item":"nonexistent_item_for_mp_test"})";
     }
     CHECK( cata_mp::client_apply_message( packet ) );
     CHECK( g->sim_world().uquit == QUIT_NOSAVED );
@@ -851,14 +855,17 @@ TEST_CASE( "mp_host_pickup_rejects_invalid_request_without_advancing_sequence",
     only_test_remote( session ).turn.remote_moves = 100;
     const int64_t before_request = only_test_remote( session ).pickup.last_request;
 
-    REQUIRE( cata_mp::get_mp_queue().push( {
+    const std::string raw_bad =
+        R"({"type":"action","action":"pickup","request":99,"inventory_revision":0,"targets":[]})";
+    const std::string bad_pickup =
+        test_granted_action( raw_bad, only_test_remote( session ).turn.grant_seq );
+    const cata_mp::mp_event bad_event{
         cata_mp::mp_event::type::action,
         "player",
-        test_granted_action(
-            R"({"type":"action","action":"pickup","request":99,"inventory_revision":0,"targets":[]})",
-            only_test_remote( session ).turn.grant_seq ),
+        bad_pickup,
         only_test_remote( session ).admission
-    } ) );
+    };
+    REQUIRE( cata_mp::get_mp_queue().push( bad_event ) );
     CHECK_NOTHROW( cata_mp::process_mp_events() );
     CHECK( only_test_remote( session ).pickup.last_request == before_request );
     CHECK_FALSE( only_test_remote( session ).turn.client_acted_this_turn );
