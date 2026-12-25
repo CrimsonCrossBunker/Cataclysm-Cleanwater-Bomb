@@ -30,17 +30,10 @@ namespace sdltiles_shared
 {
 
 SDL_ScaleMode resolve_display_buffer_scale_mode(
-    const std::string_view scaling_mode_opt, const int buf_w, const int buf_h,
-    const int dst_w, const int dst_h, const bool is_android ) noexcept
+    const std::string_view scaling_mode_opt, const int /*buf_w*/, const int /*buf_h*/,
+    const int /*dst_w*/, const int /*dst_h*/, const bool /*is_android*/ ) noexcept
 {
     if( scaling_mode_opt == "linear" ) {
-        return SDL_SCALEMODE_LINEAR;
-    }
-    if( scaling_mode_opt == "nearest" ) {
-        return SDL_SCALEMODE_NEAREST;
-    }
-    if( is_android && buf_w > 0 && buf_h > 0 && dst_w > 0 && dst_h > 0 &&
-        ( ( dst_w % buf_w ) != 0 || ( dst_h % buf_h ) != 0 ) ) {
         return SDL_SCALEMODE_LINEAR;
     }
     return SDL_SCALEMODE_NEAREST;
