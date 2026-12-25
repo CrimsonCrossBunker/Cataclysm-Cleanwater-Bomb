@@ -160,13 +160,21 @@ void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
         return !option.description.empty();
     } );
     menu.hilight_disabled = menu.desc_enabled;
-    const auto first_enabled = std::find_if( spec.options.begin(), spec.options.end(),
-    []( const protocol::ChoiceOption & option ) {
-        return option.enabled;
-    } );
-    menu.selected = first_enabled == spec.options.end()
-                    ? 0
-                    : static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
+    const bool has_valid_default = spec.default_int.has_value() &&
+                                   *spec.default_int >= 0 &&
+                                   static_cast<std::size_t>( *spec.default_int ) < spec.options.size() &&
+                                   spec.options[*spec.default_int].enabled;
+    if( has_valid_default ) {
+        menu.selected = *spec.default_int;
+    } else {
+        const auto first_enabled = std::find_if( spec.options.begin(), spec.options.end(),
+        []( const protocol::ChoiceOption & option ) {
+            return option.enabled;
+        } );
+        menu.selected = first_enabled == spec.options.end()
+                        ? 0
+                        : static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
+    }
 }
 
 protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
@@ -185,6 +193,9 @@ protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
         const protocol::ChoiceOption &opt = spec.options[i];
         menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN, opt.label,
                             opt.description );
+    }
+    if( !spec.options.empty() ) {
+        menu.set_selected( menu.selected );
     }
     menu.query();
     if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= spec.options.size() ) {

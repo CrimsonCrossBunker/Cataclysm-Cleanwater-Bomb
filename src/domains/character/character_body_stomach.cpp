@@ -319,7 +319,8 @@ struct healable_bp {
 
 bodypart_id query_body_window( const Character &char_self, const std::string &menu_header,
                                const std::vector<healable_bp> &parts,
-                               std::vector<ccb::protocol::ChoiceOption> choice_opts, const bool is_valid_choice )
+                               std::vector<ccb::protocol::ChoiceOption> choice_opts,
+                               const bool is_valid_choice, const int default_selection_idx )
 {
     std::string prompt = menu_header;
     if( !is_valid_choice ) {
@@ -328,10 +329,14 @@ bodypart_id query_body_window( const Character &char_self, const std::string &me
         choice_opts.push_back( { "cancel", _( "Cancel" ), true } );
     }
 
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+                                         "character_body::body_window", prompt, std::move( choice_opts ), true );
+    if( is_valid_choice && default_selection_idx >= 0 ) {
+        spec.default_int = default_selection_idx;
+    }
+
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "character_body::body_window", prompt, std::move( choice_opts ), true ) );
+                char_self.world(), std::move( spec ) );
     if( !is_valid_choice || ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 || static_cast<size_t>( *ans->selected_index ) >= parts.size() ||
         !parts[*ans->selected_index].allowed ) {
@@ -420,6 +425,8 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,
     std::vector<ccb::protocol::ChoiceOption> choice_opts;
     choice_opts.reserve( parts.size() );
     bool is_valid_choice = false;
+    int default_selection_idx = -1;
+    int default_selection_treatment_rank = 0;
 
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     const bool no_feeling = wr != nullptr && wr->primary_avatar() != nullptr &&
@@ -473,10 +480,14 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,
             desc += colorize( _( "You don't expect any effect from using this." ), c_yellow );
         } else {
             is_valid_choice = true;
+            if( default_selection_idx < 0 || treatment_rank > default_selection_treatment_rank ) {
+                default_selection_treatment_rank = treatment_rank;
+                default_selection_idx = static_cast<int>( i );
+            }
         }
         choice_opts.push_back( { bp.id().str(), msg, e.allowed, desc } );
     }
 
     return query_body_window( char_self, menu_header, parts, std::move( choice_opts ),
-                              is_valid_choice );
+                              is_valid_choice, default_selection_idx );
 }
