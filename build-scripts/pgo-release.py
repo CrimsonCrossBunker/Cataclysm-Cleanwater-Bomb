@@ -146,6 +146,8 @@ def _common_cmake_flags(
         f"-DCMAKE_C_COMPILER={toolchain.cc}",
         f"-DCMAKE_CXX_COMPILER={toolchain.cxx}",
         f"-DCATA_CCACHE={ccache_flag}",
+        "-DUSE_HOME_DIR=OFF",
+        "-DUSE_XDG_DIR=OFF",
     ]
     if args.libbacktrace:
         flags.extend(["-DBACKTRACE=ON", "-DLIBBACKTRACE=ON"])
