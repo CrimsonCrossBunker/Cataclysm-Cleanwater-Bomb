@@ -23,7 +23,12 @@ import tempfile
 DEFAULT_SEED = 424242
 DEFAULT_HEADLESS_TURNS = 120
 MODE_PRESETS = {
-    "tiles": ("release-pgo-gen", "release-pgo", "release-lto", "cataclysm-tiles"),
+    "tiles": (
+        "release-pgo-gen",
+        "release-pgo",
+        "release-lto",
+        "cataclysm-tiles",
+    ),
     "headless": (
         "release-headless-pgo-gen",
         "release-headless-pgo",
@@ -88,9 +93,14 @@ def resolve_toolchain(compiler: str) -> ToolchainSpec:
     )
 
 
-def _sanitized_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+def _sanitized_env(
+    extra: dict[str, str] | None = None, *, use_ccache: bool = False
+) -> dict[str, str]:
     env = dict(os.environ)
-    env["CCACHE_DISABLE"] = "1"
+    if use_ccache:
+        env.pop("CCACHE_DISABLE", None)
+    else:
+        env["CCACHE_DISABLE"] = "1"
     if extra:
         env.update(extra)
     return env
@@ -116,7 +126,10 @@ def _preset_dir(root: Path, preset: str) -> Path:
 
 def _clean_profile_dir(pgo_dir: Path, dry_run: bool) -> None:
     if dry_run:
-        print(f"[pgo-release] Would prepare clean profile directory: {pgo_dir}", flush=True)
+        print(
+            f"[pgo-release] Would prepare clean profile directory: {pgo_dir}",
+            flush=True,
+        )
         return
     if pgo_dir.exists():
         for pattern in ("*.profraw", "*.profdata", "*.gcda", "*.pgd"):
@@ -138,14 +151,19 @@ def _read_release_version(root: Path) -> str:
             match = re.match(r"^VERSION\s*=\s*(\S+)", line)
             if match:
                 return match.group(1)
-    raise RuntimeError("Unable to determine release version from VERSION or Makefile")
+    raise RuntimeError(
+        "Unable to determine release version from VERSION or Makefile"
+    )
 
 
-def _common_cmake_flags(args: argparse.Namespace, toolchain: ToolchainSpec) -> list[str]:
+def _common_cmake_flags(
+    args: argparse.Namespace, toolchain: ToolchainSpec
+) -> list[str]:
+    ccache_flag = "ON" if (args.lto_only and args.use_ccache) else "OFF"
     flags = [
         f"-DCMAKE_C_COMPILER={toolchain.cc}",
         f"-DCMAKE_CXX_COMPILER={toolchain.cxx}",
-        "-DCATA_CCACHE=OFF",
+        f"-DCATA_CCACHE={ccache_flag}",
     ]
     if args.libbacktrace:
         flags.extend(["-DBACKTRACE=ON", "-DLIBBACKTRACE=ON"])
@@ -155,7 +173,9 @@ def _common_cmake_flags(args: argparse.Namespace, toolchain: ToolchainSpec) -> l
         flags.append("-DCATA_BUILD_COOP_RUNTIME=ON")
     if args.bindist_archive and not args.skip_bindist:
         flags.append("-DCATA_BINDIST_RPATH=ON")
-    if args.warn_stale_data or (args.bindist_archive and not args.skip_bindist):
+    if args.warn_stale_data or (
+        args.bindist_archive and not args.skip_bindist
+    ):
         flags.append("-DWARN_STALE_DATA=ON")
     if args.prebuilt_shaders:
         flags.append("-DCATA_PREBUILT_SHADERS=ON")
@@ -169,8 +189,13 @@ def _clear_cache_if_compiler_changed(
     if not cache_file.is_file():
         return
     cached_cxx = ""
-    for line in cache_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-        if line.startswith(("CMAKE_CXX_COMPILER:FILEPATH=", "CMAKE_CXX_COMPILER:STRING=")):
+    cache_lines = cache_file.read_text(
+        encoding="utf-8", errors="ignore"
+    ).splitlines()
+    for line in cache_lines:
+        if line.startswith(
+            ("CMAKE_CXX_COMPILER:FILEPATH=", "CMAKE_CXX_COMPILER:STRING=")
+        ):
             cached_cxx = line.split("=", 1)[1].strip()
             break
     if not cached_cxx:
@@ -232,7 +257,10 @@ def _filter_valid_profraw(
     for path_str in raw_files:
         p = Path(path_str)
         if not p.is_file() or p.stat().st_size == 0:
-            print(f"[pgo-release] Skipping empty profile: {path_str}", flush=True)
+            print(
+                f"[pgo-release] Skipping empty profile: {path_str}",
+                flush=True,
+            )
             continue
         probe = subprocess.run(
             [profdata_tool, "show", path_str],
@@ -246,7 +274,8 @@ def _filter_valid_profraw(
             valid.append(path_str)
         else:
             print(
-                f"[pgo-release] Skipping incomplete/truncated profile: {path_str}",
+                "[pgo-release] Skipping incomplete/truncated profile: "
+                f"{path_str}",
                 flush=True,
             )
     return valid
@@ -345,19 +374,29 @@ def _collect_profiles(
                 f"(candidates={len(raw_files)})"
             )
         _run_cmd(
-            [toolchain.profdata, "merge", "-output", str(merged), *valid_files],
+            [
+                toolchain.profdata,
+                "merge",
+                "-output",
+                str(merged),
+                *valid_files,
+            ],
             cwd=root,
             env=env,
             dry_run=False,
         )
         if not merged.is_file() or merged.stat().st_size == 0:
-            raise RuntimeError(f"Merged PGO profile is missing or empty: {merged}")
+            raise RuntimeError(
+                f"Merged PGO profile is missing or empty: {merged}"
+            )
         return merged
 
     if not args.dry_run:
         gcda_files = list(pgo_dir.rglob("*.gcda"))
         if not gcda_files:
-            raise RuntimeError(f"No .gcda profile files generated in {pgo_dir}")
+            raise RuntimeError(
+                f"No .gcda profile files generated in {pgo_dir}"
+            )
     return None
 
 
@@ -375,7 +414,8 @@ def _stage_bindist(
     bindist_dir = root / "bindist"
     if dry_run:
         print(
-            f"[pgo-release] Would stage Linux bindist ({release_ver}) -> {archive_path}",
+            f"[pgo-release] Would stage Linux bindist ({release_ver}) -> "
+            f"{archive_path}",
             flush=True,
         )
         return
@@ -389,7 +429,9 @@ def _stage_bindist(
     for rel in required_bins:
         src = build_dir / rel
         if not src.is_file():
-            raise FileNotFoundError(f"Required release artifact missing: {src}")
+            raise FileNotFoundError(
+                f"Required release artifact missing: {src}"
+            )
         dst = bindist_dir / rel
         shutil.copy2(src, dst)
         if rel in ("cataclysm-tiles", "zzip"):
@@ -479,7 +521,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--pgo-dir",
         type=Path,
         default=Path("out/pgo-profile"),
-        help="Directory for raw/merged profile data (absolute or repo-relative)",
+        help=(
+            "Directory for raw/merged profile data "
+            "(absolute or repo-relative)"
+        ),
     )
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument(
@@ -490,7 +535,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--target-mode",
         choices=("tiles", "headless"),
         default="tiles",
-        help="Build/train target family ('tiles' for cataclysm-tiles, 'headless' for ccb_headless)",
+        help=(
+            "Build/train target family "
+            "('tiles' for cataclysm-tiles, 'headless' for ccb_headless)"
+        ),
     )
     parser.add_argument(
         "--extra-targets",
@@ -519,6 +567,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_false",
         help="Force LOCALIZE=OFF in CMake configures",
     )
+    parser.add_argument(
+        "--lto-only",
+        action="store_true",
+        help="Skip 2-stage PGO and build the single-pass LTO preset directly",
+    )
+    parser.add_argument(
+        "--use-ccache",
+        action="store_true",
+        help="Enable ccache (only allowed together with --lto-only)",
+    )
     parser.add_argument("--skip-bindist", action="store_true")
     parser.add_argument("--bindist-archive", type=Path, default=None)
     parser.add_argument("--bundle-languages", default="")
@@ -528,87 +586,118 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run Stage 1 instrumentation, training workload, merge, and Stage 2 LTO+PGO."""
+    """Run Stage 1/2 LTO+PGO or a single-pass LTO release build."""
     args = parse_args(argv)
+    if args.use_ccache and not args.lto_only:
+        print(
+            "[pgo-release] ERROR: --use-ccache requires --lto-only",
+            file=sys.stderr,
+        )
+        return 2
     root = _repo_root()
     toolchain = resolve_toolchain(args.compiler)
     pgo_dir = (
         args.pgo_dir if args.pgo_dir.is_absolute() else (root / args.pgo_dir)
     ).resolve()
-    env = _sanitized_env()
+    env = _sanitized_env(use_ccache=bool(args.lto_only and args.use_ccache))
     common_flags = _common_cmake_flags(args, toolchain)
-    stage1_preset, stage2_preset, fallback_preset, primary_target = MODE_PRESETS[
-        args.target_mode
-    ]
+    stage1_preset, stage2_preset, fallback_preset, primary_target = (
+        MODE_PRESETS[args.target_mode]
+    )
     stage2_targets = [primary_target, *dict.fromkeys(args.extra_targets)]
 
-    if toolchain.compiler_tag == "clang" and not args.dry_run:
-        profdata_tool = toolchain.profdata or ""
-        if not profdata_tool or (
-            shutil.which(profdata_tool) is None and not Path(profdata_tool).is_file()
-        ):
-            print(
-                f"[pgo-release] ERROR: required profdata tool not found: {profdata_tool}",
-                file=sys.stderr,
-            )
-            return 1
-
-    _clean_profile_dir(pgo_dir, args.dry_run)
-    stage1_dir = _configure_and_build(
-        root,
-        preset=stage1_preset,
-        targets=[primary_target],
-        cmake_args=[*common_flags, f"-DCATA_PGO_DIR={pgo_dir}"],
-        expected_cxx=toolchain.cxx,
-        jobs=args.jobs,
-        env=env,
-        dry_run=args.dry_run,
-    )
-    try:
-        merged_profile = _collect_profiles(
-            root,
-            stage1_dir=stage1_dir,
-            pgo_dir=pgo_dir,
-            toolchain=toolchain,
-            args=args,
-            env=env,
-        )
-        stage2_flags = [
-            *common_flags,
-            f"-DCATA_LTO_MODE={toolchain.lto_mode}",
-            f"-DCATA_PGO_DIR={pgo_dir}",
-        ]
-        if merged_profile is not None:
-            stage2_flags.append(f"-DCATA_PGO_PROFILE_FILE={merged_profile}")
-        final_dir = _configure_and_build(
-            root,
-            preset=stage2_preset,
-            targets=stage2_targets,
-            cmake_args=stage2_flags,
-            expected_cxx=toolchain.cxx,
-            jobs=args.jobs,
-            env=env,
-            dry_run=args.dry_run,
-        )
-    except Exception as exc:
-        if args.no_fallback:
-            print(f"[pgo-release] ERROR (fallback disabled): {exc}", file=sys.stderr)
-            return 1
-        print(
-            f"[pgo-release] WARNING: PGO pipeline failed ({exc}); "
-            f"falling back cleanly to '{fallback_preset}' (-O3 + LTO).",
-            file=sys.stderr,
-        )
+    if args.lto_only:
         final_dir = _configure_and_build(
             root,
             preset=fallback_preset,
             targets=stage2_targets,
-            cmake_args=[*common_flags, f"-DCATA_LTO_MODE={toolchain.lto_mode}"],
+            cmake_args=[
+                *common_flags,
+                f"-DCATA_LTO_MODE={toolchain.lto_mode}",
+            ],
             expected_cxx=toolchain.cxx,
             jobs=args.jobs,
             env=env,
             dry_run=args.dry_run,
         )
+    else:
+        if toolchain.compiler_tag == "clang" and not args.dry_run:
+            profdata_tool = toolchain.profdata or ""
+            if not profdata_tool or (
+                shutil.which(profdata_tool) is None
+                and not Path(profdata_tool).is_file()
+            ):
+                print(
+                    "[pgo-release] ERROR: required profdata tool not found: "
+                    f"{profdata_tool}",
+                    file=sys.stderr,
+                )
+                return 1
+
+        _clean_profile_dir(pgo_dir, args.dry_run)
+        stage1_dir = _configure_and_build(
+            root,
+            preset=stage1_preset,
+            targets=[primary_target],
+            cmake_args=[*common_flags, f"-DCATA_PGO_DIR={pgo_dir}"],
+            expected_cxx=toolchain.cxx,
+            jobs=args.jobs,
+            env=env,
+            dry_run=args.dry_run,
+        )
+        try:
+            merged_profile = _collect_profiles(
+                root,
+                stage1_dir=stage1_dir,
+                pgo_dir=pgo_dir,
+                toolchain=toolchain,
+                args=args,
+                env=env,
+            )
+            stage2_flags = [
+                *common_flags,
+                f"-DCATA_LTO_MODE={toolchain.lto_mode}",
+                f"-DCATA_PGO_DIR={pgo_dir}",
+            ]
+            if merged_profile is not None:
+                stage2_flags.append(
+                    f"-DCATA_PGO_PROFILE_FILE={merged_profile}"
+                )
+            final_dir = _configure_and_build(
+                root,
+                preset=stage2_preset,
+                targets=stage2_targets,
+                cmake_args=stage2_flags,
+                expected_cxx=toolchain.cxx,
+                jobs=args.jobs,
+                env=env,
+                dry_run=args.dry_run,
+            )
+        except Exception as exc:
+            if args.no_fallback:
+                print(
+                    f"[pgo-release] ERROR (fallback disabled): {exc}",
+                    file=sys.stderr,
+                )
+                return 1
+            print(
+                f"[pgo-release] WARNING: PGO pipeline failed ({exc}); "
+                f"falling back cleanly to '{fallback_preset}' (-O3 + LTO).",
+                file=sys.stderr,
+            )
+            final_dir = _configure_and_build(
+                root,
+                preset=fallback_preset,
+                targets=stage2_targets,
+                cmake_args=[
+                    *common_flags,
+                    f"-DCATA_LTO_MODE={toolchain.lto_mode}",
+                ],
+                expected_cxx=toolchain.cxx,
+                jobs=args.jobs,
+                env=env,
+                dry_run=args.dry_run,
+            )
 
     if args.bindist_archive and not args.skip_bindist:
         archive = (
