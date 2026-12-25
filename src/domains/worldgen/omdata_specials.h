@@ -106,6 +106,7 @@ struct overmap_special_placement_cache {
     bool safe_at_worldgen = false;
     bool is_mil_base = false;
     bool is_farm_mutable = false;
+    bool requires_rail_connection = false;
     bool dry_footprint = true;
     bool exclude_urban = false;
     int urban_clearance = 4;
@@ -163,6 +164,7 @@ class overmap_special
         const overmap_special_placement_cache &placement_cache() const {
             return placement_cache_;
         }
+        bool requires_rail_connection() const;
         void finalize_placement_cache();
 
         void force_one_occurrence();
@@ -288,6 +290,9 @@ struct overmap_special_data {
     virtual std::vector<overmap_special_terrain> preview_terrains() const = 0;
     virtual std::vector<oter_type_id> get_terrain_type_ids() const = 0;
     virtual std::vector<overmap_special_locations> required_locations() const = 0;
+    virtual bool requires_rail_connection() const {
+        return false;
+    }
     virtual int score_rotation_at( const overmap &om, const tripoint_om_omt &p,
                                    om_direction::type r ) const = 0;
     virtual special_placement_result place(
@@ -312,6 +317,7 @@ struct fixed_overmap_special_data : overmap_special_data {
     std::vector<overmap_special_terrain> preview_terrains() const override;
     std::vector<oter_type_id> get_terrain_type_ids() const override;
     std::vector<overmap_special_locations> required_locations() const override;
+    bool requires_rail_connection() const override;
     int score_rotation_at( const overmap &om, const tripoint_om_omt &p,
                            om_direction::type r ) const override;
     special_placement_result place(

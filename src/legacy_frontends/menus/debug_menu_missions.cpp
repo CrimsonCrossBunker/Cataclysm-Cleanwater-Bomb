@@ -479,12 +479,16 @@ void debug_menu_spawn_vehicle()
             veh_cond_menu.query();
 
             if( veh_cond_menu.ret >= 0 && veh_cond_menu.ret < 4 ) {
-                // TODO: Allow picking this when add_vehicle has 3d argument
-                vehicle *veh = here.add_vehicle(
-                                   selected_opt, dest, -90_degrees, 100, static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
-                                   true );
-                if( veh != nullptr ) {
-                    board_spawned_vehicle( here, *veh, dest, player_character );
+                int angle = -90;
+                if( query_int( angle, true,
+                               _( "Direction in degrees? (0=East, 90=South, 180=West, -90=North)" ) ) ) {
+                    vehicle *veh = here.add_vehicle(
+                                       selected_opt, dest, units::from_degrees( angle ), 100,
+                                       static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
+                                       true );
+                    if( veh != nullptr ) {
+                        board_spawned_vehicle( here, *veh, dest, player_character );
+                    }
                 }
             }
         }

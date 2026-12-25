@@ -1989,6 +1989,24 @@ ccb.content.define_vehicle_group {
     },
 }
 
+-- Adapted from Cataclysm: Bright Nights PR #7162 (CC-BY-SA-3.0).
+ccb.content.define_vehicle_group {
+    id = "trains_mine_shaft",
+    vehicles = {
+        { id = "motorized_draisine_6seats", weight = 100 },
+        { id = "motorized_draisine_2seats", weight = 400 },
+        { id = "coal_hopper", weight = 600 },
+    },
+}
+
+ccb.content.define_vehicle_group {
+    id = "trains_lab_entrance",
+    vehicles = {
+        { id = "motorized_draisine_6seats", weight = 250 },
+        { id = "electric_tram", weight = 750 },
+    },
+}
+
 -- for ws_regional_dump
 ccb.content.define_vehicle_group {
     id = "oa_vg_wreck",

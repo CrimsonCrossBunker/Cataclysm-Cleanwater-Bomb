@@ -179,8 +179,8 @@ ccb.content.define_mapgen {
         fallback_predecessor_mapgen = "field",
         flags = { "ERASE_ALL_BEFORE_PLACING_TERRAIN" },
         vehicle_placements = {
-            { id = "train_car_passenger_small", x = 7, y = 20, chance = 3, rotation = 90 },
-            { id = "train_diesel_locomotive", x = 18, y = 20, chance = 3, rotation = 90 },
+            { id = "train_car_passenger_small", x = 6, y = 20, chance = 3, rotation = 90 },
+            { id = "train_diesel_locomotive", x = 17, y = 20, chance = 3, rotation = 90 },
         },
     },
 }

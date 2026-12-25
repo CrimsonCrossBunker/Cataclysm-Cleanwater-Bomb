@@ -300,6 +300,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 
     const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
     const bool na_active = north_america::active( world() );
+    const bool requires_rail = cache.valid ? cache.requires_rail_connection :
+                               special.requires_rail_connection();
+    if( requires_rail && ( na_active || !settings->place_railroads ) ) {
+        return false;
+    }
     std::vector<overmap_special_locations> fallback_locs;
     const std::vector<overmap_special_locations> &fixed_terrains =
         cache.valid ? cache.req_locations : ( fallback_locs = special.required_locations() );

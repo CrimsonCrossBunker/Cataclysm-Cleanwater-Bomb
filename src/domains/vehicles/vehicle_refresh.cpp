@@ -85,6 +85,7 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.loose_parts.clear();
     veh.wheelcache.clear();
     veh.rail_wheelcache.clear();
+    veh.rail_profile.clear();
     veh.rotors.clear();
     veh.balloons.clear();
     veh.propellers.clear();
@@ -111,7 +112,6 @@ void clear_vehicle_refresh_caches( vehicle &veh )
 
     veh.alternator_load = 0;
     veh.extra_drag = 0_W;
-    veh.all_wheels_on_one_axis = true;
 
     veh.mount_min.x() = 123;
     veh.mount_min.y() = 123;
@@ -163,9 +163,7 @@ void index_vehicle_aux_part( vehicle &veh, const vpart_reference &vp, size_t p,
 }
 
 void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size_t p,
-                                   const vpart_info &vpi, const point_rel_ms &pt,
-                                   int &first_wheel_y_mount, int &railwheel_xmin,
-                                   int &railwheel_ymin, int &railwheel_xmax, int &railwheel_ymax )
+                                   const vpart_info &vpi, const point_rel_ms &pt )
 {
     if( vpi.has_flag( VPFLAG_ALTERNATOR ) ) {
         veh.alternators.push_back( p );
@@ -224,17 +222,11 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     }
     if( vpi.has_flag( VPFLAG_WHEEL ) && vpi.has_flag( VPFLAG_RAIL ) ) {
         veh.rail_wheelcache.push_back( p );
-        if( first_wheel_y_mount == INT_MAX ) {
-            first_wheel_y_mount = vp.part().mount.y();
+        const int rail_pos = vp.part().mount.y();
+        if( std::find( veh.rail_profile.cbegin(), veh.rail_profile.cend(),
+                       rail_pos ) == veh.rail_profile.cend() ) {
+            veh.rail_profile.push_back( rail_pos );
         }
-        if( first_wheel_y_mount != vp.part().mount.y() ) {
-            // vehicle have wheels on different axis
-            veh.all_wheels_on_one_axis = false;
-        }
-        railwheel_xmin = std::min( railwheel_xmin, pt.x() );
-        railwheel_ymin = std::min( railwheel_ymin, pt.y() );
-        railwheel_xmax = std::max( railwheel_xmax, pt.x() );
-        railwheel_ymax = std::max( railwheel_ymax, pt.y() );
     }
     if( ( vpi.has_flag( "STEERABLE" ) && veh.part_with_feature( pt, "STEERABLE", true ) != -1 ) ||
         vpi.has_flag( "TRACKED" ) ) {
@@ -365,7 +357,6 @@ void vehicle::refresh( const bool remove_fakes )
     ccb::domains::vehicles::power_grid::invalidate_power_graphs( world() );
     clear_vehicle_refresh_caches( *this );
 
-    int first_wheel_y_mount = INT_MAX;
     // Used to sort part list so it displays properly when examining
     struct sort_veh_part_vector {
         vehicle *veh;
@@ -374,10 +365,6 @@ void vehicle::refresh( const bool remove_fakes )
         }
     } svpv = { this };
 
-    int railwheel_xmin = INT_MAX;
-    int railwheel_ymin = INT_MAX;
-    int railwheel_xmax = INT_MIN;
-    int railwheel_ymax = INT_MIN;
     bool refresh_done = false;
 
     // Main loop over all vehicle parts.
@@ -417,21 +404,15 @@ void vehicle::refresh( const bool remove_fakes )
         if( vp.part().is_unavailable() ) {
             continue;
         }
-        index_available_vehicle_part( *this, vp, p, vpi, pt, first_wheel_y_mount,
-                                      railwheel_xmin, railwheel_ymin, railwheel_xmax,
-                                      railwheel_ymax );
+        index_available_vehicle_part( *this, vp, p, vpi, pt );
     }
 
-    rail_wheel_bounding_box.p1 = point_rel_ms( railwheel_xmin, railwheel_ymin );
-    rail_wheel_bounding_box.p2 = point_rel_ms( railwheel_xmax, railwheel_ymax );
     front_left.x() = mount_max.x();
     front_left.y() = mount_min.y();
     front_right = mount_max;
 
     if( !refresh_done ) {
         mount_min = mount_max = point_rel_ms::zero;
-        rail_wheel_bounding_box.p1 = point_rel_ms::zero;
-        rail_wheel_bounding_box.p2 = point_rel_ms::zero;
     }
 
     rebuild_vehicle_fake_parts( *this, remove_fakes );

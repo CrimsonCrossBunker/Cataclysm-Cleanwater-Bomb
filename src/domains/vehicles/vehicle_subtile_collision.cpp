@@ -401,15 +401,30 @@ void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
         const int tx_max = static_cast<int>( std::ceil( box->cx + extent_x + 0.5 ) );
         const int ty_min = static_cast<int>( std::floor( box->cy - extent_y - 0.5 ) );
         const int ty_max = static_cast<int>( std::ceil( box->cy + extent_y + 0.5 ) );
-        const int world_z = self.pos_abs().z() + dp.z() + deck.precalc_z;
         const auto &cands = deck.struct_parts.empty() ? deck.hull_parts : deck.struct_parts;
         for( int ty = ty_min; ty <= ty_max; ++ty ) {
             for( int tx = tx_min; tx <= tx_max; ++tx ) {
+                if( !obb_overlaps_tile( *box, tripoint_abs_ms( tx, ty, 0 ) ) ) {
+                    continue;
+                }
+                const int rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
+                const tripoint_abs_ms rep_dest = self.pos_abs() + dp + self.parts.at( rep ).precalc[1];
+                int world_z = rep_dest.z();
+                if( here != nullptr && dp.z() == 0 &&
+                    ( tx - rep_dest.x() ) * dp.x() + ( ty - rep_dest.y() ) * dp.y() > 0 ) {
+                    const tripoint_bub_ms rep_bub = here->get_bub( rep_dest );
+                    if( here->inbounds( rep_bub ) ) {
+                        if( here->has_flag( ter_furn_flag::TFLAG_RAMP_UP, rep_bub ) ) {
+                            world_z += 1;
+                        } else if( here->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, rep_bub ) ) {
+                            world_z -= 1;
+                        }
+                    }
+                }
                 const tripoint_abs_ms tile( tx, ty, world_z );
                 if( !obb_overlaps_map_tile( self, here, dp.z(), *box, tile ) ) {
                     continue;
                 }
-                const int rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
                 probes.push_back( { rep, tile } );
             }
         }
