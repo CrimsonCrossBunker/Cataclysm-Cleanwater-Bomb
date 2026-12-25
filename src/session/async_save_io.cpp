@@ -15,8 +15,7 @@
 #include <vector>
 
 #if defined(_WIN32)
-    #include <io.h>
-    #include <windows.h>
+    #include "domains/systems/platform_win.h"
 #else
     #include <fcntl.h>
     #include <unistd.h>

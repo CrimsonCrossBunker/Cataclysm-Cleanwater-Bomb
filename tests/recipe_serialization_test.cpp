@@ -161,7 +161,7 @@ TEST_CASE( "craft_choice_defers_options_for_rich_ui_and_caches_for_headless",
     for( const auto &entry : recipe_dict ) {
         you.learn_recipe( &entry.second );
     }
-    REQUIRE( you.get_learned_recipes().size() > 100 );
+    REQUIRE( ccb::domains::character::get_learned_recipes( you ).size() > 100 );
 
     SECTION( "rich_ui_skips_option_enumeration_and_forwards_goto_recipe" ) {
         bool handler_called = false;
