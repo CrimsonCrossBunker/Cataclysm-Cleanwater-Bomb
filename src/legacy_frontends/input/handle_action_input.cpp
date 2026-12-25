@@ -51,6 +51,7 @@
 #include "session/input_replay.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/sim_ui_marshal_port.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #define MP_ENABLED
 #include "session/multiplayer/mp_client_conn.h"
@@ -501,6 +502,13 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
         if( pump_mp_input_poll( g_inst, action, true ) ) {
             break;
         }
+#if defined(TILES)
+        if( !ccb::sim::session::on_sim_thread() &&
+            ccb::legacy_frontends::is_tileset_render_active() &&
+            ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() ) {
+            ccb::sim::session::refresh_display();
+        }
+#endif
         configure_animated_input_timeout( g_inst, b, ctxt );
         if( !g_inst.handle_mouseview( ctxt, action ) || g_inst.sim_world().uquit == QUIT_WATCH ) {
             break;

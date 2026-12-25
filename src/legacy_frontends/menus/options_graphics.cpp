@@ -625,13 +625,13 @@ void options_manager::add_options_graphics()
                          "Auto matches the current display refresh rate on desktop." ),
 #if defined(__ANDROID__)
     {
-        { "60", to_translation( "60 FPS" ) },
-        { "30", to_translation( "30 FPS (power saver)" ) },
         { "auto", to_translation( "Auto (display refresh)" ) },
+        { "30", to_translation( "30 FPS (power saver)" ) },
+        { "60", to_translation( "60 FPS" ) },
         { "120", to_translation( "120 FPS" ) },
         { "unlimited", to_translation( "Unlimited" ) }
     },
-    "60",
+    "auto",
 #else
     {
         { "auto", to_translation( "Auto (display refresh)" ) },

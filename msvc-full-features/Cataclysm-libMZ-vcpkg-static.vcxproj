@@ -467,6 +467,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_version_wrappers.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_wrappers.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdltiles.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\sdltiles_android_async.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdltiles_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\shader_tint_self_test.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\shockwave.h" />
@@ -1232,6 +1233,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_renderer_policy.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_utils.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_wrappers.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_async.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_gestures.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_shortcuts.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_touch.cpp" />

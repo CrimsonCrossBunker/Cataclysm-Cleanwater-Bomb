@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/android_ui_mode.h"
 #include "domains/character/character.h"
 #include "domains/map/point.h"
 #include "domains/systems/cached_options.h"
@@ -632,26 +633,33 @@ bool render_published_gameplay_frame()
     }
     draw_terrain_color_blocks( color_blocks );
     draw_terrain_overlay_strings_at( last_terrain_win_pos, overlay_strings );
-    if( const std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar =
-            tilecontext->latest_sidebar_snapshot() ) {
-        const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap =
-            tilecontext->latest_minimap_snapshot();
-        const unsigned cur_epoch =
-            cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
-        const bool epoch_match = ( last_rendered_sidebar_epoch == cur_epoch );
-        const bool draw_text = !epoch_match || last_rendered_sidebar_snap != sidebar;
-        const bool draw_minimap = !epoch_match || last_rendered_minimap_snap.lock() != minimap ||
-                                  tilecontext->has_blinking_minimap();
-        if( draw_text || draw_minimap ) {
-            const ccb::session::RenderSidebarSnapshot *const prev_sidebar =
-                ( epoch_match && last_rendered_sidebar_snap )
-                ? last_rendered_sidebar_snap.get()
-                : nullptr;
-            draw_sidebar_snapshot_windows( *sidebar, prev_sidebar, draw_scope,
-                                           draw_text, draw_minimap );
-            last_rendered_sidebar_snap = sidebar;
-            last_rendered_minimap_snap = minimap;
-            last_rendered_sidebar_epoch = cur_epoch;
+#if defined(__ANDROID__)
+    const bool draw_curses_sidebar = !android_ui_mode::is_new_ui_build();
+#else
+    constexpr bool draw_curses_sidebar = true;
+#endif
+    if( draw_curses_sidebar ) {
+        if( const std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar =
+                tilecontext->latest_sidebar_snapshot() ) {
+            const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap =
+                tilecontext->latest_minimap_snapshot();
+            const unsigned cur_epoch =
+                cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
+            const bool epoch_match = ( last_rendered_sidebar_epoch == cur_epoch );
+            const bool draw_text = !epoch_match || last_rendered_sidebar_snap != sidebar;
+            const bool draw_minimap = !epoch_match || last_rendered_minimap_snap.lock() != minimap ||
+                                      tilecontext->has_blinking_minimap();
+            if( draw_text || draw_minimap ) {
+                const ccb::session::RenderSidebarSnapshot *const prev_sidebar =
+                    ( epoch_match && last_rendered_sidebar_snap )
+                    ? last_rendered_sidebar_snap.get()
+                    : nullptr;
+                draw_sidebar_snapshot_windows( *sidebar, prev_sidebar, draw_scope,
+                                               draw_text, draw_minimap );
+                last_rendered_sidebar_snap = sidebar;
+                last_rendered_minimap_snap = minimap;
+                last_rendered_sidebar_epoch = cur_epoch;
+            }
         }
     }
     needupdate = true;

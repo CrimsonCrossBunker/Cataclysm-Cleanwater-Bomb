@@ -1269,9 +1269,9 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
                 ccb::sim::session::set_time_slowed_hint( false );
                 ccb::frame_profiler::profiler().unpin_owner_thread();
             } );
-            const int64_t period_ms = ccb::frame_clock::target_frame_period_ms();
+            const int64_t period_us = ccb::frame_clock::instance().atomic_frame_period_us();
             const std::chrono::microseconds frame_period(
-                period_ms > 0 ? period_ms * 1000 : 16667 );
+                period_us > 0 ? period_us : 16667 );
             const cata_default_random_engine fallback_rng_snapshot =
                 ccb::sim::random::engine( nullptr );
             const ccb::session::SimThreadStats stats =

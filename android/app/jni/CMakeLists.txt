@@ -183,7 +183,8 @@ target_compile_definitions(
 target_compile_options(
   ccb_lua_platform
   PRIVATE -fsigned-char -Wall -Wextra
-          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>
+          $<$<CONFIG:Release,RelWithDebInfo>:-O2>
+          $<$<CONFIG:MinSizeRel>:-Os>
           $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>)
 target_link_libraries(ccb_lua_platform PRIVATE third-party libsol)
 
