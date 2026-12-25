@@ -367,6 +367,31 @@ class PgoReleaseScriptTest(unittest.TestCase):
             self.assertEqual(rc_invalid, 2)
             self.assertEqual(recorded, [])
 
+    def test_bindist_uses_full_ccb_name(self) -> None:
+        self.assertEqual(
+            pgo_release.BINDIST_ROOT_NAME,
+            "Cataclysm-Cleanwater-Bomb",
+        )
+        script = (ROOT / "build-scripts/pgo-release.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("cataclysmdda-", script)
+        self.assertIn(
+            "--transform=s@^bindist@{BINDIST_ROOT_NAME}@",
+            script,
+        )
+        for rel in (
+            "Makefile",
+            "build-scripts/windist.ps1",
+            ".github/workflows/release.yml",
+            ".github/workflows/matrix.yml",
+            ".github/workflows/msvc-full-features.yml",
+            "android/app/build.gradle",
+        ):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("Cataclysm-Cleanwater-Bomb", text, rel)
+            self.assertNotIn("cataclysmdda-0.J", text, rel)
+
 
 if __name__ == "__main__":
     unittest.main()
