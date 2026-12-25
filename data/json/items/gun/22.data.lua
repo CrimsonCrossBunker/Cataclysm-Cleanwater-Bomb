@@ -157,6 +157,7 @@ ccb.content.define_item {
     id = "ruger_lcr_22",
     looks_like = "sw_619",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DAO" } } },
     name = ccb.content.text(".22 caliber revolver"),
     description = ccb.content.text("A comparatively dainty revolver, chambered for 8 tiny rounds of .22 LR."),
     variant_kind = "gun",
@@ -199,6 +200,7 @@ ccb.content.define_item {
     id = "sig_mosquito",
     looks_like = "glock_17",
     copy_from = "gun_base_22_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("Firefly training pistol"),
     description = ccb.content.text("A medium sized, .22 caliber semi-automatic pistol, for training with a pistol similar to more powerful pistols.  Built from aluminum and polymer components, the weapon is lightweight and concealable, but its chambering is not very powerful."),
     variant_kind = "gun",
@@ -232,6 +234,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "walther_p22",
     copy_from = "gun_base_22_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Walther training pistol"),
     description = ccb.content.text("A dainty training pistol offered by the Walther Arms company, making use of the .22 LR cartridge, for training on a pistol very similar to more powerful pistols."),
@@ -266,6 +269,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "ruger_mk4",
     copy_from = "gun_base_22_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Ruger target pistol"),
     description = ccb.content.text("A light and handy .22 LR handgun from Ruger, this handgun is one of the most popular .22 handguns ever created."),
@@ -419,6 +423,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "1911_22",
     copy_from = "gun_base_22_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "1911",
     name = ccb.content.text(".22 1911 pistol"),
     description = ccb.content.text("A 1911 in .22 LR, with a 4 1/4\" barrel, and feeding from 10 round magazines."),
@@ -588,6 +593,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sw617",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("high capacity revolver"),
     description = ccb.content.text("A revolver chambered in .22 LR, with 10 shots and a 6 inch barrel."),
     ascii_picture = "redhawk",
@@ -623,6 +629,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sr22",
     copy_from = "gun_base_22_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text(".22 plinking handgun"),
     description = ccb.content.text("A small handgun with a short barrel.  Feeds from 10 round magazines."),
     mass = "496 g",

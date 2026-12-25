@@ -92,6 +92,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "px4_40",
     copy_from = "gun_base_40_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Beretta Px4 Storm .40 S&W pistol"),
     description = ccb.content.text("Lighter than Beretta's iconic 92 series of guns, the Px4 Storm was built by utilizing light-weight polymer construction with steel inserts.  Its shape was also optimized for concealed carry.  This one is chambered in .40 S&W."),
@@ -123,6 +124,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sig_40",
     copy_from = "gun_base_40_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.plural_text("SIG Pro .40", "SIG Pro .40"),
     description = ccb.content.text("Originally marketed as a lightweight and compact alternative to older SIG handguns, the Pro .40 is popular among European police forces."),
@@ -183,6 +185,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "hi_power_40",
     copy_from = "gun_base_40_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Browning Hi-Power .40 S&W"),
     description = ccb.content.text("The Browning Hi-Power is a semi-automatic handgun developed shortly before the Second World War.  Widely issued since then, it remains in use by India, Canada, and Australia.  This is a commercial variant produced by Browning Arms in .40 S&W."),

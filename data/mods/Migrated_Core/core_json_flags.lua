@@ -461,6 +461,8 @@ replace_json_flags {
     "PUMP_RAIL",
     { id = "LEVER_ACTION", info = "This weapon uses a manual lever to load each round into the chamber, forcing you to cock the lever after each shot, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are." },
     { id = "SINGLE_ACTION", info = "This weapon requires you to cock the hammer of a firearm manually, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are." },
+    { id = "DA_SA", info = "This weapon supports both double-action (fires immediately with a heavier, less accurate pull) and single-action (cock the hammer first for a crisp, accurate shot) via firing mode switching.  On semi-automatic pistols, recoil automatically cocks the hammer for follow-up shots." },
+    { id = "DAO", info = "This weapon is double-action-only: every trigger pull cocks and releases an internal or bobbed hammer, incurring a <bad>slight accuracy and speed penalty</bad>." },
     { id = "PUMP_ACTION", info = "This weapon requires you to manually pull and insert cartridge into the chamber by sliding a handguard, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are." },
     { id = "BOLT_ACTION", info = "This weapon requires you to manually pull and insert cartridge into the chamber using a turn-bolt, which <bad>takes additional time</bad> and <bad>messes your aim</bad>.  The penalty is decreased the more experienced with guns you are." },
     "RADIOACTIVE",

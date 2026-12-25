@@ -3,6 +3,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "fn57",
     copy_from = "gun_base_57_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("FN 5.7mm pistol"),
     description = ccb.content.text("Firing the armor-piercing 5.7x28mm round, this lightweight handgun was developed for NATO use as a sidearm capable of penetrating body armor.  Its proprietary and nonprolific ammunition kept it comparatively rare among both civilian and militant use, but the gun's ability to ignore most forms of conventional ballistic armor can't be argued with.  Given that its tiny bullets have next to no stopping power, its armor-penetrating capability comes at a considerable trade-off."),
@@ -91,6 +92,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "ruger_57",
     copy_from = "gun_base_57_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Ruger-57 handgun"),
     description = ccb.content.text("Produced by the Ruger gun company, this full-sized pistol makes use of the 5.7x28mm cartridge.  One of the first pistols to both make use of the unusual round and achieve market success within the civilian world, it opened the door for accessible 5.7mm shooting due to its low price and reliable design."),

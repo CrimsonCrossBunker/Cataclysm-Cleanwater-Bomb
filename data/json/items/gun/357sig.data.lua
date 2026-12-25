@@ -3,6 +3,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "p226_357sig",
     copy_from = "gun_base_357sig_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("SIG P226"),
     description = ccb.content.text("A SIG Sauer P226 chambered for .357 SIG.  The P226 is a DA/SA, short-recoil operated semi-automatic pistol."),
