@@ -496,9 +496,9 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
             android_handle_single_finger_release( ticks, is_default_mode );
         }
         third_finger_down_x = third_finger_curr_x = second_finger_down_x = second_finger_curr_x =
-            finger_down_x = finger_curr_x = -1.0f;
+                                  finger_down_x = finger_curr_x = -1.0f;
         third_finger_down_y = third_finger_curr_y = second_finger_down_y = second_finger_curr_y =
-            finger_down_y = finger_curr_y = -1.0f;
+                                  finger_down_y = finger_curr_y = -1.0f;
         is_two_finger_touch = false;
         is_three_finger_touch = false;
         pinch_start_distance = 0.0f;
@@ -625,13 +625,13 @@ void update_android_hover_mouse_source( const SDL_Event &ev )
         android_hover_mouse_input.deactivate();
     } else if( ev.type == CATA_MOUSEMOTION ) {
         ev.motion.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                             : android_hover_mouse_input.activate();
+        : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         ev.button.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                             : android_hover_mouse_input.activate();
+        : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEWHEEL ) {
         ev.wheel.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                            : android_hover_mouse_input.activate();
+        : android_hover_mouse_input.activate();
     }
 }
 
