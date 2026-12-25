@@ -10,8 +10,8 @@ end)
 
 ccb.content.upsert_spell(ccb.content.Spell {
     id = "biokinetic_heightened_reflexes_enhanced_monster",
-    name = "Heightened Reflexes enemy check",
-    description = "Applies an even stronger version of Heightened Reflexes when a hostile target is detected.",
+    name = ccb.content.text("Heightened Reflexes enemy check"),
+    description = ccb.content.text("Applies an even stronger version of Heightened Reflexes when a hostile target is detected."),
     message = ccb.content.text("You cast %s!"),
     sound_description = ccb.content.text("an explosion."),
     flags = { "SILENT", "NO_HANDS", "NO_LEGS", "MUST_HAVE_CLASS_TO_LEARN" },

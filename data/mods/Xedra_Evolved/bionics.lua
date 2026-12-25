@@ -23,7 +23,7 @@ hooks.define {
                 {
                     min_level = 1,
                     max_level = 6,
-                    message = "There is a loud clicking sound as you commune with any nearby bats.",
+                    message = services.translate("There is a loud clicking sound as you commune with any nearby bats."),
                     targeted = true,
                 }
             ))
@@ -34,7 +34,7 @@ hooks.define {
                 {
                     min_level = 1,
                     max_level = 6,
-                    message = "A click fires out of the back of your throat like a gunshot.  What could this possibly be speaking to?",
+                    message = services.translate("A click fires out of the back of your throat like a gunshot.  What could this possibly be speaking to?"),
                     targeted = true,
                 }
             ))

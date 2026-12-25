@@ -23,7 +23,7 @@ end
 
 local function add_message(character, text, severity)
     if character.subtype == "avatar" then
-        services.messages.add(services.translate(text), severity)
+        services.messages.add(text, severity)
     end
 end
 
@@ -152,10 +152,10 @@ hooks.define {
                 checked(mutations.invoke_activation(character, id("mutation", "PSI_TORRENTIAL_CHANNELING"), false))
             end
             checked(mutations.replace(character, id("mutation", "PSI_EXTENDED_CHANNELING_active")))
-            add_message(character, "You begin to take more care in channeling your powers.", "good")
+            add_message(character, services.translate("You begin to take more care in channeling your powers."), "good")
         else
             checked(mutations.erase(character, id("mutation", "PSI_EXTENDED_CHANNELING_active")))
-            add_message(character, "You return to your previous speed in channeling your powers.", "neutral")
+            add_message(character, services.translate("You return to your previous speed in channeling your powers."), "neutral")
         end
     end,
 }
@@ -174,10 +174,10 @@ hooks.define {
                 checked(mutations.invoke_activation(character, id("mutation", "PSI_EXTENDED_CHANNELING"), false))
             end
             checked(mutations.replace(character, id("mutation", "PSI_TORRENTIAL_CHANNELING_active")))
-            add_message(character, "You begin drawing deeply on the Nether.", "good")
+            add_message(character, services.translate("You begin drawing deeply on the Nether."), "good")
         else
             add_message(character,
-                "No matter how you try, you cannot draw more deeply on the Nether than you already are.", "mixed")
+                services.translate("No matter how you try, you cannot draw more deeply on the Nether than you already are."), "mixed")
         end
     end,
 }
@@ -193,9 +193,9 @@ hooks.define {
         local character = p.actor
         if not has_effect(character, "effect_mom_cascade_stone") then
             checked(mutations.erase(character, id("mutation", "PSI_TORRENTIAL_CHANNELING_active")))
-            add_message(character, "You cut off the overflow of Nether power.", "neutral")
+            add_message(character, services.translate("You cut off the overflow of Nether power."), "neutral")
         else
-            add_message(character, "You attempt to cut off the flow of Nether power but it's locked open!", "bad")
+            add_message(character, services.translate("You attempt to cut off the flow of Nether power but it's locked open!"), "bad")
         end
     end,
 }

@@ -59,7 +59,7 @@ local function activate_rad_response(character, deprivation_cost, message_text, 
     if sleep_deprivation <= 14400 then
         checked(services.needs.set(character, { sleep_deprivation = sleep_deprivation + deprivation_cost }))
         if character.subtype == "avatar" then
-            services.messages.add(services.translate(message_text), "good")
+            services.messages.add(message_text, "good")
         end
         add_effect(character, effect_id, duration_turns)
     elseif character.subtype == "avatar" then
@@ -73,7 +73,7 @@ hooks.define {
     params = { actor = "character" },
     run = function(p)
         activate_rad_response(p.actor, 15 * 60,
-            "You think about activating your immune system and your body warms with exertion.",
+            services.translate("You think about activating your immune system and your body warms with exertion."),
             "migo_rad_away", 5 * 60)
     end,
 }
@@ -88,7 +88,7 @@ hooks.define {
     params = { actor = "character" },
     run = function(p)
         activate_rad_response(p.actor, 35 * 60,
-            "You think quite pointedly about activating your immune system and your body hums with exertion.",
+            services.translate("You think quite pointedly about activating your immune system and your body hums with exertion."),
             "migo_rad_flush", 15 * 60)
     end,
 }
