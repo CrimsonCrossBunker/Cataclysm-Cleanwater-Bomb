@@ -103,10 +103,10 @@ void talker_character::add_effect( const efftype_id &new_effect, const time_dura
                                    const std::string &bp, bool permanent, bool force,
                                    int intensity )
 {
-    bodypart_id target_part;
+    bodypart_id target_part = bodypart_str_id::NULL_ID();
     if( "RANDOM" == bp ) {
         target_part = me_chr->random_body_part( true );
-    } else {
+    } else if( !bp.empty() ) {
         target_part = bodypart_str_id( bp );
     }
 
@@ -115,10 +115,10 @@ void talker_character::add_effect( const efftype_id &new_effect, const time_dura
 
 void talker_character::remove_effect( const efftype_id &old_effect, const std::string &bp )
 {
-    bodypart_id target_part;
+    bodypart_id target_part = bodypart_str_id::NULL_ID();
     if( "RANDOM" == bp ) {
         target_part = me_chr->random_body_part( true );
-    } else {
+    } else if( !bp.empty() ) {
         target_part = bodypart_str_id( bp );
     }
     me_chr->remove_effect( old_effect, target_part );
