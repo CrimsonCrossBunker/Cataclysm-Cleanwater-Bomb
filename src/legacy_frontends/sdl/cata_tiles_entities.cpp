@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -24,11 +25,12 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
+#include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
-namespace
+namespace ccb::legacy_frontends::sdl_snapshot
 {
 point resolve_continuous_critter_offset( const render_world_snapshot &snap,
         const tripoint_bub_ms &p )
@@ -43,15 +45,19 @@ point resolve_continuous_critter_offset( const render_world_snapshot &snap,
                                       veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
                                       veh->exact_x, veh->exact_y, veh->abs_pos.z(),
                                       veh->is_player_vehicle );
-            smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
-                                     crit->abs_pos );
-            return veh_off;
+            const bool veh_moved = std::abs( veh->exact_x - veh->prev_exact_x ) > 1e-6 ||
+                                   std::abs( veh->exact_y - veh->prev_exact_y ) > 1e-6;
+            if( veh_moved || veh_off != point::zero ) {
+                smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
+                                         crit->abs_pos );
+                return veh_off;
+            }
         }
     }
     return smooth_creature_offset_px_snapshot(
                crit->stable_id, crit->prev_abs_pos, crit->abs_pos, crit->is_avatar );
 }
-} // namespace
+} // namespace ccb::legacy_frontends::sdl_snapshot
 
 std::optional<creature_render_view> cata_tiles::capture_critter_view(
     const tripoint_bub_ms &p, bool invisible ) const
@@ -135,7 +141,7 @@ bool cata_tiles::apply_critter_animation_offset( const render_world_snapshot &sn
 {
     deferred = false;
     if( snap.monster_overrides().empty() && smooth_entities_enabled() ) {
-        off += resolve_continuous_critter_offset( snap, p );
+        off += ccb::legacy_frontends::sdl_snapshot::resolve_continuous_critter_offset( snap, p );
     }
     if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
         !m_creature_attack_anims.empty() ) {

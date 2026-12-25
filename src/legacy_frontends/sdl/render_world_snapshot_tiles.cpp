@@ -22,6 +22,16 @@
 namespace ccb::legacy_frontends::sdl_snapshot
 {
 
+bool has_vehicle_ladders_on_z( const map &here, const int zlevel ) noexcept
+{
+    for( const auto &entry : here.cached_veh_ladders ) {
+        if( entry.first.z() == zlevel ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void capture_above_shadow_for_tile( map &here, Character &you, const tripoint_bub_ms &p,
                                     const int observer_z, const int observer_z_range,
                                     const creature_tracker &creatures,
@@ -50,7 +60,7 @@ void capture_tile_override_layers( map &here, const Character &you, const tile_r
                                    const tile_render_info::sprite &var,
                                    const render_snapshot_capture_request &req,
                                    const bool legacy_no_fog, const bool nv_active,
-                                   const bool has_vehicles_on_z,
+                                   const bool has_veh_ladders_on_z,
                                    render_world_snapshot &snap )
 {
     const tripoint_bub_ms &pos = tri.view.pos;
@@ -58,8 +68,7 @@ void capture_tile_override_layers( map &here, const Character &you, const tile_r
     const bool has_furn_ov = req.furniture_override != nullptr && !req.furniture_override->empty();
     const bool has_trap_ov = req.trap_override != nullptr && !req.trap_override->empty();
     const bool has_graf_ov = req.graffiti_override != nullptr && !req.graffiti_override->empty();
-    const bool need_furn_ladder_check =
-        has_vehicles_on_z && !var.invisible[0] && !here.cached_veh_ladders.empty();
+    const bool need_furn_ladder_check = has_veh_ladders_on_z && !var.invisible[0];
 
     if( !has_ter_ov && !has_furn_ov && !has_trap_ov && !has_graf_ov && !need_furn_ladder_check ) {
         return;
