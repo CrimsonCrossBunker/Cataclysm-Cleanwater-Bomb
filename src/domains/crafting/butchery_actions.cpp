@@ -4,6 +4,7 @@
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -30,6 +31,7 @@
 #include "domains/items/harvest.h"
 #include "domains/items/itype.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/output_text.h"
 #include "domains/creatures/mtype.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
@@ -398,9 +400,9 @@ struct butcher_menu_descriptor {
     bool use_fine_tool;
 };
 
-static const std::array<butcher_menu_descriptor, 7> &butcher_menu_descriptors()
+static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 {
-    static const std::array<butcher_menu_descriptor, 7> table = {{
+    static const std::array<butcher_menu_descriptor, 8> table = {{
             {
                 butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
                 translate_marker( "This technique is used when you are in a hurry, "
@@ -455,6 +457,13 @@ static const std::array<butcher_menu_descriptor, 7> &butcher_menu_descriptors()
                 false
             },
             {
+                butcher_type::DISMEMBER, "dismember", translate_marker( "Dismember corpse" ), 'm',
+                translate_marker( "If you're aiming to just destroy a body outright and don't "
+                                  "care about harvesting it, dismembering it will hack it apart "
+                                  "in a very short amount of time but yields little to no usable flesh." ),
+                false
+            },
+            {
                 butcher_type::DISSECT, "dissect", translate_marker( "Dissect corpse" ), 'd',
                 translate_marker( "By careful dissection of the corpse, you will examine it for "
                                   "possible bionic implants, or discrete organs and harvest them "
@@ -466,6 +475,29 @@ static const std::array<butcher_menu_descriptor, 7> &butcher_menu_descriptors()
         }
     };
     return table;
+}
+
+static std::string build_dissect_wp_hint( const Character &player_character,
+        const std::vector<map_stack::iterator> &corpses, const int index )
+{
+    if( index == -1 ) {
+        return {};
+    }
+    const mtype *dead_mon = ccb::domains::items::get_mtype( *corpses[index] );
+    if( !dead_mon || dead_mon->families.families.empty() ) {
+        return {};
+    }
+    std::string hint = std::string( "\n\n" ) + _( "Dissecting may yield knowledge of:" );
+    for( const weakpoint_family &wf : dead_mon->families.families ) {
+        std::string prof_status;
+        if( !ccb::domains::character::has_prof_prereqs( player_character, wf.proficiency ) ) {
+            prof_status += colorize( string_format( " (%s)", _( "missing proficiencies" ) ), c_red );
+        } else if( player_character.has_proficiency( wf.proficiency ) ) {
+            prof_status += colorize( string_format( " (%s)", _( "already known" ) ), c_dark_gray );
+        }
+        hint += string_format( "\n  %s%s", wf.proficiency->name(), prof_status );
+    }
+    return hint;
 }
 
 // Butchery sub-menu and time calculation
@@ -523,6 +555,15 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
         return result.empty() ? "" : ( " " + colorize( result, c_dark_gray ) );
     };
     const bool enough_light = player_character.fine_detail_vision_mod() <= 4;
+    const int factor = player_character.max_quality( qual_BUTCHER, pickup_range );
+    const std::string msg_factor = factor > INT_MIN
+                                   ? string_format( _( "Your best tool has <color_cyan>%d butchering</color>." ), factor )
+                                   : _( "You have no butchering tool." );
+    const int factor_d = player_character.max_quality( qual_CUT_FINE, pickup_range );
+    const std::string msg_factor_d = factor_d > INT_MIN
+                                     ? string_format( _( "Your best tool has <color_cyan>%d fine cutting</color>." ), factor_d )
+                                     : _( "You have no fine cutting tool." );
+    const std::string dissect_wp_hint = build_dissect_wp_hint( player_character, corpses, index );
     const std::string cannot_see = colorize( _( "can't see!" ), c_red );
     const auto time_or_disabled = [&]( butcher_type bt ) {
         if( bt == butcher_type::DISMEMBER ) {
@@ -542,7 +583,10 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
                              ( d.type == butcher_type::DISMEMBER || enough_light );
         const std::string label = string_format( "%s (%s)", _( d.title ) + progress_str( d.type ),
                                   time_or_disabled( d.type ) );
-        menu_opts.push_back( { d.id, label, enabled } );
+        const std::string desc_text = d.use_fine_tool
+                                      ? wrap60( string_format( "%s  %s%s", _( d.desc ), msg_factor_d, dissect_wp_hint ) )
+                                      : wrap60( string_format( "%s  %s", _( d.desc ), msg_factor ) );
+        menu_opts.push_back( { d.id, label, enabled, desc_text } );
     }
 
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(

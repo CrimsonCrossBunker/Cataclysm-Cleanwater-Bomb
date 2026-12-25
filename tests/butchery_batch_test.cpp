@@ -165,7 +165,7 @@ TEST_CASE( "coarse_butchery_progress_only_blocks_its_own_corpse", "[butchery][ba
     CHECK( butcher_action_applicable( you, started, butcher_type::DISMEMBER ) );
 }
 
-TEST_CASE( "butcher_submenu_emits_seven_valid_options_without_null_entry",
+TEST_CASE( "butcher_submenu_emits_eight_valid_options_with_dismember_and_descs",
            "[butchery][submenu][regression]" )
 {
     clear_avatar();
@@ -189,7 +189,7 @@ TEST_CASE( "butcher_submenu_emits_seven_valid_options_without_null_entry",
     }
     REQUIRE( corpses.size() == 1 );
 
-    SECTION( "fresh_corpse_lists_seven_non_empty_options" ) {
+    SECTION( "fresh_corpse_lists_eight_non_empty_options_with_descriptions" ) {
         std::vector<ccb::protocol::ChoiceAnswer> answers;
         ccb::sim::ChoiceSession session( answers );
         const ccb::sim::ScopedChoiceSession bind_choices( *you.world(), &session );
@@ -198,21 +198,27 @@ TEST_CASE( "butcher_submenu_emits_seven_valid_options_without_null_entry",
         REQUIRE( session.pending_choice().has_value() );
         const ccb::protocol::ChoiceSpec &spec = *session.pending_choice();
         CHECK( spec.choice_id == "butchery::choose_type" );
-        REQUIRE( spec.options.size() == 7 );
+        REQUIRE( spec.options.size() == 8 );
+        bool saw_dismember = false;
         for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
             CHECK_FALSE( opt.id.empty() );
             CHECK_FALSE( opt.label.empty() );
-            CHECK( opt.id != "dismember" );
+            CHECK_FALSE( opt.description.empty() );
+            if( opt.id == "dismember" ) {
+                saw_dismember = true;
+                CHECK( opt.enabled );
+            }
         }
+        CHECK( saw_dismember );
 
-        ccb::protocol::ChoiceAnswer pick_quick;
-        pick_quick.choice_id = "butchery::choose_type";
-        pick_quick.selected_id = "quick";
-        session.push_answer( pick_quick );
-        CHECK( butcher_submenu( you, corpses, 0 ) == butcher_type::QUICK );
+        ccb::protocol::ChoiceAnswer pick_dismember;
+        pick_dismember.choice_id = "butchery::choose_type";
+        pick_dismember.selected_id = "dismember";
+        session.push_answer( pick_dismember );
+        CHECK( butcher_submenu( you, corpses, 0 ) == butcher_type::DISMEMBER );
     }
 
-    SECTION( "frozen_corpse_without_metal_saw_disables_all_seven_options" ) {
+    SECTION( "frozen_corpse_without_metal_saw_disables_all_eight_options" ) {
         corpse->set_flag( flag_FROZEN );
         std::vector<ccb::protocol::ChoiceAnswer> answers;
         ccb::sim::ChoiceSession session( answers );
@@ -222,10 +228,11 @@ TEST_CASE( "butcher_submenu_emits_seven_valid_options_without_null_entry",
         REQUIRE( session.pending_choice().has_value() );
         const ccb::protocol::ChoiceSpec &spec = *session.pending_choice();
         CHECK( spec.choice_id == "butchery::choose_type" );
-        REQUIRE( spec.options.size() == 7 );
+        REQUIRE( spec.options.size() == 8 );
         for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
             CHECK_FALSE( opt.id.empty() );
             CHECK_FALSE( opt.label.empty() );
+            CHECK_FALSE( opt.description.empty() );
             CHECK_FALSE( opt.enabled );
         }
     }
