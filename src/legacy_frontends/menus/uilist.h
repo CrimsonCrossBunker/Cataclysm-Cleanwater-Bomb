@@ -73,6 +73,54 @@ inline float uilist_max_content_width( const float viewport_width, const float e
                      window_padding_x - window_border );
 }
 
+// Resolve cataimgui::bounds dimensions to pixels, matching cataimgui::window::draw():
+// when both w and h are in (0, 1], interpret them as fractions of viewport_size.
+inline ImVec2 uilist_resolve_desired_size( const cataimgui::bounds &desired_bounds,
+        const ImVec2 &viewport_size )
+{
+    if( desired_bounds.w > 1.0F || desired_bounds.h > 1.0F ) {
+        return ImVec2( desired_bounds.w, desired_bounds.h );
+    }
+    if( desired_bounds.w > 0.0F && desired_bounds.h > 0.0F &&
+        desired_bounds.w <= 1.0F && desired_bounds.h <= 1.0F ) {
+        return ImVec2( viewport_size.x * desired_bounds.w, viewport_size.y * desired_bounds.h );
+    }
+    return ImVec2( desired_bounds.w, desired_bounds.h );
+}
+
+// Compute the widest inner content area allowed for a uilist with optional desired_bounds.
+inline float uilist_effective_content_max_width(
+    const std::optional<cataimgui::bounds> &desired_bounds,
+    const ImVec2 &viewport_size,
+    const float extra_space_left, const float extra_space_right,
+    const float window_padding_x, const float window_border )
+{
+    const float chrome = extra_space_left + extra_space_right + window_padding_x + window_border;
+    if( desired_bounds.has_value() ) {
+        const float resolved_w = uilist_resolve_desired_size( *desired_bounds, viewport_size ).x;
+        if( resolved_w > 0.0F ) {
+            const float clamped_w = viewport_size.x > 0.0F ?
+                                    std::min( viewport_size.x, resolved_w ) : resolved_w;
+            return std::max( 0.0F, clamped_w - chrome );
+        }
+    }
+    return uilist_max_content_width( viewport_size.x, extra_space_left, extra_space_right,
+                                     window_padding_x, window_border );
+}
+
+// Compute the maximum height available to a uilist with optional desired_bounds.
+inline float uilist_max_avail_height( const std::optional<cataimgui::bounds> &desired_bounds,
+                                      const ImVec2 &viewport_size )
+{
+    if( desired_bounds.has_value() ) {
+        const float resolved_h = uilist_resolve_desired_size( *desired_bounds, viewport_size ).y;
+        if( resolved_h > 0.0F ) {
+            return viewport_size.y > 0.0F ? std::min( viewport_size.y, resolved_h ) : resolved_h;
+        }
+    }
+    return 0.9F * viewport_size.y;
+}
+
 // Convert a pixel wrap width to a character count matching cataimgui::draw_colored_text.
 // Returns 0 when wrap_width is non-positive (unwrapped).
 inline int uilist_wrap_chars_per_line( const float wrap_width, const float space_width )

@@ -78,23 +78,6 @@ ImVec2 calc_section_size( std::string_view text, const float max_width,
     return size;
 }
 
-float effective_content_max_width( const std::optional<cataimgui::bounds> &desired_bounds,
-                                   const float extra_space_left, const float extra_space_right,
-                                   const float window_padding_x, const float window_border )
-{
-    float max_width = uilist_max_content_width(
-                          ImGui::GetMainViewport()->Size.x,
-                          extra_space_left, extra_space_right,
-                          window_padding_x, window_border );
-    if( desired_bounds.has_value() && desired_bounds->w > 0.0F ) {
-        const float desired_width = std::max(
-                                        0.0F, desired_bounds->w - extra_space_left -
-                                        extra_space_right - window_padding_x - window_border );
-        max_width = max_width > 0.0F ? std::min( max_width, desired_width ) : desired_width;
-    }
-    return max_width;
-}
-
 void assign_entry_hotkeys( std::vector<uilist_entry> &entries,
                            std::map<input_event, int, std::function<bool( const input_event &, const input_event & )>>
                            &keymap,
@@ -170,7 +153,8 @@ void uilist::calc_data()
     const float frame_padding_y = s.FramePadding.y * 2.0F;
     const float window_border = s.WindowBorderSize * 2.0F;
     const float window_padding_x = s.WindowPadding.x * 2.0F;
-    const float main_view_max_y = 0.9F * ImGui::GetMainViewport()->Size.y;
+    const ImVec2 viewport_size = ImGui::GetMainViewport()->Size;
+    const float max_avail_height = uilist_max_avail_height( desired_bounds, viewport_size );
     const float item_double_spacing_y = s.ItemSpacing.y * 2.0F;
 
     input_context ctxt = create_main_input_context();
@@ -181,9 +165,9 @@ void uilist::calc_data()
                        0.0F;
     extra_space_right = callback != nullptr ? callback->desired_extra_space_right() + s.FramePadding.x :
                         0.0F;
-    const float max_content_width = effective_content_max_width(
-                                        desired_bounds, extra_space_left, extra_space_right,
-                                        window_padding_x, window_border );
+    const float max_content_width = uilist_effective_content_max_width(
+                                        desired_bounds, viewport_size, extra_space_left,
+                                        extra_space_right, window_padding_x, window_border );
 
     const ImVec2 title_size = calc_section_size( title, max_content_width, s.ItemSpacing.y,
                               item_double_spacing_y );
@@ -202,9 +186,9 @@ void uilist::calc_data()
                                     2.0F * s.CellPadding.y + s.ItemSpacing.y;
     const float entry_height = uilist_entry_height();
 
-    if( vmax * entry_height + additional_height > main_view_max_y ) {
+    if( vmax * entry_height + additional_height > max_avail_height ) {
         vmax = std::max( 0, static_cast<int>(
-                             std::floor( ( main_view_max_y - additional_height ) / entry_height ) ) );
+                             std::floor( ( max_avail_height - additional_height ) / entry_height ) ) );
     }
 
     const float padding = 2.0F * s.CellPadding.x;
@@ -224,10 +208,6 @@ void uilist::calc_data()
         calculated_menu_size.x = std::max( calculated_menu_size.x, category_total_width );
     }
 
-    float max_avail_height = main_view_max_y;
-    if( desired_bounds.has_value() && desired_bounds->h != -1 ) {
-        max_avail_height = std::min( max_avail_height, desired_bounds->h );
-    }
     calculated_menu_size.y = std::max( 1.0F, std::min(
                                            max_avail_height - additional_height,
                                            vmax * entry_height ) );

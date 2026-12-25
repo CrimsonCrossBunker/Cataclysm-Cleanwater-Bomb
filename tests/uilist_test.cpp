@@ -31,6 +31,49 @@ TEST_CASE( "uilist_max_content_width_clamps_to_viewport_fraction", "[ui][uilist]
     CHECK( uilist_max_content_width( 0.0F, 0.0F, 0.0F, 16.0F, 2.0F ) == 0.0F );
 }
 
+TEST_CASE( "uilist_fractional_and_pixel_desired_bounds_resolve_correctly", "[ui][uilist]" )
+{
+    const ImVec2 viewport( 1280.0F, 720.0F );
+
+    const cataimgui::bounds fullscreen{ -1.0F, -1.0F, 1.0F, 1.0F };
+    const ImVec2 fullscreen_size = uilist_resolve_desired_size( fullscreen, viewport );
+    CHECK( fullscreen_size.x == 1280.0F );
+    CHECK( fullscreen_size.y == 720.0F );
+    CHECK( uilist_max_avail_height( fullscreen, viewport ) == 720.0F );
+    CHECK( uilist_effective_content_max_width(
+               fullscreen, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 1232.0F );
+
+    const cataimgui::bounds fractional{ -1.0F, -1.0F, 0.5F, 0.8F };
+    const ImVec2 fractional_size = uilist_resolve_desired_size( fractional, viewport );
+    CHECK( fractional_size.x == 640.0F );
+    CHECK( fractional_size.y == 576.0F );
+    CHECK( uilist_max_avail_height( fractional, viewport ) == 576.0F );
+    CHECK( uilist_effective_content_max_width(
+               fractional, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 592.0F );
+
+    const cataimgui::bounds pixel_width_only{ 0.0F, 0.0F, 400.0F, -1.0F };
+    const ImVec2 pixel_width_size = uilist_resolve_desired_size( pixel_width_only, viewport );
+    CHECK( pixel_width_size.x == 400.0F );
+    CHECK( pixel_width_size.y == -1.0F );
+    CHECK( uilist_max_avail_height( pixel_width_only, viewport ) == 0.9F * 720.0F );
+    CHECK( uilist_effective_content_max_width(
+               pixel_width_only, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 352.0F );
+
+    const cataimgui::bounds auto_bounds{ 0.0F, 0.0F, -1.0F, -1.0F };
+    CHECK( uilist_max_avail_height( auto_bounds, viewport ) == 0.9F * 720.0F );
+    CHECK( uilist_effective_content_max_width(
+               auto_bounds, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 1104.0F );
+
+    CHECK( uilist_max_avail_height( std::nullopt, viewport ) == 0.9F * 720.0F );
+    CHECK( uilist_effective_content_max_width(
+               std::nullopt, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 1104.0F );
+
+    const cataimgui::bounds oversized{ 0.0F, 0.0F, 2000.0F, 1200.0F };
+    CHECK( uilist_max_avail_height( oversized, viewport ) == 720.0F );
+    CHECK( uilist_effective_content_max_width(
+               oversized, viewport, 10.0F, 20.0F, 16.0F, 2.0F ) == 1232.0F );
+}
+
 TEST_CASE( "uilist_wrap_chars_per_line_handles_edge_widths", "[ui][uilist]" )
 {
     CHECK( uilist_wrap_chars_per_line( 0.0F, 8.0F ) == 0 );
