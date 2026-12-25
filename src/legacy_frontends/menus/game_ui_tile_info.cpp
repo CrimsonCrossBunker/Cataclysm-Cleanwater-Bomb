@@ -680,6 +680,8 @@ std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
 
 struct scoped_main_ui_bridge::impl {
     shared_ptr_fast<ui_adaptor> ui;
+    std::optional<input_context> default_mode_ctxt;
+    std::optional<input_context::scoped_activation> active_default_mode_ctxt;
     std::optional<ccb::sim::ScopedInteractiveChoiceHandler> interactive_choices;
 };
 
@@ -688,6 +690,8 @@ scoped_main_ui_bridge::scoped_main_ui_bridge()
 {
     pimpl_->ui = g->create_or_get_main_ui_adaptor();
     if( g != nullptr && !cata_mp::is_server_mode() ) {
+        pimpl_->default_mode_ctxt.emplace( get_default_mode_input_context() );
+        pimpl_->active_default_mode_ctxt.emplace( *pimpl_->default_mode_ctxt );
         pimpl_->interactive_choices.emplace( g->runtime(), present_choice_spec );
     }
 }

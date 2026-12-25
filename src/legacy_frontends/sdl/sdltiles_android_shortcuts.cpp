@@ -561,12 +561,13 @@ void android_sync_touch_input_context()
                                   touch_input_context.get_category();
     const bool scene_changed = new_input_context->get_hud_scene_id() !=
                                touch_input_context.get_hud_scene_id();
-    const bool same_default_nonblocking_poll =
+    const bool same_default_gameplay_context =
         !category_changed && !scene_changed &&
         new_input_context->get_category() == "DEFAULTMODE" &&
-        inputdelay == 0;
+        new_input_context->get_registered_manual_keys().empty() &&
+        touch_input_context.get_registered_manual_keys().empty();
     const bool screen_changed =
-        ( owner_changed || category_changed || scene_changed ) && !same_default_nonblocking_poll;
+        ( owner_changed || category_changed || scene_changed ) && !same_default_gameplay_context;
     if( screen_changed && touch_input_context.allow_text_entry &&
         !android_wants_text_input( *new_input_context ) &&
         IsTextInputActive( sdltiles_shared::window.get() ) &&
