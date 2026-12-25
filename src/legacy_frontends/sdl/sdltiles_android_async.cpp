@@ -30,17 +30,10 @@ namespace sdltiles_shared
 {
 
 SDL_ScaleMode resolve_display_buffer_scale_mode(
-    const std::string_view scaling_mode_opt, const int buf_w, const int buf_h,
-    const int dst_w, const int dst_h, const bool is_android ) noexcept
+    const std::string_view scaling_mode_opt, const int /*buf_w*/, const int /*buf_h*/,
+    const int /*dst_w*/, const int /*dst_h*/, const bool /*is_android*/ ) noexcept
 {
     if( scaling_mode_opt == "linear" ) {
-        return SDL_SCALEMODE_LINEAR;
-    }
-    if( scaling_mode_opt == "nearest" ) {
-        return SDL_SCALEMODE_NEAREST;
-    }
-    if( is_android && buf_w > 0 && buf_h > 0 && dst_w > 0 && dst_h > 0 &&
-        ( ( dst_w % buf_w ) != 0 || ( dst_h % buf_h ) != 0 ) ) {
         return SDL_SCALEMODE_LINEAR;
     }
     return SDL_SCALEMODE_NEAREST;
@@ -144,10 +137,12 @@ void apply_pending_shortcut_mutations_on_sim()
             continue;
         }
         const int key = m.event.get_first_input();
-        const auto it = std::find_if( qsl.begin(), qsl.end(),
-        [key]( const input_event & ev ) {
-            return ev.get_first_input() == key;
-        } );
+        auto it = qsl.begin();
+        for( ; it != qsl.end(); ++it ) {
+            if( it->get_first_input() == key ) {
+                break;
+            }
+        }
         if( it == qsl.end() ) {
             continue;
         }
@@ -389,8 +384,9 @@ void update_async_pinch_zoom()
         pinch_start_distance <= 0.0f || pinch_start_zoom <= 0 ) {
         return;
     }
-    const float current_distance = std::hypot( finger_curr_x - second_finger_curr_x,
-                                   finger_curr_y - second_finger_curr_y );
+    const float dx = finger_curr_x - second_finger_curr_x;
+    const float dy = finger_curr_y - second_finger_curr_y;
+    const float current_distance = std::hypot( dx, dy );
     if( current_distance <= 0.0f ) {
         return;
     }
@@ -398,8 +394,8 @@ void update_async_pinch_zoom()
     const int configured_max = get_option<int>( "ANDROID_ZOOM_MAX" );
     const int minimum_zoom = std::min( configured_min, configured_max );
     const int maximum_zoom = std::max( configured_min, configured_max );
-    int target_zoom = static_cast<int>( std::lround( pinch_start_zoom * current_distance /
-                                        pinch_start_distance ) );
+    const float scaled_zoom = pinch_start_zoom * current_distance / pinch_start_distance;
+    int target_zoom = static_cast<int>( std::lround( scaled_zoom ) );
     target_zoom = 2 * static_cast<int>( std::lround( target_zoom / 2.0f ) );
     target_zoom = std::clamp( target_zoom, minimum_zoom, maximum_zoom );
     if( target_zoom != g_async_pinch_last_sent_zoom ) {
@@ -499,10 +495,11 @@ bool handle_async_finger_up( const SDL_Event &ev, const uint32_t ticks )
             const android_shortcut_snapshot snap = android_top_level_state().snapshot_shortcuts();
             const std::optional<input_event> qs = find_shortcut_under_finger_async( snap, false );
             if( qs ) {
-                android_top_level_state().queue_shortcut_mutation( {
+                android_shortcut_mutation mutation{
                     android_shortcut_mutation::kind::move_to_front,
                     snap.list_key, *qs, snap.user_action_counter
-                } );
+                };
+                android_top_level_state().queue_shortcut_mutation( std::move( mutation ) );
                 keep_draining = forward_android_event( *qs );
             } else {
                 const std::optional<input_event> qs_down =
@@ -512,10 +509,11 @@ bool handle_async_finger_up( const SDL_Event &ev, const uint32_t ticks )
                 if( qs_down && ticks - finger_down_time <= initial_delay &&
                     finger_curr_y < finger_down_y &&
                     finger_down_y - finger_curr_y > std::abs( finger_down_x - finger_curr_x ) ) {
-                    android_top_level_state().queue_shortcut_mutation( {
+                    android_shortcut_mutation mutation{
                         android_shortcut_mutation::kind::remove_event,
                         snap.list_key, *qs_down, snap.user_action_counter
-                    } );
+                    };
+                    android_top_level_state().queue_shortcut_mutation( std::move( mutation ) );
                 }
             }
         } else if( is_two_finger_touch ) {
@@ -535,20 +533,23 @@ bool handle_async_finger_up( const SDL_Event &ev, const uint32_t ticks )
                                         held_distance < hold_deadzone;
             if( precision_hold ) {
                 input_event right_click( MouseInput::RightButtonReleased, input_event_t::mouse );
-                const SDL_Point touch_point = window_to_display_buffer_coords( SDL_Point{
+                const SDL_Point raw_touch{
                     static_cast<int>( std::lround( finger_curr_x ) ),
                     static_cast<int>( std::lround( finger_curr_y ) )
-                } );
+                };
+                const SDL_Point touch_point = window_to_display_buffer_coords( raw_touch );
                 right_click.mouse_pos = point( touch_point.x, touch_point.y );
                 keep_draining = forward_android_event( right_click, false, false );
             } else if( ticks - finger_down_time <= initial_delay ) {
                 keep_draining = dispatch_finger_direction_or_tap_async( ticks, false );
             }
         }
-        third_finger_down_x = third_finger_curr_x = second_finger_down_x = second_finger_curr_x =
-            finger_down_x = finger_curr_x = -1.0f;
-        third_finger_down_y = third_finger_curr_y = second_finger_down_y = second_finger_curr_y =
-            finger_down_y = finger_curr_y = -1.0f;
+        third_finger_down_x = third_finger_curr_x = -1.0f;
+        second_finger_down_x = second_finger_curr_x = -1.0f;
+        finger_down_x = finger_curr_x = -1.0f;
+        third_finger_down_y = third_finger_curr_y = -1.0f;
+        second_finger_down_y = second_finger_curr_y = -1.0f;
+        finger_down_y = finger_curr_y = -1.0f;
         is_two_finger_touch = false;
         is_three_finger_touch = false;
         is_quick_shortcut_touch = false;

@@ -25,10 +25,10 @@ namespace sdltiles_shared
 /**
  * Pure scale-mode policy for presenting display_buffer onto the output surface.
  *
- * When SCALING_MODE is "none" (the default):
- * - Desktop keeps SDL_SCALEMODE_NEAREST (integer-aligned presentation).
- * - Android uses SDL_SCALEMODE_LINEAR whenever the output rect is a non-integer
- *   stretch of display_buffer, eliminating per-step pixel-width shimmer.
+ * When SCALING_MODE is "none" (the default) or "nearest":
+ * - Both desktop and Android keep SDL_SCALEMODE_NEAREST to preserve crisp pixel
+ *   art and text.
+ * - "linear" explicitly opts into SDL_SCALEMODE_LINEAR filtering.
  */
 SDL_ScaleMode resolve_display_buffer_scale_mode(
     std::string_view scaling_mode_opt, int buf_w, int buf_h,

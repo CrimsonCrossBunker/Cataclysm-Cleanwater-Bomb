@@ -136,7 +136,7 @@ TEST_CASE( "smooth_zoom_first_frame_starts_advancing_without_stall",
     CHECK( step.scale < 32.0 );
 }
 
-TEST_CASE( "resolve_display_buffer_scale_mode_avoids_android_non_integer_shimmer",
+TEST_CASE( "resolve_display_buffer_scale_mode_keeps_crisp_nearest_by_default",
            "[android_smooth][scaling]" )
 {
     using sdltiles_shared::resolve_display_buffer_scale_mode;
@@ -144,7 +144,7 @@ TEST_CASE( "resolve_display_buffer_scale_mode_avoids_android_non_integer_shimmer
     CHECK( resolve_display_buffer_scale_mode( "none", 1280, 576, 2400, 1080, false ) ==
            SDL_SCALEMODE_NEAREST );
     CHECK( resolve_display_buffer_scale_mode( "none", 1280, 576, 2400, 1080, true ) ==
-           SDL_SCALEMODE_LINEAR );
+           SDL_SCALEMODE_NEAREST );
     CHECK( resolve_display_buffer_scale_mode( "none", 1280, 576, 2560, 1152, true ) ==
            SDL_SCALEMODE_NEAREST );
     CHECK( resolve_display_buffer_scale_mode( "nearest", 1280, 576, 2400, 1080, true ) ==
