@@ -241,8 +241,9 @@ bool acquire_top_level_input_on_sim_thread(
             const bool periodic = rain_active || sct_active ||
                                   get_option<float>( "TURN_DURATION" ) > 0.005f ||
                                   !is_sim_idle_frontier_complete( g_inst );
+            const int leading_wait_ms = driving ? 45 : 4;
             const int wait_ms = dev_bridge::is_active() ? 25 :
-                                ( leading_pending ? 4 : ( periodic ? 125 : 250 ) );
+                                ( leading_pending ? leading_wait_ms : ( periodic ? 125 : 250 ) );
             if( !ccb::sim::session::wait_for_gameplay_input_from_sim(
                     out_item, std::chrono::milliseconds( wait_ms ) ) ) {
                 if( current_turn.has_timeout_elapsed() ) {

@@ -12,6 +12,17 @@
 
 #include "session/sim_thread_bridge.h"
 
+#if defined(_WIN32)
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+    #include <timeapi.h>
+#endif
+
 namespace ccb::session
 {
 
@@ -38,6 +49,21 @@ bool sim_thread_enabled_from_env() noexcept
 
 namespace
 {
+struct ScopedWindowsTimerResolution {
+#if defined(_WIN32)
+    bool active = false;
+    ScopedWindowsTimerResolution() noexcept
+        : active( timeBeginPeriod( 1 ) == TIMERR_NOERROR ) {}
+    ~ScopedWindowsTimerResolution() noexcept {
+        if( active ) {
+            timeEndPeriod( 1 );
+        }
+    }
+    ScopedWindowsTimerResolution( const ScopedWindowsTimerResolution & ) = delete;
+    ScopedWindowsTimerResolution &operator=( const ScopedWindowsTimerResolution & ) = delete;
+#endif
+};
+
 struct FrameJitterTracker {
     bool has_prev_render = false;
     std::chrono::steady_clock::time_point prev_render_tp{};
@@ -83,11 +109,29 @@ void run_ui_pump_loop(
 {
     const std::chrono::microseconds input_poll_slice =
         std::min( clamped_period, std::chrono::microseconds( 4000 ) );
+    const std::chrono::microseconds half_period =
+        std::max( std::chrono::microseconds( 1000 ), clamped_period / 2 );
+    const std::chrono::microseconds vsync_slack =
+        clamped_period >= std::chrono::microseconds( 8000 )
+        ? std::chrono::microseconds( 1000 )
+        : std::chrono::microseconds( 0 );
+    const std::chrono::microseconds post_sync_hold_duration =
+        std::max( clamped_period * 3,
+                  std::chrono::duration_cast<std::chrono::microseconds>( std::chrono::milliseconds( 50 ) ) );
+    bool has_rendered = false;
+    std::chrono::steady_clock::time_point last_render_tp{};
+    std::uint64_t last_invalidation_seq = bridge.viewport_invalidation_seq();
+    bool post_sync_hold_active = false;
+    std::chrono::steady_clock::time_point post_sync_hold_until{};
+    std::uint64_t post_sync_invalidation_seq = last_invalidation_seq;
     auto next_frame_due = std::chrono::steady_clock::now();
     while( !bridge.is_sim_finished() ) {
         bridge.drain_async_ui_tasks();
         if( bridge.try_service_sync_ui_request() ) {
             const auto after_sync = std::chrono::steady_clock::now();
+            post_sync_hold_active = true;
+            post_sync_hold_until = after_sync + post_sync_hold_duration;
+            post_sync_invalidation_seq = bridge.viewport_invalidation_seq();
             if( after_sync >= next_frame_due + clamped_period ) {
                 next_frame_due = after_sync;
                 jitter.reset();
@@ -98,23 +142,47 @@ void run_ui_pump_loop(
             ui_input_pump();
         }
         const auto now = std::chrono::steady_clock::now();
-        if( now >= next_frame_due ) {
+        const std::uint64_t cur_invalidation_seq = bridge.viewport_invalidation_seq();
+        if( post_sync_hold_active ) {
+            if( now >= post_sync_hold_until ||
+                bridge.is_top_level_input_ready() ||
+                cur_invalidation_seq != post_sync_invalidation_seq ) {
+                post_sync_hold_active = false;
+            } else {
+                bridge.wait_for_ui_work_until( post_sync_hold_until );
+                continue;
+            }
+        }
+        const bool invalidation_due =
+            cur_invalidation_seq != last_invalidation_seq &&
+            ( !has_rendered || now - last_render_tp >= half_period );
+        if( now >= next_frame_due || invalidation_due ) {
+            const auto before_render = now;
             bool rendered = false;
             if( ui_render_tick ) {
                 ui_render_tick( rendered );
             }
             const auto after_render = std::chrono::steady_clock::now();
+            last_invalidation_seq = bridge.viewport_invalidation_seq();
             if( rendered ) {
                 bridge.record_ui_frame_rendered();
                 jitter.record_render( after_render );
-            }
-            next_frame_due += clamped_period;
-            if( after_render > next_frame_due + clamped_period ) {
+                has_rendered = true;
+                last_render_tp = after_render;
+                next_frame_due = std::max( before_render + clamped_period - vsync_slack,
+                                           after_render );
+            } else {
                 next_frame_due = after_render + clamped_period;
             }
             continue;
         }
         auto wait_until = next_frame_due;
+        if( cur_invalidation_seq != last_invalidation_seq && has_rendered ) {
+            const auto inv_deadline = last_render_tp + half_period;
+            if( inv_deadline < wait_until ) {
+                wait_until = inv_deadline;
+            }
+        }
         if( ui_input_pump && bridge.is_top_level_input_ready() ) {
             const auto poll_deadline = now + input_poll_slice;
             if( poll_deadline < wait_until ) {
@@ -134,6 +202,7 @@ SimThreadStats run_with_sim_thread(
 {
     SimThreadBridge bridge;
     ccb::sim::session::ScopedSimUiMarshaler marshal_guard( &bridge );
+    [[maybe_unused]] ScopedWindowsTimerResolution timer_res_guard;
 
     std::exception_ptr sim_exception;
     std::exception_ptr ui_exception;

@@ -100,7 +100,6 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         const std::shared_ptr<const tileset> &get_tileset_3d() const {
             return tileset_ptr;
         }
-
         /** Draw to screen */
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,
                    std::multimap<point, formatted_text> &overlay_strings,
@@ -121,6 +120,9 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                            color_block_overlay_container &color_blocks );
         bool acquire_latest_snapshot();
         bool has_published_snapshot() const;
+        std::uint64_t published_snapshot_count() const;
+        bool has_pending_vfx_events() const;
+        bool is_external_draw_cache_dirty() const;
         std::optional<ccb::session::RenderFrameHeader> latest_snapshot_header() const;
         std::shared_ptr<const ccb::session::RenderSidebarSnapshot> latest_sidebar_snapshot() const;
         std::shared_ptr<const ccb::session::RenderMinimapSnapshot> latest_minimap_snapshot() const;

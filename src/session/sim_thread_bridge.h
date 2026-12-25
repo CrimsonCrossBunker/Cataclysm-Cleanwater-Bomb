@@ -77,6 +77,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         bool has_pending_sync_ui_request() const noexcept;
         bool try_service_sync_ui_request();
         std::size_t drain_async_ui_tasks();
+        std::uint64_t viewport_invalidation_seq() const noexcept;
         bool consume_viewport_invalidation( std::uint64_t &seen_seq ) const noexcept;
         bool has_pending_ui_work() const noexcept;
         void wait_for_ui_work_until( std::chrono::steady_clock::time_point deadline );

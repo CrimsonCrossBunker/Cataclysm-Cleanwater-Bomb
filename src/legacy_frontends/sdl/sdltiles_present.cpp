@@ -25,6 +25,7 @@
 #include "legacy_frontends/sdl/frame_profiler_overlay.h"
 #include "legacy_frontends/sdl/screen_shake.h"
 #include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -49,6 +50,7 @@ int display_buffer_scope_depth = 0;
 bool display_buffer_scope_aborted = false;
 bool display_buffer_scope_invalid = false;
 bool display_buffer_scope_recovery_required = false;
+std::uint64_t display_present_seq = 0;
 
 bool blit_display_buffer_warped( const point &shake )
 {
@@ -432,6 +434,7 @@ void refresh_display()
         ccb::frame_profiler::scoped_phase prof_present( ccb::frame_profiler::frame_phase::present );
         const int64_t present_start_us = ccb::frame_clock::monotonic_now_us();
         RenderPresent( renderer );
+        ++display_present_seq;
         present_dur_us = ccb::frame_clock::monotonic_now_us() - present_start_us;
     }
     const int64_t now_us = ccb::frame_clock::monotonic_now_us();
@@ -747,20 +750,45 @@ bool present_published_gameplay_frame_from_ui_loop()
             ccb::sim::session::signal_key_interrupt_from_ui();
         }
     }
-    if( ccb::sim::prompts::is_gameplay_wait_popup_active() ) {
-        return false;
-    }
-    if( !use_tiles || !tilecontext ) {
+    if( ccb::sim::prompts::is_gameplay_wait_popup_active() || ui_adaptor::ui_stack_size() > 1 ||
+        !use_tiles || !tilecontext ) {
         return false;
     }
     drain_renderer_recovery();
     if( renderer_should_abort_frame() || renderer_coordinator.lifecycle_paused() ) {
         return false;
     }
-    if( !render_published_gameplay_frame() ) {
+    static bool last_loading = false, last_gp_overlay = false;
+    static std::uint64_t last_gp_present_seq = 0;
+    const bool loading_now = ccb::sim::session::read_loading_progress().active;
+    const bool gp_overlay = gamepad::is_active() &&
+                            ( gamepad::get_left_stick_direction() != gamepad::direction::NONE ||
+                              ( gamepad::is_alt_held() &&
+                                ( gamepad::is_radial_left_open() || gamepad::is_radial_right_open() ) ) );
+    bool force_present = display_present_seq != last_gp_present_seq || !get_shockwaves().empty() ||
+                         ccb::frame_profiler::profiler().overlay_enabled() || loading_now ||
+                         last_loading || gp_overlay || last_gp_overlay;
+#if defined(__ANDROID__)
+    static bool last_android_overlay = false;
+    const bool android_overlay = finger_down_time > 0 ||
+                                 preview_terminal_width != get_option<int>( "TERMINAL_X" ) * fontwidth ||
+                                 preview_terminal_height != get_option<int>( "TERMINAL_Y" ) * fontheight ||
+                                 ( preview_terminal_change_time > 0 && GetTicks() - preview_terminal_change_time < 1000 );
+    force_present = force_present || android_overlay || last_android_overlay;
+#endif
+    if( !render_published_gameplay_frame( force_present ) ) {
+#if defined(SDL_SOUND)
+        sfx::process_queued_sounds();
+        sound_backend::poll();
+#endif
         return false;
     }
+    last_loading = loading_now; last_gp_overlay = gp_overlay;
+#if defined(__ANDROID__)
+    last_android_overlay = android_overlay;
+#endif
     refresh_display();
+    last_gp_present_seq = display_present_seq;
     return true;
 }
 

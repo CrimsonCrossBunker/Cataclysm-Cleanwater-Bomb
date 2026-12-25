@@ -27,6 +27,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "session/render_snapshot_types.h"
 
 using namespace sdltiles_shared;
@@ -39,6 +40,24 @@ point last_terrain_win_pos = point::zero;
 std::shared_ptr<const ccb::session::RenderSidebarSnapshot> last_rendered_sidebar_snap;
 std::weak_ptr<const ccb::session::RenderMinimapSnapshot> last_rendered_minimap_snap;
 unsigned last_rendered_sidebar_epoch = 0;
+std::uint64_t last_presented_snap_count = 0;
+unsigned last_presented_curses_epoch = 0;
+struct PresentedViewportGeom {
+    int dest_x = 0;
+    int dest_y = 0;
+    int width = 0;
+    int height = 0;
+    int tile_w = 0;
+    int tile_h = 0;
+    bool operator==( const PresentedViewportGeom &o ) const noexcept {
+        return dest_x == o.dest_x && dest_y == o.dest_y && width == o.width &&
+               height == o.height && tile_w == o.tile_w && tile_h == o.tile_h;
+    }
+    bool operator!=( const PresentedViewportGeom &o ) const noexcept {
+        return !( *this == o );
+    }
+};
+PresentedViewportGeom last_presented_geom{};
 
 unsigned char map_box_drawing_unicode( int codepoint, unsigned char fallback,
                                        bool &use_draw_ascii_lines_routine );
@@ -606,11 +625,39 @@ void init_gameplay_viewport_geometry_for_sim_thread()
     tilecontext->publish_viewport_geometry( dest, width, height );
     last_rendered_sidebar_snap.reset();
     last_rendered_minimap_snap.reset();
+    last_presented_snap_count = 0;
 }
 
-bool render_published_gameplay_frame()
+bool render_published_gameplay_frame( const bool force_present )
 {
     if( !use_tiles || !tilecontext || !font || !tilecontext->has_published_snapshot() ) {
+        return false;
+    }
+    const point dest( last_terrain_win_pos.x * fontwidth, last_terrain_win_pos.y * fontheight );
+    const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
+    const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
+    const std::uint64_t snap_count = tilecontext->published_snapshot_count();
+    const unsigned cur_curses_epoch =
+        cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
+    const PresentedViewportGeom cur_geom{
+        dest.x, dest.y, width, height,
+        tilecontext->get_tile_width(), tilecontext->get_tile_height()
+    };
+    const bool must_present =
+        force_present ||
+        last_presented_snap_count == 0 ||
+        snap_count != last_presented_snap_count ||
+        needupdate ||
+        renderer_recovery_redraw_pending() ||
+        cur_curses_epoch != last_presented_curses_epoch ||
+        cur_geom != last_presented_geom ||
+        tilecontext->is_external_draw_cache_dirty() ||
+        tilecontext->has_pending_vfx_events() ||
+        ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() ||
+        ccb::legacy_frontends::has_tileset_pending_hit_or_async_anim_bridge() ||
+        tilecontext->has_animated_tiles() ||
+        tilecontext->has_blinking_minimap();
+    if( !must_present ) {
         return false;
     }
     display_buffer_draw_scope draw_scope;
@@ -621,9 +668,6 @@ bool render_published_gameplay_frame()
         const point buffer_dims = compute_display_buffer_dims();
         RenderSetLogicalSize( renderer, buffer_dims.x, buffer_dims.y );
     }
-    const point dest( last_terrain_win_pos.x * fontwidth, last_terrain_win_pos.y * fontheight );
-    const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
-    const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
     tilecontext->publish_viewport_geometry( dest, width, height );
     color_block_overlay_container color_blocks;
     std::multimap<point, formatted_text> overlay_strings;
@@ -662,6 +706,9 @@ bool render_published_gameplay_frame()
             }
         }
     }
+    last_presented_snap_count = snap_count;
+    last_presented_curses_epoch = cur_curses_epoch;
+    last_presented_geom = cur_geom;
     needupdate = true;
     return true;
 }
@@ -674,6 +721,7 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
     }
     last_rendered_sidebar_snap.reset();
     last_rendered_minimap_snap.reset();
+    last_presented_snap_count = 0;
     display_buffer_draw_scope draw_scope;
     if( !draw_scope.should_draw() ) {
         return;
