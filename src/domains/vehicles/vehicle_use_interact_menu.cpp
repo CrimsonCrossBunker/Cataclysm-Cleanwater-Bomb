@@ -98,7 +98,8 @@ namespace
 
 template<typename ControlActionFn>
 void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu, map *here,
-        const vpart_position &vp, const std::vector<vehicle_part *> &vp_parts,
+        const vpart_position &vp, const tripoint_bub_ms &vppos,
+        const std::vector<vehicle_part *> &vp_parts,
         Character &player_character, bool controls_here, bool player_inside,
         const ControlActionFn &control_action )
 {
@@ -125,6 +126,9 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
         .keep_menu_open()
         .hotkey( "TOGGLE_TRACKING" )
         .on_submit( [&veh_self] { veh_self.toggle_tracking(); } );
+
+        ccb::internal::vehicle_use_split::add_vehicle_board_seat_menu(
+            veh_self, menu, here, vp, vppos, player_character, player_inside );
     }
 
     if( veh_self.has_visible_effect() ) {
@@ -673,9 +677,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         tow_linked = tow_linked || vp_part->info().has_flag( "TOW_CABLE" );
     }
 
-    ccb::internal::vehicle_use_split::add_vehicle_board_seat_menu(
-        veh_self, menu, here, vp, vppos, player_character, player_inside );
-    add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vp_parts,
+    add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vppos, vp_parts,
             player_character, controls_here, player_inside, control_action );
     add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, player_character, remote,
             controls_here, player_is_driving, has_electronic_controls, control_action );

@@ -21,6 +21,16 @@ bool is_player_proxy_npc( const npc &actor )
     const auto *tag = actor.maybe_get_value( "mp_proxy" );
     return tag && tag->is_str() && tag->str() == "1";
 }
+
+bool vehicle_has_magic_follow( const vehicle &v )
+{
+    for( const vpart_reference &vp : v.get_all_parts() ) {
+        if( vp.info().has_flag( "MAGIC_FOLLOW" ) ) {
+            return true;
+        }
+    }
+    return false;
+}
 } // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
@@ -406,15 +416,10 @@ bool build_game_chat_context( ccb::sim::WorldRuntime &world,
                 ctx.following_vehicles.push_back( v );
             }
         }
-        if( v->magic ) {
-            for( const vpart_reference &vp : v->get_all_parts() ) {
-                if( vp.info().has_flag( "MAGIC_FOLLOW" ) ) {
-                    ctx.magic_vehicles.push_back( v );
-                    if( v->is_following ) {
-                        ctx.magic_following_vehicles.push_back( v );
-                    }
-                    break;
-                }
+        if( v->magic && vehicle_has_magic_follow( *v ) ) {
+            ctx.magic_vehicles.push_back( v );
+            if( v->is_following ) {
+                ctx.magic_following_vehicles.push_back( v );
             }
         }
     }
@@ -699,14 +704,18 @@ std::vector < int > npcs_select_menu( const std::vector < Character * > &npc_lis
     ccb::sim::WorldRuntime *wr = nullptr;
     std::vector<std::string> names;
     std::vector<bool> enabled;
+    std::vector<tripoint_abs_ms> locations;
     names.reserve( npc_list.size() );
     enabled.reserve( npc_list.size() );
+    locations.reserve( npc_list.size() );
     for( const Character *candidate : npc_list ) {
         if( wr == nullptr ) {
             wr = candidate->world();
         }
         names.push_back( candidate->name_and_maybe_activity() );
         enabled.push_back( !exclude_func || !exclude_func( candidate ) );
+        locations.push_back( candidate->pos_abs() );
     }
-    return ccb::internal::dialogue_split::npcs_select_menu( wr, names, prompt, enabled );
+    return ccb::internal::dialogue_split::npcs_select_menu(
+               wr, names, prompt, enabled, locations );
 }

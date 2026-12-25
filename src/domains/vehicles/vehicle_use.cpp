@@ -170,12 +170,15 @@ void submit_electronic_switch( map &here, int64_t vehicle_id,
         return;
     }
     Character &who = wr->player();
-    const auto position = vehicle_electronics_position( who, here, *target, remote_source );
+    const bool allow_locked = vehicle_electronics_allowed_when_locked( choice );
+    const auto position = vehicle_electronics_position( who, here, *target, remote_source,
+                          allow_locked );
     if( !position ) {
+        who.add_msg_if_player( _( "You cannot operate these vehicle controls right now." ) );
         return;
     }
     auto selection = query_vehicle_control( who, here, *target, *position, "electronics",
-                                            remote_source );
+                                            remote_source, allow_locked );
     if( selection ) {
         selection->electronics = choice;
         if( wr->mp_hooks() == nullptr ||
@@ -202,12 +205,11 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
     const int64_t id = veh_self.uid().get_value();
     for( const vehicle_electronics_option &option :
          vehicle_electronics_options( wr->player(), here, veh_self ) ) {
-        menu.add( option.label )
-        .enable( option.enabled )
-        .hotkey( option.hotkey )
-        .skip_theft_check()
-        .skip_locked_check()
-        .keep_menu_open( option.submenu.empty() )
+        veh_menu_item &item = menu.add( option.label )
+                              .enable( option.enabled )
+                              .hotkey( option.hotkey )
+                              .skip_theft_check()
+                              .keep_menu_open( option.submenu.empty() )
         .on_submit( [&here, id, option, remote_source = menu.remote_controller] {
             if( option.submenu.empty() )
             {
@@ -217,6 +219,9 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
                 run_electronics_menu( here, *current, option.submenu, remote_source );
             }
         } );
+        if( option.submenu.empty() && vehicle_electronics_allowed_when_locked( option.choice ) ) {
+            item.skip_locked_check();
+        }
     }
 
     for( const vpart_reference &arc_vp : veh_self.get_any_parts( "ARCADE" ) ) {

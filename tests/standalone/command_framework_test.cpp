@@ -112,9 +112,38 @@ void test_json_roundtrips()
         choice.options.push_back( ChoiceOption{ "yes", "Yes", true } );
         choice.options.push_back( ChoiceOption{ "no", "No", true } );
         const CommandResult r_choice = CommandResult::need_choice( choice );
-        const auto decoded_choice = command_result_from_json( to_json( r_choice ) );
+        const std::string r_choice_json = to_json( r_choice );
+        assert( r_choice_json.find( "\"location\"" ) == std::string::npos );
+        const auto decoded_choice = command_result_from_json( r_choice_json );
         assert( decoded_choice.has_value() );
         assert( *decoded_choice == r_choice );
+        assert( !decoded_choice->choice->options[0].location.has_value() );
+
+        ChoiceSpec located = ChoiceSpec::select_one( "pick_npc", "Talk to whom?", {} );
+        ChoiceOption npc_opt;
+        npc_opt.id = "0";
+        npc_opt.label = "Alice";
+        npc_opt.enabled = true;
+        npc_opt.location = world_coord{ 12, -34, 1 };
+        located.options.push_back( npc_opt );
+        located.options.push_back( ChoiceOption{ "1", "Bob", true } );
+        const CommandResult r_loc = CommandResult::need_choice( located );
+        const std::string r_loc_json = to_json( r_loc );
+        assert( r_loc_json.find( R"("location":{"x":12,"y":-34,"z":1})" ) != std::string::npos );
+        const auto decoded_loc = command_result_from_json( r_loc_json );
+        assert( decoded_loc.has_value() && decoded_loc->choice && *decoded_loc->choice == located );
+        assert( decoded_loc->choice->options[0].location == npc_opt.location );
+        assert( !decoded_loc->choice->options[1].location.has_value() );
+
+        const std::string legacy_json =
+            R"({"status":"need_choice","reason_code":"","detail":"","moves_spent":0,)"
+            R"("choice":{"choice_id":"legacy","kind":"select_one","prompt_key":"",)"
+            R"("prompt_fallback":"Pick","suggested_target":null,"allow_cancel":true,)"
+            R"("options":[{"id":"0","label":"Old","enabled":true}]}})";
+        const auto decoded_legacy = command_result_from_json( legacy_json );
+        assert( decoded_legacy.has_value() && decoded_legacy->choice );
+        assert( decoded_legacy->choice->options.size() == 1 );
+        assert( !decoded_legacy->choice->options[0].location.has_value() );
 
         const ChoiceSpec int_def = ChoiceSpec::integer_input( "qty", "How many?", true, 7 );
         const auto dec_int = command_result_from_json( to_json( CommandResult::need_choice( int_def ) ) );
@@ -134,6 +163,78 @@ void test_json_roundtrips()
     }
 }
 
+ccb::core::status validate_auth( const WorldRuntime &, const WorldCommand &cmd )
+{
+    if( cmd.authority == command_authority::dev_mcp ) {
+        return ccb::core::status::failure( ccb::core::status_code::unauthorized, "mcp denied" );
+    }
+    return ccb::core::status::success();
+}
+
+CommandResult handle_walk( WorldRuntime &runtime, WorldMutationLog &mlog,
+                           const WorldCommand &cmd, const WalkMoveCmd &walk )
+{
+    if( !walk.allow_danger && walk.dx > 5 ) {
+        ChoiceSpec spec;
+        spec.choice_id = "confirm_danger";
+        spec.kind = ChoiceKind::confirm;
+        spec.prompt_fallback = "Danger ahead";
+        return CommandResult::need_choice( spec );
+    }
+    mlog.tile_changed( world_coord{ walk.dx, walk.dy, walk.dz } );
+    mlog.entity_changed( cmd.actor.entity );
+    runtime.clock().advance( 1 );
+    return CommandResult::applied( 100 );
+}
+
+CommandResult handle_use_item( WorldRuntime &handler_rt, WorldMutationLog &mlog,
+                               const WorldCommand &cmd, const UseItemCmd &use )
+{
+    ccb::sim::ChoiceSession *session = ccb::sim::active_choice_session( &handler_rt );
+    const ChoiceAnswer *ans = session != nullptr ? session->find_answer( "confirm_use" ) : nullptr;
+    if( ans == nullptr ) {
+        ChoiceSpec spec;
+        spec.choice_id = "confirm_use";
+        spec.kind = ChoiceKind::confirm;
+        spec.prompt_fallback = "Confirm use " + use.item_id + "?";
+        session->request_choice( std::move( spec ) );
+        return CommandResult::rejected( "pending_choice" );
+    }
+    if( ans->cancelled || !ans->confirmed ) {
+        return CommandResult::rejected( "cancelled" );
+    }
+    mlog.entity_changed( cmd.actor.entity );
+    return CommandResult::applied( 50 );
+}
+
+CommandResult handle_wait( WorldRuntime &handler_rt, WorldMutationLog &,
+                           const WorldCommand &, const WaitCmd & )
+{
+    const ChoiceSpec confirm_spec = ChoiceSpec::confirm( "confirm_continue", "Keep waiting?", true );
+    const auto *c_ans = ccb::sim::ChoiceSession::query_active( &handler_rt, confirm_spec );
+    if( c_ans == nullptr ) {
+        return CommandResult::rejected( "pending_choice" );
+    }
+    if( c_ans->cancelled ) {
+        return CommandResult::rejected( "esc_cancelled", "aborted by ESC" );
+    }
+    if( !c_ans->confirmed ) {
+        return CommandResult::applied( 10 );
+    }
+    const ChoiceSpec int_spec = ChoiceSpec::integer_input( "wait_turns", "Turns?", true, 7 );
+    const ChoiceAnswer *const n_ans = ccb::sim::ChoiceSession::query_active( &handler_rt, int_spec );
+    if( n_ans == nullptr ) {
+        return CommandResult::rejected( "pending_choice" );
+    }
+    const ChoiceSpec text_spec = ChoiceSpec::text_input( "wait_note", "Note?", true, "rest" );
+    const ChoiceAnswer *const t_ans = ccb::sim::ChoiceSession::query_active( &handler_rt, text_spec );
+    if( t_ans == nullptr ) {
+        return CommandResult::rejected( "pending_choice" );
+    }
+    return CommandResult::applied( n_ans->int_value.value_or( 0 ) +
+                                   static_cast<std::int64_t>( t_ans->text_value.size() ) );
+}
+
 void test_dispatcher()
 {
     const ContentDatabase db = ContentDatabase::empty();
@@ -142,29 +243,8 @@ void test_dispatcher()
     WorldMutationLog log;
     CommandDispatcher dispatcher;
 
-    dispatcher.set_authority_validator(
-    []( const WorldRuntime &, const WorldCommand & cmd ) -> ccb::core::status {
-        if( cmd.authority == command_authority::dev_mcp ) {
-            return ccb::core::status::failure( ccb::core::status_code::unauthorized, "mcp denied" );
-        }
-        return ccb::core::status::success();
-    } );
-
-    dispatcher.register_handler<WalkMoveCmd>(
-    []( WorldRuntime &runtime, WorldMutationLog &mlog,
-    const WorldCommand &cmd, const WalkMoveCmd &walk ) -> CommandResult {
-        if( !walk.allow_danger && walk.dx > 5 ) {
-            ChoiceSpec spec;
-            spec.choice_id = "confirm_danger";
-            spec.kind = ChoiceKind::confirm;
-            spec.prompt_fallback = "Danger ahead";
-            return CommandResult::need_choice( spec );
-        }
-        mlog.tile_changed( world_coord{ walk.dx, walk.dy, walk.dz } );
-        mlog.entity_changed( cmd.actor.entity );
-        runtime.clock().advance( 1 );
-        return CommandResult::applied( 100 );
-    } );
+    dispatcher.set_authority_validator( validate_auth );
+    dispatcher.register_handler<WalkMoveCmd>( handle_walk );
 
     // 1. Invalid actor rejected
     const WorldCommand bad_actor{ 1, ActorRef{}, command_authority::player,
@@ -205,25 +285,7 @@ void test_dispatcher()
     assert( dispatcher.dispatch_json( rt, log, "{broken" ).reason_code == "invalid_json" );
 
     // 7. WorldRuntime-owned CommandDispatcher + ChoiceSession non-blocking roundtrip
-    rt.commands().register_handler<UseItemCmd>(
-          []( WorldRuntime & handler_rt, WorldMutationLog & mlog, const WorldCommand & cmd,
-    const UseItemCmd &use ) -> CommandResult {
-        ccb::sim::ChoiceSession *session = ccb::sim::active_choice_session( &handler_rt );
-        const ChoiceAnswer *ans = session != nullptr ? session->find_answer( "confirm_use" ) : nullptr;
-        if( ans == nullptr ) {
-            ChoiceSpec spec;
-            spec.choice_id = "confirm_use";
-            spec.kind = ChoiceKind::confirm;
-            spec.prompt_fallback = "Confirm use " + use.item_id + "?";
-            session->request_choice( std::move( spec ) );
-            return CommandResult::rejected( "pending_choice" );
-        }
-        if( ans->cancelled || !ans->confirmed ) {
-            return CommandResult::rejected( "cancelled" );
-        }
-        mlog.entity_changed( cmd.actor.entity );
-        return CommandResult::applied( 50 );
-    } );
+    rt.commands().register_handler<UseItemCmd>( handle_use_item );
 
     WorldCommand use_cmd{
         7, ActorRef::from_character( 3 ), command_authority::player,
@@ -245,33 +307,7 @@ void test_dispatcher()
     assert( step2.moves_spent == 50 );
 
     // 7b. Distinguish No (confirmed=false, cancelled=false) vs ESC (cancelled=true) & preserve defaults
-    rt.commands().register_handler<WaitCmd>(
-          []( WorldRuntime & handler_rt, WorldMutationLog &, const WorldCommand &,
-    const WaitCmd & ) -> CommandResult {
-        const ChoiceAnswer *const c_ans = ccb::sim::ChoiceSession::query_active(
-            &handler_rt, ChoiceSpec::confirm( "confirm_continue", "Keep waiting?", true ) );
-        if( c_ans == nullptr ) {
-            return CommandResult::rejected( "pending_choice" );
-        }
-        if( c_ans->cancelled ) {
-            return CommandResult::rejected( "esc_cancelled", "aborted by ESC" );
-        }
-        if( !c_ans->confirmed ) {
-            return CommandResult::applied( 10 );
-        }
-        const ChoiceAnswer *const n_ans = ccb::sim::ChoiceSession::query_active(
-            &handler_rt, ChoiceSpec::integer_input( "wait_turns", "Turns?", true, 7 ) );
-        if( n_ans == nullptr ) {
-            return CommandResult::rejected( "pending_choice" );
-        }
-        const ChoiceAnswer *const t_ans = ccb::sim::ChoiceSession::query_active(
-            &handler_rt, ChoiceSpec::text_input( "wait_note", "Note?", true, "rest" ) );
-        if( t_ans == nullptr ) {
-            return CommandResult::rejected( "pending_choice" );
-        }
-        return CommandResult::applied( n_ans->int_value.value_or( 0 ) +
-                                       static_cast<std::int64_t>( t_ans->text_value.size() ) );
-    } );
+    rt.commands().register_handler<WaitCmd>( handle_wait );
 
     WorldCommand wait_no{
         8, ActorRef::from_character( 3 ), command_authority::player, WaitCmd{ 1 }
@@ -308,9 +344,12 @@ void test_dispatcher()
     assert( text_prompt.choice && text_prompt.choice->default_text == "rest" );
 
     // 7c. Multi-prompt FIFO disambiguation for duplicate choice_ids in one pass
+    const std::vector<ChoiceOption> dup_opts = {
+        ChoiceOption{ "hammer", "hammer", true },
+        ChoiceOption{ "knife", "knife", true }
+    };
     ChoiceSpec dup_spec = ChoiceSpec::select_one(
-        "crafting::select_tool_component", "Use which tool?",
-        { ChoiceOption{ "hammer", "hammer", true }, ChoiceOption{ "knife", "knife", true } }, true );
+                              "crafting::select_tool_component", "Use which tool?", dup_opts, true );
     ChoiceAnswer ans0;
     ans0.choice_id = "crafting::select_tool_component";
     ans0.selected_index = 0;

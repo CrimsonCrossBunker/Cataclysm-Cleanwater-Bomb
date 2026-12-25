@@ -629,9 +629,12 @@ bool execute_vehicle_control( Character &who, map &here,
                               const vehicle_control_selection &selection, const item_location *remote_source )
 {
     vehicle *target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
+    const bool allow_locked_electronics = selection.action == "electronics" &&
+                                          selection.electronics.has_value() &&
+                                          vehicle_electronics_allowed_when_locked( *selection.electronics );
     if( !target || who.mind().activity || who.get_moves() <= 0 ||
         !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                     remote_source ) ) {
+                                     remote_source, allow_locked_electronics ) ) {
         return false;
     }
     if( selection.action == "management" ) {
@@ -678,7 +681,7 @@ bool execute_vehicle_control( Character &who, map &here,
             target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
             if( !target ||
                 !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                             remote_source ) ) {
+                                             remote_source, allow_locked_electronics ) ) {
                 return false;
             }
         }
@@ -690,7 +693,7 @@ bool execute_vehicle_control( Character &who, map &here,
         target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
         if( !target || who.mind().activity ||
             !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                         remote_source ) ) {
+                                         remote_source, allow_locked_electronics ) ) {
             return false;
         }
     }

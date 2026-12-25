@@ -28,8 +28,10 @@
 #include "domains/dialogue/talker.h"
 #include "domains/dialogue/talker_npc.h"
 #include "domains/dialogue/talker_topic.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
 #include "domains/missions/mission.h"
 #include "domains/missions/mission_dialogue.h"
@@ -634,4 +636,66 @@ TEST_CASE( "dialogue_choice_flags_and_special_id_helpers_propagate", "[npc_talk]
     CHECK( decoded.is_computer );
     CHECK( decoded.is_not_conversation );
     CHECK( decoded.is_remote );
+}
+
+TEST_CASE( "npc_talk_creature_select_menu_includes_option_locations", "[npc_talk][dialogue]" )
+{
+    clear_avatar();
+    clear_map();
+    npc &first = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
+    npc &second = spawn_npc( point_bub_ms( 27, 25 ), "test_talker" );
+    first.identity().name = "First Talker";
+    second.identity().name = "Second Talker";
+    const on_out_of_scope cleanup( []() {
+        clear_npcs();
+    } );
+    map &here = get_map();
+    avatar &you = get_avatar();
+    you.setpos( here, tripoint_bub_ms( 26, 24, 0 ) );
+    ccb::domains::maps::build_map_cache( here, 0 );
+
+    std::vector<ccb::protocol::ChoiceOption> captured_options;
+    bool saw_creature_select = false;
+    const ccb::sim::ScopedInteractiveChoiceHandler handler(
+    g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+        ccb::protocol::ChoiceAnswer ans;
+        ans.choice_id = spec.choice_id;
+        if( spec.choice_id == "npctalk::game_chat" ) {
+            ans.confirmed = true;
+            ans.selected_index = 0;
+            ans.selected_id = "1";
+            return ans;
+        }
+        if( spec.choice_id == "npctalk::creature_select_menu" ) {
+            saw_creature_select = true;
+            captured_options = spec.options;
+        }
+        ans.cancelled = true;
+        return ans;
+    } );
+
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        ccb::domains::game::chat( g->runtime() );
+    } );
+
+    REQUIRE( saw_creature_select );
+    REQUIRE( captured_options.size() == 2 );
+    const tripoint_abs_ms pos1 = first.pos_abs();
+    const tripoint_abs_ms pos2 = second.pos_abs();
+    const ccb::protocol::world_coord wc1{ pos1.x(), pos1.y(), pos1.z() };
+    const ccb::protocol::world_coord wc2{ pos2.x(), pos2.y(), pos2.z() };
+    bool found_first = false;
+    bool found_second = false;
+    for( const ccb::protocol::ChoiceOption &opt : captured_options ) {
+        REQUIRE( opt.location.has_value() );
+        if( opt.label.find( "First Talker" ) != std::string::npos ) {
+            CHECK( *opt.location == wc1 );
+            found_first = true;
+        } else if( opt.label.find( "Second Talker" ) != std::string::npos ) {
+            CHECK( *opt.location == wc2 );
+            found_second = true;
+        }
+    }
+    CHECK( found_first );
+    CHECK( found_second );
 }

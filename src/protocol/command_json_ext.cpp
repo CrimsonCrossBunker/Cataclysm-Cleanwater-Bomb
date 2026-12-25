@@ -274,7 +274,8 @@ bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
         if( oo == nullptr || !read_req_str( *oo, "id", opt.id, err ) ||
             !read_req_str( *oo, "label", opt.label, err ) ||
             !read_req_bool( *oo, "enabled", opt.enabled, err ) ||
-            !read_opt_str( *oo, "description", opt.description, err ) ) {
+            !read_opt_str( *oo, "description", opt.description, err ) ||
+            !decode_opt_coord( *oo, "location", opt.location, err ) ) {
             return false;
         }
         out.options.push_back( std::move( opt ) );

@@ -67,6 +67,8 @@ struct ChoiceOption {
     bool enabled = true;
     // Optional presentation text; older peers may omit it.
     std::string description = {};
+    // Optional absolute world coordinate for map cursor highlight; older peers may omit it.
+    std::optional<world_coord> location = std::nullopt;
 
     bool operator==( const ChoiceOption &other ) const noexcept;
     bool operator!=( const ChoiceOption &other ) const noexcept;
