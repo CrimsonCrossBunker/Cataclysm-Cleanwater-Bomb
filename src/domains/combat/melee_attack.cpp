@@ -26,7 +26,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "sim/combat/combat_pipeline.h"
 #include "sim/world/choice_session.h"
@@ -61,6 +60,7 @@
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/safe_reference.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation.h"
@@ -269,6 +269,20 @@ void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  i
 namespace
 {
 
+void perform_mech_strike( Character &rider, monster &mech, Creature &target )
+{
+    if( mech.type->has_special_attack( "SMASH" ) &&
+        ccb::sim::random::chance( rider.world(), 3 ) ) {
+        ccb::sim::messages::push( rider.world(), m_info,
+                                  _( "The %s hisses as its hydraulic arm pumps forward!" ),
+                                  mech.get_name() );
+        mattack::smash_specific( &mech, &target );
+    } else {
+        ccb::domains::creatures::use_mech_power( mech, 2_kJ );
+        mech.melee_attack( target );
+    }
+}
+
 bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int forced_movecost,
                                 bool &handled_out )
 {
@@ -287,17 +301,18 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
                                   mons->get_name() );
         return false;
     }
-    if( mons->type->has_special_attack( "SMASH" ) &&
-        ccb::sim::random::chance( char_self.world(),  3 ) ) {
-        ccb::sim::messages::push( char_self.world(),  m_info,
-                                  _( "The %s hisses as its hydraulic arm pumps forward!" ),
-                                  mons->get_name() );
-        mattack::smash_specific( mons, &t );
-    } else {
-        ccb::domains::creatures::use_mech_power( *mons,  2_kJ );
-        mons->melee_attack( t );
+    const character_action_guard rider( char_self );
+    const safe_reference<Creature> target = t.get_safe_reference();
+    const int cost = forced_movecost >= 0 ? forced_movecost : mons->type->attack_cost;
+    perform_mech_strike( char_self, *mons, t );
+    if( !rider ) {
+        return false;
     }
-    char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -mons->type->attack_cost );
+    char_self.mod_moves( -cost );
+    // The mech delivers the blow, but its rider ordered the attack.
+    if( target && !target->is_dead_state() ) {
+        target->on_attacked( char_self );
+    }
     return true;
 }
 
@@ -382,8 +397,11 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
     move_cost = ccb::sim::combat::DamagePlan::melee_miss_move_cost(
                     move_cost, stumble_pen, miss_recovery.id != tec_none );
     char_self.progression().martial_arts_data->ma_onmiss_effects( char_self );
+    // Hits notify from Character::on_hit. Notify a missed target only once, too.
     if( has_validated_technique ) {
         t.on_missed_technique_attack( char_self );
+    } else {
+        t.on_attacked( char_self );
     }
 }
 

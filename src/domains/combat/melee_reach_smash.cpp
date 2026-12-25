@@ -20,6 +20,7 @@
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
@@ -205,6 +206,16 @@ static void emit_smash_feedback( map &here, const tripoint_bub_ms &smashp,
     }
 }
 
+static void consume_mech_smash_power( Character &actor )
+{
+    if( actor.is_mounted() ) {
+        monster *mount = actor.body_state().mounted_creature.get();
+        if( mount->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+            ccb::domains::creatures::use_mech_power( *mount, 3_kJ );
+        }
+    }
+}
+
 Character::smash_result ccb::domains::character::smash( Character &char_self,  map &here,
         tripoint_bub_ms &smashp,
         std::optional<bool> vehicle_theft )
@@ -243,12 +254,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     if( !actor || !context || char_self.pos_abs() != origin || char_self.is_dead_state() ) {
         return ret;
     }
-    if( char_self.is_mounted() ) {
-        monster *crit = char_self.body_state().mounted_creature.get();
-        if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            ccb::domains::creatures::use_mech_power( *crit,  3_kJ );
-        }
-    }
+    consume_mech_smash_power( char_self );
     std::map<damage_type_id, int> smash_damage = char_self.smash_ability();
     if( try_smash_field( char_self, here, smashp, smash_damage, ret ) ) {
         return ret;
@@ -380,21 +386,35 @@ bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_b
     }
     return false;
 }
+
+bool allow_reach_interception( Character &attacker, const Creature &inter,
+                               const std::optional<bool> allow_collateral )
+{
+    const npc *const person = inter.as_npc();
+    if( !inter.has_effect( effect_pet ) && !( person && person->is_friendly( attacker ) ) ) {
+        return true;
+    }
+    if( allow_collateral ) {
+        return *allow_collateral;
+    }
+    const auto *answer = ccb::sim::ChoiceSession::query_active(
+                             attacker.world(), ccb::protocol::ChoiceSpec::confirm(
+                                 "melee::reach_collateral",
+                                 _( "Your attack may cause accidental injury, continue?" ) ) );
+    return answer && answer->confirmed && !answer->cancelled;
+}
+
 } // namespace
 
-void ccb::domains::character::reach_attack( Character &char_self,  const tripoint_bub_ms &p,
-        int forced_movecost,
-        std::optional<bool> allow_collateral )
+std::optional<ccb::domains::character::melee_impact> ccb::domains::character::reach_attack(
+    Character &char_self, const tripoint_bub_ms &p, int forced_movecost,
+    std::optional<bool> allow_collateral )
 {
     // Blind attacks are allowed, but a weapon cannot cross a solid floor.
-    // Validate the actual path, independently of whether the target is visible.
     const tripoint_bub_ms source = char_self.pos_bub();
-    if( source == p ) {
-        return;
-    }
     map &here = target_map( char_self );
-    if( reach_floor_path_blocked( here, char_self, source, p ) ) {
-        return;
+    if( source == p || reach_floor_path_blocked( here, char_self, source, p ) ) {
+        return std::nullopt;
     }
 
     cata_default_random_engine *const rng_ptr =
@@ -435,29 +455,11 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         if( inter != nullptr &&
             !ccb::sim::random::ratio( char_self.world(), ( target_size * target_size + 1 ) * skill,
                                       ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
-            // Even if we miss here, low roll means weapon is pushed away or something like that
-            const npc *inter_npc = inter->as_npc();
-            if( inter->has_effect( effect_pet ) || ( inter_npc != nullptr &&
-                    inter_npc->is_friendly( char_self ) ) ) {
-                bool proceed = false;
-                if( allow_collateral ) {
-                    proceed = *allow_collateral;
-                } else {
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                                char_self.world(),
-                                ccb::protocol::ChoiceSpec::confirm(
-                                    "melee::reach_collateral",
-                                    _( "Your attack may cause accidental injury, continue?" ) ) );
-                    proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
-                }
-                if( proceed ) {
-                    critter = inter;
-                    break;
-                }
+            if( !allow_reach_interception( char_self, *inter, allow_collateral ) ) {
                 if( rng_ptr != nullptr ) {
                     *rng_ptr = saved_rng;
                 }
-                return;
+                return std::nullopt;
             }
             critter = inter;
             break;
@@ -465,6 +467,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                    // Fences etc. Spears can stab through those
                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
+            const tripoint_abs_ms impact = here.get_abs( path_point );
             commit_reach_posture();
             /** @ARM_STR increases bash effects when reach attacking past something */
             ccb::domains::maps::bash( here,  path_point,
@@ -472,13 +475,14 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                                           char_self.inventory_state().weapon,  damage_bash ) );
             ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
             ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
-            return;
+            return melee_impact{ impact, {} };
         }
     }
 
     commit_reach_posture();
 
     if( critter == nullptr ) {
+        const tripoint_abs_ms impact = here.get_abs( p );
         char_self.add_msg_if_player( _( "You swing at the air." ) );
 
         const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery(
@@ -495,12 +499,21 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         ccb::domains::character::burn_energy_arms( char_self,  std::min( -50, total_stamina ) );
 
         ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
-        return;
+        return melee_impact{ impact, {} };
     }
 
+    const character_action_guard actor( char_self );
+    restore_on_out_of_scope restore_reach( char_self.body_state().reach_attacking );
     char_self.body_state().reach_attacking = true;
-    ccb::domains::character::melee_attack_abstract( char_self,  *critter, true, force_technique, false,
-            forced_movecost );
-    char_self.body_state().reach_attacking = false;
+    const melee_impact impact{ critter->pos_abs(), critter->character_stable_id() };
+    const bool executed = melee_attack_abstract( char_self, *critter, true, force_technique, false,
+                          forced_movecost );
+    if( !actor ) {
+        restore_reach.cancel();
+        return std::nullopt;
+    }
+    if( !executed ) {
+        return std::nullopt;
+    }
+    return impact;
 }
-
