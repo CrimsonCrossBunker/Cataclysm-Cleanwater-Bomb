@@ -12,6 +12,18 @@ bool should_capture( bool new_ui, bool window_shown, std::string_view input_scen
     return new_ui && window_shown && input_scene != "gameplay.choose_direction";
 }
 
+bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
+                           bool touch_scrollable_window, std::string_view input_scene )
+{
+    if( !window_shown || input_scene == "gameplay.choose_direction" ) {
+        return false;
+    }
+    if( new_ui ) {
+        return true;
+    }
+    return !quick_shortcut_touch && touch_scrollable_window;
+}
+
 namespace
 {
 

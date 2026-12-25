@@ -36,6 +36,7 @@ static ImGuiKey cata_key_to_imgui( int cata_key );
 #include <imgui/imgui_impl_sdlrenderer3.h>
 
 static bool clear_screen = false;
+static std::vector<ImGuiID> touch_scrollable_root_windows;
 
 ImVec4 cataimgui::imvec4_from_color( const nc_color &color )
 {
@@ -353,6 +354,7 @@ void cataimgui::client::new_frame( int display_buffer_w, int display_buffer_h )
         }
     }
 
+    touch_scrollable_root_windows.clear();
     ImGui::NewFrame();
 #if 0
     freetype_test.ShowFontsOptionsWindow();
@@ -526,6 +528,22 @@ ImGuiID cataimgui::client::vertical_scroll_window_at( const float x, const float
         }
     }
     return 0;
+}
+
+bool cataimgui::client::is_touch_scrollable_window_at( const float x, const float y )
+{
+    if( ImGui::GetCurrentContext() == nullptr || touch_scrollable_root_windows.empty() ) {
+        return false;
+    }
+    ImGuiWindow *hovered_window = nullptr;
+    ImGui::FindHoveredWindowEx( ImVec2( x, y ), false, &hovered_window, nullptr );
+    if( hovered_window == nullptr || hovered_window->RootWindow == nullptr ) {
+        return false;
+    }
+    const ImGuiID root_id = hovered_window->RootWindow->ID;
+    return std::find( touch_scrollable_root_windows.begin(),
+                      touch_scrollable_root_windows.end(), root_id ) !=
+           touch_scrollable_root_windows.end();
 }
 
 bool cataimgui::client::scroll_window_y( const ImGuiID window_id, const float finger_delta_y )
@@ -715,16 +733,19 @@ bool cataimgui::interaction_suppressed()
  */
 void cataimgui::set_scroll( scroll &s )
 {
-    int scroll_px_begin = ImGui::GetScrollY();
-    int scroll_px = 0;
-    int line_height = ImGui::GetTextLineHeightWithSpacing();
-    int page_height = ImGui::GetWindowSize().y;
+    if( s == scroll::none ) {
+        return;
+    }
+    float scroll_px_begin = ImGui::GetScrollY();
+    float scroll_px = 0.0f;
+    const float line_height = ImGui::GetTextLineHeightWithSpacing();
+    const float page_height = ImGui::GetWindowSize().y;
 
     switch( s ) {
         case scroll::none:
-            break;
+            return;
         case scroll::begin:
-            scroll_px_begin = 0;
+            scroll_px_begin = 0.0f;
             break;
         case scroll::end:
             scroll_px_begin = ImGui::GetScrollMaxY();
@@ -881,6 +902,7 @@ cataimgui::window::~window()
     if( GImGui ) {
         ImGui::ClearWindowSettings( id.c_str() );
         if( !ui_adaptor::has_imgui() ) {
+            touch_scrollable_root_windows.clear();
             // ClearInputKeys deliberately excludes mouse state.  A queued
             // release can be discarded with the window, leaving ImGui holding
             // a button and capturing subsequent map clicks indefinitely.
@@ -998,6 +1020,14 @@ void cataimgui::window::draw()
         ImGui::SetNextWindowSize( ImGui::GetMainViewport()->Size * ImVec2 { cached_bounds.w, cached_bounds.h } );
     }
     if( ImGui::Begin( id.c_str(), &is_open, window_flags ) ) {
+        if( touch_scrollable ) {
+            const ImGuiID root_id = ImGui::GetCurrentWindow()->RootWindow->ID;
+            if( std::find( touch_scrollable_root_windows.begin(),
+                           touch_scrollable_root_windows.end(), root_id ) ==
+                touch_scrollable_root_windows.end() ) {
+                touch_scrollable_root_windows.push_back( root_id );
+            }
+        }
         draw_controls();
         if( p_impl->window_adaptor->is_on_top && !force_to_back ) {
             ImGui::BringWindowToDisplayFront( ImGui::GetCurrentWindow() );

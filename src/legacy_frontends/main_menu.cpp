@@ -106,7 +106,9 @@ class document_viewer : public cataimgui::window
                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                ImGuiWindowFlags_NoSavedSettings ),
-            title( std::move( title ) ), body( std::move( body ) ) {}
+            title( std::move( title ) ), body( std::move( body ) ) {
+            touch_scrollable = true;
+        }
 
         bool take_close_request() {
             const bool result = close_requested;
@@ -277,7 +279,7 @@ std::vector<int> main_menu::print_menu_items( const catacurses::window &w_in,
         text += main ? string_format( "[ %s ]",
                                       colorize( temp, iSel == i ? hilite( c_white ) : c_white ) ) :
                 string_format( "[%s]", colorize( temp,
-                    iSel == i ? hilite( c_white ) : c_white ) );
+                               iSel == i ? hilite( c_white ) : c_white ) );
 #endif
     }
 
@@ -307,7 +309,7 @@ std::vector<int> main_menu::print_menu_items( const catacurses::window &w_in,
                         const int horizontal_padding = std::max( 0, ( spacing - 1 ) / 2 );
                         const point window_min = win_offset;
                         const point window_max = win_offset + point( getmaxx( w_in ) - 1,
-                            getmaxy( w_in ) - 1 );
+                                                 getmaxy( w_in ) - 1 );
                         const point button_min(
                             std::max( window_min.x,
                                       win_offset.x + offset.x + display_x - horizontal_padding ),
@@ -377,7 +379,7 @@ void main_menu::print_menu( const catacurses::window &w_open, int iSel, const po
 #endif
 
     center_print( w_open, window_height - 1, c_light_cyan, string_format( _( "Tip of the day: %s" ),
-            vdaytip ) );
+                  vdaytip ) );
 
     // Leave a little breathing room above the title in the touch overlay.
     int iLine = android_ui_mode::is_new_ui_build() ? 2 : 0;
@@ -414,7 +416,7 @@ void main_menu::print_menu( const catacurses::window &w_open, int iSel, const po
 
     iLine++;
     center_print( w_open, iLine, c_light_blue, string_format( _( "Version: %s" ),
-            getVersionString() ) );
+                  getVersionString() ) );
 
     if( !android_ui_mode::is_new_ui_build() ) {
         int menu_length = 0;
@@ -523,10 +525,10 @@ void main_menu::display_text( const std::string &text, const std::string &title,
     const int vert_off = clamp( ( w_open_height - FULL_SCREEN_HEIGHT ) / 2, getbegy( w_open ), TERMY );
 
     catacurses::window w_border = catacurses::newwin( b_height, FULL_SCREEN_WIDTH,
-        point( clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), vert_off ) );
+                                  point( clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), vert_off ) );
 
     catacurses::window w_text = catacurses::newwin( b_height - 2, FULL_SCREEN_WIDTH - 2,
-        point( 1 + clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), 1 + vert_off ) );
+                                point( 1 + clamp( ( TERMX - FULL_SCREEN_WIDTH ) / 2, 0, TERMX ), 1 + vert_off ) );
 
     draw_border( w_border, BORDER_COLOR, title );
 

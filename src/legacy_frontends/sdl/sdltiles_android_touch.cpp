@@ -46,7 +46,7 @@ int get_android_shortcut_height()
     constexpr float shortcut_authored_density = 3.0f;
     const float density = std::max( 1.0f, android_get_display_density() );
     return std::max( 1, static_cast<int>( std::floor( density / shortcut_authored_density *
-            get_option<int>( "ANDROID_SHORTCUT_HEIGHT" ) ) ) );
+                                          get_option<int>( "ANDROID_SHORTCUT_HEIGHT" ) ) ) );
 }
 
 bool android_map_zoom_context()
@@ -127,7 +127,7 @@ extern "C" {
         const std::string action_s( raw_action );
         env->ReleaseStringUTFChars( action, raw_action );
         const bool accepted = cata::input_context_actions::enqueue( action_s,
-            context_revision, dangerous_authorized == JNI_TRUE );
+                              context_revision, dangerous_authorized == JNI_TRUE );
         if( accepted ) {
             PushWakeEvent();
         }
@@ -243,11 +243,10 @@ namespace sdltiles_shared
 
 bool android_imgui_fast_frames_requested()
 {
-    return android_ui_mode::is_new_ui_build() &&
-           ( android_imgui_touch_state.captures_touch ||
-             android_imgui_touch_state.frame_pending ||
-             android_imgui_touch_state.gesture.animating() ||
-             android_imgui_touch_state.tap_phase != android_imgui_tap_phase::idle );
+    return android_imgui_touch_state.captures_touch ||
+           android_imgui_touch_state.frame_pending ||
+           android_imgui_touch_state.gesture.animating() ||
+           android_imgui_touch_state.tap_phase != android_imgui_tap_phase::idle;
 }
 
 bool android_legacy_shortcuts_enabled()
@@ -282,13 +281,13 @@ point get_android_terminal_size()
     const SDL_Rect bounds = get_android_content_bounds();
     const float density = std::max( 1.0f, android_get_display_density() );
     int rows = std::clamp( static_cast<int>( std::lround( bounds.h /
-        ( density * target_cell_height_dp ) ) ),
+                           ( density * target_cell_height_dp ) ) ),
                            EVEN_MINIMUM_TERM_HEIGHT, maximum_auto_terminal_height );
     rows -= rows % 2;
 
     const float cell_aspect = static_cast<float>( fontwidth ) / static_cast<float>( fontheight );
     int columns = std::clamp( static_cast<int>( std::lround( static_cast<float>( bounds.w ) /
-        static_cast<float>( bounds.h ) * rows / cell_aspect ) ),
+                              static_cast<float>( bounds.h ) * rows / cell_aspect ) ),
                               EVEN_MINIMUM_TERM_WIDTH, maximum_auto_terminal_width );
     columns -= columns % 2;
     return point( columns, rows );
@@ -315,7 +314,7 @@ void android_update_pinch_zoom()
         return;
     }
     const float current_distance = std::hypot( finger_curr_x - second_finger_curr_x,
-        finger_curr_y - second_finger_curr_y );
+                                   finger_curr_y - second_finger_curr_y );
     if( current_distance <= 0.0f ) {
         return;
     }
@@ -324,7 +323,7 @@ void android_update_pinch_zoom()
     const int minimum_zoom = std::min( configured_min, configured_max );
     const int maximum_zoom = std::max( configured_min, configured_max );
     int target_zoom = static_cast<int>( std::lround( pinch_start_zoom * current_distance /
-        pinch_start_distance ) );
+                                        pinch_start_distance ) );
     target_zoom = 2 * static_cast<int>( std::lround( target_zoom / 2.0f ) );
     target_zoom = std::clamp( target_zoom, minimum_zoom, maximum_zoom );
 
@@ -382,7 +381,7 @@ ImVec2 android_imgui_touch_position( const float raw_x, const float raw_y )
 
 void android_process_imgui_pointer( const Uint32 event_type, const float x, const float y )
 {
-    if( !android_ui_mode::is_new_ui_build() || !imclient || !imclient->any_window_shown() ) {
+    if( !imclient || !imclient->any_window_shown() ) {
         return;
     }
     SDL_Event mouse_event{};
@@ -445,7 +444,7 @@ void android_cancel_imgui_touch()
 
 void android_service_imgui_touch( const std::uint32_t now )
 {
-    if( !android_ui_mode::is_new_ui_build() || !imclient || !imclient->any_window_shown() ) {
+    if( !imclient || !imclient->any_window_shown() ) {
         android_imgui_touch_state.gesture.cancel();
         android_imgui_touch_state.captures_touch = false;
         android_imgui_touch_state.scroll_window = 0;
@@ -519,10 +518,12 @@ void android_service_imgui_touch( const std::uint32_t now )
             static_cast<std::uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) {
             last_input = input_event( KEY_ESCAPE, input_event_t::keyboard_char );
             last_tap_time = 0;
+            android_imgui_touch_state.last_tap_was_imgui = false;
         } else {
             last_input.type = input_event_t::timeout;
             if( android_imgui_touch_state.completed_tap_after_frame ) {
                 last_tap_time = android_imgui_touch_state.tap_time;
+                android_imgui_touch_state.last_tap_was_imgui = true;
             }
         }
         android_imgui_touch_state.completed_tap_after_frame = false;

@@ -8,6 +8,8 @@ namespace android_imgui_touch
 {
 
 bool should_capture( bool new_ui, bool window_shown, std::string_view input_scene );
+bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
+                           bool touch_scrollable_window, std::string_view input_scene );
 
 enum class gesture_mode : int {
     idle = 0,

@@ -4493,6 +4493,30 @@
   },
   {
     "type": "keybinding",
+    "id": "PAGE_DOWN",
+    "category": "ITEM_INFO",
+    "name": "Page down",
+    "bindings": [
+      { "input_method": "keyboard_any", "key": "NPAGE" },
+      { "input_method": "keyboard_char", "key": ">" },
+      { "input_method": "keyboard_code", "key": ".", "mod": [ "shift" ] },
+      { "input_method": "gamepad", "key": "ALT_DOWN" }
+    ]
+  },
+  {
+    "type": "keybinding",
+    "id": "PAGE_UP",
+    "category": "ITEM_INFO",
+    "name": "Page up",
+    "bindings": [
+      { "input_method": "keyboard_any", "key": "PPAGE" },
+      { "input_method": "keyboard_char", "key": "<" },
+      { "input_method": "keyboard_code", "key": ",", "mod": [ "shift" ] },
+      { "input_method": "gamepad", "key": "ALT_UP" }
+    ]
+  },
+  {
+    "type": "keybinding",
     "id": "UP",
     "category": "ADVANCED_INVENTORY",
     "name": "Pan up",

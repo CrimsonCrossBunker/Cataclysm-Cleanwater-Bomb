@@ -298,6 +298,7 @@ void android_handle_single_finger_release( const uint32_t ticks, const bool is_d
         if( last_tap_time > 0 && ticks - last_tap_time < initial_delay ) {
             last_input = input_event( KEY_ESCAPE, input_event_t::keyboard_char );
             last_tap_time = 0;
+            android_imgui_touch_state.last_tap_was_imgui = false;
         } else {
             last_input = input_event( MouseInput::LeftButtonReleased, input_event_t::mouse );
             const SDL_Point touch_point = window_to_display_buffer_coords( SDL_Point{
@@ -307,8 +308,10 @@ void android_handle_single_finger_release( const uint32_t ticks, const bool is_d
             last_input.mouse_pos = point( touch_point.x, touch_point.y );
             last_input_has_explicit_mouse_pos = true;
             last_tap_time = ticks;
+            android_imgui_touch_state.last_tap_was_imgui = false;
         }
     } else {
+        android_imgui_touch_state.last_tap_was_imgui = false;
         handle_finger_input( ticks );
     }
 }
@@ -402,21 +405,27 @@ void android_handle_finger_down( const SDL_Event &ev, const uint32_t ticks )
         if( !is_quick_shortcut_touch ) {
             update_finger_repeat_delay();
         }
-        const bool capture_imgui = android_imgui_touch::should_capture(
-                                       android_ui_mode::is_new_ui_build(),
-                                       imclient && imclient->any_window_shown(),
+        const bool window_shown = imclient && imclient->any_window_shown();
+        const ImVec2 touch_pos = window_shown
+                                 ? android_imgui_touch_position( finger_curr_x, finger_curr_y )
+                                 : ImVec2( 0.0F, 0.0F );
+        const bool touch_scrollable_window =
+            !android_ui_mode::is_new_ui_build() && !is_quick_shortcut_touch && window_shown &&
+            cataimgui::client::is_touch_scrollable_window_at( touch_pos.x, touch_pos.y );
+        const bool capture_imgui = android_imgui_touch::should_capture_touch(
+                                       android_ui_mode::is_new_ui_build(), window_shown,
+                                       is_quick_shortcut_touch, touch_scrollable_window,
                                        touch_input_context.get_hud_scene_id() );
         if( capture_imgui ) {
             android_cancel_imgui_touch();
-            const ImVec2 position = android_imgui_touch_position( finger_curr_x, finger_curr_y );
             android_imgui_touch_state.captures_touch = true;
-            android_imgui_touch_state.pointer_x = position.x;
-            android_imgui_touch_state.pointer_y = position.y;
+            android_imgui_touch_state.pointer_x = touch_pos.x;
+            android_imgui_touch_state.pointer_y = touch_pos.y;
             android_imgui_touch_state.touch_slop = android_imgui_touch_slop();
             android_imgui_touch_state.scroll_window =
-                cataimgui::client::vertical_scroll_window_at( position.x, position.y );
+                cataimgui::client::vertical_scroll_window_at( touch_pos.x, touch_pos.y );
             android_imgui_touch_state.gesture.press(
-                position.x, position.y, android_touch_event_time( ev ) );
+                touch_pos.x, touch_pos.y, android_touch_event_time( ev ) );
         } else {
             needupdate = true;
         }
@@ -460,7 +469,7 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
                 last_input = *qs;
                 if( get_option<bool>( "ANDROID_SHORTCUT_MOVE_FRONT" ) ) {
                     quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
-                            touch_input_context.get_category() )];
+                                                 touch_input_context.get_category() )];
                     reorder_quick_shortcut( qsl, qs->get_first_input(), false );
                 }
                 qs->shortcut_last_used_action_counter = g->get_user_action_counter();
@@ -539,7 +548,7 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
     const bool is_default_mode = touch_input_context.get_category() == "DEFAULTMODE" &&
                                  android_has_active_world();
     quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
-            touch_input_context.get_category() )];
+                                 touch_input_context.get_category() )];
     if( !allow_touch_repeat ) {
         return false;
     }
@@ -562,15 +571,20 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
     }
     if( !is_quick_shortcut_touch && !is_two_finger_touch && !is_three_finger_touch &&
         last_tap_time > 0 && ticks - last_tap_time >= initial_delay ) {
-        if( is_default_mode ) {
-            last_input = input_event( get_key_event_from_string( get_option<std::string>( "ANDROID_TAP_KEY" ) ),
-                                      input_event_t::keyboard_char );
-        } else if( !android_ui_mode::is_new_ui_build() ) {
-            last_input = input_event( '\n', input_event_t::keyboard_char );
-        }
-        last_tap_time = 0;
-        if( is_default_mode || !android_ui_mode::is_new_ui_build() ) {
-            return true;
+        if( android_imgui_touch_state.last_tap_was_imgui ) {
+            last_tap_time = 0;
+            android_imgui_touch_state.last_tap_was_imgui = false;
+        } else {
+            if( is_default_mode ) {
+                last_input = input_event( get_key_event_from_string( get_option<std::string>( "ANDROID_TAP_KEY" ) ),
+                                          input_event_t::keyboard_char );
+            } else if( !android_ui_mode::is_new_ui_build() ) {
+                last_input = input_event( '\n', input_event_t::keyboard_char );
+            }
+            last_tap_time = 0;
+            if( is_default_mode || !android_ui_mode::is_new_ui_build() ) {
+                return true;
+            }
         }
     }
     if( is_quick_shortcut_touch && finger_down_time > 0 && ticks - finger_down_time > initial_delay ) {
@@ -581,8 +595,9 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
 
 bool check_messages_android_post_reset_wakeups( const uint32_t ticks )
 {
+    ( void )ticks;
     last_input_has_explicit_mouse_pos = false;
-    android_service_imgui_touch( ticks );
+    android_service_imgui_touch( GetTicks() );
     if( last_input.type != input_event_t::error ) {
         return true;
     }
@@ -643,7 +658,7 @@ void check_messages_android_keydown_shortcut( const int lc, bool &text_refresh )
             if( !last_input.text.empty() ||
                 !inp_mngr.get_keyname( lc, input_event_t::keyboard_char ).empty() ) {
                 quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
-                        touch_input_context.get_category() )];
+                                             touch_input_context.get_category() )];
                 qsl.remove( last_input );
                 add_quick_shortcut( qsl, last_input, false, true );
                 android_request_repaint();
@@ -690,7 +705,7 @@ void check_messages_android_textinput( const unsigned lc )
             focus_aware_stop_text_input();
         }
         quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
-                touch_input_context.get_category() )];
+                                     touch_input_context.get_category() )];
         qsl.remove( last_input );
         add_quick_shortcut( qsl, last_input, false, true );
         android_request_repaint();
@@ -721,7 +736,10 @@ void handle_android_touch_hold_repeat( const uint32_t ticks, const bool allow_to
                                        const bool quit )
 {
     android_service_imgui_touch( GetTicks() );
-    if( !allow_touch_repeat || quit || last_input.type != input_event_t::error ||
+    if( needupdate ) {
+        try_sdl_update();
+    }
+    if( ( !allow_touch_repeat && needupdate ) || quit || last_input.type != input_event_t::error ||
         android_imgui_touch_state.captures_touch || is_quick_shortcut_touch ||
         is_two_finger_touch || is_three_finger_touch || finger_down_time == 0 ||
         ticks - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) {
