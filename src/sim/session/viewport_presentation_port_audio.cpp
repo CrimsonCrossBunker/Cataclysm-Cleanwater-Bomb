@@ -98,7 +98,9 @@ constexpr std::size_t kSimAudioChannelSlots = 64;
 struct SimAudioAsyncState {
     std::array<std::atomic<std::uint32_t>, kSimAudioChannelSlots> pending_ambient_play{};
     std::atomic<std::uint64_t> channel_stop_needed_mask{ 0 };
+    std::atomic<std::uint64_t> channel_fade_queued_mask{ 0 };
     std::atomic<std::uint32_t> group_fade_needed_mask{ 0 };
+    std::atomic<std::uint32_t> group_fade_queued_mask{ 0 };
     std::atomic<std::uint8_t> music_id_pending_activate_mask{ 0 };
     std::atomic<std::uint64_t> music_mutation_seq{ 0 };
     std::atomic<std::uint64_t> last_queued_play_music_seq{ 0 };
@@ -109,7 +111,9 @@ struct SimAudioAsyncState {
             slot.store( 0, std::memory_order_release );
         }
         channel_stop_needed_mask.store( 0, std::memory_order_release );
+        channel_fade_queued_mask.store( 0, std::memory_order_release );
         group_fade_needed_mask.store( 0, std::memory_order_release );
+        group_fade_queued_mask.store( 0, std::memory_order_release );
         music_id_pending_activate_mask.store( 0, std::memory_order_release );
         music_mutation_seq.store( 0, std::memory_order_release );
         last_queued_play_music_seq.store( 0, std::memory_order_release );
@@ -405,10 +409,14 @@ void play_ambient_variant_sound( const std::string_view id, const std::string_vi
         const bool track_channel =
             channel >= 0 && static_cast<std::size_t>( channel ) < kSimAudioChannelSlots;
         if( track_channel ) {
+            const std::uint64_t ch_bit = std::uint64_t{ 1 } << channel;
             sim_audio_state.channel_stop_needed_mask.fetch_or(
-                std::uint64_t{ 1 } << channel, std::memory_order_acq_rel );
+                ch_bit, std::memory_order_acq_rel );
+            sim_audio_state.channel_fade_queued_mask.fetch_and(
+                ~ch_bit, std::memory_order_acq_rel );
             sim_audio_state.group_fade_needed_mask.store(
                 ~std::uint32_t{ 0 }, std::memory_order_release );
+            sim_audio_state.group_fade_queued_mask.store( 0, std::memory_order_release );
             sim_audio_state.pending_ambient_play[static_cast<std::size_t>( channel )].fetch_add(
                 1, std::memory_order_acq_rel );
         }
@@ -510,11 +518,19 @@ void fade_audio_group( const int group, const int duration_ms )
         const bool cached_active =
             active_audio_presentation_port().is_audio_group_playing_cached(
                 group, duration_ms > 0 );
-        if( !pending_group && !cached_active ) {
+        const bool fade_queued =
+            in_range && duration_ms > 0 &&
+            ( sim_audio_state.group_fade_queued_mask.load( std::memory_order_acquire ) & bit ) != 0;
+        if( !pending_group && ( !cached_active || fade_queued ) ) {
             return;
         }
         if( in_range ) {
             sim_audio_state.group_fade_needed_mask.fetch_and( ~bit, std::memory_order_acq_rel );
+            if( duration_ms > 0 ) {
+                sim_audio_state.group_fade_queued_mask.fetch_or( bit, std::memory_order_acq_rel );
+            } else {
+                sim_audio_state.group_fade_queued_mask.fetch_and( ~bit, std::memory_order_acq_rel );
+            }
         }
     }
     post_async_to_ui_thread( [group, duration_ms]() {
@@ -528,7 +544,9 @@ void stop_all_sfx( const int fade_out_ms )
             return;
         }
         sim_audio_state.channel_stop_needed_mask.store( 0, std::memory_order_release );
+        sim_audio_state.channel_fade_queued_mask.store( 0, std::memory_order_release );
         sim_audio_state.group_fade_needed_mask.store( 0, std::memory_order_release );
+        sim_audio_state.group_fade_queued_mask.store( 0, std::memory_order_release );
     }
     post_async_to_ui_thread( [fade_out_ms]() {
         active_audio_presentation_port().stop_all_sfx( fade_out_ms );
@@ -551,11 +569,19 @@ void stop_reserved_channel( const int channel, const int fade_out_ms )
             active_audio_presentation_port().is_reserved_channel_playing_cached( channel );
         const bool cached_fading_out =
             active_audio_presentation_port().is_reserved_channel_fading_out_cached( channel );
-        if( !pending_play && ( !cached_playing || ( fade_out_ms > 0 && cached_fading_out ) ) ) {
+        const bool fade_queued =
+            in_range && fade_out_ms > 0 &&
+            ( sim_audio_state.channel_fade_queued_mask.load( std::memory_order_acquire ) & bit ) != 0;
+        if( !pending_play && ( !cached_playing || ( fade_out_ms > 0 && ( cached_fading_out || fade_queued ) ) ) ) {
             return;
         }
         if( in_range ) {
             sim_audio_state.channel_stop_needed_mask.fetch_and( ~bit, std::memory_order_acq_rel );
+            if( fade_out_ms > 0 ) {
+                sim_audio_state.channel_fade_queued_mask.fetch_or( bit, std::memory_order_acq_rel );
+            } else {
+                sim_audio_state.channel_fade_queued_mask.fetch_and( ~bit, std::memory_order_acq_rel );
+            }
         }
     }
     post_async_to_ui_thread( [channel, fade_out_ms]() {
