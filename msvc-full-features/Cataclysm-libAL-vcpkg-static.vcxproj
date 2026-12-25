@@ -850,6 +850,7 @@
     <ClInclude Include="..\src\domains\systems\spell_casting_choice.h" />
     <ClInclude Include="..\src\domains\systems\spell_impact.h" />
     <ClInclude Include="..\src\domains\systems\stats_tracker.h" />
+    <ClInclude Include="..\src\domains\systems\stats_watcher_set.h" />
     <ClInclude Include="..\src\domains\systems\std_hash_fs_path.h" />
     <ClInclude Include="..\src\domains\systems\string_formatter.h" />
     <ClInclude Include="..\src\domains\systems\string_id.h" />
