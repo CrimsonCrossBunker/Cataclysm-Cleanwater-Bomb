@@ -169,6 +169,9 @@ bool gun_actor::try_return_fire( monster &z, const tripoint_bub_ms &fire_point,
 
 bool gun_actor::call( monster &z ) const
 {
+    if( z.is_dead_state() ) {
+        return false;
+    }
     map &here = ccb::internal::mattack_actors_split::target_map( z );
 
     Creature *target;
@@ -188,7 +191,7 @@ bool gun_actor::call( monster &z ) const
 
         int hostiles; // hostiles which cannot be engaged without risking friendly fire
         target = z.auto_find_hostile_target( max_range, hostiles );
-        if( !target ) {
+        if( !target || target->is_dead_state() ) {
             if( hostiles > 0 ) {
                 add_msg_if_player_sees( z, m_warning,
                                         n_gettext( "Pointed in your direction, the %s emits an IFF warning beep.",

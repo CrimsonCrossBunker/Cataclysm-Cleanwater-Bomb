@@ -195,7 +195,7 @@ void apply_leap_self_effects( monster &z, map &here,
 
 bool leap_actor::call( monster &z ) const
 {
-    if( !z.has_dest() || !z.can_act() || !z.move_effects( false ) ) {
+    if( z.is_dead_state() || !z.has_dest() || !z.can_act() || !z.move_effects( false ) ) {
         add_msg_debug( debugmode::DF_MATTACK, "Monster has no destination or can't act" );
         return false;
     }
@@ -317,14 +317,12 @@ void mon_action_actor::load_internal( const JsonObject &obj, const std::string &
 bool mon_action_actor::call( monster &mon ) const
 {
     map &here = ccb::internal::mattack_actors_split::target_map( mon );
-    Creature *target = ( allow_no_target ) ? nullptr : mon.attack_target();
-
-    if( !mon.can_act() ) {
+    if( mon.is_dead_state() || !mon.can_act() ) {
         return false;
     }
 
-
-    if( !mon.attack_target() && !allow_no_target ) {
+    Creature *target = ( allow_no_target ) ? nullptr : mon.attack_target();
+    if( !allow_no_target && ( target == nullptr || target->is_dead_state() ) ) {
         // this is an attack. there is no reason to attack if there isn't a real target.
         // Unless we don't need one
         return false;
@@ -376,11 +374,12 @@ void mon_spellcasting_actor::load_internal( const JsonObject &obj, const std::st
 
 bool mon_spellcasting_actor::call( monster &mon ) const
 {
-    if( !mon.can_act() ) {
+    if( mon.is_dead_state() || !mon.can_act() ) {
         return false;
     }
 
-    if( !mon.attack_target() && !allow_no_target ) {
+    Creature *target_creature = allow_no_target ? nullptr : mon.attack_target();
+    if( !allow_no_target && ( target_creature == nullptr || target_creature->is_dead_state() ) ) {
         // this is an attack. there is no reason to attack if there isn't a real target.
         // Unless we don't need one
         return false;
@@ -388,7 +387,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
 
     if( has_condition ) {
         dialogue d( talker::create( &mon ),
-                    allow_no_target ? nullptr : talker::create( mon.attack_target() ) );
+                    allow_no_target ? nullptr : talker::create( target_creature ) );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;
@@ -396,7 +395,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     }
 
     const tripoint_bub_ms target = ( spell_data.self ||
-                                     allow_no_target ) ? mon.pos_bub() : mon.attack_target()->pos_bub();
+                                     allow_no_target ) ? mon.pos_bub() : target_creature->pos_bub();
     spell spell_instance = spell_data.get_spell( mon );
     spell_instance.set_message( spell_data.trigger_message );
 

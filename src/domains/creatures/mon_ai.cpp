@@ -125,7 +125,7 @@ Creature *monster::attack_target()
     const ccb::sim::WorldRuntime *const rt = world();
     Creature *target = ( rt != nullptr && rt->creatures() != nullptr ) ?
                        rt->creatures()->creature_at( get_dest() ) : nullptr;
-    if( target == nullptr || target == this ||
+    if( target == nullptr || target == this || target->is_dead_state() ||
         attitude_to( *target ) == Attitude::FRIENDLY || !sees( here,  *target ) ||
         target->is_hallucination() ) {
         return nullptr;

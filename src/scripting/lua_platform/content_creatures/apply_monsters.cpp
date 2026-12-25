@@ -378,12 +378,18 @@ namespace creatures_detail
 
 bool lua_monster_attack_actor::call( monster &attacker ) const
 {
+    if( attacker.is_dead_state() ) {
+        return false;
+    }
     return invoke_monster_attack_handler(
                owner_, id, handler_, attacker, attacker.attack_target() ).value_or( false );
 }
 
 bool lua_monster_attack_result_actor::call( monster &attacker ) const
 {
+    if( attacker.is_dead_state() ) {
+        return false;
+    }
     Creature *target = attacker.attack_target();
     if( !inner_->call( attacker ) ) {
         return false;
