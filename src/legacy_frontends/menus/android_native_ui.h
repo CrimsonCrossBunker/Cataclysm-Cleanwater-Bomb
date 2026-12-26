@@ -16,6 +16,19 @@ std::string format_list_header( const std::string &title, const std::string &tex
 std::string format_list_entry( const std::string &txt, const std::string &ctxt,
                                const std::string &desc, bool desc_enabled );
 
+struct native_list_eligibility {
+    bool native_ui_enabled = false;
+    bool has_entries = false;
+    bool has_desired_bounds = false;
+    bool has_callback = false;
+    bool has_additional_actions = false;
+    bool allow_anykey = false;
+    bool allow_additional = false;
+    bool has_categories = false;
+};
+
+bool can_use_native_single_choice_list( const native_list_eligibility &cfg ) noexcept;
+
 #if defined(__ANDROID__)
 void show_android_hud_manager();
 

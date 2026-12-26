@@ -64,6 +64,19 @@ std::string android_native_ui::format_list_entry( const std::string &txt, const 
     return entry;
 }
 
+bool android_native_ui::can_use_native_single_choice_list(
+    const native_list_eligibility &cfg ) noexcept
+{
+    return cfg.native_ui_enabled &&
+           cfg.has_entries &&
+           !cfg.has_desired_bounds &&
+           !cfg.has_callback &&
+           !cfg.has_additional_actions &&
+           !cfg.allow_anykey &&
+           !cfg.allow_additional &&
+           !cfg.has_categories;
+}
+
 #if defined(__ANDROID__)
 
 void android_native_ui::show_android_hud_manager()

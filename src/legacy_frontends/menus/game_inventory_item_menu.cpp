@@ -521,11 +521,28 @@ float populate_inv_action_menu(
     return popup_width;
 }
 
+cataimgui::bounds calc_inv_menu_bounds(
+    const std::function<int()> &iStartX, const std::function<int()> &iWidth,
+    game::inventory_item_menu_position position, float popup_width )
+{
+    const float cw = ccb::internal::game_split::calc_imgui_text_width( "X" );
+    float x = 0.0f;
+    if( position == game::LEFT_OF_INFO ) {
+        x = ( iStartX() * cw ) - popup_width;
+    } else if( position == game::RIGHT_OF_INFO ) {
+        x = ( iStartX() + iWidth() ) * cw;
+    } else if( position == game::LEFT_TERMINAL_EDGE ) {
+        x = ccb::internal::game_split::calc_imgui_viewport_width() - popup_width;
+    }
+    return { x, 0.0f, popup_width, -1.0f };
+}
+
 void attach_inv_menu_ui(
     inv_item_menu_ctx &ctx, uilist &action_menu, catacurses::window &w_info,
     item_info_data &data, const std::function<int()> &iStartX,
     const std::function<int()> &iWidth, game::inventory_item_menu_position position, float popup_width )
 {
+    action_menu.desired_bounds = calc_inv_menu_bounds( iStartX, iWidth, position, popup_width );
     ctx.ui = std::make_unique<ui_adaptor>();
     ctx.ui->on_screen_resize( [&ctx, &action_menu, &w_info, iStartX, iWidth, position,
           popup_width]( ui_adaptor & ui ) {
@@ -533,15 +550,7 @@ void attach_inv_menu_ui(
         ctx.iScrollHeight = TERMY - 2;
         ui.position_from_window( w_info );
 
-        float x = 0.0;
-        if( position == game::LEFT_OF_INFO ) {
-            x = ( iStartX() * ccb::internal::game_split::calc_imgui_text_width( "X" ) ) - popup_width;
-        } else if( position == game::RIGHT_OF_INFO ) {
-            x = ( iStartX() + iWidth() ) * ccb::internal::game_split::calc_imgui_text_width( "X" );
-        } else if( position == game::LEFT_TERMINAL_EDGE ) {
-            x = ccb::internal::game_split::calc_imgui_viewport_width() - popup_width;
-        }
-        action_menu.desired_bounds = { x, 0.0, popup_width, -1.0 };
+        action_menu.desired_bounds = calc_inv_menu_bounds( iStartX, iWidth, position, popup_width );
         action_menu.reposition();
     } );
     ctx.ui->mark_resize();

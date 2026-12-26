@@ -76,3 +76,53 @@ TEST_CASE( "android_native_ui_formats_list_entry_with_ctxt_and_desc", "[ui][uili
                false ) ==
            "Brawling" );
 }
+
+TEST_CASE( "android_native_ui_skips_positioned_or_interactive_uilists",
+           "[ui][uilist][android]" )
+{
+    using android_native_ui::can_use_native_single_choice_list;
+    using android_native_ui::native_list_eligibility;
+
+    native_list_eligibility cfg;
+    cfg.native_ui_enabled = true;
+    cfg.has_entries = true;
+    CHECK( can_use_native_single_choice_list( cfg ) );
+
+    native_list_eligibility disabled = cfg;
+    disabled.native_ui_enabled = false;
+    CHECK_FALSE( can_use_native_single_choice_list( disabled ) );
+
+    native_list_eligibility empty = cfg;
+    empty.has_entries = false;
+    CHECK_FALSE( can_use_native_single_choice_list( empty ) );
+
+    native_list_eligibility bounded = cfg;
+    bounded.has_desired_bounds = true;
+    CHECK_FALSE( can_use_native_single_choice_list( bounded ) );
+
+    native_list_eligibility with_cb = cfg;
+    with_cb.has_callback = true;
+    CHECK_FALSE( can_use_native_single_choice_list( with_cb ) );
+
+    native_list_eligibility with_actions = cfg;
+    with_actions.has_additional_actions = true;
+    CHECK_FALSE( can_use_native_single_choice_list( with_actions ) );
+
+    native_list_eligibility anykey = cfg;
+    anykey.allow_anykey = true;
+    CHECK_FALSE( can_use_native_single_choice_list( anykey ) );
+
+    native_list_eligibility additional = cfg;
+    additional.allow_additional = true;
+    CHECK_FALSE( can_use_native_single_choice_list( additional ) );
+
+    native_list_eligibility tabbed = cfg;
+    tabbed.has_categories = true;
+    CHECK_FALSE( can_use_native_single_choice_list( tabbed ) );
+
+    native_list_eligibility inv_menu = cfg;
+    inv_menu.has_desired_bounds = true;
+    inv_menu.has_additional_actions = true;
+    inv_menu.allow_anykey = true;
+    CHECK_FALSE( can_use_native_single_choice_list( inv_menu ) );
+}
