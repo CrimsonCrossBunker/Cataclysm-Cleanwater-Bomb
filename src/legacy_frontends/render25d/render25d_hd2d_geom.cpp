@@ -11,16 +11,6 @@ namespace render25d::hd2d_detail
 namespace
 {
 
-bool is_cardinal_angle( const float rad ) noexcept
-{
-    const float a = std::abs( rad );
-    return a < 0.10f ||
-           std::abs( a - PI_F * 0.5f ) < 0.10f ||
-           std::abs( a - PI_F ) < 0.10f ||
-           std::abs( a - PI_F * 1.5f ) < 0.10f ||
-           std::abs( a - PI_F * 2.0f ) < 0.10f;
-}
-
 bool is_player_south_cut( const int z_delta, const int view_z,
                           const hd2d_grid_info &info,
                           const int gx, const int gy, const int span_y ) noexcept
@@ -33,28 +23,6 @@ bool is_player_south_cut( const int z_delta, const int view_z,
 std::array<float, 4> scale_rgb( const std::array<float, 4> &col, const float s ) noexcept
 {
     return { col[0] * s, col[1] * s, col[2] * s, col[3] };
-}
-
-void emit_vehicle_skirt_face( std::vector<gpu_quad_3d> &out,
-                              std::vector<quad_batch_3d> &batches,
-                              const sprite_25d &base_s, const sidecar_textures &sc,
-                              const std::array<float, 4> &uv,
-                              const std::array<float, 3> &top_origin,
-                              const std::array<float, 3> &right,
-                              const std::array<float, 3> &normal,
-                              const float y_bot, const float y_top, const float shade )
-{
-    const float skirt_h = y_top - 0.06f;
-    if( skirt_h > 0.01f ) {
-        push_quad( out, batches, base_s, sc,
-                   top_origin, right, { 0.0f, -skirt_h, 0.0f }, normal,
-                   uv, scale_rgb( base_s.color_mod, shade ), 0.30f, 1.0f );
-    }
-    const std::array<float, 3> tire_origin{ top_origin[0], y_bot + 0.05f, top_origin[2] };
-    const std::array<float, 4> tire_col{ 0.14f, 0.15f, 0.18f, base_s.color_mod[3] };
-    push_quad( out, batches, base_s, sc,
-               tire_origin, right, { 0.0f, -0.05f, 0.0f }, normal,
-               uv, tire_col, 0.88f, 0.0f );
 }
 
 } // namespace
@@ -323,11 +291,11 @@ void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int 
 
     if( eff_geom == geom_hint::veh_cabin ) {
         emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
-                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.03f + l_off,
-                           c.uv, 0.18f, 0.85f, 1.0f );
+                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.04f + l_off,
+                           c.uv, 0.24f, 0.85f, 0.0f );
         emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
                            c.wx0, c.wz0, c.w, c.h, c.floor_y + VEH_CABIN_H + l_off,
-                           c.uv, 1.0f, 0.55f, 0.0f );
+                           c.uv, 1.00f, 0.55f, 0.0f );
         return;
     }
 
@@ -336,57 +304,33 @@ void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int 
                           std::abs( c.gx - info.player_gx ) <= 1;
     if( cut_body ) {
         emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
-                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.04f + l_off,
-                           c.uv, 0.22f, 0.75f, 1.0f );
+                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.05f + l_off,
+                           c.uv, 0.28f, 0.75f, 0.0f );
         emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
-                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.14f + l_off,
-                           c.uv, 0.58f, 0.45f, 1.0f );
+                           c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.15f + l_off,
+                           c.uv, 0.66f, 0.45f, 0.0f );
         emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
                            c.wx0, c.wz0, c.w, c.h, c.floor_y + VEH_CUTAWAY_H + l_off,
                            c.uv, 0.96f, 0.30f, 0.0f );
         return;
     }
 
-    if( is_cardinal_angle( c.s.angle_rad ) ) {
-        const float y_top = c.floor_y + VEH_BODY_H + l_off;
-        emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
-                           c.wx0, c.wz0, c.w, c.h, y_top,
-                           c.uv, 1.0f, 0.28f, 0.0f );
-        if( in_b && info.veh_skirt_emitted[cidx] == 0 ) {
-            info.veh_skirt_emitted[cidx] = 1;
-            const float yt = c.floor_y + VEH_BODY_H;
-            if( !info.is_vehicle( c.gx, c.gy + 1 ) ) {
-                emit_vehicle_skirt_face( opaque_out, opaque_batches, base_s, c.sc, c.uv,
-                { c.wx0, yt, c.wz0 + c.h }, { c.w, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f },
-                c.floor_y + 0.01f, yt, 0.80f );
-            }
-            if( !info.is_vehicle( c.gx - 1, c.gy ) ) {
-                emit_vehicle_skirt_face( opaque_out, opaque_batches, base_s, c.sc, c.uv,
-                { c.wx0, yt, c.wz0 }, { 0.0f, 0.0f, c.h }, { -1.0f, 0.0f, 0.0f },
-                c.floor_y + 0.01f, yt, 0.66f );
-            }
-            if( !info.is_vehicle( c.gx + 1, c.gy ) ) {
-                emit_vehicle_skirt_face( opaque_out, opaque_batches, base_s, c.sc, c.uv,
-                { c.wx0 + c.w, yt, c.wz0 + c.h }, { 0.0f, 0.0f, -c.h }, { 1.0f, 0.0f, 0.0f },
-                c.floor_y + 0.01f, yt, 0.66f );
-            }
-        }
-    } else {
-        static constexpr std::array<float, 6> ys = {
-            0.04f, 0.12f, 0.21f, 0.30f, 0.39f, VEH_BODY_H
-        };
-        static constexpr std::array<float, 6> tints = {
-            0.18f, 0.36f, 0.52f, 0.68f, 0.84f, 1.00f
-        };
-        for( std::size_t i = 0; i < 5; ++i ) {
-            emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
-                               c.wx0, c.wz0, c.w, c.h, c.floor_y + ys[i] + l_off,
-                               c.uv, tints[i], 0.32f, 1.0f );
-        }
-        emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
-                           c.wx0, c.wz0, c.w, c.h, c.floor_y + ys[5] + l_off,
-                           c.uv, tints[5], 0.28f, 0.0f );
+    // Tightly spaced alpha-masked sprite stacking for all angles and subtile parts
+    // so transparent windshields/wheels/doors never become opaque rectangles.
+    static constexpr std::array<float, 6> ys = {
+        0.05f, 0.11f, 0.17f, 0.23f, 0.30f, VEH_BODY_H
+    };
+    static constexpr std::array<float, 6> tints = {
+        0.24f, 0.40f, 0.56f, 0.72f, 0.86f, 1.00f
+    };
+    for( std::size_t i = 0; i < 5; ++i ) {
+        emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
+                           c.wx0, c.wz0, c.w, c.h, c.floor_y + ys[i] + l_off,
+                           c.uv, tints[i], 0.32f, 0.0f );
     }
+    emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
+                       c.wx0, c.wz0, c.w, c.h, c.floor_y + ys[5] + l_off,
+                       c.uv, tints[5], 0.28f, 0.0f );
 }
 
 } // namespace render25d::hd2d_detail

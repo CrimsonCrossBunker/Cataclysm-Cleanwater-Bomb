@@ -21,9 +21,9 @@ constexpr float WALL_CUTAWAY_H = 0.42f;
 constexpr float SLAB_LOW_H = 0.28f;
 constexpr float CABINET_H = 0.92f;
 constexpr float CABINET_DEPTH = 0.64f;
-constexpr float VEH_CABIN_H = 0.16f;
-constexpr float VEH_BODY_H = 0.48f;
-constexpr float VEH_ROOF_H = 0.54f;
+constexpr float VEH_CABIN_H = 0.20f;
+constexpr float VEH_BODY_H = 0.36f;
+constexpr float VEH_ROOF_H = 0.44f;
 constexpr float VEH_CUTAWAY_H = 0.24f;
 
 struct hd2d_grid_info {

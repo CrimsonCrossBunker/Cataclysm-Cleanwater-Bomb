@@ -264,7 +264,9 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.geom = geom_hint::veh_roof;
         } else if( !is_fg || contains_any( sprite_id, {
             "seat", "aisle", "floor", "frame", "wheel", "controls",
-            "dashboard", "pedal", "harness", "saddle", "turret"
+            "dashboard", "pedal", "harness", "saddle", "turret",
+            "engine", "motor", "alternator", "battery", "tank",
+            "muffler", "axle", "caster", "reactor", "solar"
         } ) ) {
             prof.geom = geom_hint::veh_cabin;
         } else {
