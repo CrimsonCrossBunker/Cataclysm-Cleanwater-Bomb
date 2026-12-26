@@ -167,36 +167,56 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.kind = material_kind::water;
             prof.geom = geom_hint::flat;
             prof.height_25d = 0.0f;
-        } else if( contains_any( sprite_id, { "fence", "bars" } ) ) {
-            prof.kind = material_kind::wall;
-            prof.geom = geom_hint::wall_half;
-            prof.height_25d = std::max( prof.height_25d, 0.55f );
-        } else if( contains_any( sprite_id, { "wall", "palisade", "door_c", "pillar", "column" } ) ) {
-            prof.kind = material_kind::wall;
-            prof.geom = geom_hint::wall_tall;
-            prof.height_25d = std::max( prof.height_25d, 0.72f );
-        } else if( contains_any( sprite_id, { "window", "curtain", "shutter", "door_o", "glass" } ) ) {
-            prof.kind = material_kind::wall;
-            prof.geom = geom_hint::wall_half;
-            prof.height_25d = 0.55f;
         } else if( contains_any( sprite_id, { "lava", "magma" } ) ) {
             prof.kind = material_kind::emissive_prop;
             prof.geom = geom_hint::flat;
             prof.emissive = { 1.0f, 0.42f, 0.12f, 2.2f };
+        } else if( !is_fg ) {
+            // Background sprites under trees/shrubs/open doors are always flat ground.
+            prof.kind = material_kind::ground;
+            prof.geom = geom_hint::flat;
+            prof.height_25d = 0.0f;
+        } else if( contains_any( sprite_id, { "door_o", "door_open" } ) ) {
+            prof.kind = material_kind::entity;
+            prof.geom = geom_hint::billboard;
+            prof.height_25d = 0.45f;
+        } else if( contains_any( sprite_id, { "door", "gate", "window", "curtain",
+                                              "shutter", "glass", "fence", "bars" } ) ) {
+            prof.kind = material_kind::wall;
+            prof.geom = geom_hint::wall_thin;
+            prof.height_25d = contains_any( sprite_id, { "fence", "bars" } ) ? 0.55f : 0.90f;
+        } else if( contains_any( sprite_id, { "wall", "palisade", "pillar", "column" } ) ) {
+            prof.kind = material_kind::wall;
+            prof.geom = geom_hint::wall_tall;
+            prof.height_25d = std::max( prof.height_25d, 0.72f );
         } else if( contains_any( sprite_id, { "tree", "shrub", "bush", "hedge" } ) ) {
             prof.kind = material_kind::foliage;
             prof.geom = geom_hint::billboard;
             prof.height_25d = std::max( prof.height_25d, 0.48f );
         }
     } else if( category == TILE_CATEGORY::FURNITURE ) {
-        prof.kind = is_fg ? material_kind::wall : material_kind::ground;
-        prof.geom = is_fg ? geom_hint::furniture : geom_hint::flat;
-        if( contains_any( sprite_id, { "console", "terminal", "computer", "control" } ) ) {
-            prof.kind = material_kind::emissive_prop;
-            prof.emissive = { 0.30f, 0.88f, 1.0f, 1.55f };
-        } else if( contains_any( sprite_id, { "brazier", "fireplace", "forge", "kiln" } ) ) {
-            prof.kind = material_kind::emissive_prop;
-            prof.emissive = { 1.0f, 0.56f, 0.20f, 1.85f };
+        if( !is_fg ) {
+            prof.kind = material_kind::ground;
+            prof.geom = geom_hint::flat;
+            prof.height_25d = 0.0f;
+        } else {
+            const bool is_boxy = contains_any( sprite_id, {
+                "table", "counter", "desk", "crate", "box", "locker", "fridge", "freezer",
+                "rack", "shelf", "bookcase", "cabinet", "dresser", "bed", "sofa", "couch",
+                "bench", "stove", "oven", "washer", "dryer", "safe", "vending", "console",
+                "terminal", "computer", "control", "arcade", "tank", "barrel", "bin",
+                "trashcan", "toilet", "sink", "bathtub", "brazier", "fireplace", "forge",
+                "kiln", "sandbag", "barricade"
+            } );
+            prof.kind = is_boxy ? material_kind::wall : material_kind::entity;
+            prof.geom = is_boxy ? geom_hint::furniture : geom_hint::billboard;
+            if( contains_any( sprite_id, { "console", "terminal", "computer", "control" } ) ) {
+                prof.kind = material_kind::emissive_prop;
+                prof.emissive = { 0.30f, 0.88f, 1.0f, 1.55f };
+            } else if( contains_any( sprite_id, { "brazier", "fireplace", "forge", "kiln" } ) ) {
+                prof.kind = material_kind::emissive_prop;
+                prof.emissive = { 1.0f, 0.56f, 0.20f, 1.85f };
+            }
         }
     } else if( category == TILE_CATEGORY::FIELD ) {
         prof.geom = geom_hint::billboard;
@@ -230,9 +250,11 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
         }
     } else if( category == TILE_CATEGORY::VEHICLE_PART ) {
         prof.kind = material_kind::entity;
-        prof.geom = contains_any( sprite_id, { "wheel", "aisle", "floor", "frame", "trunk", "seat" } )
-                    ? geom_hint::flat
-                    : geom_hint::vehicle;
+        const bool is_boxy_veh = is_fg && contains_any( sprite_id, {
+            "board", "door", "quarterpanel", "windshield", "stowboard",
+            "cargo", "box", "fridge", "tank", "turret", "engine", "hood", "trunk"
+        } );
+        prof.geom = is_boxy_veh ? geom_hint::vehicle : geom_hint::flat;
         if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
                                        "lantern_on", "lamp" } ) ) {
             prof.kind = material_kind::emissive_prop;

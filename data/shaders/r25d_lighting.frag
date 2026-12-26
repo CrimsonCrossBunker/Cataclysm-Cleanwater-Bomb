@@ -81,12 +81,13 @@ float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float world_h )
     float s_len = mix( 7.5, 2.8, clamp( sun_params.z, 0.0, 1.0 ) );
 
     float v0 = dda_shadow_ray( tile_coord, n_dir, s_len, 22 );
-    float ca = cos( 0.06 );
-    float sa = sin( 0.06 );
+    float ca = cos( 0.15 );
+    float sa = sin( 0.15 );
+    vec2 perp = vec2( -n_dir.y, n_dir.x ) * 0.22;
     vec2 d1 = vec2( n_dir.x * ca - n_dir.y * sa, n_dir.x * sa + n_dir.y * ca );
     vec2 d2 = vec2( n_dir.x * ca + n_dir.y * sa, -n_dir.x * sa + n_dir.y * ca );
-    float v1 = dda_shadow_ray( tile_coord, d1, s_len, 16 );
-    float v2 = dda_shadow_ray( tile_coord, d2, s_len, 16 );
+    float v1 = dda_shadow_ray( tile_coord + perp, d1, s_len, 16 );
+    float v2 = dda_shadow_ray( tile_coord - perp, d2, s_len, 16 );
     return ( v0 * 0.5 + v1 * 0.25 + v2 * 0.25 );
 }
 

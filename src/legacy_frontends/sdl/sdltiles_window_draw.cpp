@@ -684,7 +684,14 @@ bool render_published_gameplay_frame( const bool force_present )
     tilecontext->publish_viewport_geometry( dest, width, height );
     color_block_overlay_container color_blocks;
     std::multimap<point, formatted_text> overlay_strings;
-    if( !tilecontext->draw_from_published_snapshot( dest, width, height, overlay_strings,
+    bool drew = false;
+    if( !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && get_option<bool>( "RENDER25D_MODERN" ) ) {
+        const SDL_FRect dest25d{ static_cast<float>( dest.x ), static_cast<float>( dest.y ),
+                                 static_cast<float>( width ), static_cast<float>( height ) };
+        drew = render25d::draw_published_terrain_window( renderer.get(), dest25d, tilecontext.get(),
+                                                         overlay_strings, color_blocks );
+    }
+    if( !drew && !tilecontext->draw_from_published_snapshot( dest, width, height, overlay_strings,
             color_blocks ) ) {
         return false;
     }

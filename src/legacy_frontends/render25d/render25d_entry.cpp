@@ -506,53 +506,11 @@ void draw_captured_rects( SDL_Renderer *renderer, const std::vector<rect_25d> &r
     SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
 }
 
-} // namespace
-
-bool draw_terrain_window( SDL_Renderer *renderer,
-                          const SDL_FRect &dest,
-                          const tripoint_bub_ms &view_p,
-                          cata_tiles *tilecontext,
-                          std::multimap<point, formatted_text> &overlay_strings,
-                          color_block_overlay_container &color_blocks )
+bool render_captured_frame( SDL_Renderer *renderer,
+                            const SDL_FRect &dest,
+                            const tripoint_bub_ms &view_p,
+                            detail::context_25d &ctx )
 {
-    if( !renderer || !tilecontext || tilecontext->is_isometric() ||
-        dest.w < 1.0f || dest.h < 1.0f ) {
-        return false;
-    }
-    SDL_GPUDevice *device = SDL_GetGPURendererDevice( renderer );
-    if( !device ) {
-        return false;
-    }
-
-    const int vp_w = static_cast<int>( dest.w );
-    const int vp_h = static_cast<int>( dest.h );
-    detail::context_25d &ctx = detail::get_context();
-    if( !detail::ensure_pipelines_and_static( ctx, renderer, device ) ||
-        !detail::ensure_targets( ctx, renderer, vp_w, vp_h ) ) {
-        return false;
-    }
-
-    const auto &ts = tilecontext->get_tileset_3d();
-    ctx.sidecars.sync_tileset( ts.get(), ts ? ts->get_gpu_textures_generation_at_upload() : 0 );
-
-    ctx.frame.clear();
-    ctx.frame.viewport_w = vp_w;
-    ctx.frame.viewport_h = vp_h;
-    ctx.frame.origin_x = static_cast<int>( dest.x );
-    ctx.frame.origin_y = static_cast<int>( dest.y );
-    ctx.frame.tile_w = tilecontext->get_tile_width();
-    ctx.frame.tile_h = tilecontext->get_tile_height();
-    ctx.frame.time_sec = elapsed_seconds();
-
-    {
-        scoped_capture capture( ctx.frame );
-        tilecontext->draw( point( ctx.frame.origin_x, ctx.frame.origin_y ),
-                           view_p, vp_w, vp_h, overlay_strings, color_blocks );
-    }
-    if( !ctx.frame.capture_valid ) {
-        return false;
-    }
-
     populate_world_lighting_and_grid( ctx.frame, view_p );
     apply_z_parallax_and_roof_fade( ctx.frame );
 
@@ -589,7 +547,7 @@ bool draw_terrain_window( SDL_Renderer *renderer,
 
     SDL_FlushRenderer( renderer );
 
-    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( device );
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( ctx.device );
     if( !cmd ) {
         return false;
     }
@@ -608,6 +566,90 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     SDL_RenderTexture( renderer, ctx.output_sdl, nullptr, &dest );
     draw_captured_rects( renderer, ctx.frame.overlay_rects );
     return true;
+}
+
+detail::context_25d *prepare_capture_context( SDL_Renderer *renderer,
+        const SDL_FRect &dest,
+        cata_tiles *tilecontext )
+{
+    if( !renderer || !tilecontext || tilecontext->is_isometric() ||
+        dest.w < 1.0f || dest.h < 1.0f ) {
+        return nullptr;
+    }
+    SDL_GPUDevice *device = SDL_GetGPURendererDevice( renderer );
+    if( !device ) {
+        return nullptr;
+    }
+    const int vp_w = static_cast<int>( dest.w );
+    const int vp_h = static_cast<int>( dest.h );
+    detail::context_25d &ctx = detail::get_context();
+    if( !detail::ensure_pipelines_and_static( ctx, renderer, device ) ||
+        !detail::ensure_targets( ctx, renderer, vp_w, vp_h ) ) {
+        return nullptr;
+    }
+    const auto &ts = tilecontext->get_tileset_3d();
+    ctx.sidecars.sync_tileset( ts.get(), ts ? ts->get_gpu_textures_generation_at_upload() : 0 );
+
+    ctx.frame.clear();
+    ctx.frame.viewport_w = vp_w;
+    ctx.frame.viewport_h = vp_h;
+    ctx.frame.origin_x = static_cast<int>( dest.x );
+    ctx.frame.origin_y = static_cast<int>( dest.y );
+    ctx.frame.tile_w = tilecontext->get_tile_width();
+    ctx.frame.tile_h = tilecontext->get_tile_height();
+    ctx.frame.time_sec = elapsed_seconds();
+    return &ctx;
+}
+
+} // namespace
+
+bool draw_terrain_window( SDL_Renderer *renderer,
+                          const SDL_FRect &dest,
+                          const tripoint_bub_ms &view_p,
+                          cata_tiles *tilecontext,
+                          std::multimap<point, formatted_text> &overlay_strings,
+                          color_block_overlay_container &color_blocks )
+{
+    detail::context_25d *ctx = prepare_capture_context( renderer, dest, tilecontext );
+    if( !ctx ) {
+        return false;
+    }
+    {
+        scoped_capture capture( ctx->frame );
+        tilecontext->draw( point( ctx->frame.origin_x, ctx->frame.origin_y ),
+                           view_p, ctx->frame.viewport_w, ctx->frame.viewport_h,
+                           overlay_strings, color_blocks );
+    }
+    if( !ctx->frame.capture_valid ) {
+        return false;
+    }
+    return render_captured_frame( renderer, dest, view_p, *ctx );
+}
+
+bool draw_published_terrain_window( SDL_Renderer *renderer,
+                                    const SDL_FRect &dest,
+                                    cata_tiles *tilecontext,
+                                    std::multimap<point, formatted_text> &overlay_strings,
+                                    color_block_overlay_container &color_blocks )
+{
+    detail::context_25d *ctx = prepare_capture_context( renderer, dest, tilecontext );
+    if( !ctx ) {
+        return false;
+    }
+    bool ok = false;
+    {
+        scoped_capture capture( ctx->frame );
+        ok = tilecontext->draw_from_published_snapshot(
+                 point( ctx->frame.origin_x, ctx->frame.origin_y ),
+                 ctx->frame.viewport_w, ctx->frame.viewport_h,
+                 overlay_strings, color_blocks );
+    }
+    if( !ok || !ctx->frame.capture_valid ) {
+        return false;
+    }
+    const auto hdr = tilecontext->latest_snapshot_header();
+    const tripoint_bub_ms view_p = hdr.has_value() ? hdr->ter_view_p : tripoint_bub_ms::zero;
+    return render_captured_frame( renderer, dest, view_p, *ctx );
 }
 
 void teardown()

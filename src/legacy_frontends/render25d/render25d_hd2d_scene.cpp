@@ -163,10 +163,6 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
         if( s.z_delta != frame.view_z ) {
             continue;
         }
-        const float bh = box_height_for_geom( s.geom );
-        if( bh <= 0.0f ) {
-            continue;
-        }
         const int gx = static_cast<int>( std::floor(
                                              ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
         const int gy = static_cast<int>( std::floor(
@@ -174,9 +170,18 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
         if( !info.in_bounds( gx, gy ) ) {
             continue;
         }
+        const std::size_t idx = static_cast<std::size_t>( gy * info.gw + gx );
+        if( s.geom == geom_hint::wall_thin ) {
+            // Keep adjacent thick walls capped cleanly against thin doors/windows.
+            info.box_h[idx] = 0.0f;
+            continue;
+        }
+        const float bh = box_height_for_geom( s.geom );
+        if( bh <= 0.0f ) {
+            continue;
+        }
         const float effective_h = is_cutaway_wall( s, frame.view_z, info, gx, gy )
                                   ? WALL_CUTAWAY_H : bh;
-        const std::size_t idx = static_cast<std::size_t>( gy * info.gw + gx );
         if( s.geom == geom_hint::wall_tall ) {
             info.box_h[idx] = effective_h;
         } else {
@@ -184,6 +189,69 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
         }
     }
     return info;
+}
+
+void emit_thin_wall_panel( const sprite_25d &s, const sidecar_textures &sc,
+                           const hd2d_grid_info &info, const int view_z,
+                           const int gx, const int gy,
+                           const float wx0, const float wz0, const float w, const float h,
+                           const float floor_y, const std::array<float, 4> &uv,
+                           std::vector<gpu_quad_3d> &out,
+                           std::vector<quad_batch_3d> &batches )
+{
+    // Darkened threshold sill prevents black floor holes when a door/window has no bg tile.
+    const std::array<float, 4> sill_col{
+        s.color_mod[0] * 0.52f, s.color_mod[1] * 0.52f,
+        s.color_mod[2] * 0.52f, s.color_mod[3]
+    };
+    push_quad( out, batches, s, sc,
+    { wx0, floor_y + 0.002f, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
+    { 0.0f, 1.0f, 0.0f }, uv, sill_col );
+
+    float panel_h = ( s.height_25d >= 0.70f ) ? 1.05f : 0.62f;
+    if( panel_h > 0.75f && s.z_delta == view_z &&
+        gy > info.player_gy && gy <= info.player_gy + 2 &&
+        std::abs( gx - info.player_gx ) <= 1 ) {
+        panel_h = WALL_CUTAWAY_H;
+    }
+
+    const bool ns_wall = info.height_at( gx, gy - 1 ) > 0.6f ||
+                         info.height_at( gx, gy + 1 ) > 0.6f;
+    const bool ew_wall = info.height_at( gx - 1, gy ) > 0.6f ||
+                         info.height_at( gx + 1, gy ) > 0.6f;
+    const float thick = 0.22f;
+    float sx0 = wx0;
+    float sz0 = wz0;
+    float sw = w;
+    float sh = h;
+    if( ns_wall && !ew_wall ) {
+        sw = std::min( thick, w );
+        sx0 = wx0 + ( w - sw ) * 0.5f;
+    } else {
+        sh = std::min( thick, h );
+        sz0 = wz0 + ( h - sh ) * 0.5f;
+    }
+
+    const float y1 = floor_y + panel_h;
+    std::array<float, 4> top_uv = uv;
+    top_uv[3] = uv[1] + ( uv[3] - uv[1] ) * 0.35f;
+    const std::array<float, 4> top_col{
+        s.color_mod[0] * 0.85f, s.color_mod[1] * 0.85f,
+        s.color_mod[2] * 0.85f, s.color_mod[3]
+    };
+
+    push_quad( out, batches, s, sc,
+    { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, 0.0f, sh },
+    { 0.0f, 1.0f, 0.0f }, top_uv, top_col );
+    push_quad( out, batches, s, sc,
+    { sx0, y1, sz0 + sh }, { sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
+    { 0.0f, 0.0f, 1.0f }, uv, s.color_mod );
+    push_quad( out, batches, s, sc,
+    { sx0, y1, sz0 }, { 0.0f, 0.0f, sh }, { 0.0f, -panel_h, 0.0f },
+    { -1.0f, 0.0f, 0.0f }, uv, s.color_mod );
+    push_quad( out, batches, s, sc,
+    { sx0 + sw, y1, sz0 + sh }, { 0.0f, 0.0f, -sh }, { 0.0f, -panel_h, 0.0f },
+    { 1.0f, 0.0f, 0.0f }, uv, s.color_mod );
 }
 
 void emit_extruded_box( const sprite_25d &s, const sidecar_textures &sc,
@@ -359,6 +427,9 @@ void build_hd2d_quads( const frame_25d &frame,
             { w, 0.0f, 0.0f },
             { 0.0f, -bh_y, bh_z },
             { 0.0f, 0.34f, 0.94f }, uv, s.color_mod );
+        } else if( s.geom == geom_hint::wall_thin ) {
+            emit_thin_wall_panel( s, sc, info, frame.view_z, gx, gy,
+                                  wx0, wz0, w, h, floor_y, uv, out, batches );
         } else {
             emit_extruded_box( s, sc, info, frame.view_z, gx, gy,
                                wx0, wz0, w, h, floor_y, uv, out, batches );

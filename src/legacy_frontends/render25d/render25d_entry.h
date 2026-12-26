@@ -24,6 +24,12 @@ bool draw_terrain_window( SDL_Renderer *renderer,
                           std::multimap<point, formatted_text> &overlay_strings,
                           color_block_overlay_container &color_blocks );
 
+bool draw_published_terrain_window( SDL_Renderer *renderer,
+                                    const SDL_FRect &dest,
+                                    cata_tiles *tilecontext,
+                                    std::multimap<point, formatted_text> &overlay_strings,
+                                    color_block_overlay_container &color_blocks );
+
 void teardown();
 
 } // namespace render25d
