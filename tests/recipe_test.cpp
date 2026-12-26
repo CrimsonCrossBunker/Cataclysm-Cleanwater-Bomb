@@ -1,4 +1,5 @@
 #include <array>
+#include <cstdlib>
 #include <initializer_list>
 #include <sstream>
 #include <string>
@@ -9,12 +10,15 @@
 #include "domains/crafting/build_reqs.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "domains/items/itype.h"
 #include "item.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 
@@ -158,6 +162,77 @@ TEST_CASE( "woodworking_recipes_recover_offcuts_without_creating_mass",
             const units::mass input_mass = material.weight() * expectation.material_count * batch;
             CHECK( output_mass <= input_mass );
             CHECK( input_mass - output_mass < splinter_mass * batch );
+        }
+    }
+}
+
+TEST_CASE( "quenching_and_washing_recipes_require_water_by_charges", "[recipe][crafting]" )
+{
+    const itype_id itype_water( "water" );
+    const auto find_water_tool = [&]( const recipe & rec ) -> const tool_comp * {
+        for( const auto &alt : rec.simple_requirements().get_tools() )
+        {
+            for( const tool_comp &tc : alt ) {
+                if( tc.type == itype_water ) {
+                    return &tc;
+                }
+            }
+        }
+        return nullptr;
+    };
+
+    struct water_case {
+        const char *id;
+        int charges;
+        int byproduct_charges;
+    };
+    static constexpr std::array<water_case, 5> cases = {{
+            { "armor_qt_light_chestplate", 120, 120 },
+            { "armor_qt_lightplate", 240, 240 },
+            { "prac_quenching", 120, 120 },
+            { "survivor_machete_qt", 80, 80 },
+            { "migo_plate", 10, 0 },
+        }
+    };
+
+    for( const water_case &expectation : cases ) {
+        const recipe_id rec_id( expectation.id );
+        CAPTURE( expectation.id );
+        REQUIRE( rec_id.is_valid() );
+        const tool_comp *const tc = find_water_tool( rec_id.obj() );
+        REQUIRE( tc != nullptr );
+        CHECK( tc->by_charges() );
+        CHECK( tc->count == expectation.charges );
+        CHECK( tc->to_string( 1 ).find( std::to_string( expectation.charges ) ) != std::string::npos );
+
+        int water_byproduct = 0;
+        for( const item &byproduct : rec_id.obj().create_byproducts( 1 ) ) {
+            if( byproduct.typeId() == itype_water ) {
+                water_byproduct += byproduct.count();
+            }
+        }
+        CHECK( water_byproduct == expectation.byproduct_charges );
+    }
+
+    temp_crafting_inventory inv;
+    item water_stack( itype_water, calendar::turn, 120 );
+    inv.add_item_ref( water_stack );
+    const tool_comp *const chestplate_water =
+        find_water_tool( recipe_id( "armor_qt_light_chestplate" ).obj() );
+    REQUIRE( chestplate_water != nullptr );
+    CHECK( chestplate_water->has( nullptr, inv, []( const item & ) {
+        return true;
+    } ) );
+
+    for( const auto &entry : recipe_dict ) {
+        const recipe &rec = entry.second;
+        for( const auto &alt : rec.simple_requirements().get_tools() ) {
+            for( const tool_comp &tc : alt ) {
+                if( tc.type.is_valid() && tc.type->count_by_charges() && !tc.by_charges() ) {
+                    CAPTURE( rec.ident().str(), tc.type.str(), tc.count );
+                    CHECK( std::abs( tc.count ) <= 1 );
+                }
+            }
         }
     }
 }

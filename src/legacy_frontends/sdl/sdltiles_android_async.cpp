@@ -39,6 +39,18 @@ SDL_ScaleMode resolve_display_buffer_scale_mode(
     return SDL_SCALEMODE_NEAREST;
 }
 
+bool should_complete_recovery_redraw_after_published_frame(
+    const bool recovery_redraw_pending, const std::size_t ui_stack_size ) noexcept
+{
+    return recovery_redraw_pending && ui_stack_size <= 1;
+}
+
+bool should_schedule_recovery_prewarm(
+    const std::uint64_t before_textures_gen, const std::uint64_t after_textures_gen ) noexcept
+{
+    return after_textures_gen != before_textures_gen;
+}
+
 ccb::sim::session::QueuedGameplayInput build_queued_named_gameplay_action(
     const std::string_view act_id, bool &out_is_hot )
 {

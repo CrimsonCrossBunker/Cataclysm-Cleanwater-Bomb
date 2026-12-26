@@ -50,6 +50,7 @@ int display_buffer_scope_depth = 0;
 bool display_buffer_scope_aborted = false;
 bool display_buffer_scope_invalid = false;
 bool display_buffer_scope_recovery_required = false;
+bool deferred_recovery_prewarm_pending = false;
 std::uint64_t display_present_seq = 0;
 
 bool blit_display_buffer_warped( const point &shake )
@@ -339,11 +340,7 @@ void refresh_display()
     needupdate = false;
     lastupdate = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
 
-    if( test_mode ) {
-        return;
-    }
-
-    if( !present_gate() ) {
+    if( test_mode || !present_gate() ) {
         return;
     }
 
@@ -443,20 +440,27 @@ void refresh_display()
     if( ccb::frame_profiler::profiler().enabled() ) {
         ccb::frame_profiler::profiler().end_frame( now_us );
     }
+    if( deferred_recovery_prewarm_pending && !renderer_should_abort_frame() &&
+        !renderer_coordinator.lifecycle_paused() ) {
+        static thread_local bool in_recovery_prewarm = false;
+        if( !in_recovery_prewarm ) {
+            deferred_recovery_prewarm_pending = false;
+            in_recovery_prewarm = true;
+            on_out_of_scope reset_guard( []() {
+                in_recovery_prewarm = false;
+            } );
+            prewarm_renderer_resources();
+        }
+    }
 }
 
 void drain_renderer_recovery()
 {
-    static thread_local bool in_recovery_prewarm = false;
-    const uint64_t before_gen = renderer_coordinator.resource_generation();
+    const uint64_t before_tex_gen = renderer_coordinator.textures_generation();
     renderer_coordinator.drain_pending();
-    const uint64_t after_gen = renderer_coordinator.resource_generation();
-    if( after_gen != before_gen && !test_mode && !in_recovery_prewarm ) {
-        in_recovery_prewarm = true;
-        on_out_of_scope reset_guard( []() {
-            in_recovery_prewarm = false;
-        } );
-        prewarm_renderer_resources();
+    const uint64_t after_tex_gen = renderer_coordinator.textures_generation();
+    if( should_schedule_recovery_prewarm( before_tex_gen, after_tex_gen ) && !test_mode ) {
+        deferred_recovery_prewarm_pending = true;
     }
 }
 
@@ -553,31 +557,18 @@ void convert_event_to_display_buffer_coords( SDL_Event *event )
     if( !event ) {
         return;
     }
-    switch( event->type ) {
-        case CATA_MOUSEMOTION: {
-            SDL_Point pt { static_cast<int>( event->motion.x ), static_cast<int>( event->motion.y ) };
-            const SDL_Point conv = window_to_display_buffer_coords( pt );
-            event->motion.x = static_cast<float>( conv.x );
-            event->motion.y = static_cast<float>( conv.y );
-            break;
-        }
-        case CATA_MOUSEBUTTONDOWN:
-        case CATA_MOUSEBUTTONUP: {
-            SDL_Point pt { static_cast<int>( event->button.x ), static_cast<int>( event->button.y ) };
-            const SDL_Point conv = window_to_display_buffer_coords( pt );
-            event->button.x = static_cast<float>( conv.x );
-            event->button.y = static_cast<float>( conv.y );
-            break;
-        }
-        case CATA_MOUSEWHEEL: {
-            SDL_Point pt { static_cast<int>( event->wheel.mouse_x ), static_cast<int>( event->wheel.mouse_y ) };
-            const SDL_Point conv = window_to_display_buffer_coords( pt );
-            event->wheel.mouse_x = static_cast<float>( conv.x );
-            event->wheel.mouse_y = static_cast<float>( conv.y );
-            break;
-        }
-        default:
-            break;
+    const auto remap = []( float & x, float & y ) {
+        const SDL_Point c = window_to_display_buffer_coords(
+                                SDL_Point { static_cast<int>( x ), static_cast<int>( y ) } );
+        x = static_cast<float>( c.x );
+        y = static_cast<float>( c.y );
+    };
+    if( event->type == CATA_MOUSEMOTION ) {
+        remap( event->motion.x, event->motion.y );
+    } else if( event->type == CATA_MOUSEBUTTONDOWN || event->type == CATA_MOUSEBUTTONUP ) {
+        remap( event->button.x, event->button.y );
+    } else if( event->type == CATA_MOUSEWHEEL ) {
+        remap( event->wheel.mouse_x, event->wheel.mouse_y );
     }
 }
 
@@ -765,7 +756,8 @@ bool present_published_gameplay_frame_from_ui_loop()
                             ( gamepad::get_left_stick_direction() != gamepad::direction::NONE ||
                               ( gamepad::is_alt_held() &&
                                 ( gamepad::is_radial_left_open() || gamepad::is_radial_right_open() ) ) );
-    bool force_present = display_present_seq != last_gp_present_seq || !get_shockwaves().empty() ||
+    bool force_present = renderer_recovery_redraw_pending() ||
+                         display_present_seq != last_gp_present_seq || !get_shockwaves().empty() ||
                          ccb::frame_profiler::profiler().overlay_enabled() || loading_now ||
                          last_loading || gp_overlay || last_gp_overlay;
 #if defined(__ANDROID__)
@@ -788,6 +780,10 @@ bool present_published_gameplay_frame_from_ui_loop()
 #if defined(__ANDROID__)
     last_android_overlay = android_overlay;
 #endif
+    if( should_complete_recovery_redraw_after_published_frame(
+            renderer_recovery_redraw_pending(), ui_adaptor::ui_stack_size() ) ) {
+        renderer_recovery_redraw_complete();
+    }
     refresh_display();
     last_gp_present_seq = display_present_seq;
     return true;

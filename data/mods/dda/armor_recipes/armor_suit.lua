@@ -3435,8 +3435,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 240 },
-            { id = "water_clean", count = 240 }
+            { id = "water", charges = 240 },
+            { id = "water_clean", charges = 240 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 80)
@@ -3450,6 +3450,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 240)
 )
 
 content.add(content.Recipe {
@@ -3466,8 +3467,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 240 },
-            { id = "water_clean", count = 240 }
+            { id = "water", charges = 240 },
+            { id = "water_clean", charges = 240 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 128)
@@ -3481,6 +3482,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 240)
 )
 
 content.add(content.Recipe {
@@ -3911,8 +3913,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 240 },
-            { id = "water_clean", count = 240 }
+            { id = "water", charges = 240 },
+            { id = "water_clean", charges = 240 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 80)
@@ -3926,6 +3928,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 240)
 )
 
 content.add(content.Recipe {
@@ -3942,8 +3945,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 240 },
-            { id = "water_clean", count = 240 }
+            { id = "water", charges = 240 },
+            { id = "water_clean", charges = 240 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 156)
@@ -3957,6 +3960,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 240)
 )
 
 content.add(content.Recipe {
@@ -4389,8 +4393,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 240 },
-            { id = "water_clean", count = 240 }
+            { id = "water", charges = 240 },
+            { id = "water_clean", charges = 240 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 120)
@@ -4404,6 +4408,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 240)
 )
 
 content.add(content.Recipe {
@@ -4420,8 +4425,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 156)
@@ -4435,6 +4440,7 @@ content.add(content.Recipe {
     :proficiency("prof_armorsmithing")
     :proficiency("prof_articulation")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
