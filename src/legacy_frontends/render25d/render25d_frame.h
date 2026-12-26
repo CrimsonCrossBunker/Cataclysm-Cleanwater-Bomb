@@ -90,6 +90,12 @@ struct frame_25d {
     int origin_y = 0;
     int tile_w = 32;
     int tile_h = 32;
+    int view_z = 0;
+    float player_px_x = 0.0f;
+    float player_px_y = 0.0f;
+    float rain_intensity = 0.0f;
+    float snow_intensity = 0.0f;
+    float sun_multiplier = 1.0f;
     float time_sec = 0.0f;
     float sun_dir_x = 0.45f;
     float sun_dir_y = -0.65f;

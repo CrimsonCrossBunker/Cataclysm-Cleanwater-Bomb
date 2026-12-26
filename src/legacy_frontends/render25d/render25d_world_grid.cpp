@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "domains/character/character.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
 #include "domains/map/level_cache.h"
@@ -17,6 +18,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/calendar_queries.h"
 #include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 namespace render25d
@@ -163,6 +165,9 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
 
     const float origin_x0 = frame.grid_origin_px_x - static_cast<float>( min_x ) * tw;
     const float origin_y0 = frame.grid_origin_px_y - static_cast<float>( min_y ) * th;
+    const tripoint_bub_ms player_pos = get_player_character().pos_bub();
+    frame.player_px_x = origin_x0 + ( static_cast<float>( player_pos.x() ) + 0.5f ) * tw;
+    frame.player_px_y = origin_y0 + ( static_cast<float>( player_pos.y() ) + 0.5f ) * th;
     for( const light_candidate &cand : candidates ) {
         if( frame.lights.size() >= MAX_POINT_LIGHTS ) {
             break;
@@ -193,14 +198,53 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
     }
 }
 
+void compute_weather_modulation( frame_25d &frame ) noexcept
+{
+    const weather_manager &weather = get_weather();
+    if( !weather.weather_id.is_valid() ) {
+        frame.rain_intensity = 0.0f;
+        frame.snow_intensity = 0.0f;
+        frame.sun_multiplier = 1.0f;
+        return;
+    }
+    const weather_type &wt = weather.weather_id.obj();
+    frame.sun_multiplier = std::clamp( wt.sun_multiplier, 0.15f, 1.0f );
+    const float amb_mult = std::clamp( wt.light_multiplier, 0.45f, 1.0f );
+    float precip = 0.0f;
+    switch( wt.precip ) {
+        case precip_class::very_light:
+            precip = 0.30f;
+            break;
+        case precip_class::light:
+            precip = 0.60f;
+            break;
+        case precip_class::heavy:
+            precip = 1.00f;
+            break;
+        default:
+            precip = 0.0f;
+            break;
+    }
+    frame.rain_intensity = wt.rains ? precip : 0.0f;
+    frame.snow_intensity = wt.rains ? 0.0f : precip;
+    frame.sun_color[0] *= frame.sun_multiplier;
+    frame.sun_color[1] *= frame.sun_multiplier;
+    frame.sun_color[2] *= frame.sun_multiplier;
+    frame.ambient_color[0] *= amb_mult;
+    frame.ambient_color[1] *= amb_mult;
+    frame.ambient_color[2] *= amb_mult;
+}
+
 } // namespace
 
 void populate_world_lighting_and_grid( frame_25d &frame, const tripoint_bub_ms &view_p )
 {
+    frame.view_z = view_p.z();
     compute_camera_origin( frame, view_p );
     const map &here = get_map();
     const level_cache &cache = here.get_cache_ref( view_p.z() );
     compute_sun_and_ambient( frame, cache );
+    compute_weather_modulation( frame );
     build_tile_grid_and_lights( frame, here, cache, view_p.z() );
 }
 

@@ -45,6 +45,13 @@ struct lighting_uniforms {
     float lights_col_flicker[MAX_LIGHTS][4];
 };
 
+struct water_uniforms {
+    float viewport_and_tile[4];
+    float grid_bounds[4];
+    float env_params[4];
+    float sun_dir_and_color[4];
+};
+
 struct bloom_extract_uniforms {
     float threshold;
     float knee;
@@ -107,12 +114,14 @@ void pack_instances( detail::context_25d &ctx,
 }
 
 bool upload_frame_resources( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
-                             const std::vector<gpu_sprite_instance> &instances )
+                             const std::vector<gpu_sprite_instance> &instances,
+                             const std::vector<gpu_particle_instance> &particles )
 {
     const bool has_inst = !instances.empty();
+    const bool has_part = !particles.empty();
     const bool has_grid = !ctx.frame.grid_rgba.empty() && ctx.frame.grid_w > 0 &&
                           ctx.frame.grid_h > 0;
-    if( !has_inst && !has_grid ) {
+    if( !has_inst && !has_part && !has_grid ) {
         return true;
     }
 
@@ -124,6 +133,15 @@ bool upload_frame_resources( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd
         }
         std::memcpy( mapped, instances.data(), bytes );
         SDL_UnmapGPUTransferBuffer( ctx.device, ctx.instance_tb );
+    }
+    if( has_part ) {
+        const Uint32 bytes = static_cast<Uint32>( particles.size() * sizeof( gpu_particle_instance ) );
+        void *mapped = SDL_MapGPUTransferBuffer( ctx.device, ctx.particle_tb, true );
+        if( !mapped ) {
+            return false;
+        }
+        std::memcpy( mapped, particles.data(), bytes );
+        SDL_UnmapGPUTransferBuffer( ctx.device, ctx.particle_tb );
     }
     if( has_grid ) {
         const Uint32 bytes = static_cast<Uint32>( ctx.frame.grid_rgba.size() );
@@ -145,6 +163,14 @@ bool upload_frame_resources( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd
         SDL_GPUBufferRegion dst{};
         dst.buffer = ctx.instance_vb;
         dst.size = static_cast<Uint32>( instances.size() * sizeof( gpu_sprite_instance ) );
+        SDL_UploadToGPUBuffer( copy, &src, &dst, true );
+    }
+    if( has_part ) {
+        SDL_GPUTransferBufferLocation src{};
+        src.transfer_buffer = ctx.particle_tb;
+        SDL_GPUBufferRegion dst{};
+        dst.buffer = ctx.particle_vb;
+        dst.size = static_cast<Uint32>( particles.size() * sizeof( gpu_particle_instance ) );
         SDL_UploadToGPUBuffer( copy, &src, &dst, true );
     }
     if( has_grid ) {
@@ -280,6 +306,78 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     return true;
 }
 
+bool run_water_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                     const bool water_on )
+{
+    SDL_GPUColorTargetInfo target{};
+    target.texture = ctx.scene_hdr;
+    target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &target, 1, nullptr );
+    if( !pass ) {
+        return false;
+    }
+    SDL_BindGPUGraphicsPipeline( pass, ctx.water_pipeline );
+    const SDL_GPUTextureSamplerBinding samplers[3] = {
+        { ctx.lit_hdr, ctx.linear_sampler },
+        { ctx.gbuffer, ctx.nearest_sampler },
+        { ctx.tile_grid_tex, ctx.nearest_sampler }
+    };
+    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 3 );
+
+    const frame_25d &f = ctx.frame;
+    const water_uniforms ubo{
+        {
+            static_cast<float>( ctx.target_w ), static_cast<float>( ctx.target_h ),
+            static_cast<float>( std::max( f.tile_w, 1 ) ),
+            static_cast<float>( std::max( f.tile_h, 1 ) )
+        },
+        {
+            f.grid_origin_px_x, f.grid_origin_px_y,
+            static_cast<float>( std::max( f.grid_w, 1 ) ),
+            static_cast<float>( std::max( f.grid_h, 1 ) )
+        },
+        { f.time_sec, f.rain_intensity, f.daylight, water_on ? 1.0f : 0.0f },
+        { f.sun_dir_x, f.sun_dir_y, f.sun_color[0], f.sun_color[1] }
+    };
+    SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
+    SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
+    SDL_EndGPURenderPass( pass );
+    return true;
+}
+
+bool run_particles_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                         const std::size_t count )
+{
+    if( count == 0 ) {
+        return true;
+    }
+    SDL_GPUColorTargetInfo target{};
+    target.texture = ctx.scene_hdr;
+    target.load_op = SDL_GPU_LOADOP_LOAD;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &target, 1, nullptr );
+    if( !pass ) {
+        return false;
+    }
+    SDL_BindGPUGraphicsPipeline( pass, ctx.particles_pipeline );
+    const frame_uniforms ubo{
+        { static_cast<float>( ctx.target_w ), static_cast<float>( ctx.target_h ) },
+        { 1.0f / static_cast<float>( ctx.target_w ), 1.0f / static_cast<float>( ctx.target_h ) }
+    };
+    SDL_PushGPUVertexUniformData( cmd, 0, &ubo, sizeof( ubo ) );
+
+    SDL_GPUBufferBinding vbs[2]{};
+    vbs[0].buffer = ctx.quad_vb;
+    vbs[1].buffer = ctx.particle_vb;
+    SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
+    SDL_DrawGPUPrimitives( pass, 6, static_cast<Uint32>( count ), 0, 0 );
+    SDL_EndGPURenderPass( pass );
+    return true;
+}
+
 bool run_bloom_passes( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                        const bool bloom_on )
 {
@@ -307,7 +405,7 @@ bool run_bloom_passes( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
         }
         SDL_BindGPUGraphicsPipeline( pass, ctx.bloom_extract_pipeline );
         const SDL_GPUTextureSamplerBinding samplers[2] = {
-            { ctx.lit_hdr, ctx.linear_sampler },
+            { ctx.scene_hdr, ctx.linear_sampler },
             { ctx.emissive_hdr, ctx.linear_sampler }
         };
         SDL_BindGPUFragmentSamplers( pass, 0, samplers, 2 );
@@ -373,7 +471,7 @@ bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     SDL_BindGPUGraphicsPipeline( pass, ctx.tonemap_pipeline );
 
     const SDL_GPUTextureSamplerBinding samplers[6] = {
-        { ctx.lit_hdr, ctx.linear_sampler },
+        { ctx.scene_hdr, ctx.linear_sampler },
         { ctx.bloom_a[0], ctx.linear_sampler },
         { ctx.bloom_a[1], ctx.linear_sampler },
         { ctx.bloom_a[2], ctx.linear_sampler },
@@ -451,7 +549,19 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     }
 
     populate_world_lighting_and_grid( ctx.frame, view_p );
+    apply_z_parallax_and_roof_fade( ctx.frame );
+
+    const bool shadows_on = get_option<bool>( "RENDER25D_SHADOWS" );
+    const bool bloom_on = get_option<bool>( "RENDER25D_BLOOM" );
+    const bool water_on = get_option<bool>( "RENDER25D_WATER" );
+    const bool particles_on = get_option<bool>( "RENDER25D_PARTICLES" );
+    const bool debug_on = get_option<bool>( "RENDER25D_DEBUG" );
+
+    std::vector<gpu_particle_instance> particle_instances;
+    ctx.effects.update( ctx.frame, particles_on, particle_instances );
+
     if( !detail::ensure_instance_capacity( ctx, ctx.frame.sprites.size() ) ||
+        !detail::ensure_particle_capacity( ctx, particle_instances.size() ) ||
         !detail::ensure_tile_grid_texture( ctx, ctx.frame.grid_w, ctx.frame.grid_h ) ) {
         return false;
     }
@@ -462,17 +572,15 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     std::vector<sprite_batch> batches;
     pack_instances( ctx, ctx.frame.sprites, instances, batches );
 
-    const bool shadows_on = get_option<bool>( "RENDER25D_SHADOWS" );
-    const bool bloom_on = get_option<bool>( "RENDER25D_BLOOM" );
-    const bool debug_on = get_option<bool>( "RENDER25D_DEBUG" );
-
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( device );
     if( !cmd ) {
         return false;
     }
-    if( !upload_frame_resources( ctx, cmd, instances ) ||
+    if( !upload_frame_resources( ctx, cmd, instances, particle_instances ) ||
         !run_mrt_sprite_pass( ctx, cmd, batches ) ||
         !run_lighting_pass( ctx, cmd, shadows_on, debug_on ) ||
+        !run_water_pass( ctx, cmd, water_on ) ||
+        !run_particles_pass( ctx, cmd, particle_instances.size() ) ||
         !run_bloom_passes( ctx, cmd, bloom_on ) ||
         !run_tonemap_pass( ctx, cmd, bloom_on ) ) {
         SDL_CancelGPUCommandBuffer( cmd );

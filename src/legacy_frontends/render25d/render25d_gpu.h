@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 
+#include "legacy_frontends/render25d/render25d_effects.h"
 #include "legacy_frontends/render25d/render25d_frame.h"
 #include "legacy_frontends/render25d/render25d_materials.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -24,6 +25,8 @@ struct context_25d {
 
     SDL_GPUGraphicsPipeline *sprite_mrt_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *lighting_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *water_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *particles_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *bloom_extract_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *bloom_blur_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *tonemap_pipeline = nullptr;
@@ -36,6 +39,10 @@ struct context_25d {
     SDL_GPUTransferBuffer *instance_tb = nullptr;
     std::size_t instance_capacity = 0;
 
+    SDL_GPUBuffer *particle_vb = nullptr;
+    SDL_GPUTransferBuffer *particle_tb = nullptr;
+    std::size_t particle_capacity = 0;
+
     SDL_GPUTexture *tile_grid_tex = nullptr;
     SDL_GPUTransferBuffer *tile_grid_tb = nullptr;
     int tile_grid_w = 0;
@@ -44,11 +51,13 @@ struct context_25d {
     SDL_GPUTexture *fallback_emissive = nullptr;
     SDL_GPUTexture *fallback_normal = nullptr;
     sidecar_cache sidecars;
+    effects_simulator effects;
 
     SDL_GPUTexture *albedo_hdr = nullptr;
     SDL_GPUTexture *emissive_hdr = nullptr;
     SDL_GPUTexture *gbuffer = nullptr;
     SDL_GPUTexture *lit_hdr = nullptr;
+    SDL_GPUTexture *scene_hdr = nullptr;
     std::array<SDL_GPUTexture *, BLOOM_LEVELS> bloom_a{};
     std::array<SDL_GPUTexture *, BLOOM_LEVELS> bloom_b{};
     std::array<int, BLOOM_LEVELS> bloom_w{};
@@ -72,6 +81,7 @@ bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
                                   SDL_GPUDevice *device );
 bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int height );
 bool ensure_instance_capacity( context_25d &ctx, std::size_t count );
+bool ensure_particle_capacity( context_25d &ctx, std::size_t count );
 bool ensure_tile_grid_texture( context_25d &ctx, int width, int height );
 void release_targets( context_25d &ctx );
 void teardown_context( context_25d &ctx );

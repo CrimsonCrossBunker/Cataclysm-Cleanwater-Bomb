@@ -79,6 +79,7 @@ void release_targets( context_25d &ctx )
     release_gpu_tex( ctx.device, ctx.emissive_hdr );
     release_gpu_tex( ctx.device, ctx.gbuffer );
     release_gpu_tex( ctx.device, ctx.lit_hdr );
+    release_gpu_tex( ctx.device, ctx.scene_hdr );
     for( int i = 0; i < BLOOM_LEVELS; ++i ) {
         release_gpu_tex( ctx.device, ctx.bloom_a[i] );
         release_gpu_tex( ctx.device, ctx.bloom_b[i] );
@@ -97,7 +98,7 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
     }
     if( ctx.target_w == width && ctx.target_h == height && ctx.output_sdl &&
         ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.lit_hdr &&
-        ctx.bloom_a[0] && ctx.bloom_b[0] && ctx.output_rgba8 ) {
+        ctx.scene_hdr && ctx.bloom_a[0] && ctx.bloom_b[0] && ctx.output_rgba8 ) {
         return true;
     }
     SDL_WaitForGPUIdle( ctx.device );
@@ -111,10 +112,12 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
                              width, height );
     ctx.lit_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
                              width, height );
+    ctx.scene_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
+                               width, height );
     ctx.output_rgba8 = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                   width, height );
     bool ok = ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer &&
-              ctx.lit_hdr && ctx.output_rgba8;
+              ctx.lit_hdr && ctx.scene_hdr && ctx.output_rgba8;
     for( int i = 0; i < BLOOM_LEVELS && ok; ++i ) {
         const int div = 1 << ( i + 1 );
         ctx.bloom_w[i] = std::max( 1, ( width + div - 1 ) / div );
@@ -193,6 +196,41 @@ bool ensure_instance_capacity( context_25d &ctx, std::size_t count )
     return true;
 }
 
+bool ensure_particle_capacity( context_25d &ctx, std::size_t count )
+{
+    if( !ctx.device || count == 0 ) {
+        return true;
+    }
+    if( count <= ctx.particle_capacity && ctx.particle_vb && ctx.particle_tb ) {
+        return true;
+    }
+    const std::size_t new_cap = std::max( count,
+                                          std::max<std::size_t>( 1024, ctx.particle_capacity * 2 ) );
+    const Uint32 bytes = static_cast<Uint32>( new_cap * sizeof( gpu_particle_instance ) );
+
+    SDL_WaitForGPUIdle( ctx.device );
+    release_gpu_tb( ctx.device, ctx.particle_tb );
+    release_gpu_buf( ctx.device, ctx.particle_vb );
+    ctx.particle_capacity = 0;
+
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    bi.size = bytes;
+    ctx.particle_vb = SDL_CreateGPUBuffer( ctx.device, &bi );
+
+    SDL_GPUTransferBufferCreateInfo tbi{};
+    tbi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    tbi.size = bytes;
+    ctx.particle_tb = SDL_CreateGPUTransferBuffer( ctx.device, &tbi );
+    if( !ctx.particle_vb || !ctx.particle_tb ) {
+        release_gpu_tb( ctx.device, ctx.particle_tb );
+        release_gpu_buf( ctx.device, ctx.particle_vb );
+        return false;
+    }
+    ctx.particle_capacity = new_cap;
+    return true;
+}
+
 bool ensure_tile_grid_texture( context_25d &ctx, int width, int height )
 {
     const int gw = std::max( width, 1 );
@@ -238,10 +276,13 @@ void teardown_context( context_25d &ctx )
         SDL_WaitForGPUIdle( ctx.device );
     }
     ctx.sidecars.clear( ctx.device );
+    ctx.effects.clear();
     release_targets( ctx );
     if( ctx.device ) {
         release_gpu_pipe( ctx.device, ctx.sprite_mrt_pipeline );
         release_gpu_pipe( ctx.device, ctx.lighting_pipeline );
+        release_gpu_pipe( ctx.device, ctx.water_pipeline );
+        release_gpu_pipe( ctx.device, ctx.particles_pipeline );
         release_gpu_pipe( ctx.device, ctx.bloom_extract_pipeline );
         release_gpu_pipe( ctx.device, ctx.bloom_blur_pipeline );
         release_gpu_pipe( ctx.device, ctx.tonemap_pipeline );
@@ -255,6 +296,8 @@ void teardown_context( context_25d &ctx )
         }
         release_gpu_tb( ctx.device, ctx.instance_tb );
         release_gpu_buf( ctx.device, ctx.instance_vb );
+        release_gpu_tb( ctx.device, ctx.particle_tb );
+        release_gpu_buf( ctx.device, ctx.particle_vb );
         release_gpu_buf( ctx.device, ctx.quad_vb );
         release_gpu_tb( ctx.device, ctx.tile_grid_tb );
         release_gpu_tex( ctx.device, ctx.tile_grid_tex );
@@ -262,6 +305,7 @@ void teardown_context( context_25d &ctx )
         release_gpu_tex( ctx.device, ctx.fallback_normal );
     }
     ctx.instance_capacity = 0;
+    ctx.particle_capacity = 0;
     ctx.tile_grid_w = 0;
     ctx.tile_grid_h = 0;
     ctx.device = nullptr;
