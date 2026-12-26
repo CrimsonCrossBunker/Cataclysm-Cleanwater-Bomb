@@ -105,6 +105,11 @@ add_custom_command(
         COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/version.cmake
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+set(_CATA_ENABLE_PCH OFF)
+if (CATA_PCH AND (CATA_PCH_ALLOW_WITH_COMPILE_COMMANDS OR NOT CMAKE_EXPORT_COMPILE_COMMANDS))
+    set(_CATA_ENABLE_PCH ON)
+endif ()
+
 # Layered modular engine targets (enforces compile-time dependency boundaries:
 # core <- protocol <- sim (+ domains + activities) <- scripting/session/frontends).
 file(GLOB_RECURSE CCB_CORE_HEADERS CONFIGURE_DEPENDS
@@ -248,7 +253,7 @@ if (TILES AND SOUND)
         APPEND PROPERTY COMPILE_DEFINITIONS SDL_SOUND
     )
 endif()
-if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+if (_CATA_ENABLE_PCH)
     target_precompile_headers(ccb_sim PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
 endif ()
@@ -268,9 +273,15 @@ else ()
     target_compile_options(ccb_lua_platform PRIVATE
         $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>)
 endif ()
-if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+if (_CATA_ENABLE_PCH)
     target_precompile_headers(ccb_lua_platform PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/lua-platform-pch.hpp>")
+endif ()
+if (CATA_JOB_POOLS AND CMAKE_GENERATOR MATCHES "Ninja")
+    set_target_properties(ccb_lua_platform PROPERTIES JOB_POOL_COMPILE heavy_compile)
+    set_source_files_properties(
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/worldgen/mapgen.cpp
+        PROPERTIES JOB_POOL_COMPILE heavy_compile)
 endif ()
 
 # Build tiles version if requested
@@ -297,28 +308,30 @@ if (TILES)
                 ${MAIN_CPP}
                 ${MESSAGES_CPP}
                 ${RESOURCE_RC})
-        if(MSYS2)
-            set(_KEEP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
-            --only-keep-debug
-            $<TARGET_FILE:cataclysm-tiles>
-            $<TARGET_FILE:cataclysm-tiles>.debug
-            >)
-            set(_STRIP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
-            --strip-unneeded
-            --add-gnu-debuglink=$<TARGET_FILE:cataclysm-tiles>.debug
-            $<TARGET_FILE:cataclysm-tiles>
-            >)
-            add_custom_command(TARGET cataclysm-tiles POST_BUILD
-                COMMAND "${_KEEP}"
-                COMMAND "${_STRIP}"
-                COMMAND_EXPAND_LISTS
-            )
-        else()
+        if (MSYS2)
+            if (CATA_DEBUG_SYMBOLS OR CATA_MSYS2_SPLIT_DEBUG)
+                set(_KEEP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
+                --only-keep-debug
+                $<TARGET_FILE:cataclysm-tiles>
+                $<TARGET_FILE:cataclysm-tiles>.debug
+                >)
+                set(_STRIP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
+                --strip-unneeded
+                --add-gnu-debuglink=$<TARGET_FILE:cataclysm-tiles>.debug
+                $<TARGET_FILE:cataclysm-tiles>
+                >)
+                add_custom_command(TARGET cataclysm-tiles POST_BUILD
+                    COMMAND "${_KEEP}"
+                    COMMAND "${_STRIP}"
+                    COMMAND_EXPAND_LISTS
+                )
+            endif ()
+        elseif (MSVC)
             # Use only our RT_MANIFEST from resource.rc
             target_link_options(cataclysm-tiles PRIVATE
                 "LINKER:/MANIFEST:NO"
             )
-        endif()
+        endif ()
     else ()
         add_executable(cataclysm-tiles
                 ${MAIN_CPP}
@@ -333,9 +346,12 @@ if (TILES)
     endif ()
     configure_coop_runtime(cataclysm-tiles cataclysm-tiles-common)
     target_compile_definitions(cataclysm-tiles-common PUBLIC TILES )
-    if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+    if (_CATA_ENABLE_PCH)
         target_precompile_headers(cataclysm-tiles-common PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
+            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/frontend-pch.hpp>")
+    endif ()
+    if (CATA_JOB_POOLS AND CMAKE_GENERATOR MATCHES "Ninja")
+        set_target_properties(cataclysm-tiles PROPERTIES JOB_POOL_LINK link_pool)
     endif ()
     if (LOCALIZE)
         target_include_directories(cataclysm-tiles-common PUBLIC
@@ -546,9 +562,35 @@ target_link_libraries(ccb_headless PRIVATE third-party ccb_lua_platform ccb_sim)
 if (MSVC AND NOT TILES AND DEFINED CATA_MSVC_PGO_LINK_OPTIONS)
     target_link_options(ccb_headless PRIVATE ${CATA_MSVC_PGO_LINK_OPTIONS})
 endif ()
-if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+if (_CATA_ENABLE_PCH)
     target_precompile_headers(ccb_headless PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
+endif ()
+if (CATA_JOB_POOLS AND CMAKE_GENERATOR MATCHES "Ninja")
+    set_target_properties(ccb_headless PROPERTIES JOB_POOL_LINK link_pool)
+endif ()
+if (CATA_UNITY_BUILD)
+    foreach(CATA_UNITY_TARGET ccb_sim ccb_lua_platform cataclysm-tiles-common)
+        if (TARGET ${CATA_UNITY_TARGET})
+            set_target_properties(${CATA_UNITY_TARGET} PROPERTIES
+                UNITY_BUILD ON
+                UNITY_BUILD_BATCH_SIZE ${CATA_UNITY_BATCH_SIZE})
+        endif ()
+    endforeach ()
+    file(GLOB _UNITY_SKIP_FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/worldgen/mapgen.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/flexbuffer_cache.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/options*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/options*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/render3d/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/sdltiles*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/sdl/sdltiles*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/cata_tiles*.cpp)
+    if (_UNITY_SKIP_FILES)
+        set_source_files_properties(${_UNITY_SKIP_FILES}
+            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    endif ()
 endif ()
 configure_coop_runtime(ccb_headless ccb_headless)
 if (WIN32)

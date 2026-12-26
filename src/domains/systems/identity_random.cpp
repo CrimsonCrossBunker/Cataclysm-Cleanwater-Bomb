@@ -1,5 +1,6 @@
 #include "domains/systems/identity_random.h"
 
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 #include <vector>
@@ -21,8 +22,11 @@ std::string random_identity_hex( size_t byte_count )
     if( !library ) {
         throw std::runtime_error( "Cannot load system entropy provider" );
     }
-    const auto generate = reinterpret_cast<decltype( &BCryptGenRandom )>(
-                              GetProcAddress( library, "BCryptGenRandom" ) );
+    const FARPROC raw_generate = GetProcAddress( library, "BCryptGenRandom" );
+    decltype( &BCryptGenRandom ) generate = nullptr;
+    static_assert( sizeof( generate ) == sizeof( raw_generate ),
+                   "Function pointer size mismatch" );
+    std::memcpy( &generate, &raw_generate, sizeof( generate ) );
     const bool success = generate && generate( nullptr, bytes.data(), bytes.size(),
                          BCRYPT_USE_SYSTEM_PREFERRED_RNG ) == 0;
     FreeLibrary( library );

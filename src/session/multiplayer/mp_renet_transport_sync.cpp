@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstring>
 #include <filesystem>
 #include <utility>
 
@@ -196,7 +197,10 @@ bool bind_symbol( internal_renet_split::library_handle library, Fn &fn, const ch
                   std::string &last_error_cache )
 {
 #if defined(_WIN32)
-    fn = reinterpret_cast<Fn>( GetProcAddress( library, name ) );
+    const FARPROC raw_proc = GetProcAddress( library, name );
+    static_assert( sizeof( fn ) == sizeof( raw_proc ),
+                   "Function pointer size mismatch" );
+    std::memcpy( &fn, &raw_proc, sizeof( fn ) );
 #else
     fn = reinterpret_cast<Fn>( dlsym( library, name ) );
 #endif
@@ -212,7 +216,10 @@ bool bind_optional_symbol( internal_renet_split::library_handle library, Fn &fn,
                            const char *name )
 {
 #if defined(_WIN32)
-    fn = reinterpret_cast<Fn>( GetProcAddress( library, name ) );
+    const FARPROC raw_proc = GetProcAddress( library, name );
+    static_assert( sizeof( fn ) == sizeof( raw_proc ),
+                   "Function pointer size mismatch" );
+    std::memcpy( &fn, &raw_proc, sizeof( fn ) );
 #else
     fn = reinterpret_cast<Fn>( dlsym( library, name ) );
 #endif
@@ -305,7 +312,8 @@ bool load_coop_symbols( library_handle library, renet_coop_api &api, std::string
         return false;
     }
     return bind_symbol( library, api.peers_json, "ccb_coop_transport_peers_json", last_error_cache ) &&
-           bind_symbol( library, api.disconnect_peer, "ccb_coop_transport_disconnect_peer", last_error_cache ) &&
+           bind_symbol( library, api.disconnect_peer, "ccb_coop_transport_disconnect_peer",
+                        last_error_cache ) &&
            bind_symbol( library, api.create, "ccb_coop_transport_create", last_error_cache ) &&
            bind_symbol( library, api.destroy, "ccb_coop_transport_destroy", last_error_cache ) &&
            bind_symbol( library, api.start_host, "ccb_coop_transport_start_host", last_error_cache ) &&
@@ -322,14 +330,17 @@ bool load_coop_symbols( library_handle library, renet_coop_api &api, std::string
            bind_symbol( library, api.last_error, "ccb_coop_transport_last_error", last_error_cache ) &&
            bind_symbol( library, api.stats_json, "ccb_coop_transport_stats_json", last_error_cache ) &&
            bind_symbol( library, api.free_bytes, "ccb_coop_transport_free_bytes", last_error_cache ) &&
-           bind_optional_symbol( library, api.delta_packetize_object_array, "ccb_coop_delta_packetize_object_array" ) &&
+           bind_optional_symbol( library, api.delta_packetize_object_array,
+                                 "ccb_coop_delta_packetize_object_array" ) &&
            bind_optional_symbol( library, api.state_reset, "ccb_coop_state_reset" ) &&
            bind_optional_symbol( library, api.tile_submit, "ccb_coop_tile_submit" ) &&
            bind_optional_symbol( library, api.tile_submit_batch, "ccb_coop_tile_submit_batch" ) &&
            bind_optional_symbol( library, api.tile_count, "ccb_coop_tile_count" ) &&
-           bind_optional_symbol( library, api.vehicle_submit_wire_summary, "ccb_coop_vehicle_submit_wire_summary" ) &&
+           bind_optional_symbol( library, api.vehicle_submit_wire_summary,
+                                 "ccb_coop_vehicle_submit_wire_summary" ) &&
            bind_optional_symbol( library, api.vehicle_submit_motion, "ccb_coop_vehicle_submit_motion" ) &&
-           bind_optional_symbol( library, api.vehicle_submit_part_entries, "ccb_coop_vehicle_submit_part_entries" ) &&
+           bind_optional_symbol( library, api.vehicle_submit_part_entries,
+                                 "ccb_coop_vehicle_submit_part_entries" ) &&
            bind_optional_symbol( library, api.vehicle_needs_snapshot, "ccb_coop_vehicle_needs_snapshot" ) &&
            bind_optional_symbol( library, api.vehicle_count, "ccb_coop_vehicle_count" ) &&
            bind_optional_symbol( library, api.vehicle_query_json, "ccb_coop_vehicle_query_json" ) &&
@@ -337,7 +348,8 @@ bool load_coop_symbols( library_handle library, renet_coop_api &api, std::string
            bind_optional_symbol( library, api.actor_count, "ccb_coop_actor_count" ) &&
            bind_optional_symbol( library, api.actor_query_json, "ccb_coop_actor_query_json" ) &&
            bind_optional_symbol( library, api.item_submit_location, "ccb_coop_item_submit_location" ) &&
-           bind_optional_symbol( library, api.item_submit_slot_entries, "ccb_coop_item_submit_slot_entries" ) &&
+           bind_optional_symbol( library, api.item_submit_slot_entries,
+                                 "ccb_coop_item_submit_slot_entries" ) &&
            bind_optional_symbol( library, api.item_count, "ccb_coop_item_count" ) &&
            bind_optional_symbol( library, api.monster_submit_basic, "ccb_coop_monster_submit_basic" ) &&
            bind_optional_symbol( library, api.monster_remove, "ccb_coop_monster_remove" ) &&
@@ -384,9 +396,9 @@ std::vector<std::string> split_newline_packets( const std::string &joined )
 }
 
 renet_tile_delta_flags submit_tile_ffi( const renet_coop_api &api, CcbCoopTransportRuntime *runtime,
-        int32_t x, int32_t y, int32_t z, const std::string &terrain, const std::string &furniture,
-        const std::string &items_sig, const std::string &fields_sig, const std::string &trap_sig,
-        const std::string &graffiti_sig )
+                                        int32_t x, int32_t y, int32_t z, const std::string &terrain, const std::string &furniture,
+                                        const std::string &items_sig, const std::string &fields_sig, const std::string &trap_sig,
+                                        const std::string &graffiti_sig )
 {
     return to_tile_flags( api.tile_submit( runtime, x, y, z,
                                            bytes_or_null( terrain ), size32( terrain ),
@@ -412,7 +424,7 @@ std::vector<renet_tile_delta_flags> submit_tile_batch_ffi( const renet_coop_api 
     }
     std::vector<CcbCoopTileDeltaFlags> raw( tiles.size() );
     const uint32_t written = api.tile_submit_batch( runtime, wire.data(),
-        static_cast<uint32_t>( wire.size() ), raw.data() );
+                             static_cast<uint32_t>( wire.size() ), raw.data() );
     if( written != tiles.size() ) {
         return {};
     }
@@ -446,7 +458,7 @@ renet_vehicle_delta_flags submit_vehicle_motion_ffi( const renet_coop_api &api,
         int16_t face_deg, int16_t turn_dir_deg, int32_t velocity, int32_t cruise_velocity )
 {
     return to_vehicle_flags( api.vehicle_submit_motion( runtime, nid, x, y, z, face_deg,
-            turn_dir_deg, velocity, cruise_velocity ) );
+                             turn_dir_deg, velocity, cruise_velocity ) );
 }
 
 std::vector<bool> submit_vehicle_part_entries_ffi( const renet_coop_api &api,
