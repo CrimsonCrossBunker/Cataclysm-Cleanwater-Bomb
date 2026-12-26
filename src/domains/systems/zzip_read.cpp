@@ -22,6 +22,7 @@
 #include "domains/systems/flexbuffer_cache.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/mmap_file.h"
+#include "domains/systems/native_file_path.h"
 #include "domains/systems/zzip_internal.h"
 
 using namespace zzip_detail;
@@ -430,7 +431,7 @@ zzip::compact_status zzip::compact_to_with_context_status( std::filesystem::path
     if( !compact_to_with_context( compacted_file, rw_ctx ) ) {
         compacted_file.reset();
         std::error_code ec;
-        std::filesystem::remove( dest, ec );
+        std::filesystem::remove( native_file_path( dest ), ec );
         return compact_status::failed;
     }
     return compact_status::compacted;
