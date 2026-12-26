@@ -308,28 +308,30 @@ if (TILES)
                 ${MAIN_CPP}
                 ${MESSAGES_CPP}
                 ${RESOURCE_RC})
-        if(MSYS2 AND CATA_MSYS2_SPLIT_DEBUG)
-            set(_KEEP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
-            --only-keep-debug
-            $<TARGET_FILE:cataclysm-tiles>
-            $<TARGET_FILE:cataclysm-tiles>.debug
-            >)
-            set(_STRIP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
-            --strip-unneeded
-            --add-gnu-debuglink=$<TARGET_FILE:cataclysm-tiles>.debug
-            $<TARGET_FILE:cataclysm-tiles>
-            >)
-            add_custom_command(TARGET cataclysm-tiles POST_BUILD
-                COMMAND "${_KEEP}"
-                COMMAND "${_STRIP}"
-                COMMAND_EXPAND_LISTS
-            )
-        else()
+        if (MSYS2)
+            if (CATA_DEBUG_SYMBOLS OR CATA_MSYS2_SPLIT_DEBUG)
+                set(_KEEP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
+                --only-keep-debug
+                $<TARGET_FILE:cataclysm-tiles>
+                $<TARGET_FILE:cataclysm-tiles>.debug
+                >)
+                set(_STRIP $<$<CONFIG:RelWithDebInfo,Debug>:objcopy
+                --strip-unneeded
+                --add-gnu-debuglink=$<TARGET_FILE:cataclysm-tiles>.debug
+                $<TARGET_FILE:cataclysm-tiles>
+                >)
+                add_custom_command(TARGET cataclysm-tiles POST_BUILD
+                    COMMAND "${_KEEP}"
+                    COMMAND "${_STRIP}"
+                    COMMAND_EXPAND_LISTS
+                )
+            endif ()
+        elseif (MSVC)
             # Use only our RT_MANIFEST from resource.rc
             target_link_options(cataclysm-tiles PRIVATE
                 "LINKER:/MANIFEST:NO"
             )
-        endif()
+        endif ()
     else ()
         add_executable(cataclysm-tiles
                 ${MAIN_CPP}

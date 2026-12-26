@@ -1314,11 +1314,12 @@ $(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 -include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
 
 ifneq ($(PCH_P),)
+PCH_HASH_CMD = { printf '%s\n' "$(COMPILE.cc)"; $(COMPILE.cc) -E -P -dD -Wno-error $(PCH_H) 2>/dev/null; } | sha256sum | cut -d' ' -f1
 PCH_CONTENT = $(ODIR)/$(PCH_H).sha256
 $(PCH_P): $(PCH_H)
 	@mkdir -p $(@D)
 	@if command -v sha256sum >/dev/null 2>&1; then \
-	  NEW_HASH=$$( $(COMPILE.cc) -E -P -Wno-error $< 2>/dev/null | sha256sum | cut -d' ' -f1 ); \
+	  NEW_HASH=$$( $(PCH_HASH_CMD) ); \
 	  if [ -n "$$NEW_HASH" ] && [ -f "$@" ] && [ -f "$(PCH_CONTENT)" ] && [ "$$(cat "$(PCH_CONTENT)")" = "$$NEW_HASH" ]; then \
 	    touch "$@"; \
 	  else \
@@ -1329,9 +1330,13 @@ $(PCH_P): $(PCH_H)
 	  $(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $< && \
 	  date +%s%N > "$(PCH_CONTENT)"; \
 	fi
-$(PCH_CONTENT): | $(PCH_P)
+$(PCH_CONTENT): $(PCH_P)
 	@if [ ! -f "$@" ] && [ -f "$(PCH_P)" ]; then \
-	  $(COMPILE.cc) -E -P -Wno-error $(PCH_H) 2>/dev/null | sha256sum | cut -d' ' -f1 > "$@"; \
+	  if command -v sha256sum >/dev/null 2>&1; then \
+	    $(PCH_HASH_CMD) > "$@"; \
+	  else \
+	    date +%s%N > "$@"; \
+	  fi; \
 	fi
 -include $(basename $(PCH_P)).d
 endif
@@ -1432,9 +1437,10 @@ $(ODIR)/%.o: $(SRC_DIR)/%.rc
 
 $(ODIR)/resource.o: data/cataicon.ico data/application_manifest.xml
 
-src/version.h: | version
+$(SRC_DIR)/version.h: version
+	@:
 
-src/version.cpp: src/version.h
+$(ODIR)/version.o $(ODIR)/version.inc: $(SRC_DIR)/version.h
 
 BUILTIN_MODS_HEADER := $(ODIR)/builtin_mods_generated.h
 BUILTIN_MOD_SOURCES := $(shell find data/mods -type f \( -name modinfo.json -o -name main.lua -o -name mod.lua \))
