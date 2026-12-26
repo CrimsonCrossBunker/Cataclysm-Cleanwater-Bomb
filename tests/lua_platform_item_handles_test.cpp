@@ -464,5 +464,90 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     cata::lua_platform::retire_npc_handle_identity( platform_npc );
 }
 
+TEST_CASE( "lua_platform_carried_items_excludes_null_weapon_when_unarmed", "[lua][platform]" )
+{
+    const cata::lua_platform::game_handle_runtime_owner_ptr owner =
+        cata::lua_platform::make_game_handle_runtime_owner();
+    const cata::lua_platform::game_handle_runtime runtime( owner, 21 );
+    constexpr std::size_t world_generation = 1;
+
+    avatar character;
+    if( g != nullptr ) {
+        character.bind_world( &g->runtime() );
+    }
+    character.normalize();
+    character.bind_world( &g->runtime() );
+    ccb::domains::character::setID( character, character_id( 6412 ), true );
+
+    sol::state lua;
+    sol::table services = lua.create_table();
+    const auto current_runtime = [&]() {
+        return runtime;
+    };
+    const auto current_world = [&]() {
+        return world_generation;
+    };
+    cata::lua_platform::install_game_handle_api(
+    lua, services, current_runtime, current_world, []() {} );
+    cata::lua_platform::install_item_api(
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
+
+    const cata::lua_platform::game_handle character_handle =
+        cata::lua_platform::game_handle::from_creature(
+            character, { "avatar", character.getID().get_value(), 0, 0, 0, {} },
+            runtime, world_generation );
+    const sol::protected_function carried_items =
+        services["inventory"]["carried_items"];
+    const sol::protected_function item_snapshot =
+        services["items"]["snapshot"];
+
+    const auto expect_carried_count = [&]( const std::size_t expected ) {
+        const std::vector<item_location> native_items = character.all_items_loc();
+        CHECK( native_items.size() == expected );
+        for( const item_location &loc : native_items ) {
+            CHECK( loc );
+            CHECK_FALSE( loc->is_null() );
+        }
+        const sol::protected_function_result call = carried_items( character_handle );
+        REQUIRE( call.valid() );
+        const sol::table envelope = call.get<sol::table>();
+        REQUIRE( envelope["ok"].get<bool>() );
+        const sol::table items = envelope["value"].get<sol::table>();
+        REQUIRE( items.size() == expected );
+        for( std::size_t i = 1; i <= expected; ++i ) {
+            const cata::lua_platform::game_handle handle =
+                items[i].get<cata::lua_platform::game_handle>();
+            CHECK_FALSE( handle.validation_error( runtime, world_generation ).has_value() );
+            const sol::protected_function_result snap_call = item_snapshot( handle );
+            REQUIRE( snap_call.valid() );
+            const sol::table snap_env = snap_call.get<sol::table>();
+            CHECK( snap_env["ok"].get<bool>() );
+        }
+    };
+
+    REQUIRE_FALSE( character.has_weapon() );
+    expect_carried_count( 0 );
+
+    item worn_pack( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    REQUIRE( worn_pack.put_in(
+                 item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ),
+                 pocket_type::CONTAINER ).success() );
+    const auto worn = character.wear_item( worn_pack, false, false, true, true );
+    REQUIRE( worn.has_value() );
+    REQUIRE_FALSE( character.has_weapon() );
+    expect_carried_count( 2 );
+
+    item wielded_stick( itype_2x4, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    REQUIRE( character.Character::wield( wielded_stick, std::nullopt, false ) );
+    REQUIRE( character.has_weapon() );
+    expect_carried_count( 3 );
+
+    character.remove_weapon();
+    REQUIRE_FALSE( character.has_weapon() );
+    expect_carried_count( 2 );
+}
+
 
 #endif // CATA_ENABLE_LUA_PLATFORM
