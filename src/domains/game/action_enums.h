@@ -191,6 +191,10 @@ enum action_id : int {
     ACTION_MUTATIONS,
     /** Open the armor sorting menu */
     ACTION_SORT_ARMOR,
+    /** Consolidate charged contents into reachable containers */
+    ACTION_TIDY_CONTAINERS,
+    /** Configure per-world container tidy preferences */
+    ACTION_TIDY_CONTAINERS_RULES,
     /** Auto select and attack hostile creature within range */
     ACTION_AUTOATTACK,
     /**@}*/

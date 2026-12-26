@@ -5,6 +5,7 @@
 
 #include "domains/combat/combat_internal.h"
 #include "legacy_frontends/input/action_dispatch.h"
+#include "legacy_frontends/menus/container_tidy_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/session/legacy_runtime_bridge.h"
@@ -471,7 +472,7 @@ void run_drop_in_dir( game &g_inst, avatar &player_character, const tripoint_bub
 
 std::optional<bool> handle_drop_vehicle_and_mode_action(
     game &g_inst, const action_id act, avatar &player_character,
-    const std::optional<tripoint_bub_ms> &mouse_target, const bool in_shell )
+    const std::optional<tripoint_bub_ms> &mouse_target, const bool in_shell, map &here )
 {
     switch( act ) {
         case ACTION_UNLOAD_CONTAINER: {
@@ -545,6 +546,12 @@ std::optional<bool> handle_drop_vehicle_and_mode_action(
         case ACTION_ITEMACTION:
             ccb::sim::prompts::item_action_menu_default();
             return true;
+        case ACTION_TIDY_CONTAINERS:
+            ccb::legacy_frontends::menus::tidy_containers_interactive( player_character, here );
+            return true;
+        case ACTION_TIDY_CONTAINERS_RULES:
+            ccb::legacy_frontends::menus::tidy_container_rules_interactive( player_character, here );
+            return true;
         default:
             return std::nullopt;
     }
@@ -615,7 +622,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         return *handled;
     }
     if( const std::optional<bool> handled = handle_drop_vehicle_and_mode_action(
-            *this, act, player_character, mouse_target, in_shell ) ) {
+            *this, act, player_character, mouse_target, in_shell, here ) ) {
         return *handled;
     }
     if( const std::optional<bool> handled = do_regular_action_items_and_combat( *this, act,

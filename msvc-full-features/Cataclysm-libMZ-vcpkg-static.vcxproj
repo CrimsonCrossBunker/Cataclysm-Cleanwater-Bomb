@@ -334,6 +334,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\choice_spec_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\choice_spec_ui_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\construction_ui_internal.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\container_tidy_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\crafting_gui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\crafting_gui_helpers.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\crafting_gui_internal.h" />
@@ -1008,6 +1009,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\computer_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\construction_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\construction_ui_menu.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\container_tidy_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_actions.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_helpers.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_helpers_recipes.cpp" />

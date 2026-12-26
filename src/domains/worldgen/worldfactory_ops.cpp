@@ -173,6 +173,7 @@ void WORLD::COPY_WORLD( const WORLD *world_to_copy )
     identity_ = {};
     world_name = world_to_copy->world_name + "_copy";
     WORLD_OPTIONS = world_to_copy->WORLD_OPTIONS;
+    container_tidy = world_to_copy->container_tidy;
     active_mod_order = world_to_copy->active_mod_order;
     is_compressed = world_to_copy->is_compressed;
     if( world_to_copy->mman_ != nullptr ) {
@@ -377,6 +378,10 @@ bool WORLD::save( mod_manager *mman ) const
     if( !saved ) {
         return false;
     }
+    if( !ccb::domains::items::save_tidy_settings(
+            ( folder_path() / "container_tidy.txt" ).get_unrelative_path(), container_tidy ) ) {
+        return false;
+    }
 
     mod_manager *mm = mman != nullptr ? mman : mman_;
     if( mm != nullptr ) {
@@ -431,6 +436,9 @@ void worldfactory::init()
             all_worlds[worldname]->WORLD_OPTIONS["WORLD_END"].setValue( "delete" );
             save = true;
         }
+        ccb::domains::items::load_tidy_settings(
+            ( all_worlds[worldname]->folder_path() / "container_tidy.txt" ).get_unrelative_path(),
+            all_worlds[worldname]->container_tidy );
 
         if( save ) {
             all_worlds[worldname]->save();

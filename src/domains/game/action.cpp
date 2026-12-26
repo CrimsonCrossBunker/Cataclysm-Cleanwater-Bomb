@@ -261,6 +261,10 @@ const char *action_ident_items_and_combat( action_id act )
             return "mutations";
         case ACTION_SORT_ARMOR:
             return "sort_armor";
+        case ACTION_TIDY_CONTAINERS:
+            return "tidy_containers";
+        case ACTION_TIDY_CONTAINERS_RULES:
+            return "tidy_containers_rules";
         case ACTION_WAIT:
             return "wait";
         case ACTION_CRAFT:
