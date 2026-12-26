@@ -219,11 +219,13 @@ float ccb::domains::character::exertion_adjusted_move_multiplier( const Characte
         level = char_self.metabolism().activity_history.activity( calendar::now( char_self.world() ),
                 char_self.in_sleep_state() );
     }
-    const float max = ccb::domains::character::maximum_exertion_level( char_self );
+    // CTLG #2759 (cb55321e, aattss), CC-BY-SA-3.0:
+    // Exertion levels are calculated out of 10, not 12. max is 10 for explosive activity.
+    const float max = std::min( 10.0f, ccb::domains::character::maximum_exertion_level( char_self ) );
     if( level < max ) {
         return 1.0f;
     }
-    return max / level;
+    return max / std::min( 10.0f, level );
 }
 
 
