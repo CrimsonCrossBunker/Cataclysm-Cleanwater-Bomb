@@ -172,7 +172,8 @@ TEST_CASE( "isolated_preview_avatar_does_not_leak_world_messages_or_events",
     CHECK( wr->memorial()->dump().empty() );
 }
 
-TEST_CASE( "character_preview_overlay_ids_do_not_leak_variants", "[character][chargen][character_preview]" )
+TEST_CASE( "character_preview_overlay_ids_do_not_leak_variants",
+           "[character][chargen][character_preview]" )
 {
     avatar &u = get_avatar();
     clear_avatar();
@@ -195,7 +196,8 @@ TEST_CASE( "character_preview_overlay_ids_do_not_leak_variants", "[character][ch
     CHECK( saw_buzzcut );
 }
 
-TEST_CASE( "character_preview_signature_and_live_resolution", "[character][chargen][character_preview]" )
+TEST_CASE( "character_preview_signature_and_live_resolution",
+           "[character][chargen][character_preview]" )
 {
     namespace ncd = ccb::legacy_frontends::menus::newcharacter_detail;
     avatar &u = get_avatar();

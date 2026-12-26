@@ -51,7 +51,7 @@ for _, spec in ipairs({
     local obelisk = content.Furniture {
         id = spec.id,
         name = ccb.content.text("Warp Shard Obelisk"),
-        description = ccb.content.text(spec.description),
+        description = spec.description,
         color = "dark_gray", symbol = "S", looks_like = "f_statue",
         move_cost_mod = -1, required_str = -1, coverage = 0, transparent = true,
     }
