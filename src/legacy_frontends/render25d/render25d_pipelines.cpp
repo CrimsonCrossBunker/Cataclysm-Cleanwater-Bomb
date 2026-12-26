@@ -251,6 +251,10 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
 
     ctx.sprite_mrt_pipeline = SDL_CreateGPUGraphicsPipeline( ctx.device, &pi );
     pi.depth_stencil_state.enable_depth_write = false;
+    rt[2].blend_state.enable_color_write_mask = true;
+    rt[2].blend_state.color_write_mask = 0;
+    rt[3].blend_state.enable_color_write_mask = true;
+    rt[3].blend_state.color_write_mask = 0;
     ctx.sprite_mrt_overlay_pipeline = SDL_CreateGPUGraphicsPipeline( ctx.device, &pi );
     SDL_ReleaseGPUShader( ctx.device, vs );
     SDL_ReleaseGPUShader( ctx.device, fs );

@@ -175,6 +175,8 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
 
     frame.grid_w = gw;
     frame.grid_h = gh;
+    frame.grid_min_x = min_x;
+    frame.grid_min_y = min_y;
     frame.grid_origin_px_x += static_cast<float>( min_x ) * tw;
     frame.grid_origin_px_y += static_cast<float>( min_y ) * th;
     frame.grid_rgba.assign( static_cast<std::size_t>( gw * gh ) * 4, 0 );

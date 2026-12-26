@@ -32,7 +32,8 @@ material_profile classify_sprite_material( TILE_CATEGORY category,
         std::string_view sprite_id,
         int height_3d,
         bool is_fg,
-        bool is_fixed_light ) noexcept;
+        bool is_fixed_light,
+        bool is_entity = false ) noexcept;
 
 struct sidecar_textures {
     SDL_GPUTexture *emissive = nullptr;

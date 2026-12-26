@@ -104,6 +104,7 @@ struct sprite_25d {
     float flip_flags = 0.0f;
     float height_25d = 0.0f;
     float material_flag = 0.0f;
+    bool is_entity = false;
     geom_hint geom = geom_hint::flat;
     int z_delta = 0;
     int tile_x = 0;
@@ -177,6 +178,8 @@ struct frame_25d {
     std::array<float, 3> ambient_color{ 0.65f, 0.68f, 0.74f };
     int grid_w = 0;
     int grid_h = 0;
+    int grid_min_x = 0;
+    int grid_min_y = 0;
     float grid_origin_px_x = 0.0f;
     float grid_origin_px_y = 0.0f;
     std::vector<std::uint8_t> grid_rgba;
@@ -200,6 +203,8 @@ struct frame_25d {
         cell_meta.clear();
         grid_w = 0;
         grid_h = 0;
+        grid_min_x = 0;
+        grid_min_y = 0;
         capture_valid = true;
     }
 };

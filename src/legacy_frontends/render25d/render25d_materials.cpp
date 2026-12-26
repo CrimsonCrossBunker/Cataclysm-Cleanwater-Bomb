@@ -143,13 +143,53 @@ SDL_GPUTexture *upload_png_texture( SDL_GPUDevice *device, const std::string &pa
     return tex;
 }
 
+void classify_entity_profile( const std::string_view sprite_id, material_profile &prof ) noexcept
+{
+    prof.kind = material_kind::entity;
+    prof.geom = geom_hint::billboard;
+    if( contains_any( sprite_id, { "power_armor", "rm13_armor" } ) &&
+        contains_any( sprite_id, { "_on", "pack_on" } ) ) {
+        prof.kind = material_kind::emissive_prop;
+        prof.emissive = { 0.32f, 0.86f, 1.0f, 2.35f };
+    } else if( contains_any( sprite_id, { "flashlight_on", "lantern_on" } ) ) {
+        prof.kind = material_kind::emissive_prop;
+        prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
+    } else if( contains_any( sprite_id, { "electric", "shocker", "plasma", "robot", "turret" } ) ) {
+        prof.emissive = { 0.38f, 0.84f, 1.0f, 1.35f };
+    }
+}
+
+void classify_vehicle_profile( const std::string_view sprite_id, const bool is_fg,
+                               material_profile &prof ) noexcept
+{
+    prof.kind = material_kind::entity;
+    if( contains_any( sprite_id, { "roof", "curtain", "canvas" } ) ) {
+        prof.geom = geom_hint::veh_roof;
+    } else if( !is_fg || contains_any( sprite_id, {
+        "seat", "aisle", "floor", "frame", "wheel", "controls",
+        "dashboard", "pedal", "harness", "saddle", "turret",
+        "engine", "motor", "alternator", "battery", "tank",
+        "muffler", "axle", "caster", "reactor", "solar"
+    } ) ) {
+        prof.geom = geom_hint::veh_cabin;
+    } else {
+        prof.geom = geom_hint::veh_body;
+    }
+    if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
+                                   "lantern_on", "lamp" } ) ) {
+        prof.kind = material_kind::emissive_prop;
+        prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
+    }
+}
+
 } // namespace
 
 material_profile classify_sprite_material( const TILE_CATEGORY category,
         const std::string_view sprite_id,
         const int height_3d,
         const bool is_fg,
-        const bool is_fixed_light ) noexcept
+        const bool is_fixed_light,
+        const bool is_entity ) noexcept
 {
     material_profile prof;
     prof.height_25d = std::clamp( static_cast<float>( height_3d ) / 64.0f, 0.0f, 1.0f );
@@ -158,6 +198,15 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
         category == TILE_CATEGORY::WEATHER ) {
         prof.kind = material_kind::overlay;
         prof.geom = geom_hint::overlay;
+        if( category != TILE_CATEGORY::LIGHTING && category != TILE_CATEGORY::WEATHER ) {
+            prof.emissive = { 0.85f, 0.85f, 0.85f, 0.75f };
+        }
+        prof.material_flag = flag_for_kind( prof.kind );
+        return prof;
+    }
+
+    if( is_entity ) {
+        classify_entity_profile( sprite_id, prof );
         prof.material_flag = flag_for_kind( prof.kind );
         return prof;
     }
@@ -259,24 +308,14 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
         }
     } else if( category == TILE_CATEGORY::VEHICLE_PART ) {
+        classify_vehicle_profile( sprite_id, is_fg, prof );
+    } else if( category == TILE_CATEGORY::NONE &&
+               contains_any( sprite_id, {
+                   "player_", "npc_", "overlay_male_", "overlay_female_",
+                   "overlay_worn_", "overlay_wielded_", "overlay_mutation_"
+               } ) ) {
         prof.kind = material_kind::entity;
-        if( contains_any( sprite_id, { "roof", "curtain", "canvas" } ) ) {
-            prof.geom = geom_hint::veh_roof;
-        } else if( !is_fg || contains_any( sprite_id, {
-            "seat", "aisle", "floor", "frame", "wheel", "controls",
-            "dashboard", "pedal", "harness", "saddle", "turret",
-            "engine", "motor", "alternator", "battery", "tank",
-            "muffler", "axle", "caster", "reactor", "solar"
-        } ) ) {
-            prof.geom = geom_hint::veh_cabin;
-        } else {
-            prof.geom = geom_hint::veh_body;
-        }
-        if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
-                                       "lantern_on", "lamp" } ) ) {
-            prof.kind = material_kind::emissive_prop;
-            prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
-        }
+        prof.geom = geom_hint::billboard;
     }
 
     prof.material_flag = flag_for_kind( prof.kind );

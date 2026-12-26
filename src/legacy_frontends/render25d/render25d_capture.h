@@ -53,6 +53,20 @@ class scoped_sprite_identity
         int prev_z_ = 0;
 };
 
+class scoped_entity_context
+{
+    public:
+        scoped_entity_context() noexcept;
+        ~scoped_entity_context() noexcept;
+
+        scoped_entity_context( const scoped_entity_context & ) = delete;
+        scoped_entity_context &operator=( const scoped_entity_context & ) = delete;
+
+    private:
+        bool active_ = false;
+        bool prev_entity_ = false;
+};
+
 class scoped_capture
 {
     public:

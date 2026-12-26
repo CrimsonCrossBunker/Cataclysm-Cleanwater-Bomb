@@ -347,10 +347,16 @@ void build_hd2d_quads( const frame_25d &frame,
         const float w = s.dst_rect[2] / tw;
         const float h = s.dst_rect[3] / th;
         const float floor_y = static_cast<float>( s.z_delta - frame.view_z ) * LEVEL_HEIGHT;
-        const int gx = static_cast<int>( std::floor(
-                                             ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
-        const int gy = static_cast<int>( std::floor(
-                                             ( s.dst_rect[1] + s.dst_rect[3] * 0.5f - frame.grid_origin_px_y ) / th ) );
+        const int px_gx = static_cast<int>( std::floor(
+                                                ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
+        const int px_gy = static_cast<int>( std::floor(
+                                                ( s.dst_rect[1] + s.dst_rect[3] * 0.5f - frame.grid_origin_px_y ) / th ) );
+        const int log_gx = s.tile_x - frame.grid_min_x;
+        const int log_gy = s.tile_y - frame.grid_min_y;
+        const bool use_log = ( s.is_entity || s.geom == geom_hint::billboard ) &&
+                             info.in_bounds( log_gx, log_gy );
+        const int gx = use_log ? log_gx : px_gx;
+        const int gy = use_log ? log_gy : px_gy;
         const std::array<float, 4> uv = compute_flipped_uv( s );
         const sidecar_textures sc = ctx.sidecars.lookup(
                                         ctx.device, s.sprite_index,
@@ -372,7 +378,7 @@ void build_hd2d_quads( const frame_25d &frame,
         switch( eff_geom ) {
             case geom_hint::flat:
             case geom_hint::overlay: {
-                float y_bias = 0.04f;
+                float y_bias = 0.008f;
                 if( eff_geom == geom_hint::flat && info.in_bounds( gx, gy ) ) {
                     const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
                     y_bias = static_cast<float>( info.ground_layer[cidx]++ ) * 0.0015f;
@@ -405,11 +411,21 @@ void build_hd2d_quads( const frame_25d &frame,
                 float z_bias = 0.0f;
                 if( info.in_bounds( gx, gy ) ) {
                     const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
-                    z_bias = static_cast<float>( info.billboard_layer[cidx]++ ) * 0.008f;
+                    z_bias = std::min( static_cast<float>( info.billboard_layer[cidx]++ ) * 0.0025f,
+                                       0.06f );
                 }
                 float base_y = floor_y;
                 float cz = wz0 + h - 0.12f + z_bias;
-                if( info.is_vehicle( gx, gy ) ) {
+                if( s.is_entity ) {
+                    cz += 0.03f;
+                    if( info.is_vehicle( gx, gy ) ) {
+                        base_y = floor_y + VEH_CUTAWAY_H + 0.05f;
+                        cz = wz0 + h - 0.02f + z_bias;
+                    } else if( info.is_slab( gx, gy ) ) {
+                        base_y = floor_y + SLAB_LOW_H + 0.02f;
+                        cz = wz0 + h - 0.04f + z_bias;
+                    }
+                } else if( info.is_vehicle( gx, gy ) ) {
                     base_y = floor_y + VEH_CUTAWAY_H + 0.04f;
                     cz = wz0 + h - 0.04f + z_bias;
                 } else if( info.is_slab( gx, gy ) ) {

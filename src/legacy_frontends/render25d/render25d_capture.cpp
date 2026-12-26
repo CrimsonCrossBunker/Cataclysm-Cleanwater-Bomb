@@ -24,6 +24,7 @@ thread_local sprite_semantic_hint tls_hint{};
 thread_local std::string_view tls_sprite_id{};
 thread_local TILE_CATEGORY tls_category = TILE_CATEGORY::NONE;
 thread_local int tls_z_delta = 0;
+thread_local bool tls_in_entity_draw = false;
 
 std::array<float, 4> compute_color_mod( const sprite_draw_command &command,
                                         const sprite_semantic_hint &hint ) noexcept
@@ -84,6 +85,22 @@ scoped_sprite_identity::~scoped_sprite_identity() noexcept
     }
 }
 
+scoped_entity_context::scoped_entity_context() noexcept
+    : active_( tls_active_frame != nullptr ),
+      prev_entity_( tls_in_entity_draw )
+{
+    if( active_ ) {
+        tls_in_entity_draw = true;
+    }
+}
+
+scoped_entity_context::~scoped_entity_context() noexcept
+{
+    if( active_ ) {
+        tls_in_entity_draw = prev_entity_;
+    }
+}
+
 scoped_capture::scoped_capture( frame_25d &target ) noexcept
     : prev_frame_( tls_active_frame ), prev_hint_( tls_hint )
 {
@@ -92,6 +109,7 @@ scoped_capture::scoped_capture( frame_25d &target ) noexcept
     tls_sprite_id = {};
     tls_category = TILE_CATEGORY::NONE;
     tls_z_delta = 0;
+    tls_in_entity_draw = false;
 }
 
 scoped_capture::~scoped_capture() noexcept
@@ -101,6 +119,7 @@ scoped_capture::~scoped_capture() noexcept
     tls_sprite_id = {};
     tls_category = TILE_CATEGORY::NONE;
     tls_z_delta = 0;
+    tls_in_entity_draw = false;
 }
 
 void capture_overlay_rect( const SDL_Rect &rect, const SDL_Color &color )
@@ -146,7 +165,8 @@ bool capture_submit_sprite( const sprite_draw_command &command,
 
     const material_profile mat = classify_sprite_material(
                                      tls_category, tls_sprite_id, tls_hint.height_3d,
-                                     tls_hint.is_fg, tls_hint.is_fixed_light );
+                                     tls_hint.is_fg, tls_hint.is_fixed_light,
+                                     tls_in_entity_draw );
     const SDL_Rect &src = binding.sprite->get_source_rect();
     const sprite_geometry_result &geom = command.geometry;
 
@@ -166,6 +186,19 @@ bool capture_submit_sprite( const sprite_draw_command &command,
         static_cast<float>( src.y + src.h ) / tex_h
     };
     entry.color_mod = compute_color_mod( command, tls_hint );
+    if( tls_category == TILE_CATEGORY::LIGHTING ) {
+        float dim = 1.0f;
+        if( tls_sprite_id.find( "lowlight_light" ) != std::string_view::npos ) {
+            dim = 0.26f;
+        } else if( tls_sprite_id.find( "lowlight_dark" ) != std::string_view::npos ) {
+            dim = 0.50f;
+        } else if( tls_sprite_id.find( "hidden" ) != std::string_view::npos ) {
+            dim = 0.75f;
+        }
+        entry.color_mod[0] *= dim;
+        entry.color_mod[1] *= dim;
+        entry.color_mod[2] *= dim;
+    }
     entry.emissive = mat.emissive;
     entry.angle_rad = static_cast<float>( geom.angle * PI_VAL / 180.0 );
     float flip_bits = 0.0f;
@@ -178,6 +211,7 @@ bool capture_submit_sprite( const sprite_draw_command &command,
     entry.flip_flags = flip_bits;
     entry.height_25d = mat.height_25d;
     entry.material_flag = mat.material_flag;
+    entry.is_entity = tls_in_entity_draw || ( tls_category == TILE_CATEGORY::MONSTER );
     entry.geom = mat.geom;
     entry.z_delta = tls_z_delta;
     entry.tile_x = tls_hint.tile_x;

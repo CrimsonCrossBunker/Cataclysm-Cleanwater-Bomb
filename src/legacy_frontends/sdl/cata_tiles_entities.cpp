@@ -235,6 +235,7 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         m_cur_bounds = nullptr;
         m_cur_tint_sprites = nullptr;
         if( tileset_ptr->find_tile_type( view.disposition ) ) {
+            const render25d::scoped_entity_context r25d_disp;
             draw_from_id_string( view.disposition, TILE_CATEGORY::NONE, empty_string, p, 0, 0,
                                  lit_level::LIT, false, height_3d );
         }
@@ -375,6 +376,7 @@ const active_uv_warp *resolve_entity_uv_warp(
 void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoint_bub_ms &p,
                                    lit_level ll, int &height_3d )
 {
+    const render25d::scoped_entity_context r25d_entity;
     const int base_height = height_3d;
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );

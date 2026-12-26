@@ -276,16 +276,14 @@ void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int 
                                std::abs( c.gx - info.player_gx ) <= 3 &&
                                std::abs( c.gy - info.player_gy ) <= 3;
         if( fade_roof ) {
-            sprite_25d roof_s = c.s;
-            roof_s.color_mod[3] *= 0.16f;
-            emit_flat_quad_ex( overlay_out, overlay_batches, roof_s, c.sc,
-                               c.wx0, c.wz0, c.w, c.h, c.floor_y + VEH_ROOF_H + l_off,
-                               c.uv, 1.0f, 0.30f, 0.0f );
-        } else {
-            emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
-                               c.wx0, c.wz0, c.w, c.h, c.floor_y + VEH_ROOF_H + l_off,
-                               c.uv, 1.0f, 0.30f, 0.0f );
+            // Hide roof outright near the player so translucent sheets don't haze the cabin.
+            ( void )overlay_out;
+            ( void )overlay_batches;
+            return;
         }
+        emit_flat_quad_ex( opaque_out, opaque_batches, c.s, c.sc,
+                           c.wx0, c.wz0, c.w, c.h, c.floor_y + VEH_ROOF_H + l_off,
+                           c.uv, 1.0f, 0.30f, 0.0f );
         return;
     }
 
@@ -299,9 +297,12 @@ void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int 
         return;
     }
 
-    const bool cut_body = info.player_in_veh && c.s.z_delta == view_z &&
-                          c.gy >= info.player_gy && c.gy <= info.player_gy + 1 &&
-                          std::abs( c.gx - info.player_gx ) <= 1;
+    const bool cut_body = ( info.player_in_veh || info.player_near_veh ) &&
+                          c.s.z_delta == view_z &&
+                          ( ( c.gx == info.player_gx && c.gy == info.player_gy ) ||
+                            ( info.player_in_veh && c.gy >= info.player_gy &&
+                              c.gy <= info.player_gy + 1 &&
+                              std::abs( c.gx - info.player_gx ) <= 1 ) );
     if( cut_body ) {
         emit_flat_quad_ex( opaque_out, opaque_batches, base_s, c.sc,
                            c.wx0, c.wz0, c.w, c.h, c.floor_y + 0.05f + l_off,
