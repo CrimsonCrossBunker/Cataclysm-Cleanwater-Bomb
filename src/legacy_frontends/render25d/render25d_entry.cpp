@@ -480,7 +480,7 @@ bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     };
     SDL_BindGPUFragmentSamplers( pass, 0, samplers, 6 );
 
-    const tonemap_uniforms ubo{ 1.0f, bloom_on ? 0.65f : 0.0f, 0.10f, 2.2f };
+    const tonemap_uniforms ubo{ 1.0f, bloom_on ? 0.78f : 0.0f, 0.14f, 2.2f };
     SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
     SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
     SDL_EndGPURenderPass( pass );

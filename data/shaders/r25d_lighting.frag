@@ -39,21 +39,36 @@ vec4 sample_grid_cell( vec2 tile_coord )
 
 float dda_shadow_ray( vec2 start_tile, vec2 dir, float max_dist, int steps )
 {
+    ivec2 origin_cell = ivec2( floor( start_tile ) );
     vec2 pos = start_tile;
     float step_len = max_dist / float( steps );
     float occ = 0.0;
     for( int i = 1; i <= steps; ++i ) {
         pos += dir * step_len;
-        float wall = sample_wall_opacity( pos );
-        if( wall > 0.55 ) {
-            float fade = 1.0 - float( i ) / float( steps + 2 );
-            occ = max( occ, fade * wall );
-            if( occ > 0.9 ) {
-                break;
+        if( all( equal( ivec2( floor( pos ) ), origin_cell ) ) ) {
+            continue;
+        }
+        float caster = sample_wall_opacity( pos );
+        if( caster > 0.35 ) {
+            float dist = float( i ) * step_len;
+            float weight = 0.0;
+            if( caster > 0.85 ) {
+                weight = 0.85;
+            } else if( caster > 0.60 ) {
+                weight = 0.72;
+            } else if( dist < 1.8 ) {
+                weight = 0.48;
+            }
+            if( weight > 0.0 ) {
+                float fade = 1.0 - float( i ) / float( steps + 3 );
+                occ = max( occ, fade * weight );
+                if( occ > 0.88 ) {
+                    break;
+                }
             }
         }
     }
-    return clamp( 1.0 - occ * 0.72, 0.25, 1.0 );
+    return clamp( 1.0 - occ, 0.08, 1.0 );
 }
 
 float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float height_25d )
@@ -62,17 +77,43 @@ float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float height_25d )
         return 1.0;
     }
     vec2 n_dir = normalize( sun_dir + vec2( 1.0e-5, 0.0 ) );
-    float s_len = mix( 7.0, 2.5, clamp( sun_params.z, 0.0, 1.0 ) );
-    vec2 start = tile_coord + n_dir * 0.35;
+    float s_len = mix( 7.5, 2.8, clamp( sun_params.z, 0.0, 1.0 ) );
 
-    float v0 = dda_shadow_ray( start, n_dir, s_len, 20 );
+    float v0 = dda_shadow_ray( tile_coord, n_dir, s_len, 22 );
     float ca = cos( 0.06 );
     float sa = sin( 0.06 );
     vec2 d1 = vec2( n_dir.x * ca - n_dir.y * sa, n_dir.x * sa + n_dir.y * ca );
     vec2 d2 = vec2( n_dir.x * ca + n_dir.y * sa, -n_dir.x * sa + n_dir.y * ca );
-    float v1 = dda_shadow_ray( start, d1, s_len, 16 );
-    float v2 = dda_shadow_ray( start, d2, s_len, 16 );
+    float v1 = dda_shadow_ray( tile_coord, d1, s_len, 16 );
+    float v2 = dda_shadow_ray( tile_coord, d2, s_len, 16 );
     return ( v0 * 0.5 + v1 * 0.25 + v2 * 0.25 );
+}
+
+float compute_indoor_window_sun( vec2 tile_coord, vec2 sun_dir )
+{
+    if( sun_color.a < 0.5 || sun_params.w < 0.04 ) {
+        return 0.0;
+    }
+    vec2 n_dir = normalize( sun_dir + vec2( 1.0e-5, 0.0 ) );
+    ivec2 origin_cell = ivec2( floor( tile_coord ) );
+    const float max_dist = 4.5;
+    const int steps = 16;
+    float step_len = max_dist / float( steps );
+    for( int i = 1; i <= steps; ++i ) {
+        float dist = float( i ) * step_len;
+        vec2 pos = tile_coord + n_dir * dist;
+        if( all( equal( ivec2( floor( pos ) ), origin_cell ) ) ) {
+            continue;
+        }
+        vec4 c = sample_grid_cell( pos );
+        if( c.r > 0.85 ) {
+            return 0.0;
+        }
+        if( c.g > 0.5 ) {
+            return 0.88 * clamp( 1.0 - dist / 5.0, 0.0, 1.0 );
+        }
+    }
+    return 0.0;
 }
 
 float compute_contact_ao( vec2 tile_coord, float mat_flag, float height_25d )
@@ -89,16 +130,16 @@ float compute_contact_ao( vec2 tile_coord, float mat_flag, float height_25d )
     float w_w = sample_wall_opacity( base_t + vec2( -1.0, 0.0 ) );
     float w_e = sample_wall_opacity( base_t + vec2( 1.0, 0.0 ) );
 
-    ao -= w_n * smoothstep( 0.42, 0.0, frac_t.y ) * 0.34;
-    ao -= w_s * smoothstep( 0.58, 1.0, frac_t.y ) * 0.20;
-    ao -= w_w * smoothstep( 0.35, 0.0, frac_t.x ) * 0.24;
-    ao -= w_e * smoothstep( 0.65, 1.0, frac_t.x ) * 0.24;
+    ao -= w_n * smoothstep( 0.48, 0.0, frac_t.y ) * 0.46;
+    ao -= w_s * smoothstep( 0.55, 1.0, frac_t.y ) * 0.26;
+    ao -= w_w * smoothstep( 0.42, 0.0, frac_t.x ) * 0.32;
+    ao -= w_e * smoothstep( 0.58, 1.0, frac_t.x ) * 0.32;
 
     if( mat_flag > 0.65 && mat_flag < 0.85 && height_25d < 0.25 ) {
-        float foot = smoothstep( 0.62, 0.98, frac_t.y );
-        ao -= foot * 0.14;
+        float foot = smoothstep( 0.58, 0.98, frac_t.y );
+        ao -= foot * 0.18;
     }
-    return clamp( ao, 0.58, 1.0 );
+    return clamp( ao, 0.48, 1.0 );
 }
 
 void main()
@@ -125,9 +166,15 @@ void main()
     float ao = compute_contact_ao( tile_coord, gbuf.a, height_25d );
 
     vec2 sun_dir_2d = sun_params.xy;
-    float sun_vis = mix( 0.35, compute_sun_visibility( tile_coord, sun_dir_2d, height_25d ), outdoors );
+    float outdoor_vis = outdoors > 0.02
+        ? compute_sun_visibility( tile_coord, sun_dir_2d, height_25d )
+        : 0.0;
+    float indoor_vis = ( outdoors < 0.98 && gbuf.a < 0.20 )
+        ? compute_indoor_window_sun( tile_coord, sun_dir_2d )
+        : 0.12;
+    float sun_vis = mix( indoor_vis, outdoor_vis, outdoors );
     vec3 sun_n = normalize( vec3( sun_dir_2d, max( sun_params.z, 0.25 ) ) );
-    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.45 + 0.68, 0.45, 1.15 );
+    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.55 + 0.64, 0.42, 1.22 );
     vec3 sun_contrib = sun_color.rgb * sun_params.w * sun_vis * sun_ndotl;
 
     vec3 point_contrib = vec3( 0.0 );
@@ -159,7 +206,7 @@ void main()
         point_contrib += lc.rgb * ( lp.w * att * flicker * occ * l_ndotl );
     }
 
-    vec3 ambient = ambient_color.rgb * mix( 0.72, 1.0, outdoors ) * ao;
+    vec3 ambient = ambient_color.rgb * mix( 0.45, 1.0, outdoors ) * ao;
     vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) + emissive;
 
     if( light_meta.y > 0.5 ) {

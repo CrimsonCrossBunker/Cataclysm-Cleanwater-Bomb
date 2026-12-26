@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "domains/character/character.h"
@@ -18,6 +19,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/calendar_queries.h"
 #include "domains/systems/units.h"
+#include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
@@ -71,22 +73,22 @@ void compute_sun_and_ambient( frame_25d &frame, const level_cache &cache ) noexc
     frame.sun_elevation = std::sin( visual_alt );
     frame.daylight = daylight;
 
-    // Warm golden tint near horizon, crisp sunlight at noon, cool moonlight at night.
-    const float golden = sun_up ? std::clamp( 1.0f - ( alt / 0.55f ), 0.0f, 1.0f ) : 0.0f;
+    // Warm golden sunlight vs cool sky-blue ambient for crisp Eastward-style separation.
+    const float golden = sun_up ? std::clamp( 1.0f - ( alt / 0.65f ), 0.0f, 1.0f ) : 0.0f;
     if( sun_up ) {
         frame.sun_color = {
-            0.42f + golden * 0.22f,
-            0.40f + golden * 0.04f,
-            0.36f - golden * 0.14f
+            1.02f + golden * 0.34f,
+            0.96f + golden * 0.04f,
+            0.86f - golden * 0.32f
         };
         frame.ambient_color = {
-            0.66f - golden * 0.06f,
-            0.68f - golden * 0.04f,
-            0.74f - golden * 0.08f
+            0.28f - golden * 0.04f,
+            0.34f - golden * 0.02f,
+            0.48f - golden * 0.04f
         };
     } else {
-        frame.sun_color = { 0.08f, 0.10f, 0.16f };
-        frame.ambient_color = { 0.36f, 0.40f, 0.54f };
+        frame.sun_color = { 0.14f, 0.20f, 0.36f };
+        frame.ambient_color = { 0.10f, 0.13f, 0.22f };
     }
 }
 
@@ -125,12 +127,22 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
             const bool opaque = cache.transparency_cache[pt] <= LIGHT_TRANSPARENCY_SOLID;
             const bool outdoors = cache.outside_cache[pt];
             const ter_t &ter = here.ter( tp ).obj();
+            const bool is_tree = ter.has_flag( ter_furn_flag::TFLAG_TREE ) ||
+                                 ter.id.str().find( "tree" ) != std::string::npos;
+            uint8_t caster_h = 0;
+            if( opaque && !is_tree ) {
+                caster_h = 255;
+            } else if( is_tree ) {
+                caster_h = 190;
+            } else if( here.has_furn( tp ) || here.veh_at( tp ) ) {
+                caster_h = 115;
+            }
             const bool water = ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
                                ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER );
             const bool seen = cache.seen_cache[pt] > 0.01f;
 
             const std::size_t idx = static_cast<std::size_t>( ( y - min_y ) * gw + ( x - min_x ) ) * 4;
-            frame.grid_rgba[idx + 0] = opaque ? 255 : 0;
+            frame.grid_rgba[idx + 0] = caster_h;
             frame.grid_rgba[idx + 1] = outdoors ? 255 : 0;
             frame.grid_rgba[idx + 2] = water ? 200 : 0;
             frame.grid_rgba[idx + 3] = seen ? 255 : 0;
