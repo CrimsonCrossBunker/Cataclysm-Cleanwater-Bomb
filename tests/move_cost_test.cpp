@@ -4,13 +4,17 @@
 #include "domains/character/avatar_action.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "cata_catch.h"
 #include "domains/systems/coordinates.h"
+#include "domains/creatures/monster.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/flag.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "map_helpers_tests.h"
 #include "player_helpers.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/char_inventory_ops.h"
@@ -86,8 +90,10 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
 
     // Ensure expected base modifiers
     REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == 1 );
-    REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_speed_movecost_mod ) == 1 );
-    REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_footing_movecost_mod ) == 1 );
+    REQUIRE( ccb::domains::character::get_modifier( ava,
+             character_modifier_limb_speed_movecost_mod ) == 1 );
+    REQUIRE( ccb::domains::character::get_modifier( ava,
+             character_modifier_limb_footing_movecost_mod ) == 1 );
 
     SECTION( "without shoes" ) {
         ccb::domains::character::clear_worn( ava );
@@ -100,7 +106,8 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
         ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_sneakers ) );
         REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
-        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,
+                 character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
         // Sneakers eliminate the no-shoes penalty
         CHECK( ccb::domains::character::run_cost( ava,  100 ) == 100 );
     }
@@ -109,7 +116,8 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
         ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_swim_fins ) );
         REQUIRE( ccb::domains::character::is_wearing_shoes( ava ) );
-        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,
+                 character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         // Swim fins multiply cost by 1.5
         CHECK( ccb::domains::character::run_cost( ava,  100 ) == 167 );
     }
@@ -118,7 +126,8 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
         ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_roller_blades ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_INLINE ) );
-        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,
+                 character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
@@ -138,7 +147,8 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
         ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_rollerskates ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_QUAD ) );
-        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,
+                 character_modifier_limb_run_cost_mod ) == Approx( 1.11696 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
@@ -158,7 +168,8 @@ TEST_CASE( "footwear_may_affect_movement_cost", "[move_cost][shoes]" )
         ccb::domains::character::clear_worn( ava );
         ava.wear_item( item( itype_roller_shoes_on ) );
         REQUIRE( ava.worn_with_flag( flag_ROLLER_ONE ) );
-        REQUIRE( ccb::domains::character::get_modifier( ava,  character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
+        REQUIRE( ccb::domains::character::get_modifier( ava,
+                 character_modifier_limb_run_cost_mod ) == Approx( 1.0 ) );
         WHEN( "on pavement and running" ) {
             ava.set_movement_mode( move_mode_run );
             here.ter_set( ava.pos_bub(), ter_t_pavement );
@@ -502,4 +513,84 @@ TEST_CASE( "Crawl_score_effects_on_movement_cost", "[move_cost]" )
             }
         }
     }
+}
+
+TEST_CASE( "automatic_standing_waits_for_leg_support", "[move_cost][prone]" )
+{
+    namespace moves = ccb::domains::character;
+    using ccb::domains::game::apply_desired_move_mode_before_action;
+    clear_map_without_vision();
+    clear_avatar();
+    avatar &u = get_avatar();
+    u.set_part_hp_cur( body_part_leg_l, 0 );
+    u.set_movement_mode( move_mode_prone );
+    moves::set_desired_movement_mode( u, move_mode_walk );
+    SECTION( "successive steps only charge for crawling" ) {
+        u.wear_item( item( itype_sneakers ) );
+        u.set_part_hp_cur( body_part_leg_r, 0 );
+        u.set_moves( 3000 );
+        for( int step = 0; step < 2; ++step ) {
+            const int before = u.get_moves();
+            const int crawl = moves::run_cost( u, 100 );
+            const tripoint_bub_ms dest = u.pos_bub() + tripoint_rel_ms::south;
+            CHECK( apply_desired_move_mode_before_action( *u.world(), false ) == 0 );
+            avatar_action::move( u, get_map(), tripoint_rel_ms::south );
+            REQUIRE( u.pos_bub() == dest );
+            CHECK( u.is_prone() );
+            CHECK( u.get_moves() == before - crawl );
+        }
+    }
+    SECTION( "recovery costs one stance change" ) {
+        u.set_moves( 500 );
+        CHECK( apply_desired_move_mode_before_action( *u.world(), false ) == 0 );
+        CHECK( u.get_moves() == 500 );
+        CHECK( u.is_prone() );
+        CHECK( moves::get_desired_move_mode( u ) == move_mode_walk );
+        SECTION( "a healed leg restores support" ) {
+            u.set_part_hp_cur( body_part_leg_l, u.get_part_hp_max( body_part_leg_l ) );
+        }
+        SECTION( "wielded crutches support two injured legs" ) {
+            u.set_part_hp_cur( body_part_leg_r, 0 );
+            u.set_wielded_item( item( itype_id( "crutches" ) ) );
+        }
+        const int cost = moves::move_mode_switch_cost( u, move_mode_prone, move_mode_walk );
+        REQUIRE( cost > 0 );
+        CHECK( apply_desired_move_mode_before_action( *u.world(), true ) == 0 );
+        CHECK( u.get_moves() == 500 );
+        CHECK( u.is_prone() );
+        CHECK( apply_desired_move_mode_before_action( *u.world(), false ) == cost );
+        CHECK( u.current_movement_mode() == move_mode_walk );
+        CHECK_FALSE( u.is_on_ground() );
+        CHECK( apply_desired_move_mode_before_action( *u.world(), false ) == 0 );
+        CHECK( u.get_moves() == 500 - cost );
+    }
+}
+
+TEST_CASE( "supported_melee_does_not_force_an_injured_actor_prone", "[move_cost][prone][melee]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    avatar &u = get_avatar();
+    u.set_part_hp_cur( body_part_leg_l, 0 );
+    u.set_movement_mode( move_mode_walk );
+    const on_out_of_scope cleanup( [&]() {
+        if( u.is_mounted() ) {
+            ccb::domains::character::forced_dismount( u );
+        }
+    } );
+    SECTION( "wielded crutches" ) {
+        u.set_wielded_item( item( itype_id( "crutches" ) ) );
+        REQUIRE_FALSE( u.is_on_ground() );
+    }
+    SECTION( "mounted rider" ) {
+        monster &horse = spawn_test_monster( "mon_horse_police", u.pos_bub() + tripoint_rel_ms::east );
+        horse.friendly = -1;
+        ccb::domains::character::mount_creature( u, horse );
+        REQUIRE( u.is_mounted() );
+    }
+    monster &zed = spawn_test_monster( "mon_zombie", u.pos_bub() + tripoint_rel_ms::east );
+    const int before = u.get_moves();
+    CHECK( u.melee_attack( zed, false ) );
+    CHECK( u.get_moves() < before );
+    CHECK_FALSE( u.is_prone() );
 }
