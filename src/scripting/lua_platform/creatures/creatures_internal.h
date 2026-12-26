@@ -519,6 +519,51 @@ sol::table configure_monster_summon(
     const game_handle_runtime &runtime_generation,
     std::size_t world_generation );
 
+sol::table get_monster_ammo(
+    sol::this_state lua, const game_handle &handle, const script_game_id &item_id,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_ammo(
+    sol::this_state lua, const game_handle &handle, const script_game_id &item_id,
+    std::int64_t amount,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_all_ammo(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table make_monster_pet(
+    sol::this_state lua, const game_handle &handle, const sol::object &actor_obj,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_reproduction(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_baby_timer(
+    sol::this_state lua, const game_handle &handle, const sol::object &time_obj,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_reproduces(
+    sol::this_state lua, const game_handle &handle, bool reproduces,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_upgrade_state(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_upgrade_time(
+    sol::this_state lua, const game_handle &handle, std::int64_t day,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_upgrade_in_days(
+    sol::this_state lua, const game_handle &handle, std::int64_t days,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table try_monster_upgrade(
+    sol::this_state lua, const game_handle &handle, const sol::optional<bool> &pin_time,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
 void register_creatures_and_monsters_services(
     sol::table &services,
     sol::state_view lua,

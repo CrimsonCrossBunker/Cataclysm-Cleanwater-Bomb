@@ -972,6 +972,7 @@
     <ClInclude Include="..\src\sim\scripting\domain_content_registries.h" />
     <ClInclude Include="..\src\sim\scripting\domain_content_registries_entities.h" />
     <ClInclude Include="..\src\sim\scripting\domain_content_registries_world.h" />
+    <ClInclude Include="..\src\sim\scripting\domain_script_husbandry_types.h" />
     <ClInclude Include="..\src\sim\scripting\domain_script_port.h" />
     <ClInclude Include="..\src\sim\scripting\domain_script_port_ext.h" />
     <ClInclude Include="..\src\sim\scripting\domain_script_port_types.h" />
@@ -2342,6 +2343,7 @@
     <ClCompile Include="..\src\sim\prompts\vehicle_map_prompt_dispatch.cpp" />
     <ClCompile Include="..\src\sim\scripting\domain_script_port.cpp" />
     <ClCompile Include="..\src\sim\scripting\domain_script_port_ext.cpp" />
+    <ClCompile Include="..\src\sim\scripting\domain_script_port_husbandry.cpp" />
     <ClCompile Include="..\src\sim\scripting\script_hook_registry.cpp" />
     <ClCompile Include="..\src\sim\session\legacy_runtime_bridge.cpp" />
     <ClCompile Include="..\src\sim\session\save_writer_port.cpp" />

@@ -140,9 +140,24 @@ void monster::hasten_upgrade()
     }
 }
 
+bool monster::get_upgrades() const
+{
+    return upgrades;
+}
+
+void monster::set_upgrades( const bool value )
+{
+    upgrades = value;
+}
+
 int monster::get_upgrade_time() const
 {
     return upgrade_time;
+}
+
+void monster::set_upgrade_time( const int day )
+{
+    upgrade_time = day;
 }
 
 // Sets time to upgrade to 0.

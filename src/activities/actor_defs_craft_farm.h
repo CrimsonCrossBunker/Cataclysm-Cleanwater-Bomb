@@ -532,6 +532,7 @@ class milk_activity_actor : public activity_actor
         liquid_dest_opt target;
         bool milking_tie; // was the monster tied due to milking.
         time_point next_unit_move;
+        int milked_units = 0;
 };
 
 class shearing_activity_actor : public activity_actor

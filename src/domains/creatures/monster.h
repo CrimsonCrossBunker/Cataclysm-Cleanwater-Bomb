@@ -181,10 +181,17 @@ class monster : public Creature
         void restore_replica_type( const mtype_id &id );
         bool can_upgrade() const;
         void hasten_upgrade();
+        bool get_upgrades() const;
+        void set_upgrades( bool value );
         int get_upgrade_time() const;
+        void set_upgrade_time( int day );
         void allow_upgrade();
         void try_upgrade( bool pin_time );
+        bool get_reproduces() const;
+        void set_reproduces( bool value );
         void set_baby_timer( const time_point &time );
+        void clear_baby_timer();
+        void init_baby_timer_if_unset();
         const std::optional<time_point> &get_baby_timer() const;
         void try_reproduce();
         void try_biosignature();

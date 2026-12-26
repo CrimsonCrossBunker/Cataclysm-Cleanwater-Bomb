@@ -464,7 +464,12 @@ void monster::die( map *here, Creature *nkiller )
     ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
     "on_mon_death", {
         { "monster", static_cast<const Creature *>( this ) },
-        { "killer", static_cast<const Creature *>( get_killer() ) }
+        { "killer", static_cast<const Creature *>( get_killer() ) },
+        {
+            "corpse",
+            corpse ? static_cast<const item *>( corpse.get_item() ) :
+            static_cast<const item *>( nullptr )
+        }
     } );
 }
 
