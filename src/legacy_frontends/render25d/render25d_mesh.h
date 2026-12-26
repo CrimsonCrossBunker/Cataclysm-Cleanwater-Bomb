@@ -28,6 +28,18 @@ enum mesh_asset_id : std::uint16_t {
     MESH_BOOKCASE,
     MESH_BULLETIN,
     MESH_CUPBOARD,
+    MESH_RACK,
+    MESH_COUNTER,
+    MESH_CRATE,
+    MESH_SINK,
+    MESH_CARDBOARD_BOX,
+    MESH_SOFA,
+    MESH_OVEN,
+    MESH_BED,
+    MESH_TOILET,
+    MESH_WASHER,
+    MESH_DUMPSTER,
+    MESH_DESK,
     MESH_COUNT
 };
 

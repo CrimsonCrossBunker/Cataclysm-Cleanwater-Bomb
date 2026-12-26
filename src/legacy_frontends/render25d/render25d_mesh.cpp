@@ -40,6 +40,18 @@ constexpr std::array<const char *, MESH_COUNT> MESH_FILENAMES = {{
         "f_bookcase.glb",
         "f_bulletin.glb",
         "f_cupboard.glb",
+        "f_rack.glb",
+        "f_counter.glb",
+        "f_crate.glb",
+        "f_sink.glb",
+        "f_cardboard_box.glb",
+        "f_sofa.glb",
+        "f_oven.glb",
+        "f_bed.glb",
+        "f_toilet.glb",
+        "f_washer.glb",
+        "f_dumpster.glb",
+        "f_desk.glb",
     }
 };
 
@@ -557,16 +569,8 @@ bool ensure_mesh_inst_capacity( detail::context_25d &ctx, const std::size_t coun
     return ml.inst_capacity > 0;
 }
 
-} // namespace
-
-mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
-                                   const std::string_view sprite_id,
-                                   const bool is_fg,
-                                   const bool /*is_memory*/ ) noexcept
+mesh_match_result resolve_shelter_mesh( const std::string_view sprite_id ) noexcept
 {
-    if( category != TILE_CATEGORY::FURNITURE || !is_fg ) {
-        return {};
-    }
     if( has_substr( sprite_id, "locker" ) ) {
         return { MESH_LOCKER, false };
     }
@@ -602,6 +606,70 @@ mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
         return { MESH_CUPBOARD, false };
     }
     return {};
+}
+
+mesh_match_result resolve_house_mesh( const std::string_view sprite_id ) noexcept
+{
+    const bool is_other_rack = has_substr( sprite_id, "coat" ) || has_substr( sprite_id, "gun" ) ||
+                               has_substr( sprite_id, "wine" ) || has_substr( sprite_id, "clothes" );
+    if( ( has_substr( sprite_id, "rack" ) && !is_other_rack ) ||
+        has_substr( sprite_id, "utility_shelf" ) ||
+        ( has_substr( sprite_id, "shelf" ) && !has_substr( sprite_id, "bookshelf" ) ) ) {
+        return { MESH_RACK, false };
+    }
+    if( has_substr( sprite_id, "counter" ) ) {
+        return { MESH_COUNTER, false };
+    }
+    if( has_substr( sprite_id, "desk" ) ) {
+        return { MESH_DESK, false };
+    }
+    if( has_substr( sprite_id, "crate" ) ) {
+        return { MESH_CRATE, false };
+    }
+    if( has_substr( sprite_id, "cardboard_box" ) ) {
+        return { MESH_CARDBOARD_BOX, false };
+    }
+    if( has_substr( sprite_id, "sink" ) ) {
+        return { MESH_SINK, false };
+    }
+    if( has_substr( sprite_id, "sofa" ) || has_substr( sprite_id, "couch" ) ) {
+        return { MESH_SOFA, false };
+    }
+    if( has_substr( sprite_id, "oven" ) || has_substr( sprite_id, "stove" ) ) {
+        return { MESH_OVEN, false };
+    }
+    if( has_substr( sprite_id, "bed" ) &&
+        !has_substr( sprite_id, "flowerbed" ) &&
+        !has_substr( sprite_id, "garden" ) ) {
+        return { MESH_BED, false };
+    }
+    if( has_substr( sprite_id, "toilet" ) ) {
+        return { MESH_TOILET, false };
+    }
+    if( has_substr( sprite_id, "washer" ) || has_substr( sprite_id, "dryer" ) ) {
+        return { MESH_WASHER, false };
+    }
+    if( has_substr( sprite_id, "dumpster" ) ) {
+        return { MESH_DUMPSTER, false };
+    }
+    return {};
+}
+
+} // namespace
+
+mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
+                                   const std::string_view sprite_id,
+                                   const bool is_fg,
+                                   const bool /*is_memory*/ ) noexcept
+{
+    if( category != TILE_CATEGORY::FURNITURE || !is_fg ) {
+        return {};
+    }
+    const mesh_match_result shelter = resolve_shelter_mesh( sprite_id );
+    if( shelter.id != MESH_NONE ) {
+        return shelter;
+    }
+    return resolve_house_mesh( sprite_id );
 }
 
 namespace detail

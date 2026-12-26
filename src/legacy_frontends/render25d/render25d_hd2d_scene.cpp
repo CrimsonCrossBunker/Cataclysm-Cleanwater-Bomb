@@ -152,16 +152,34 @@ bool is_cell_seen( const frame_25d &frame, const std::size_t idx ) noexcept
 
 float mesh_slab_height( const std::uint16_t mesh_id ) noexcept
 {
-    if( mesh_id == MESH_BENCH ) {
-        return 0.44f;
+    switch( mesh_id ) {
+        case MESH_BENCH:
+            return 0.44f;
+        case MESH_SOFA:
+            return 0.48f;
+        case MESH_BED:
+            return 0.50f;
+        case MESH_CARDBOARD_BOX:
+            return 0.56f;
+        case MESH_TABLE:
+            return 0.72f;
+        case MESH_DESK:
+            return 0.76f;
+        case MESH_CRATE:
+            return 0.78f;
+        case MESH_RACK:
+            return 0.82f;
+        case MESH_SINK:
+            return 0.86f;
+        case MESH_CUPBOARD:
+        case MESH_COUNTER:
+        case MESH_WASHER:
+            return 0.88f;
+        case MESH_OVEN:
+            return 0.90f;
+        default:
+            return 0.0f;
     }
-    if( mesh_id == MESH_TABLE ) {
-        return 0.72f;
-    }
-    if( mesh_id == MESH_CUPBOARD ) {
-        return 0.88f;
-    }
-    return 0.0f;
 }
 
 hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const float th )
@@ -283,7 +301,8 @@ float compute_mesh_yaw( const sprite_25d &s, const hd2d_grid_info &info,
         const bool ew = info.is_bench( gx - 1, gy ) || info.is_bench( gx + 1, gy );
         return ( ns && !ew ) ? ( PI_F * 0.5f ) : 0.0f;
     }
-    if( s.mesh_id == MESH_TRASHCAN || s.mesh_id == MESH_TABLE ) {
+    if( s.mesh_id == MESH_TRASHCAN || s.mesh_id == MESH_TABLE ||
+        s.mesh_id == MESH_CRATE || s.mesh_id == MESH_CARDBOARD_BOX ) {
         return 0.0f;
     }
     const bool ns_same = ( info.mesh_id_at( gx, gy - 1 ) == s.mesh_id ) ||
