@@ -24,6 +24,7 @@ enum class material_kind : std::uint8_t {
 
 struct sprite_25d {
     SDL_GPUTexture *atlas_gpu = nullptr;
+    int sprite_index = -1;
     std::array<float, 4> dst_rect{ 0.0f, 0.0f, 0.0f, 0.0f };
     std::array<float, 4> uv_rect{ 0.0f, 0.0f, 1.0f, 1.0f };
     std::array<float, 4> color_mod{ 1.0f, 1.0f, 1.0f, 1.0f };
@@ -43,6 +44,7 @@ struct light_25d {
     float radius = 1.0f;
     float intensity = 0.0f;
     std::array<float, 3> color{ 1.0f, 1.0f, 1.0f };
+    float flicker = 0.0f;
     bool cast_shadows = true;
 };
 
@@ -92,7 +94,14 @@ struct frame_25d {
     float sun_dir_x = 0.45f;
     float sun_dir_y = -0.65f;
     float sun_elevation = 0.65f;
-    std::array<float, 3> ambient_color{ 1.0f, 1.0f, 1.0f };
+    float daylight = 1.0f;
+    std::array<float, 3> sun_color{ 0.45f, 0.43f, 0.38f };
+    std::array<float, 3> ambient_color{ 0.65f, 0.68f, 0.74f };
+    int grid_w = 0;
+    int grid_h = 0;
+    float grid_origin_px_x = 0.0f;
+    float grid_origin_px_y = 0.0f;
+    std::vector<std::uint8_t> grid_rgba;
     std::vector<sprite_25d> sprites;
     std::vector<rect_25d> overlay_rects;
     std::vector<light_25d> lights;
@@ -108,6 +117,9 @@ struct frame_25d {
         cells.clear();
         particles.clear();
         shockwaves.clear();
+        grid_rgba.clear();
+        grid_w = 0;
+        grid_h = 0;
         capture_valid = true;
     }
 };

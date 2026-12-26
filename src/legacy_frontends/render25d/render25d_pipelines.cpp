@@ -56,15 +56,73 @@ bool create_samplers( context_25d &ctx )
     return ctx.nearest_sampler != nullptr && ctx.linear_sampler != nullptr;
 }
 
+SDL_GPUTexture *create_1x1_texture( SDL_GPUDevice *device,
+                                    const std::array<std::uint8_t, 4> &rgba )
+{
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = 1;
+    ci.height = 1;
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    SDL_GPUTexture *tex = SDL_CreateGPUTexture( device, &ci );
+
+    SDL_GPUTransferBufferCreateInfo tbi{};
+    tbi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    tbi.size = 4;
+    SDL_GPUTransferBuffer *tb = tex ? SDL_CreateGPUTransferBuffer( device, &tbi ) : nullptr;
+    if( !tex || !tb ) {
+        if( tb ) {
+            SDL_ReleaseGPUTransferBuffer( device, tb );
+        }
+        if( tex ) {
+            SDL_ReleaseGPUTexture( device, tex );
+        }
+        return nullptr;
+    }
+    void *mapped = SDL_MapGPUTransferBuffer( device, tb, false );
+    if( !mapped ) {
+        SDL_ReleaseGPUTransferBuffer( device, tb );
+        SDL_ReleaseGPUTexture( device, tex );
+        return nullptr;
+    }
+    std::memcpy( mapped, rgba.data(), 4 );
+    SDL_UnmapGPUTransferBuffer( device, tb );
+
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( device );
+    SDL_GPUCopyPass *copy = cmd ? SDL_BeginGPUCopyPass( cmd ) : nullptr;
+    if( !cmd || !copy ) {
+        if( cmd ) {
+            SDL_CancelGPUCommandBuffer( cmd );
+        }
+        SDL_ReleaseGPUTransferBuffer( device, tb );
+        SDL_ReleaseGPUTexture( device, tex );
+        return nullptr;
+    }
+    SDL_GPUTextureTransferInfo src{};
+    src.transfer_buffer = tb;
+    src.pixels_per_row = 1;
+    src.rows_per_layer = 1;
+    SDL_GPUTextureRegion dst{};
+    dst.texture = tex;
+    dst.w = 1;
+    dst.h = 1;
+    dst.d = 1;
+    SDL_UploadToGPUTexture( copy, &src, &dst, false );
+    SDL_EndGPUCopyPass( copy );
+    SDL_SubmitGPUCommandBuffer( cmd );
+    SDL_ReleaseGPUTransferBuffer( device, tb );
+    return tex;
+}
+
 bool create_quad_vertex_buffer( context_25d &ctx )
 {
     static constexpr std::array<float, 12> quad_corners = {{
-            0.0f, 0.0f,
-            1.0f, 0.0f,
-            1.0f, 1.0f,
-            0.0f, 0.0f,
-            1.0f, 1.0f,
-            0.0f, 1.0f,
+            0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f,
+            0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f,
         }
     };
     const Uint32 bytes = static_cast<Uint32>( quad_corners.size() * sizeof( float ) );
@@ -84,7 +142,6 @@ bool create_quad_vertex_buffer( context_25d &ctx )
         }
         return false;
     }
-
     void *mapped = SDL_MapGPUTransferBuffer( ctx.device, tb, false );
     if( !mapped ) {
         SDL_ReleaseGPUTransferBuffer( ctx.device, tb );
@@ -119,7 +176,7 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
     SDL_GPUShader *vs = load_shader( ctx.device, "r25d_sprite.vert",
                                      SDL_GPU_SHADERSTAGE_VERTEX, 1, 0 );
     SDL_GPUShader *fs = load_shader( ctx.device, "r25d_sprite.frag",
-                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1 );
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 3 );
     if( !vs || !fs ) {
         if( vs ) {
             SDL_ReleaseGPUShader( ctx.device, vs );
@@ -193,24 +250,20 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
     return true;
 }
 
-bool create_tonemap_pipeline( context_25d &ctx )
+SDL_GPUGraphicsPipeline *create_fullscreen_pipeline( SDL_GPUDevice *device,
+        SDL_GPUShader *vs,
+        const char *frag_name,
+        unsigned int num_ubos,
+        unsigned int num_samplers,
+        SDL_GPUTextureFormat target_fmt )
 {
-    SDL_GPUShader *vs = load_shader( ctx.device, "r25d_fullscreen.vert",
-                                     SDL_GPU_SHADERSTAGE_VERTEX, 0, 0 );
-    SDL_GPUShader *fs = load_shader( ctx.device, "r25d_tonemap.frag",
-                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2 );
-    if( !vs || !fs ) {
-        if( vs ) {
-            SDL_ReleaseGPUShader( ctx.device, vs );
-        }
-        if( fs ) {
-            SDL_ReleaseGPUShader( ctx.device, fs );
-        }
-        return false;
+    SDL_GPUShader *fs = load_shader( device, frag_name,
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, num_ubos, num_samplers );
+    if( !fs ) {
+        return nullptr;
     }
-
     SDL_GPUColorTargetDescription rt{};
-    rt.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    rt.format = target_fmt;
     rt.blend_state.enable_blend = false;
 
     SDL_GPUGraphicsPipelineCreateInfo pi{};
@@ -222,15 +275,37 @@ bool create_tonemap_pipeline( context_25d &ctx )
     pi.target_info.color_target_descriptions = &rt;
     pi.target_info.num_color_targets = 1;
 
-    ctx.tonemap_pipeline = SDL_CreateGPUGraphicsPipeline( ctx.device, &pi );
-    SDL_ReleaseGPUShader( ctx.device, vs );
-    SDL_ReleaseGPUShader( ctx.device, fs );
-    if( !ctx.tonemap_pipeline ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render25d: tonemap pipeline failed: "
-                                    << SDL_GetError();
+    SDL_GPUGraphicsPipeline *pipe = SDL_CreateGPUGraphicsPipeline( device, &pi );
+    SDL_ReleaseGPUShader( device, fs );
+    if( !pipe ) {
+        DebugLog( D_ERROR, DC_ALL ) << "render25d: pipeline failed for " << frag_name
+                                    << ": " << SDL_GetError();
+    }
+    return pipe;
+}
+
+bool create_post_pipelines( context_25d &ctx )
+{
+    SDL_GPUShader *vs = load_shader( ctx.device, "r25d_fullscreen.vert",
+                                     SDL_GPU_SHADERSTAGE_VERTEX, 0, 0 );
+    if( !vs ) {
         return false;
     }
-    return true;
+    ctx.lighting_pipeline = create_fullscreen_pipeline(
+                                ctx.device, vs, "r25d_lighting.frag", 1, 4,
+                                SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
+    ctx.bloom_extract_pipeline = create_fullscreen_pipeline(
+                                     ctx.device, vs, "r25d_bloom_extract.frag", 1, 2,
+                                     SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
+    ctx.bloom_blur_pipeline = create_fullscreen_pipeline(
+                                  ctx.device, vs, "r25d_bloom_blur.frag", 1, 1,
+                                  SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
+    ctx.tonemap_pipeline = create_fullscreen_pipeline(
+                               ctx.device, vs, "r25d_tonemap.frag", 1, 6,
+                               SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM );
+    SDL_ReleaseGPUShader( ctx.device, vs );
+    return ctx.lighting_pipeline && ctx.bloom_extract_pipeline &&
+           ctx.bloom_blur_pipeline && ctx.tonemap_pipeline;
 }
 
 } // namespace
@@ -283,12 +358,17 @@ bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
     if( ctx.init_failed ) {
         return false;
     }
-    if( ctx.sprite_mrt_pipeline && ctx.tonemap_pipeline && ctx.quad_vb &&
-        ctx.nearest_sampler && ctx.linear_sampler ) {
+    if( ctx.sprite_mrt_pipeline && ctx.lighting_pipeline && ctx.bloom_extract_pipeline &&
+        ctx.bloom_blur_pipeline && ctx.tonemap_pipeline && ctx.quad_vb &&
+        ctx.nearest_sampler && ctx.linear_sampler &&
+        ctx.fallback_emissive && ctx.fallback_normal ) {
         return true;
     }
-    if( !create_samplers( ctx ) || !create_quad_vertex_buffer( ctx ) ||
-        !create_sprite_mrt_pipeline( ctx ) || !create_tonemap_pipeline( ctx ) ) {
+    ctx.fallback_emissive = create_1x1_texture( ctx.device, { 0, 0, 0, 0 } );
+    ctx.fallback_normal = create_1x1_texture( ctx.device, { 128, 128, 255, 255 } );
+    if( !ctx.fallback_emissive || !ctx.fallback_normal || !create_samplers( ctx ) ||
+        !create_quad_vertex_buffer( ctx ) || !create_sprite_mrt_pipeline( ctx ) ||
+        !create_post_pipelines( ctx ) ) {
         ctx.init_failed = true;
         return false;
     }

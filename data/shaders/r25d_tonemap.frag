@@ -1,13 +1,17 @@
 #version 450
 
-layout(set = 2, binding = 0) uniform sampler2D u_albedo;
-layout(set = 2, binding = 1) uniform sampler2D u_emissive;
+layout(set = 2, binding = 0) uniform sampler2D u_lit;
+layout(set = 2, binding = 1) uniform sampler2D u_bloom0;
+layout(set = 2, binding = 2) uniform sampler2D u_bloom1;
+layout(set = 2, binding = 3) uniform sampler2D u_bloom2;
+layout(set = 2, binding = 4) uniform sampler2D u_bloom3;
+layout(set = 2, binding = 5) uniform sampler2D u_bloom4;
 
 layout(set = 3, binding = 0) uniform TonemapParams {
     float exposure;
+    float bloom_strength;
     float vignette_strength;
     float gamma;
-    float pad;
 };
 
 layout(location = 0) in vec2 v_uv;
@@ -25,17 +29,20 @@ vec3 gentle_aces( vec3 x )
 
 void main()
 {
-    vec3 albedo = max( texture( u_albedo, v_uv ).rgb, vec3( 0.0 ) );
-    vec3 emissive = max( texture( u_emissive, v_uv ).rgb, vec3( 0.0 ) );
-    vec3 hdr = ( albedo + emissive ) * max( exposure, 0.01 );
+    vec3 lit = max( texture( u_lit, v_uv ).rgb, vec3( 0.0 ) );
+    vec3 bloom = texture( u_bloom0, v_uv ).rgb * 0.32 +
+                 texture( u_bloom1, v_uv ).rgb * 0.26 +
+                 texture( u_bloom2, v_uv ).rgb * 0.20 +
+                 texture( u_bloom3, v_uv ).rgb * 0.14 +
+                 texture( u_bloom4, v_uv ).rgb * 0.08;
 
-    // Blend subtle ACES filmic rolloff with linear passthrough below white so
-    // crisp pixel-art midtones retain their intended colors while HDR bloom
-    // sources compress smoothly.
+    vec3 hdr = ( lit + max( bloom, vec3( 0.0 ) ) * max( bloom_strength, 0.0 ) ) *
+               max( exposure, 0.01 );
+
     vec3 aces = gentle_aces( hdr * 0.92 );
     vec3 base = clamp( hdr, 0.0, 1.0 );
     float luma = dot( hdr, vec3( 0.2126, 0.7152, 0.0722 ) );
-    float knee = smoothstep( 0.65, 1.5, luma );
+    float knee = smoothstep( 0.65, 1.6, luma );
     vec3 mapped = mix( base, aces, knee );
 
     vec2 centered = v_uv * 2.0 - 1.0;

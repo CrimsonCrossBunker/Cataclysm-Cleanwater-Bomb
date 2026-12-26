@@ -4,11 +4,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <vector>
 
+#include "domains/systems/options.h"
 #include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/render25d/render25d_gpu.h"
+#include "legacy_frontends/render25d/render25d_world_grid.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 
 namespace render25d
@@ -16,8 +19,12 @@ namespace render25d
 namespace
 {
 
+constexpr std::size_t MAX_LIGHTS = 32;
+
 struct sprite_batch {
     SDL_GPUTexture *atlas = nullptr;
+    SDL_GPUTexture *emissive = nullptr;
+    SDL_GPUTexture *normal = nullptr;
     Uint32 first = 0;
     Uint32 count = 0;
 };
@@ -27,14 +34,46 @@ struct frame_uniforms {
     float inv_viewport_size[2];
 };
 
-struct tonemap_uniforms {
-    float exposure;
-    float vignette_strength;
-    float gamma;
+struct lighting_uniforms {
+    float viewport_and_tile[4];
+    float grid_bounds[4];
+    float sun_params[4];
+    float sun_color[4];
+    float ambient_color[4];
+    float light_meta[4];
+    float lights_pos_rad[MAX_LIGHTS][4];
+    float lights_col_flicker[MAX_LIGHTS][4];
+};
+
+struct bloom_extract_uniforms {
+    float threshold;
+    float knee;
+    float emissive_boost;
     float pad;
 };
 
-void pack_instances( const std::vector<sprite_25d> &sprites,
+struct bloom_blur_uniforms {
+    float texel_step[2];
+    float pad0;
+    float pad1;
+};
+
+struct tonemap_uniforms {
+    float exposure;
+    float bloom_strength;
+    float vignette_strength;
+    float gamma;
+};
+
+float elapsed_seconds() noexcept
+{
+    using clock = std::chrono::steady_clock;
+    static const clock::time_point start = clock::now();
+    return std::chrono::duration<float>( clock::now() - start ).count();
+}
+
+void pack_instances( detail::context_25d &ctx,
+                     const std::vector<sprite_25d> &sprites,
                      std::vector<gpu_sprite_instance> &out,
                      std::vector<sprite_batch> &batches )
 {
@@ -52,40 +91,74 @@ void pack_instances( const std::vector<sprite_25d> &sprites,
         inst.meta[2] = s.height_25d;
         inst.meta[3] = s.material_flag;
 
+        const sidecar_textures sc = ctx.sidecars.lookup(
+                                        ctx.device, s.sprite_index,
+                                        ctx.fallback_emissive, ctx.fallback_normal );
         const Uint32 idx = static_cast<Uint32>( out.size() );
         out.push_back( inst );
-        if( batches.empty() || batches.back().atlas != s.atlas_gpu ) {
-            batches.push_back( { s.atlas_gpu, idx, 1 } );
+        if( batches.empty() || batches.back().atlas != s.atlas_gpu ||
+            batches.back().emissive != sc.emissive ||
+            batches.back().normal != sc.normal ) {
+            batches.push_back( { s.atlas_gpu, sc.emissive, sc.normal, idx, 1 } );
         } else {
             batches.back().count += 1;
         }
     }
 }
 
-bool upload_instances( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
-                       const std::vector<gpu_sprite_instance> &instances )
+bool upload_frame_resources( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                             const std::vector<gpu_sprite_instance> &instances )
 {
-    if( instances.empty() ) {
+    const bool has_inst = !instances.empty();
+    const bool has_grid = !ctx.frame.grid_rgba.empty() && ctx.frame.grid_w > 0 &&
+                          ctx.frame.grid_h > 0;
+    if( !has_inst && !has_grid ) {
         return true;
     }
-    const Uint32 bytes = static_cast<Uint32>( instances.size() * sizeof( gpu_sprite_instance ) );
-    void *mapped = SDL_MapGPUTransferBuffer( ctx.device, ctx.instance_tb, true );
-    if( !mapped ) {
-        return false;
+
+    if( has_inst ) {
+        const Uint32 bytes = static_cast<Uint32>( instances.size() * sizeof( gpu_sprite_instance ) );
+        void *mapped = SDL_MapGPUTransferBuffer( ctx.device, ctx.instance_tb, true );
+        if( !mapped ) {
+            return false;
+        }
+        std::memcpy( mapped, instances.data(), bytes );
+        SDL_UnmapGPUTransferBuffer( ctx.device, ctx.instance_tb );
     }
-    std::memcpy( mapped, instances.data(), bytes );
-    SDL_UnmapGPUTransferBuffer( ctx.device, ctx.instance_tb );
+    if( has_grid ) {
+        const Uint32 bytes = static_cast<Uint32>( ctx.frame.grid_rgba.size() );
+        void *mapped = SDL_MapGPUTransferBuffer( ctx.device, ctx.tile_grid_tb, true );
+        if( !mapped ) {
+            return false;
+        }
+        std::memcpy( mapped, ctx.frame.grid_rgba.data(), bytes );
+        SDL_UnmapGPUTransferBuffer( ctx.device, ctx.tile_grid_tb );
+    }
 
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass( cmd );
     if( !copy ) {
         return false;
     }
-    SDL_GPUTransferBufferLocation src{};
-    src.transfer_buffer = ctx.instance_tb;
-    SDL_GPUBufferRegion dst{};
-    dst.buffer = ctx.instance_vb;
-    dst.size = bytes;
-    SDL_UploadToGPUBuffer( copy, &src, &dst, true );
+    if( has_inst ) {
+        SDL_GPUTransferBufferLocation src{};
+        src.transfer_buffer = ctx.instance_tb;
+        SDL_GPUBufferRegion dst{};
+        dst.buffer = ctx.instance_vb;
+        dst.size = static_cast<Uint32>( instances.size() * sizeof( gpu_sprite_instance ) );
+        SDL_UploadToGPUBuffer( copy, &src, &dst, true );
+    }
+    if( has_grid ) {
+        SDL_GPUTextureTransferInfo src{};
+        src.transfer_buffer = ctx.tile_grid_tb;
+        src.pixels_per_row = static_cast<Uint32>( ctx.frame.grid_w );
+        src.rows_per_layer = static_cast<Uint32>( ctx.frame.grid_h );
+        SDL_GPUTextureRegion dst{};
+        dst.texture = ctx.tile_grid_tex;
+        dst.w = static_cast<Uint32>( ctx.frame.grid_w );
+        dst.h = static_cast<Uint32>( ctx.frame.grid_h );
+        dst.d = 1;
+        SDL_UploadToGPUTexture( copy, &src, &dst, true );
+    }
     SDL_EndGPUCopyPass( copy );
     return true;
 }
@@ -128,10 +201,12 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
         SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
 
         for( const sprite_batch &batch : batches ) {
-            SDL_GPUTextureSamplerBinding tex_bind{};
-            tex_bind.texture = batch.atlas;
-            tex_bind.sampler = ctx.nearest_sampler;
-            SDL_BindGPUFragmentSamplers( pass, 0, &tex_bind, 1 );
+            const SDL_GPUTextureSamplerBinding tex_binds[3] = {
+                { batch.atlas, ctx.nearest_sampler },
+                { batch.emissive, ctx.nearest_sampler },
+                { batch.normal, ctx.nearest_sampler }
+            };
+            SDL_BindGPUFragmentSamplers( pass, 0, tex_binds, 3 );
             SDL_DrawGPUPrimitives( pass, 6, batch.count, 0, batch.first );
         }
     }
@@ -139,7 +214,152 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     return true;
 }
 
-bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd )
+bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                        const bool shadows_on, const bool debug_on )
+{
+    SDL_GPUColorTargetInfo target{};
+    target.texture = ctx.lit_hdr;
+    target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &target, 1, nullptr );
+    if( !pass ) {
+        return false;
+    }
+    SDL_BindGPUGraphicsPipeline( pass, ctx.lighting_pipeline );
+
+    const SDL_GPUTextureSamplerBinding samplers[4] = {
+        { ctx.albedo_hdr, ctx.nearest_sampler },
+        { ctx.emissive_hdr, ctx.nearest_sampler },
+        { ctx.gbuffer, ctx.nearest_sampler },
+        { ctx.tile_grid_tex, ctx.nearest_sampler }
+    };
+    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 4 );
+
+    const frame_25d &f = ctx.frame;
+    lighting_uniforms ubo{};
+    ubo.viewport_and_tile[0] = static_cast<float>( ctx.target_w );
+    ubo.viewport_and_tile[1] = static_cast<float>( ctx.target_h );
+    ubo.viewport_and_tile[2] = static_cast<float>( std::max( f.tile_w, 1 ) );
+    ubo.viewport_and_tile[3] = static_cast<float>( std::max( f.tile_h, 1 ) );
+    ubo.grid_bounds[0] = f.grid_origin_px_x;
+    ubo.grid_bounds[1] = f.grid_origin_px_y;
+    ubo.grid_bounds[2] = static_cast<float>( std::max( f.grid_w, 1 ) );
+    ubo.grid_bounds[3] = static_cast<float>( std::max( f.grid_h, 1 ) );
+    ubo.sun_params[0] = f.sun_dir_x;
+    ubo.sun_params[1] = f.sun_dir_y;
+    ubo.sun_params[2] = f.sun_elevation;
+    ubo.sun_params[3] = f.daylight;
+    ubo.sun_color[0] = f.sun_color[0];
+    ubo.sun_color[1] = f.sun_color[1];
+    ubo.sun_color[2] = f.sun_color[2];
+    ubo.sun_color[3] = shadows_on ? 1.0f : 0.0f;
+    ubo.ambient_color[0] = f.ambient_color[0];
+    ubo.ambient_color[1] = f.ambient_color[1];
+    ubo.ambient_color[2] = f.ambient_color[2];
+    ubo.ambient_color[3] = f.time_sec;
+
+    const std::size_t n_lights = std::min( f.lights.size(), MAX_LIGHTS );
+    ubo.light_meta[0] = static_cast<float>( n_lights );
+    ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
+    for( std::size_t i = 0; i < n_lights; ++i ) {
+        const light_25d &l = f.lights[i];
+        ubo.lights_pos_rad[i][0] = l.x;
+        ubo.lights_pos_rad[i][1] = l.y;
+        ubo.lights_pos_rad[i][2] = l.radius;
+        ubo.lights_pos_rad[i][3] = l.intensity;
+        ubo.lights_col_flicker[i][0] = l.color[0];
+        ubo.lights_col_flicker[i][1] = l.color[1];
+        ubo.lights_col_flicker[i][2] = l.color[2];
+        ubo.lights_col_flicker[i][3] = l.flicker;
+    }
+
+    SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
+    SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
+    SDL_EndGPURenderPass( pass );
+    return true;
+}
+
+bool run_bloom_passes( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                       const bool bloom_on )
+{
+    if( !bloom_on ) {
+        SDL_GPUColorTargetInfo target{};
+        target.texture = ctx.bloom_a[0];
+        target.load_op = SDL_GPU_LOADOP_CLEAR;
+        target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &target, 1, nullptr );
+        if( pass ) {
+            SDL_EndGPURenderPass( pass );
+        }
+        return pass != nullptr;
+    }
+
+    // Extract bright HDR pixels + emissive sources into bloom_a[0].
+    {
+        SDL_GPUColorTargetInfo target{};
+        target.texture = ctx.bloom_a[0];
+        target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &target, 1, nullptr );
+        if( !pass ) {
+            return false;
+        }
+        SDL_BindGPUGraphicsPipeline( pass, ctx.bloom_extract_pipeline );
+        const SDL_GPUTextureSamplerBinding samplers[2] = {
+            { ctx.lit_hdr, ctx.linear_sampler },
+            { ctx.emissive_hdr, ctx.linear_sampler }
+        };
+        SDL_BindGPUFragmentSamplers( pass, 0, samplers, 2 );
+        const bloom_extract_uniforms ubo{ 0.90f, 0.45f, 0.75f, 0.0f };
+        SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
+        SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( pass );
+    }
+
+    // 5-level separable Gaussian pyramid.
+    for( int level = 0; level < detail::BLOOM_LEVELS; ++level ) {
+        SDL_GPUTexture *src_h = level == 0 ? ctx.bloom_a[0] : ctx.bloom_a[level - 1];
+        const float inv_w = 1.0f / static_cast<float>( std::max( ctx.bloom_w[level], 1 ) );
+        const float inv_h = 1.0f / static_cast<float>( std::max( ctx.bloom_h[level], 1 ) );
+
+        SDL_GPUColorTargetInfo th{};
+        th.texture = ctx.bloom_b[level];
+        th.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        th.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *ph = SDL_BeginGPURenderPass( cmd, &th, 1, nullptr );
+        if( !ph ) {
+            return false;
+        }
+        SDL_BindGPUGraphicsPipeline( ph, ctx.bloom_blur_pipeline );
+        SDL_GPUTextureSamplerBinding sh{ src_h, ctx.linear_sampler };
+        SDL_BindGPUFragmentSamplers( ph, 0, &sh, 1 );
+        const bloom_blur_uniforms ubh{ { inv_w, 0.0f }, 0.0f, 0.0f };
+        SDL_PushGPUFragmentUniformData( cmd, 0, &ubh, sizeof( ubh ) );
+        SDL_DrawGPUPrimitives( ph, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( ph );
+
+        SDL_GPUColorTargetInfo tv{};
+        tv.texture = ctx.bloom_a[level];
+        tv.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        tv.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *pv = SDL_BeginGPURenderPass( cmd, &tv, 1, nullptr );
+        if( !pv ) {
+            return false;
+        }
+        SDL_BindGPUGraphicsPipeline( pv, ctx.bloom_blur_pipeline );
+        SDL_GPUTextureSamplerBinding sv{ ctx.bloom_b[level], ctx.linear_sampler };
+        SDL_BindGPUFragmentSamplers( pv, 0, &sv, 1 );
+        const bloom_blur_uniforms ubv{ { 0.0f, inv_h }, 0.0f, 0.0f };
+        SDL_PushGPUFragmentUniformData( cmd, 0, &ubv, sizeof( ubv ) );
+        SDL_DrawGPUPrimitives( pv, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( pv );
+    }
+    return true;
+}
+
+bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                       const bool bloom_on )
 {
     SDL_GPUColorTargetInfo target{};
     target.texture = ctx.output_rgba8;
@@ -152,21 +372,24 @@ bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd )
     }
     SDL_BindGPUGraphicsPipeline( pass, ctx.tonemap_pipeline );
 
-    const SDL_GPUTextureSamplerBinding samplers[2] = {
-        { ctx.albedo_hdr, ctx.linear_sampler },
-        { ctx.emissive_hdr, ctx.linear_sampler }
+    const SDL_GPUTextureSamplerBinding samplers[6] = {
+        { ctx.lit_hdr, ctx.linear_sampler },
+        { ctx.bloom_a[0], ctx.linear_sampler },
+        { ctx.bloom_a[1], ctx.linear_sampler },
+        { ctx.bloom_a[2], ctx.linear_sampler },
+        { ctx.bloom_a[3], ctx.linear_sampler },
+        { ctx.bloom_a[4], ctx.linear_sampler }
     };
-    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 2 );
+    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 6 );
 
-    const tonemap_uniforms ubo{ 1.0f, 0.08f, 2.2f, 0.0f };
+    const tonemap_uniforms ubo{ 1.0f, bloom_on ? 0.65f : 0.0f, 0.10f, 2.2f };
     SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
     SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
     SDL_EndGPURenderPass( pass );
     return true;
 }
 
-void draw_captured_rects( SDL_Renderer *renderer, const SDL_FRect &dest,
-                          const std::vector<rect_25d> &rects )
+void draw_captured_rects( SDL_Renderer *renderer, const std::vector<rect_25d> &rects )
 {
     if( rects.empty() ) {
         return;
@@ -177,7 +400,6 @@ void draw_captured_rects( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_SetRenderDrawColor( renderer, r.color[0], r.color[1], r.color[2], r.color[3] );
         SDL_RenderFillRect( renderer, &frect );
     }
-    static_cast<void>( dest );
     SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
 }
 
@@ -207,6 +429,9 @@ bool draw_terrain_window( SDL_Renderer *renderer,
         return false;
     }
 
+    const auto &ts = tilecontext->get_tileset_3d();
+    ctx.sidecars.sync_tileset( ts.get(), ts ? ts->get_gpu_textures_generation_at_upload() : 0 );
+
     ctx.frame.clear();
     ctx.frame.viewport_w = vp_w;
     ctx.frame.viewport_h = vp_h;
@@ -214,6 +439,7 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     ctx.frame.origin_y = static_cast<int>( dest.y );
     ctx.frame.tile_w = tilecontext->get_tile_width();
     ctx.frame.tile_h = tilecontext->get_tile_height();
+    ctx.frame.time_sec = elapsed_seconds();
 
     {
         scoped_capture capture( ctx.frame );
@@ -224,7 +450,9 @@ bool draw_terrain_window( SDL_Renderer *renderer,
         return false;
     }
 
-    if( !detail::ensure_instance_capacity( ctx, ctx.frame.sprites.size() ) ) {
+    populate_world_lighting_and_grid( ctx.frame, view_p );
+    if( !detail::ensure_instance_capacity( ctx, ctx.frame.sprites.size() ) ||
+        !detail::ensure_tile_grid_texture( ctx, ctx.frame.grid_w, ctx.frame.grid_h ) ) {
         return false;
     }
 
@@ -232,22 +460,28 @@ bool draw_terrain_window( SDL_Renderer *renderer,
 
     std::vector<gpu_sprite_instance> instances;
     std::vector<sprite_batch> batches;
-    pack_instances( ctx.frame.sprites, instances, batches );
+    pack_instances( ctx, ctx.frame.sprites, instances, batches );
+
+    const bool shadows_on = get_option<bool>( "RENDER25D_SHADOWS" );
+    const bool bloom_on = get_option<bool>( "RENDER25D_BLOOM" );
+    const bool debug_on = get_option<bool>( "RENDER25D_DEBUG" );
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer( device );
     if( !cmd ) {
         return false;
     }
-    if( !upload_instances( ctx, cmd, instances ) ||
+    if( !upload_frame_resources( ctx, cmd, instances ) ||
         !run_mrt_sprite_pass( ctx, cmd, batches ) ||
-        !run_tonemap_pass( ctx, cmd ) ) {
+        !run_lighting_pass( ctx, cmd, shadows_on, debug_on ) ||
+        !run_bloom_passes( ctx, cmd, bloom_on ) ||
+        !run_tonemap_pass( ctx, cmd, bloom_on ) ) {
         SDL_CancelGPUCommandBuffer( cmd );
         return false;
     }
     SDL_SubmitGPUCommandBuffer( cmd );
 
     SDL_RenderTexture( renderer, ctx.output_sdl, nullptr, &dest );
-    draw_captured_rects( renderer, dest, ctx.frame.overlay_rects );
+    draw_captured_rects( renderer, ctx.frame.overlay_rects );
     return true;
 }
 

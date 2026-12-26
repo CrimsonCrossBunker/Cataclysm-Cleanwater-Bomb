@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <string>
 
 #include "domains/systems/debug.h"
@@ -29,6 +30,22 @@ void release_gpu_buf( SDL_GPUDevice *device, SDL_GPUBuffer *&buf ) noexcept
     buf = nullptr;
 }
 
+void release_gpu_tb( SDL_GPUDevice *device, SDL_GPUTransferBuffer *&tb ) noexcept
+{
+    if( device && tb ) {
+        SDL_ReleaseGPUTransferBuffer( device, tb );
+    }
+    tb = nullptr;
+}
+
+void release_gpu_pipe( SDL_GPUDevice *device, SDL_GPUGraphicsPipeline *&pipe ) noexcept
+{
+    if( device && pipe ) {
+        SDL_ReleaseGPUGraphicsPipeline( device, pipe );
+    }
+    pipe = nullptr;
+}
+
 SDL_GPUTexture *create_rt( SDL_GPUDevice *device, SDL_GPUTextureFormat format,
                            int width, int height )
 {
@@ -36,8 +53,8 @@ SDL_GPUTexture *create_rt( SDL_GPUDevice *device, SDL_GPUTextureFormat format,
     ci.type = SDL_GPU_TEXTURETYPE_2D;
     ci.format = format;
     ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    ci.width = static_cast<Uint32>( width );
-    ci.height = static_cast<Uint32>( height );
+    ci.width = static_cast<Uint32>( std::max( width, 1 ) );
+    ci.height = static_cast<Uint32>( std::max( height, 1 ) );
     ci.layer_count_or_depth = 1;
     ci.num_levels = 1;
     ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
@@ -61,6 +78,13 @@ void release_targets( context_25d &ctx )
     release_gpu_tex( ctx.device, ctx.albedo_hdr );
     release_gpu_tex( ctx.device, ctx.emissive_hdr );
     release_gpu_tex( ctx.device, ctx.gbuffer );
+    release_gpu_tex( ctx.device, ctx.lit_hdr );
+    for( int i = 0; i < BLOOM_LEVELS; ++i ) {
+        release_gpu_tex( ctx.device, ctx.bloom_a[i] );
+        release_gpu_tex( ctx.device, ctx.bloom_b[i] );
+        ctx.bloom_w[i] = 0;
+        ctx.bloom_h[i] = 0;
+    }
     release_gpu_tex( ctx.device, ctx.output_rgba8 );
     ctx.target_w = 0;
     ctx.target_h = 0;
@@ -72,7 +96,8 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
         return false;
     }
     if( ctx.target_w == width && ctx.target_h == height && ctx.output_sdl &&
-        ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.output_rgba8 ) {
+        ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.lit_hdr &&
+        ctx.bloom_a[0] && ctx.bloom_b[0] && ctx.output_rgba8 ) {
         return true;
     }
     SDL_WaitForGPUIdle( ctx.device );
@@ -84,10 +109,24 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
                                   width, height );
     ctx.gbuffer = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                              width, height );
+    ctx.lit_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
+                             width, height );
     ctx.output_rgba8 = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                   width, height );
-    if( !ctx.albedo_hdr || !ctx.emissive_hdr || !ctx.gbuffer || !ctx.output_rgba8 ) {
-        DebugLog( D_ERROR, DC_ALL ) << "render25d: failed to create MRT textures: "
+    bool ok = ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer &&
+              ctx.lit_hdr && ctx.output_rgba8;
+    for( int i = 0; i < BLOOM_LEVELS && ok; ++i ) {
+        const int div = 1 << ( i + 1 );
+        ctx.bloom_w[i] = std::max( 1, ( width + div - 1 ) / div );
+        ctx.bloom_h[i] = std::max( 1, ( height + div - 1 ) / div );
+        ctx.bloom_a[i] = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
+                                    ctx.bloom_w[i], ctx.bloom_h[i] );
+        ctx.bloom_b[i] = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
+                                    ctx.bloom_w[i], ctx.bloom_h[i] );
+        ok = ctx.bloom_a[i] && ctx.bloom_b[i];
+    }
+    if( !ok ) {
+        DebugLog( D_ERROR, DC_ALL ) << "render25d: failed to create HDR/Bloom targets: "
                                     << SDL_GetError();
         release_targets( ctx );
         return false;
@@ -130,10 +169,7 @@ bool ensure_instance_capacity( context_25d &ctx, std::size_t count )
     const Uint32 bytes = static_cast<Uint32>( new_cap * sizeof( gpu_sprite_instance ) );
 
     SDL_WaitForGPUIdle( ctx.device );
-    if( ctx.instance_tb ) {
-        SDL_ReleaseGPUTransferBuffer( ctx.device, ctx.instance_tb );
-        ctx.instance_tb = nullptr;
-    }
+    release_gpu_tb( ctx.device, ctx.instance_tb );
     release_gpu_buf( ctx.device, ctx.instance_vb );
     ctx.instance_capacity = 0;
 
@@ -149,14 +185,50 @@ bool ensure_instance_capacity( context_25d &ctx, std::size_t count )
     if( !ctx.instance_vb || !ctx.instance_tb ) {
         DebugLog( D_ERROR, DC_ALL ) << "render25d: failed to allocate instance buffers: "
                                     << SDL_GetError();
-        if( ctx.instance_tb ) {
-            SDL_ReleaseGPUTransferBuffer( ctx.device, ctx.instance_tb );
-            ctx.instance_tb = nullptr;
-        }
+        release_gpu_tb( ctx.device, ctx.instance_tb );
         release_gpu_buf( ctx.device, ctx.instance_vb );
         return false;
     }
     ctx.instance_capacity = new_cap;
+    return true;
+}
+
+bool ensure_tile_grid_texture( context_25d &ctx, int width, int height )
+{
+    const int gw = std::max( width, 1 );
+    const int gh = std::max( height, 1 );
+    if( ctx.tile_grid_tex && ctx.tile_grid_tb &&
+        ctx.tile_grid_w == gw && ctx.tile_grid_h == gh ) {
+        return true;
+    }
+    SDL_WaitForGPUIdle( ctx.device );
+    release_gpu_tb( ctx.device, ctx.tile_grid_tb );
+    release_gpu_tex( ctx.device, ctx.tile_grid_tex );
+    ctx.tile_grid_w = 0;
+    ctx.tile_grid_h = 0;
+
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = static_cast<Uint32>( gw );
+    ci.height = static_cast<Uint32>( gh );
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    ctx.tile_grid_tex = SDL_CreateGPUTexture( ctx.device, &ci );
+
+    SDL_GPUTransferBufferCreateInfo tbi{};
+    tbi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    tbi.size = static_cast<Uint32>( gw * gh * 4 );
+    ctx.tile_grid_tb = SDL_CreateGPUTransferBuffer( ctx.device, &tbi );
+    if( !ctx.tile_grid_tex || !ctx.tile_grid_tb ) {
+        release_gpu_tb( ctx.device, ctx.tile_grid_tb );
+        release_gpu_tex( ctx.device, ctx.tile_grid_tex );
+        return false;
+    }
+    ctx.tile_grid_w = gw;
+    ctx.tile_grid_h = gh;
     return true;
 }
 
@@ -165,16 +237,14 @@ void teardown_context( context_25d &ctx )
     if( ctx.device ) {
         SDL_WaitForGPUIdle( ctx.device );
     }
+    ctx.sidecars.clear( ctx.device );
     release_targets( ctx );
     if( ctx.device ) {
-        if( ctx.sprite_mrt_pipeline ) {
-            SDL_ReleaseGPUGraphicsPipeline( ctx.device, ctx.sprite_mrt_pipeline );
-            ctx.sprite_mrt_pipeline = nullptr;
-        }
-        if( ctx.tonemap_pipeline ) {
-            SDL_ReleaseGPUGraphicsPipeline( ctx.device, ctx.tonemap_pipeline );
-            ctx.tonemap_pipeline = nullptr;
-        }
+        release_gpu_pipe( ctx.device, ctx.sprite_mrt_pipeline );
+        release_gpu_pipe( ctx.device, ctx.lighting_pipeline );
+        release_gpu_pipe( ctx.device, ctx.bloom_extract_pipeline );
+        release_gpu_pipe( ctx.device, ctx.bloom_blur_pipeline );
+        release_gpu_pipe( ctx.device, ctx.tonemap_pipeline );
         if( ctx.nearest_sampler ) {
             SDL_ReleaseGPUSampler( ctx.device, ctx.nearest_sampler );
             ctx.nearest_sampler = nullptr;
@@ -183,14 +253,17 @@ void teardown_context( context_25d &ctx )
             SDL_ReleaseGPUSampler( ctx.device, ctx.linear_sampler );
             ctx.linear_sampler = nullptr;
         }
-        if( ctx.instance_tb ) {
-            SDL_ReleaseGPUTransferBuffer( ctx.device, ctx.instance_tb );
-            ctx.instance_tb = nullptr;
-        }
+        release_gpu_tb( ctx.device, ctx.instance_tb );
         release_gpu_buf( ctx.device, ctx.instance_vb );
         release_gpu_buf( ctx.device, ctx.quad_vb );
+        release_gpu_tb( ctx.device, ctx.tile_grid_tb );
+        release_gpu_tex( ctx.device, ctx.tile_grid_tex );
+        release_gpu_tex( ctx.device, ctx.fallback_emissive );
+        release_gpu_tex( ctx.device, ctx.fallback_normal );
     }
     ctx.instance_capacity = 0;
+    ctx.tile_grid_w = 0;
+    ctx.tile_grid_h = 0;
     ctx.device = nullptr;
     ctx.renderer = nullptr;
     ctx.init_failed = false;

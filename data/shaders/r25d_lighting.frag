@@ -1,0 +1,172 @@
+#version 450
+
+layout(set = 2, binding = 0) uniform sampler2D u_albedo;
+layout(set = 2, binding = 1) uniform sampler2D u_emissive;
+layout(set = 2, binding = 2) uniform sampler2D u_gbuffer;
+layout(set = 2, binding = 3) uniform sampler2D u_tile_grid;
+
+layout(set = 3, binding = 0) uniform LightingParams {
+    vec4 viewport_and_tile;
+    vec4 grid_bounds;
+    vec4 sun_params;
+    vec4 sun_color;
+    vec4 ambient_color;
+    vec4 light_meta;
+    vec4 lights_pos_rad[32];
+    vec4 lights_col_flicker[32];
+};
+
+layout(location = 0) in vec2 v_uv;
+layout(location = 0) out vec4 out_lit;
+
+float sample_wall_opacity( vec2 tile_coord )
+{
+    vec2 grid_sz = max( grid_bounds.zw, vec2( 1.0 ) );
+    if( tile_coord.x < 0.0 || tile_coord.y < 0.0 ||
+        tile_coord.x >= grid_sz.x || tile_coord.y >= grid_sz.y ) {
+        return 0.0;
+    }
+    vec2 uv = ( tile_coord + vec2( 0.5 ) ) / grid_sz;
+    return texture( u_tile_grid, uv ).r;
+}
+
+vec4 sample_grid_cell( vec2 tile_coord )
+{
+    vec2 grid_sz = max( grid_bounds.zw, vec2( 1.0 ) );
+    vec2 uv = clamp( ( tile_coord + vec2( 0.5 ) ) / grid_sz, vec2( 0.0 ), vec2( 1.0 ) );
+    return texture( u_tile_grid, uv );
+}
+
+float dda_shadow_ray( vec2 start_tile, vec2 dir, float max_dist, int steps )
+{
+    vec2 pos = start_tile;
+    float step_len = max_dist / float( steps );
+    float occ = 0.0;
+    for( int i = 1; i <= steps; ++i ) {
+        pos += dir * step_len;
+        float wall = sample_wall_opacity( pos );
+        if( wall > 0.55 ) {
+            float fade = 1.0 - float( i ) / float( steps + 2 );
+            occ = max( occ, fade * wall );
+            if( occ > 0.9 ) {
+                break;
+            }
+        }
+    }
+    return clamp( 1.0 - occ * 0.72, 0.25, 1.0 );
+}
+
+float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float height_25d )
+{
+    if( sun_color.a < 0.5 || sun_params.w < 0.04 || height_25d > 0.55 ) {
+        return 1.0;
+    }
+    vec2 n_dir = normalize( sun_dir + vec2( 1.0e-5, 0.0 ) );
+    float s_len = mix( 7.0, 2.5, clamp( sun_params.z, 0.0, 1.0 ) );
+    vec2 start = tile_coord + n_dir * 0.35;
+
+    float v0 = dda_shadow_ray( start, n_dir, s_len, 20 );
+    float ca = cos( 0.06 );
+    float sa = sin( 0.06 );
+    vec2 d1 = vec2( n_dir.x * ca - n_dir.y * sa, n_dir.x * sa + n_dir.y * ca );
+    vec2 d2 = vec2( n_dir.x * ca + n_dir.y * sa, -n_dir.x * sa + n_dir.y * ca );
+    float v1 = dda_shadow_ray( start, d1, s_len, 16 );
+    float v2 = dda_shadow_ray( start, d2, s_len, 16 );
+    return ( v0 * 0.5 + v1 * 0.25 + v2 * 0.25 );
+}
+
+float compute_contact_ao( vec2 tile_coord, float mat_flag, float height_25d )
+{
+    if( mat_flag >= 0.22 && mat_flag < 0.35 ) {
+        return 1.0;
+    }
+    vec2 base_t = floor( tile_coord );
+    vec2 frac_t = fract( tile_coord );
+    float ao = 1.0;
+
+    float w_n = sample_wall_opacity( base_t + vec2( 0.0, -1.0 ) );
+    float w_s = sample_wall_opacity( base_t + vec2( 0.0, 1.0 ) );
+    float w_w = sample_wall_opacity( base_t + vec2( -1.0, 0.0 ) );
+    float w_e = sample_wall_opacity( base_t + vec2( 1.0, 0.0 ) );
+
+    ao -= w_n * smoothstep( 0.42, 0.0, frac_t.y ) * 0.34;
+    ao -= w_s * smoothstep( 0.58, 1.0, frac_t.y ) * 0.20;
+    ao -= w_w * smoothstep( 0.35, 0.0, frac_t.x ) * 0.24;
+    ao -= w_e * smoothstep( 0.65, 1.0, frac_t.x ) * 0.24;
+
+    if( mat_flag > 0.65 && mat_flag < 0.85 && height_25d < 0.25 ) {
+        float foot = smoothstep( 0.62, 0.98, frac_t.y );
+        ao -= foot * 0.14;
+    }
+    return clamp( ao, 0.58, 1.0 );
+}
+
+void main()
+{
+    vec4 albedo_s = texture( u_albedo, v_uv );
+    vec4 emissive_s = texture( u_emissive, v_uv );
+    vec4 gbuf = texture( u_gbuffer, v_uv );
+
+    vec3 albedo = max( albedo_s.rgb, vec3( 0.0 ) );
+    vec3 emissive = max( emissive_s.rgb, vec3( 0.0 ) );
+    if( albedo_s.a < 0.005 || gbuf.a > 0.92 ) {
+        out_lit = vec4( albedo + emissive, albedo_s.a );
+        return;
+    }
+
+    vec2 px = v_uv * viewport_and_tile.xy;
+    vec2 tile_px = max( viewport_and_tile.zw, vec2( 1.0 ) );
+    vec2 tile_coord = ( px - grid_bounds.xy ) / tile_px;
+    vec4 cell = sample_grid_cell( tile_coord );
+    float outdoors = cell.g;
+
+    vec3 normal = normalize( vec3( gbuf.rg * 2.0 - 1.0, 1.0 ) );
+    float height_25d = gbuf.b;
+    float ao = compute_contact_ao( tile_coord, gbuf.a, height_25d );
+
+    vec2 sun_dir_2d = sun_params.xy;
+    float sun_vis = mix( 0.35, compute_sun_visibility( tile_coord, sun_dir_2d, height_25d ), outdoors );
+    vec3 sun_n = normalize( vec3( sun_dir_2d, max( sun_params.z, 0.25 ) ) );
+    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.45 + 0.68, 0.45, 1.15 );
+    vec3 sun_contrib = sun_color.rgb * sun_params.w * sun_vis * sun_ndotl;
+
+    vec3 point_contrib = vec3( 0.0 );
+    int count = min( int( light_meta.x + 0.5 ), 32 );
+    float t_sec = ambient_color.a;
+    for( int i = 0; i < 32; ++i ) {
+        if( i >= count ) {
+            break;
+        }
+        vec4 lp = lights_pos_rad[i];
+        vec4 lc = lights_col_flicker[i];
+        vec2 to_l = lp.xy - px;
+        float dist = length( to_l );
+        float rad = max( lp.z, 1.0 );
+        if( dist >= rad ) {
+            continue;
+        }
+        float att = pow( 1.0 - dist / rad, 1.75 );
+        float flicker = 1.0 + lc.a * sin( t_sec * 7.3 + float( i ) * 3.17 ) * 0.14;
+        vec2 l_tile = ( lp.xy - grid_bounds.xy ) / tile_px;
+        float l_dist_tiles = length( l_tile - tile_coord );
+        float occ = 1.0;
+        if( sun_color.a > 0.5 && l_dist_tiles > 0.65 && gbuf.a < 0.20 ) {
+            occ = dda_shadow_ray( tile_coord, normalize( l_tile - tile_coord ),
+                                  min( l_dist_tiles - 0.35, 12.0 ), 14 );
+        }
+        vec3 l_dir3 = normalize( vec3( to_l / max( dist, 1.0 ), 0.55 ) );
+        float l_ndotl = clamp( dot( normal, l_dir3 ) * 0.35 + 0.80, 0.55, 1.15 );
+        point_contrib += lc.rgb * ( lp.w * att * flicker * occ * l_ndotl );
+    }
+
+    vec3 ambient = ambient_color.rgb * mix( 0.72, 1.0, outdoors ) * ao;
+    vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) + emissive;
+
+    if( light_meta.y > 0.5 ) {
+        // Debug mode: tint shadow/AO/emissive diagnostics on right half.
+        if( v_uv.x > 0.5 ) {
+            lit = vec3( sun_vis, ao, clamp( length( emissive ), 0.0, 1.0 ) );
+        }
+    }
+    out_lit = vec4( max( lit, vec3( 0.0 ) ), albedo_s.a );
+}
