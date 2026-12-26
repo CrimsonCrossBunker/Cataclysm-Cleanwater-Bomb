@@ -55,6 +55,7 @@
 #include "domains/creatures/monattack.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"
 #include "domains/character/proficiency.h"
@@ -235,10 +236,6 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
         return false;
     }
 
-    // Max out recoil & reset aim point
-    body_state_.recoil = MAX_RECOIL;
-    mind_.last_target_pos = std::nullopt;
-
     return ccb::domains::character::melee_attack_abstract( *this,  t, allow_special, force_technique,
             allow_unarmed, forced_movecost,
             validated_technique );
@@ -269,6 +266,21 @@ void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  i
 namespace
 {
 
+void commit_melee_intent( Character &attacker )
+{
+    attacker.body_state().recoil = MAX_RECOIL;
+    attacker.mind().last_target_pos = std::nullopt;
+    melee::melee_stats.attack_count += 1;
+}
+
+void mark_melee_target( Creature &target )
+{
+    const auto *rt = target.world();
+    if( !rt || !rt->controls() || !rt->controls()->controlled( target ) ) {
+        target.add_effect( effect_hit_by_player, 10_minutes );
+    }
+}
+
 void perform_mech_strike( Character &rider, monster &mech, Creature &target )
 {
     if( mech.type->has_special_attack( "SMASH" ) &&
@@ -283,18 +295,10 @@ void perform_mech_strike( Character &rider, monster &mech, Creature &target )
     }
 }
 
-bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int forced_movecost,
-                                bool &handled_out )
+bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int forced_movecost )
 {
-    handled_out = false;
-    if( !char_self.is_mounted() ) {
-        return false;
-    }
-    monster *const mons = char_self.body_state().mounted_creature.get();
-    if( !mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        return false;
-    }
-    handled_out = true;
+    const auto mount = char_self.body_state().mounted_creature;
+    monster *const mons = mount.get();
     if( !ccb::domains::creatures::check_mech_powered( *mons ) ) {
         ccb::sim::messages::push( char_self.world(),  m_bad,
                                   _( "The %s has dead batteries and will not move its arms." ),
@@ -303,6 +307,13 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
     }
     const character_action_guard rider( char_self );
     const safe_reference<Creature> target = t.get_safe_reference();
+    // Only the mech rolls against the target's dodge.
+    commit_melee_intent( char_self );
+    mark_melee_target( t );
+    if( !rider || !target || !char_self.is_mounted() ||
+        char_self.body_state().mounted_creature != mount ) {
+        return false;
+    }
     const int cost = forced_movecost >= 0 ? forced_movecost : mons->type->attack_cost;
     perform_mech_strike( char_self, *mons, t );
     if( !rider ) {
@@ -336,7 +347,8 @@ bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, cons
     const auto *ans = ccb::sim::ChoiceSession::query_active(
                           rt,
                           ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
-    if( ans == nullptr || ans->cancelled || ans->selected_id.empty() || ans->selected_id == "NO" ) {
+    if( ans == nullptr || ans->cancelled ||
+        ( ans->selected_id != "YES" && ans->selected_id != "IGNORE" ) ) {
         return false;
     }
     if( ans->selected_id == "IGNORE" &&
@@ -653,38 +665,36 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     }
 
     char_self.recalculate_enchantment_cache();
-    melee::melee_stats.attack_count += 1;
+    if( get_steed_type( char_self ) == steed_type::MECH ) {
+        return handle_mounted_mech_melee( char_self, t, forced_movecost );
+    }
 
-    float attack_roll = char_self.hit_roll();
-    if( validated_technique ) {
-        attack_roll += std::get<0>( *validated_technique )->hit_bonus( char_self );
-    } else if( force_technique.is_valid() ) {
-        attack_roll += force_technique->hit_bonus( char_self );
-    }
-    const int hit_spread = t.deal_melee_attack( &char_self, attack_roll );
-    ccb::sim::session::draw_creature_attack( char_self, t );
-    if( !( t.world() != nullptr && t.world()->controls() != nullptr &&
-           t.world()->controls()->controlled( t ) ) ) {
-        t.add_effect( effect_hit_by_player, 10_minutes );
-    }
-    bool mech_handled = false;
-    const bool mech_result = handle_mounted_mech_melee( char_self, t, forced_movecost, mech_handled );
-    if( mech_handled ) {
-        return mech_result;
-    }
-    ccb::domains::character::set_activity_level( char_self, EXPLOSIVE_EXERCISE );
+    // ChoiceSession may re-enter this attack. Check the weapon before rolling
+    // either participant's dice, spending a dodge or recording an attack.
     item_location cur_weapon = allow_unarmed ? char_self.used_weapon() : char_self.get_wielded_item();
-    item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
-
-    int move_cost = char_self.attack_speed( cur_weap );
-    if( ccb::domains::items::attack_time( cur_weap, char_self ) > move_cost * 20 ) {
+    const item &weapon = cur_weapon ? *cur_weapon : null_item_reference();
+    int move_cost = char_self.attack_speed( weapon );
+    if( ccb::domains::items::attack_time( weapon, char_self ) > move_cost * 20 ) {
         ccb::sim::messages::push( char_self.world(), m_bad,
                                   _( "This weapon is too unwieldy to attack with!" ) );
         return false;
     }
-    if( !confirm_slow_melee_weapon( char_self, cur_weap, move_cost ) ) {
+    if( !confirm_slow_melee_weapon( char_self, weapon, move_cost ) ) {
         return false;
     }
+
+    item cur_weap = weapon;
+    commit_melee_intent( char_self );
+    const matec_id &technique = validated_technique ? std::get<0>( *validated_technique ) :
+                                force_technique;
+    float attack_roll = char_self.hit_roll();
+    if( technique.is_valid() ) {
+        attack_roll += technique->hit_bonus( char_self );
+    }
+    const int hit_spread = t.deal_melee_attack( &char_self, attack_roll );
+    ccb::sim::session::draw_creature_attack( char_self, t );
+    mark_melee_target( t );
+    set_activity_level( char_self, EXPLOSIVE_EXERCISE );
     const bool hits = hit_spread >= 0;
     const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(),
                                    hits );

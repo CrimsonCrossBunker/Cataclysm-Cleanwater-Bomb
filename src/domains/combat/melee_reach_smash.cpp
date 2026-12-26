@@ -404,6 +404,28 @@ bool allow_reach_interception( Character &attacker, const Creature &inter,
     return answer && answer->confirmed && !answer->cancelled;
 }
 
+void commit_reach_posture( Character &attacker )
+{
+    ccb::domains::character::set_activity_level( attacker, EXPLOSIVE_EXERCISE );
+    attacker.mind().last_target_pos = std::nullopt;
+    attacker.body_state().recoil = MAX_RECOIL;
+}
+
+void swing_at_air( Character &attacker, const int forced_movecost, int move_cost )
+{
+    commit_reach_posture( attacker );
+    attacker.add_msg_if_player( _( "You swing at the air." ) );
+    const ma_technique recovery =
+        attacker.progression().martial_arts_data->get_miss_recovery( attacker );
+    if( recovery.id != tec_none ) {
+        move_cost /= 3; // "Probing" is faster than a regular miss.
+    }
+    const int stamina = attacker.enchantment_cache->modify_value(
+                            enchant_vals::mod::MELEE_STAMINA_CONSUMPTION,
+                            ccb::domains::character::get_total_melee_stamina_cost( attacker ) );
+    ccb::domains::character::burn_energy_arms( attacker, std::min( -50, stamina ) );
+    ccb::domains::character::reduce_moves_from_attack( attacker, forced_movecost, move_cost );
+}
 } // namespace
 
 std::optional<ccb::domains::character::melee_impact> ccb::domains::character::reach_attack(
@@ -417,10 +439,9 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
         return std::nullopt;
     }
 
-    cata_default_random_engine *const rng_ptr =
-        char_self.world() != nullptr ? &ccb::sim::random::engine( char_self.world() ) : nullptr;
-    const cata_default_random_engine saved_rng =
-        rng_ptr != nullptr ? *rng_ptr : cata_default_random_engine{};
+    // A repeated choice must keep the same technique and interceptor.
+    auto &rng = ccb::sim::random::engine( char_self.world() );
+    const auto saved_rng = rng;
 
     static const matec_id no_technique_id( "" );
     matec_id force_technique = no_technique_id;
@@ -435,11 +456,6 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
                         char_self.world()->creatures()->creature_at( p ) : nullptr;
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
-    const auto commit_reach_posture = [&char_self]() {
-        ccb::domains::character::set_activity_level( char_self, EXPLOSIVE_EXERCISE );
-        char_self.mind().last_target_pos = std::nullopt;
-        char_self.body_state().recoil = MAX_RECOIL;
-    };
 
     int move_cost = char_self.attack_speed( char_self.inventory_state().weapon );
     float skill = std::min( 10.0f, char_self.get_skill_level( skill_melee ) );
@@ -456,9 +472,7 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
             !ccb::sim::random::ratio( char_self.world(), ( target_size * target_size + 1 ) * skill,
                                       ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
             if( !allow_reach_interception( char_self, *inter, allow_collateral ) ) {
-                if( rng_ptr != nullptr ) {
-                    *rng_ptr = saved_rng;
-                }
+                rng = saved_rng;
                 return std::nullopt;
             }
             critter = inter;
@@ -468,7 +482,7 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             const tripoint_abs_ms impact = here.get_abs( path_point );
-            commit_reach_posture();
+            commit_reach_posture( char_self );
             /** @ARM_STR increases bash effects when reach attacking past something */
             ccb::domains::maps::bash( here,  path_point,
                                       ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee(
@@ -479,26 +493,9 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
         }
     }
 
-    commit_reach_posture();
-
     if( critter == nullptr ) {
         const tripoint_abs_ms impact = here.get_abs( p );
-        char_self.add_msg_if_player( _( "You swing at the air." ) );
-
-        const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery(
-                                               char_self );
-
-        if( miss_recovery.id != tec_none ) {
-            move_cost /= 3; // "Probing" is faster than a regular miss
-            // Communicate this with a different message?
-        }
-
-        const int total_stamina = char_self.enchantment_cache->modify_value(
-                                      enchant_vals::mod::MELEE_STAMINA_CONSUMPTION,
-                                      ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
-        ccb::domains::character::burn_energy_arms( char_self,  std::min( -50, total_stamina ) );
-
-        ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
+        swing_at_air( char_self, forced_movecost, move_cost );
         return melee_impact{ impact, {} };
     }
 
@@ -506,13 +503,18 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
     restore_on_out_of_scope restore_reach( char_self.body_state().reach_attacking );
     char_self.body_state().reach_attacking = true;
     const melee_impact impact{ critter->pos_abs(), critter->character_stable_id() };
+    const auto before_attack = rng;
     const bool executed = melee_attack_abstract( char_self, *critter, true, force_technique, false,
                           forced_movecost );
     if( !actor ) {
         restore_reach.cancel();
         return std::nullopt;
     }
+    // Never rewind rolls made by a counterattack or another committed effect.
     if( !executed ) {
+        if( rng == before_attack ) {
+            rng = saved_rng;
+        }
         return std::nullopt;
     }
     return impact;

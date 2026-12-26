@@ -9,11 +9,13 @@
 #include "avatar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character_components.h"
 #include "domains/character/character_types.h"
 #include "domains/combat/combat_system.h"
 #include "domains/combat/melee.h"
+#include "domains/game/world_command_handlers.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_reload.h"
 #include "domains/systems/calendar.h"
@@ -30,7 +32,9 @@
 #include "protocol/command.h"
 #include "session/multiplayer/mp_command_bridge.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
 
 static const itype_id itype_rock( "rock" );
@@ -348,4 +352,236 @@ TEST_CASE( "npc_menu_does_not_provoke_an_ally_before_melee_commits",
     CHECK( ally.hit_by_player );
     CHECK( ally.op_of_u.trust == 15 );
     CHECK( ally.op_of_u.anger == 5 );
+}
+
+TEST_CASE( "slow_melee_command_only_commits_after_confirmation", "[combat_system][choice]" )
+{
+    using ccb::protocol::CommandStatus;
+    using ccb::protocol::MeleeActionKind;
+    avatar &you = prepare_melee_actor();
+    map &here = get_map();
+    REQUIRE( you.world() != nullptr );
+    ccb::sim::WorldRuntime &world = *you.world();
+    ccb::sim::CommandDispatcher commands;
+    ccb::domains::game::register_default_world_commands( commands );
+    item spear( itype_id( "spear_steel" ) );
+    you.set_movement_mode( move_mode_id( "prone" ) );
+    you.mind().melee_warning_turn = calendar::now( &world ) - 1_turns;
+    you.set_moves( 1000 );
+    ccb::protocol::MeleeAttackCmd attack;
+    SECTION( "adjacent strike" ) {
+        attack.action = MeleeActionKind::strike;
+    }
+    SECTION( "reach strike" ) {
+        attack.action = MeleeActionKind::reach;
+    }
+    SECTION( "active reach technique with a cooldown" ) {
+        attack.action = MeleeActionKind::technique;
+        attack.technique = "tec_lua_spear_set_thrust";
+        you.set_movement_mode( move_mode_id( "walk" ) );
+        you.add_effect( efftype_id( "downed" ), 2_turns );
+        you.set_stamina( 400 );
+        ccb::domains::character::set_all_skills( you, 5 );
+        ccb::domains::items::add_technique( spear, matec_id( attack.technique ) );
+    }
+    SECTION( "active reach technique" ) {
+        attack.action = MeleeActionKind::technique;
+        attack.technique = "tec_sojutsu_jab";
+        ccb::domains::character::set_all_skills( you, 5 );
+        ccb::domains::items::add_technique( spear, matec_id( attack.technique ) );
+    }
+    you.set_wielded_item( spear );
+    you.body_state().recoil = 13;
+    you.mind().last_target_pos = you.pos_abs();
+    REQUIRE( you.attack_speed( *you.get_wielded_item() ) > 300 );
+    const int distance = attack.action == MeleeActionKind::strike ? 1 : 2;
+    monster &zed = spawn_test_monster( mon_zombie.str(), you.pos_bub( here ) +
+                                       tripoint_rel_ms( distance, 0, 0 ) );
+    const tripoint_abs_ms from = you.pos_abs();
+    ccb::protocol::WorldCommand cmd = melee_command( you, zed.pos_abs(), attack );
+    ccb::sim::WorldMutationLog log;
+    const auto rng = ccb::sim::random::engine( &world );
+    const auto fallback = ccb::sim::random::engine( nullptr );
+    const int attacks = melee::combat_stats().attack_count;
+    const int stamina = you.get_stamina();
+    const int hp = zed.get_hp();
+    const float exertion = ccb::domains::character::instantaneous_activity_level( you );
+    const matec_id timed_technique( "tec_lua_spear_set_thrust" );
+    const auto check_uncommitted = [&]() {
+        CHECK( ccb::domains::character::technique_cooldown_remaining( you, timed_technique ) == 0_turns );
+        CHECK( log.empty() );
+        CHECK( you.get_moves() == 1000 );
+        CHECK( you.get_stamina() == stamina );
+        CHECK( you.body_state().recoil == 13 );
+        CHECK( you.mind().last_target_pos == from );
+        CHECK_FALSE( you.body_state().reach_attacking );
+        CHECK( ccb::domains::character::instantaneous_activity_level( you ) == exertion );
+        CHECK( melee::combat_stats().attack_count == attacks );
+        CHECK( zed.get_hp() == hp );
+        CHECK_FALSE( zed.has_effect( efftype_id( "hit_by_player" ) ) );
+        CHECK( ccb::sim::random::engine( &world ) == rng );
+        CHECK( ccb::sim::random::engine( nullptr ) == fallback );
+    };
+    const auto pending = commands.dispatch( world, log, cmd );
+    REQUIRE( pending.status == CommandStatus::need_choice );
+    REQUIRE( pending.choice );
+    CHECK( pending.choice->choice_id == "melee::slow_weapon_warning" );
+    check_uncommitted();
+    ccb::protocol::ChoiceAnswer answer;
+    answer.choice_id = pending.choice->choice_id;
+    for( const std::string &selection : std::vector<std::string> { "", "NO", "invalid" } ) {
+        answer.cancelled = selection.empty();
+        answer.selected_id = selection;
+        cmd.choices = { answer };
+        const auto refused = commands.dispatch( world, log, cmd );
+        CHECK( refused.status == CommandStatus::rejected );
+        CHECK( refused.moves_spent == 0 );
+        check_uncommitted();
+    }
+    answer.selected_id = "YES";
+    cmd.choices = { answer };
+    const auto accepted = commands.dispatch( world, log, cmd );
+    REQUIRE( accepted.status == CommandStatus::applied );
+    CHECK( accepted.moves_spent > 0 );
+    if( attack.technique == timed_technique.str() ) {
+        CHECK( ccb::domains::character::technique_cooldown_remaining( you, timed_technique ) > 0_turns );
+    }
+    CHECK( accepted.moves_spent == 1000 - you.get_moves() );
+    CHECK( melee::combat_stats().attack_count == attacks + 1 );
+    CHECK_FALSE( you.mind().last_target_pos );
+    REQUIRE( log.events().size() == 1 );
+    CHECK( log.events().front().kind == ccb::sim::DomainEventKind::combat_hit );
+}
+
+TEST_CASE( "reach_collateral_and_slow_weapon_choices_commit_once", "[combat_system][choice]" )
+{
+    avatar &you = prepare_melee_actor();
+    map &here = get_map();
+    auto &world = *you.world();
+    you.set_wielded_item( item( itype_id( "spear_steel" ) ) );
+    you.set_skill_level( skill_id( "melee" ), 0 );
+    you.set_movement_mode( move_mode_id( "prone" ) );
+    you.mind().melee_warning_turn = calendar::now( &world ) - 1_turns;
+    you.set_moves( 1000 );
+    you.mind().last_target_pos = you.pos_abs();
+    you.body_state().recoil = 13;
+    const tripoint_bub_ms between = you.pos_bub( here ) + tripoint_rel_ms::east;
+    const tripoint_bub_ms dest = between + tripoint_rel_ms::east;
+    monster &pet = spawn_test_monster( mon_zombie.str(), between );
+    pet.add_effect( efftype_id( "pet" ), 1_turns, true );
+    const int hp = pet.get_hp();
+    const int stamina = you.get_stamina();
+    const int attacks = melee::combat_stats().attack_count;
+    const auto rng = ccb::sim::random::engine( &world );
+    const ccb::sim::ScopedNonBlockingChoices block( world );
+    std::vector<ccb::protocol::ChoiceAnswer> answers;
+    const auto try_attack = [&]( const std::string & prompt ) {
+        ccb::sim::ChoiceSession session( answers );
+        const ccb::sim::ScopedChoiceSession bind( world, &session );
+        ccb::domains::character::reach_attack( you, dest );
+        if( prompt.empty() ) {
+            CHECK_FALSE( session.has_pending_choice() );
+        } else {
+            REQUIRE( session.pending_choice() );
+            CHECK( session.pending_choice()->choice_id == prompt );
+        }
+    };
+    const auto check_pending = [&]() {
+        CHECK( you.get_moves() == 1000 );
+        CHECK( you.get_stamina() == stamina );
+        CHECK( you.mind().last_target_pos == you.pos_abs() );
+        CHECK( you.body_state().recoil == 13 );
+        CHECK_FALSE( you.body_state().reach_attacking );
+        CHECK( melee::combat_stats().attack_count == attacks );
+        CHECK( pet.get_hp() == hp );
+        CHECK_FALSE( pet.has_effect( efftype_id( "hit_by_player" ) ) );
+        CHECK( ccb::sim::random::engine( &world ) == rng );
+    };
+    try_attack( "melee::reach_collateral" );
+    check_pending();
+    answers.emplace_back().choice_id = "melee::reach_collateral";
+    answers.front().confirmed = false;
+    try_attack( "" );
+    check_pending();
+    answers.front().confirmed = true;
+    try_attack( "melee::slow_weapon_warning" );
+    check_pending();
+    answers.emplace_back().choice_id = "melee::slow_weapon_warning";
+    answers.back().selected_id = "NO";
+    try_attack( "" );
+    check_pending();
+    answers.back().selected_id = "IGNORE";
+    try_attack( "" );
+    CHECK( melee::combat_stats().attack_count == attacks + 1 );
+    CHECK( you.get_moves() < 1000 );
+    CHECK( you.mind().melee_warning_turn == calendar::now( &world ) + 50_turns );
+    CHECK_FALSE( you.body_state().reach_attacking );
+    CHECK( pet.has_effect( efftype_id( "hit_by_player" ) ) );
+}
+
+TEST_CASE( "mech_melee_requires_power_and_resolves_one_attack", "[combat_system][mount]" )
+{
+    avatar &you = prepare_melee_actor();
+    map &here = get_map();
+    monster &mech = spawn_test_monster( "mon_mech_lifter", you.pos_bub( here ) +
+                                        tripoint_rel_ms::east );
+    mech.friendly = -1;
+    REQUIRE( ccb::domains::character::try_mount_creature( you, mech ) );
+    const on_out_of_scope dismount( [&]() {
+        ccb::domains::character::forced_dismount( you );
+    } );
+    SECTION( "the mech strikes once on behalf of its rider" ) {
+        REQUIRE( mech.battery_item );
+        *mech.battery_item = item( itype_id( "huge_atomic_battery_cell" ) );
+        const int charge = mech.battery_item->ammo_remaining();
+        REQUIRE( charge > 5 );
+        npc &ally = melee_ally( here, you.pos_bub( here ) + tripoint_rel_ms::east, false );
+        ccb::domains::character::set_dodges_left( ally, 2 );
+        REQUIRE( mech.sees( here, ally ) );
+        you.set_moves( 1000 );
+        you.mind().last_target_pos = you.pos_abs();
+        const int attacks = melee::combat_stats().attack_count;
+        const auto cmd = melee_command( you, ally.pos_abs(), {} );
+        ccb::sim::WorldMutationLog log;
+        cata_default_random_engine rng( 20261207 );
+        const ccb::sim::random::ScopedEngineOverride seeded( rng );
+        const auto result = ccb::domains::combat::default_combat_system().execute( cmd, you, here,
+                            nullptr, &log );
+        REQUIRE( result.status == ccb::protocol::CommandStatus::applied );
+        CHECK( result.moves_spent == 1000 - you.get_moves() );
+        CHECK( result.moves_spent > 0 );
+        CHECK_FALSE( you.mind().last_target_pos );
+        CHECK( mech.battery_item->ammo_remaining() == charge - 2 );
+        CHECK( melee::combat_stats().attack_count == attacks + 1 );
+        CHECK( ccb::domains::character::get_dodges_left( ally ) == 1 );
+        CHECK( ally.op_of_u.trust == 15 );
+        CHECK( ally.op_of_u.anger == 5 );
+        REQUIRE( log.events().size() == 1 );
+        CHECK( log.events().front().target ==
+               ccb::protocol::entity_ref::from_character( ally.getID().get_value() ) );
+    }
+    SECTION( "no battery leaves the action untouched" ) {
+        mech.battery_item.reset();
+        monster &zed = spawn_test_monster( mon_zombie.str(), you.pos_bub( here ) +
+                                           tripoint_rel_ms::east );
+        you.set_moves( 1000 );
+        you.body_state().recoil = 13;
+        you.mind().last_target_pos = you.pos_abs();
+        const int attacks = melee::combat_stats().attack_count;
+        const auto rng = ccb::sim::random::engine( you.world() );
+        const auto cmd = melee_command( you, zed.pos_abs(), {} );
+        ccb::sim::WorldMutationLog log;
+        const auto result = ccb::domains::combat::default_combat_system().execute( cmd, you, here,
+                            nullptr, &log );
+        CHECK( result.status == ccb::protocol::CommandStatus::rejected );
+        CHECK( result.reason_code == "melee_failed" );
+        CHECK( result.moves_spent == 0 );
+        CHECK( you.get_moves() == 1000 );
+        CHECK( you.body_state().recoil == 13 );
+        CHECK( you.mind().last_target_pos == you.pos_abs() );
+        CHECK( log.empty() );
+        CHECK( melee::combat_stats().attack_count == attacks );
+        CHECK_FALSE( zed.has_effect( efftype_id( "hit_by_player" ) ) );
+        CHECK( ccb::sim::random::engine( you.world() ) == rng );
+    }
 }
