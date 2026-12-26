@@ -1,3 +1,4 @@
+#include "legacy_frontends/sdl/android_key_parse.h"
 #include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
@@ -750,7 +751,7 @@ bool is_string_input( input_context &ctx )
 
 int get_key_event_from_string( const std::string &str )
 {
-    return str.empty() ? -1 : str[0];
+    return parse_android_key_code( str );
 }
 
 void handle_finger_input( uint32_t ticks )

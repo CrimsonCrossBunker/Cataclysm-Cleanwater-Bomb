@@ -732,14 +732,14 @@ public class CataclysmDDA extends SDLActivity {
         final EditText input = new EditText(this);
         new AlertDialog.Builder(this)
             .setTitle("新建按钮")
-            .setMessage("支持单个字符（含 emoji）、两个字符的“键盘”、三个字符的“tab”。")
+            .setMessage("支持单个字符（含 emoji）、功能键（F1~F12）、两个字符的“键盘”、三个字符的“tab”。")
             .setView(input)
             .setPositiveButton("确定", new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     String text = input.getText().toString();
                     if (isValidButtonText(text)) {
-                        createNewEditorButton(text);
+                        createNewEditorButton(normalizeButtonText(text));
                     } else {
                         showInvalidButtonDialog();
                     }
@@ -749,18 +749,49 @@ public class CataclysmDDA extends SDLActivity {
             .show();
     }
 
+    private static int parseFunctionKeyNumber(String text) {
+        if (text == null || text.length() < 2 || text.length() > 3) {
+            return -1;
+        }
+        char first = text.charAt(0);
+        if (first != 'F' && first != 'f') {
+            return -1;
+        }
+        if (text.charAt(1) == '0') {
+            return -1;
+        }
+        int num = 0;
+        for (int i = 1; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            num = num * 10 + (c - '0');
+        }
+        return (num >= 1 && num <= 12) ? num : -1;
+    }
+
+    private static String normalizeButtonText(String text) {
+        int fn = parseFunctionKeyNumber(text);
+        if (fn > 0) {
+            return "F" + fn;
+        }
+        return text;
+    }
+
     private boolean isValidButtonText(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
         int codePoints = text.codePointCount(0, text.length());
-        return codePoints == 1 || "键盘".equals(text) || "tab".equals(text);
+        return codePoints == 1 || parseFunctionKeyNumber(text) > 0
+               || "键盘".equals(text) || "tab".equals(text);
     }
 
     private void showInvalidButtonDialog() {
         new AlertDialog.Builder(this)
             .setTitle("无效的按钮文本")
-            .setMessage("请输入单个字符、emoji、“tab”或“键盘”。")
+            .setMessage("请输入单个字符、emoji、功能键（F1~F12）、“tab”或“键盘”。")
             .setPositiveButton("确定", null)
             .show();
     }

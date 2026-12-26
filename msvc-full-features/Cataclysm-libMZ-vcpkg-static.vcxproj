@@ -425,6 +425,7 @@
     <ClInclude Include="..\src\legacy_frontends\render3d\render3d_targets.h" />
     <ClInclude Include="..\src\legacy_frontends\render3d\render3d_terrain_height.h" />
     <ClInclude Include="..\src\legacy_frontends\render3d\render3d_terrain_traits.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\android_key_parse.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\animation.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\animation_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\atlas_bake_plan.h" />
