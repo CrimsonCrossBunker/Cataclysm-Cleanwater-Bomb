@@ -6,8 +6,10 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 #include <unordered_map>
@@ -448,14 +450,8 @@ bool has_runtime_hook( const std::string_view name )
     } );
 }
 
-namespace
+namespace detail
 {
-struct hook_callback_entry {
-    std::shared_ptr<runtime> owner;
-    std::string handler_id;
-    int priority;
-};
-
 std::vector<hook_callback_entry> collect_hook_callbacks( const std::string_view name )
 {
     std::vector<hook_callback_entry> callbacks;
@@ -476,6 +472,41 @@ std::vector<hook_callback_entry> collect_hook_callbacks( const std::string_view 
         return lhs.priority > rhs.priority;
     } );
     return callbacks;
+}
+} // namespace detail
+
+namespace
+{
+sol::table snapshot_dead_monster_vars(
+    runtime &owner, const cata::lua_platform::native_callback_arguments &arguments )
+{
+    sol::state_view lua( owner.lua->lua_state() );
+    sol::table vars = owner.lua->create_table();
+    for( const cata::lua_platform::native_callback_argument &arg : arguments ) {
+        if( arg.name != "monster" ) {
+            continue;
+        }
+        const auto *entity = std::get_if<cata::lua_platform::native_callback_entity>(
+                                 &arg.value.storage() );
+        const Creature *dead = entity != nullptr ? entity->creature_reference().get() : nullptr;
+        if( dead == nullptr ) {
+            break;
+        }
+        std::size_t copied = 0;
+        for( const auto &[k, v] : const_cast<Creature *>( dead )->get_values() ) {
+            if( copied >= 256 ) {
+                break;
+            }
+            try {
+                vars[k] = script_diag_value_to_lua( lua, v, "on_mon_death monster_vars" );
+                ++copied;
+            } catch( const std::exception & ) {
+                // Skip values that cannot be represented within Lua snapshot limits.
+            }
+        }
+        break;
+    }
+    return vars;
 }
 
 sol::table build_shared_hook_table( runtime &owner,
@@ -563,9 +594,9 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
             }
         }
     }
-    const std::vector<hook_callback_entry> callbacks = collect_hook_callbacks( name );
+    const std::vector<detail::hook_callback_entry> callbacks = detail::collect_hook_callbacks( name );
     std::map<runtime *, sol::object> previous_values;
-    for( const hook_callback_entry &entry : callbacks ) {
+    for( const detail::hook_callback_entry &entry : callbacks ) {
         const std::shared_ptr<runtime> &owner = entry.owner;
         if( !owner->world_is_ready ) {
             continue;
@@ -585,6 +616,9 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
         payload["hook"] = std::string( name );
         payload["cancellable"] =
             cata::lua_platform::native_hook_supports_result_field( name, "allow" );
+        if( name == "on_mon_death" ) {
+            payload["monster_vars"] = snapshot_dead_monster_vars( *owner, arguments );
+        }
         sol::table shared = build_shared_hook_table( *owner, aggregate );
         payload["results"] = shared;
         payload["prev"] = previous;

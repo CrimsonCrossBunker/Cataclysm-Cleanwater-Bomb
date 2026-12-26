@@ -393,6 +393,31 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
             std::string_view bionic, bool autodoc ) override;
         void dispatch_character_gender_changed(
             Character &character, bool old_male, bool new_male ) override;
+        ccb::sim::scripting::MonsterRefillUddersPlan dispatch_monster_refill_udders(
+            const Creature &monster, std::string_view item_id,
+            int current_amount, int default_amount, int cooldown_turns ) override;
+        ccb::sim::scripting::MonsterShearPlan dispatch_monster_shear(
+            const Character &actor, const Creature &monster,
+            const std::vector<ccb::sim::scripting::MonsterDropEntry> &default_drops,
+            int default_cooldown_turns ) override;
+        ccb::sim::scripting::ButcheryHarvestPlan dispatch_butchery_harvest(
+            const Character &actor, const item &corpse,
+            std::string_view monster_type_id, std::string_view action,
+            const std::vector<ccb::sim::scripting::MonsterDropEntry> &default_products ) override;
+        ccb::sim::scripting::MonsterBeforeReproducePlan dispatch_monster_before_reproduce(
+            const Creature &monster, std::int64_t due_turn,
+            std::string_view season, bool season_match,
+            bool native_will_spawn, int default_count,
+            int default_next_interval_turns ) override;
+        void dispatch_monster_reproduce(
+            const Creature &parent,
+            const std::vector<const Creature *> &offspring,
+            const std::vector<const item *> &eggs,
+            ccb::sim::scripting::DomainPoint3 position, std::int64_t due_turn ) override;
+        void dispatch_egg_hatch(
+            const item &egg,
+            const std::vector<const Creature *> &offspring,
+            ccb::sim::scripting::DomainPoint3 position ) override;
 };
 
 LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept;

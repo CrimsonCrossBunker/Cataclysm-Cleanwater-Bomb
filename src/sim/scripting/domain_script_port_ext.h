@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "sim/scripting/domain_script_husbandry_types.h" // IWYU pragma: export
 #include "sim/scripting/domain_script_types.h"
 
 class Character;
@@ -259,6 +260,31 @@ class IDomainScriptPortExt
             std::string_view bionic, bool autodoc );
         virtual void dispatch_character_gender_changed(
             Character &character, bool old_male, bool new_male );
+        virtual MonsterRefillUddersPlan dispatch_monster_refill_udders(
+            const Creature &monster, std::string_view item_id,
+            int current_amount, int default_amount, int cooldown_turns );
+        virtual MonsterShearPlan dispatch_monster_shear(
+            const Character &actor, const Creature &monster,
+            const std::vector<MonsterDropEntry> &default_drops,
+            int default_cooldown_turns );
+        virtual ButcheryHarvestPlan dispatch_butchery_harvest(
+            const Character &actor, const item &corpse,
+            std::string_view monster_type_id, std::string_view action,
+            const std::vector<MonsterDropEntry> &default_products );
+        virtual MonsterBeforeReproducePlan dispatch_monster_before_reproduce(
+            const Creature &monster, std::int64_t due_turn,
+            std::string_view season, bool season_match,
+            bool native_will_spawn, int default_count,
+            int default_next_interval_turns );
+        virtual void dispatch_monster_reproduce(
+            const Creature &parent,
+            const std::vector<const Creature *> &offspring,
+            const std::vector<const item *> &eggs,
+            DomainPoint3 position, std::int64_t due_turn );
+        virtual void dispatch_egg_hatch(
+            const item &egg,
+            const std::vector<const Creature *> &offspring,
+            DomainPoint3 position );
 };
 
 } // namespace ccb::sim::scripting
