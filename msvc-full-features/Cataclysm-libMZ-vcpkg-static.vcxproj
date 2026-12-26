@@ -434,6 +434,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_internal.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_snow_water.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_state.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_state_modifiers.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_subtile.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_tileset.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_types.h" />
@@ -1205,6 +1206,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_snapshot_capture.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_snow_water.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_sprite_resolve.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_state_modifiers.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_static_layers.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_subtile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_subtile_preview.cpp" />

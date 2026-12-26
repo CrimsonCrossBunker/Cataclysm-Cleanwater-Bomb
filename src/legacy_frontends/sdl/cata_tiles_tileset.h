@@ -21,6 +21,7 @@
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/hsv_color.h"
 #include "legacy_frontends/sdl/atlas_bake_plan.h"
+#include "legacy_frontends/sdl/cata_tiles_state_modifiers.h"
 #include "legacy_frontends/sdl/cata_tiles_types.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
@@ -59,6 +60,21 @@ class tileset
         // Source identity includes the sprite and its lighting variant.
         using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float, std::string>;
         mutable std::map<tint_key, texture> tinted_tile_values;
+
+        // State-based UV modifiers (index 0 = highest priority).
+        std::vector<state_modifier_group> state_modifiers;
+        std::vector<std::string> global_warp_whitelist;
+        std::vector<std::string> global_warp_blacklist;
+        // CPU copies of only the atlas sprites referenced by state-modifiers.
+        std::unordered_map<int, SDL_Surface_Ptr> modifier_sprite_surfaces;
+        struct warped_texture_entry {
+            texture tex;
+            point warp_offset;
+        };
+        mutable std::unordered_map<warped_tile_key, warped_texture_entry, warped_tile_key_hash>
+        warped_tile_values;
+        mutable std::map<std::pair<std::vector<bool>, std::string>, warp_surface_entry>
+        warp_surface_cache;
 
         // Descriptors recorded during JSON parsing; replayed by upload_atlases.
         std::vector<atlas_replay_descriptor> atlas_descriptors;
@@ -154,13 +170,36 @@ class tileset
         const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                               const color_grading_mask &mask, const texture *source,
                                               const std::string &filter = "" ) const;
+        warped_texture_result get_warped_tile( const SDL_Renderer_Ptr &renderer,
+                                               const texture *source,
+                                               const active_uv_warp &warp,
+                                               const point &sprite_offset ) const;
+        const std::vector<state_modifier_group> &get_state_modifiers() const {
+            return state_modifiers;
+        }
+        const std::vector<std::string> &get_global_warp_whitelist() const {
+            return global_warp_whitelist;
+        }
+        const std::vector<std::string> &get_global_warp_blacklist() const {
+            return global_warp_blacklist;
+        }
+        const warp_surface_entry *get_or_build_warp_composite(
+            const character_state_snapshot &snap,
+            const std::vector<bool> &signature ) const;
         void trim_tinted_tiles() const {
             if( tinted_tile_values.size() > 4096 ) {
                 tinted_tile_values.clear();
             }
+            if( warped_tile_values.size() > 4096 ) {
+                warped_tile_values.clear();
+            }
+            if( warp_surface_cache.size() > 256 ) {
+                warp_surface_cache.clear();
+            }
         }
         void clear_tinted_tiles() {
             tinted_tile_values.clear();
+            warped_tile_values.clear();
         }
 
         const std::unordered_set<std::string> &get_duplicate_ids() const {
@@ -221,6 +260,7 @@ class tileset
             // would let a replay-reallocated texture collide with a stale key and
             // return a dangling/wrong tinted sprite, so drop it alongside the atlases.
             tinted_tile_values.clear();
+            warped_tile_values.clear();
         }
 
         tile_type &create_tile_type( const std::string &id, tile_type &&new_tile_type );

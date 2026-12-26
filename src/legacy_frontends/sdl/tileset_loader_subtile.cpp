@@ -77,8 +77,8 @@ void populate_mapping_subtiles( const JsonObject &entry, const std::string &t_id
 }
 
 void parse_sprite_variation_objects( const JsonArray &g_array, std::string_view objname,
-                                   const int sprite_id_offset,
-                                   weighted_int_list<std::vector<int>> &vs )
+                                     const int sprite_id_offset,
+                                     weighted_int_list<std::vector<int>> &vs )
 {
     for( const JsonObject vo : g_array ) {
         std::vector<int> v;
@@ -165,7 +165,7 @@ void tileset_cache::loader::parse_native_mappings(
         }
     }
     dbg( D_INFO ) << "Tile Width: " << ts.tile_width << " Tile Height: " << ts.tile_height <<
-                     " Tile Definitions: " << ts.tile_ids.size();
+                  " Tile Definitions: " << ts.tile_ids.size();
 }
 
 void tileset_cache::loader::parse_native_atlases(
@@ -206,6 +206,15 @@ void tileset_cache::loader::parse_native_atlases(
         parse_native_mappings( atlas );
         for( const mod_tileset_ascii_definition &entry : atlas.ascii ) {
             load_native_ascii_set( entry );
+        }
+        if( !atlas.state_modifiers.empty() ) {
+            load_native_state_modifiers( atlas, image_path );
+        }
+        if( !atlas.global_warp_whitelist.empty() ) {
+            ts.global_warp_whitelist = atlas.global_warp_whitelist;
+        }
+        if( !atlas.global_warp_blacklist.empty() ) {
+            ts.global_warp_blacklist = atlas.global_warp_blacklist;
         }
         offset += size;
         if( pump_events ) {
@@ -252,8 +261,8 @@ void tileset_cache::loader::parse_mappings( const JsonObject &config )
             const int t_h3d = entry.get_int( "height_3d", 0 );
             if( t_multi ) {
                 populate_mapping_subtiles( entry, t_id, curr_tile, sprite_offset,
-                                         sprite_offset_retracted, sprite_pixelscale,
-                                         t_subtile_scale, t_vehicle_z_order, t_h3d, load_fn );
+                                           sprite_offset_retracted, sprite_pixelscale,
+                                           t_subtile_scale, t_vehicle_z_order, t_h3d, load_fn );
             } else if( entry.has_array( "additional_tiles" ) ) {
                 try {
                     entry.throw_error( "Additional tiles defined, but 'multitile' is not true." );
@@ -271,7 +280,7 @@ void tileset_cache::loader::parse_mappings( const JsonObject &config )
         }
     }
     dbg( D_INFO ) << "Tile Width: " << ts.tile_width << " Tile Height: " << ts.tile_height <<
-                     " Tile Definitions: " << ts.tile_ids.size();
+                  " Tile Definitions: " << ts.tile_ids.size();
 }
 
 tile_type &tileset_cache::loader::load_tile( const JsonObject &entry, const std::string &id )

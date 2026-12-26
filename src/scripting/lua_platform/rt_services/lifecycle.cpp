@@ -192,6 +192,35 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
                 hash_part( state, std::to_string( static_cast<int>( entry.color ) ) );
                 hash_part( state, entry.bold ? "bold" : "normal" );
             }
+            hash_part( state, std::to_string( atlas.global_warp_whitelist.size() ) );
+            for( const std::string &prefix : atlas.global_warp_whitelist ) {
+                hash_part( state, prefix );
+            }
+            hash_part( state, std::to_string( atlas.global_warp_blacklist.size() ) );
+            for( const std::string &prefix : atlas.global_warp_blacklist ) {
+                hash_part( state, prefix );
+            }
+            hash_part( state, std::to_string( atlas.state_modifiers.size() ) );
+            for( const mod_tileset_state_modifier_group &group : atlas.state_modifiers ) {
+                hash_part( state, group.id );
+                hash_part( state, group.override_lower ? "override" : "chain" );
+                hash_part( state, group.use_offset ? "offset" : "normalized" );
+                hash_part( state, std::to_string( group.whitelist.size() ) );
+                for( const std::string &prefix : group.whitelist ) {
+                    hash_part( state, prefix );
+                }
+                hash_part( state, std::to_string( group.blacklist.size() ) );
+                for( const std::string &prefix : group.blacklist ) {
+                    hash_part( state, prefix );
+                }
+                hash_part( state, std::to_string( group.tiles.size() ) );
+                for( const mod_tileset_state_modifier_tile &tile : group.tiles ) {
+                    hash_part( state, tile.state_id );
+                    hash_part( state, tile.fg ? std::to_string( *tile.fg ) : "nil" );
+                    hash_part( state, tile.offset_x ? std::to_string( *tile.offset_x ) : "default" );
+                    hash_part( state, tile.offset_y ? std::to_string( *tile.offset_y ) : "default" );
+                }
+            }
         }
         hash_part( state, std::to_string( definition.overlay_ordering.size() ) );
         for( const mod_tileset_overlay_ordering &ordering :

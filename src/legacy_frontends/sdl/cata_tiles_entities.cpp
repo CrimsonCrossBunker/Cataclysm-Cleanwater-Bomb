@@ -356,12 +356,43 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
     const int base_height = height_3d;
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    restore_on_out_of_scope restore_warp( active_uv_warp_ );
     const bool frozen_fallback = pending_frozen_fallback_;
     pending_color_grading_ = view.color_grading;
+
+    const auto &state_modifiers = tileset_ptr->get_state_modifiers();
+    const bool apply_warps = use_state_modifiers && view.state_modifiers.has_value() &&
+                             !state_modifiers.empty();
+    const auto resolve_warp = [&]( const std::vector<bool> &signature,
+    active_uv_warp & out_warp ) -> const active_uv_warp * {
+        if( !apply_warps )
+        {
+            return nullptr;
+        }
+        const warp_surface_entry *entry =
+        tileset_ptr->get_or_build_warp_composite( *view.state_modifiers, signature );
+        if( entry == nullptr || !entry->surface )
+        {
+            return nullptr;
+        }
+        out_warp = active_uv_warp{ &entry->surface, entry->offset, entry->offset_mode, entry->hash };
+        return &out_warp;
+    };
+
     if( !view.body.empty() ) {
         const auto category = to_TILE_CATEGORY.find( view.category );
         if( category == to_TILE_CATEGORY.end() ) {
             debugmsg( "invalid tile category %s", view.category );
+        }
+        active_uv_warp base_warp;
+        if( apply_warps ) {
+            std::vector<bool> base_sig( state_modifiers.size(), false );
+            for( size_t i = 0; i < state_modifiers.size(); ++i ) {
+                base_sig[i] = state_modifiers[i].whitelist.empty();
+            }
+            active_uv_warp_ = resolve_warp( base_sig, base_warp );
+        } else {
+            active_uv_warp_ = nullptr;
         }
         if( view.rotation >= -1 ) {
             draw_from_id_string( view.body, category == to_TILE_CATEGORY.end() ? TILE_CATEGORY::NONE :
@@ -369,6 +400,8 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
                                  false, height_3d );
         }
     }
+    const auto &global_whitelist = tileset_ptr->get_global_warp_whitelist();
+    const auto &global_blacklist = tileset_ptr->get_global_warp_blacklist();
     for( size_t i = 0; i < view.overlays.size(); ++i ) {
         const auto &overlay = view.overlays[i];
         const bool icon = is_creature_overlay_icon( overlay.first );
@@ -378,6 +411,17 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
         pending_frozen_fallback_ = !icon && frozen_fallback;
         std::string id = overlay.first;
         if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
+            active_uv_warp overlay_warp;
+            if( apply_warps ) {
+                std::vector<bool> overlay_sig( state_modifiers.size(), false );
+                for( size_t g = 0; g < state_modifiers.size(); ++g ) {
+                    overlay_sig[g] = group_applies_to_overlay(
+                                         state_modifiers[g], overlay.first, global_whitelist, global_blacklist );
+                }
+                active_uv_warp_ = resolve_warp( overlay_sig, overlay_warp );
+            } else {
+                active_uv_warp_ = nullptr;
+            }
             int overlay_height = view.stack_overlays ? height_3d : base_height;
             if( view.rotation >= -1 ) {
                 draw_from_id_string( id, TILE_CATEGORY::NONE, empty_string, p, corner,
