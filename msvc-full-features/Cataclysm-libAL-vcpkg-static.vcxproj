@@ -473,6 +473,7 @@
     <ClInclude Include="..\src\domains\items\ammo.h" />
     <ClInclude Include="..\src\domains\items\ammo_effect.h" />
     <ClInclude Include="..\src\domains\items\auto_pickup.h" />
+    <ClInclude Include="..\src\domains\items\container_tidying.h" />
     <ClInclude Include="..\src\domains\items\contents_change_handler.h" />
     <ClInclude Include="..\src\domains\items\fault.h" />
     <ClInclude Include="..\src\domains\items\flag.h" />
@@ -1742,6 +1743,8 @@
     <ClCompile Include="..\src\domains\items\ammo.cpp" />
     <ClCompile Include="..\src\domains\items\ammo_effect.cpp" />
     <ClCompile Include="..\src\domains\items\auto_pickup.cpp" />
+    <ClCompile Include="..\src\domains\items\container_tidy_store.cpp" />
+    <ClCompile Include="..\src\domains\items\container_tidying.cpp" />
     <ClCompile Include="..\src\domains\items\contents_change_handler.cpp" />
     <ClCompile Include="..\src\domains\items\fault.cpp" />
     <ClCompile Include="..\src\domains\items\flag.cpp" />
