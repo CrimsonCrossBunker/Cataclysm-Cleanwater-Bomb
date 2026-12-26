@@ -29,28 +29,6 @@
 namespace sdltiles_shared
 {
 
-SDL_ScaleMode resolve_display_buffer_scale_mode(
-    const std::string_view scaling_mode_opt, const int /*buf_w*/, const int /*buf_h*/,
-    const int /*dst_w*/, const int /*dst_h*/, const bool /*is_android*/ ) noexcept
-{
-    if( scaling_mode_opt == "linear" ) {
-        return SDL_SCALEMODE_LINEAR;
-    }
-    return SDL_SCALEMODE_NEAREST;
-}
-
-bool should_complete_recovery_redraw_after_published_frame(
-    const bool recovery_redraw_pending, const std::size_t ui_stack_size ) noexcept
-{
-    return recovery_redraw_pending && ui_stack_size <= 1;
-}
-
-bool should_schedule_recovery_prewarm(
-    const std::uint64_t before_textures_gen, const std::uint64_t after_textures_gen ) noexcept
-{
-    return after_textures_gen != before_textures_gen;
-}
-
 ccb::sim::session::QueuedGameplayInput build_queued_named_gameplay_action(
     const std::string_view act_id, bool &out_is_hot )
 {
@@ -81,6 +59,7 @@ android_shortcut_snapshot android_top_level_state_store::snapshot_shortcuts() co
 void android_top_level_state_store::queue_shortcut_mutation( android_shortcut_mutation mutation )
 {
     std::lock_guard<std::mutex> lock( mutex_ );
+    apply_shortcut_mutation_to_snapshot( shortcuts_, mutation );
     if( pending_mutations_.size() < 64 ) {
         pending_mutations_.push_back( std::move( mutation ) );
     }
@@ -136,6 +115,13 @@ void apply_pending_shortcut_mutations_on_sim()
     const std::vector<android_shortcut_mutation> mutations =
         android_top_level_state().take_shortcut_mutations();
     for( const android_shortcut_mutation &m : mutations ) {
+        if( m.op == android_shortcut_mutation::kind::add_to_front ) {
+            auto &qsl = quick_shortcuts_map[m.list_key.empty() ? "DEFAULTMODE" : m.list_key];
+            input_event ev = m.event;
+            qsl.remove( ev );
+            add_quick_shortcut( qsl, ev, false, true );
+            continue;
+        }
         auto it_map = quick_shortcuts_map.find( m.list_key );
         if( it_map == quick_shortcuts_map.end() ) {
             continue;
@@ -598,9 +584,9 @@ void publish_android_top_level_sim_state( game &g_inst, const Character &u, map 
     if( !android_legacy_shortcuts_enabled() ) {
         return;
     }
-    apply_pending_shortcut_mutations_on_sim();
     const std::string list_key = get_quick_shortcut_name( "DEFAULTMODE" );
     ensure_default_shortcuts_populated_on_sim( list_key );
+    apply_pending_shortcut_mutations_on_sim();
     android_refresh_surrounding_shortcuts( "DEFAULTMODE" );
     std::vector<input_event> copy;
     if( const auto it = quick_shortcuts_map.find( list_key ); it != quick_shortcuts_map.end() ) {
@@ -610,6 +596,17 @@ void publish_android_top_level_sim_state( game &g_inst, const Character &u, map 
         list_key, std::move( copy ), g_inst.get_user_action_counter() );
 #else
     ( void )here;
+#endif
+}
+
+void flush_android_pending_shortcut_mutations_on_sim()
+{
+#if defined(__ANDROID__)
+    if( !android_legacy_shortcuts_enabled() ) {
+        return;
+    }
+    ensure_default_shortcuts_populated_on_sim( get_quick_shortcut_name( "DEFAULTMODE" ) );
+    apply_pending_shortcut_mutations_on_sim();
 #endif
 }
 
@@ -637,6 +634,28 @@ bool pump_android_hud_queued_actions_from_ui( const bool driving_mode )
 }
 
 #if defined(__ANDROID__)
+void on_android_top_level_key_event( const Uint32 sdl_ev_type, const input_event &key_evt )
+{
+    const int lc = key_evt.get_first_input();
+    const bool named = lc > 0 && !inp_mngr.get_keyname( lc, input_event_t::keyboard_char ).empty();
+    const auto d = resolve_android_top_level_key_shortcut(
+                       sdl_ev_type, key_evt, android_is_hardware_keyboard_available(),
+                       get_option<bool>( "ANDROID_AUTO_KEYBOARD" ),
+                       android_legacy_shortcuts_enabled(), named );
+    if( d.stop_text_input ) {
+        focus_aware_stop_text_input();
+        needupdate = true;
+    }
+    if( d.add_shortcut ) {
+        const android_shortcut_snapshot snap = android_top_level_state().snapshot_shortcuts();
+        android_top_level_state().queue_shortcut_mutation( {
+            android_shortcut_mutation::kind::add_to_front,
+            snap.list_key, d.shortcut_event, snap.user_action_counter
+        } );
+        needupdate = true;
+    }
+}
+
 bool pump_android_top_level_pre_sdl_events( const bool driving_mode, const uint32_t ticks )
 {
     const uint32_t refresh_seq =

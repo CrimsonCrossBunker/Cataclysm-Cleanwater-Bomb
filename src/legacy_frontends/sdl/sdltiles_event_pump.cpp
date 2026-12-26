@@ -562,6 +562,9 @@ bool dispatch_top_level_sdl_event(
         input_event key_evt;
         if( translate_top_level_sdl_key_event( ev, mode, text_input_active, key_evt ) ) {
             had_mouse_move = false;
+#if defined(__ANDROID__)
+            on_android_top_level_key_event( ev.type, key_evt );
+#endif
             return enqueue_top_level_event_from_ui(
                        key_evt, ev.type != CATA_TEXTINPUT && ev.key.repeat != 0 );
         }

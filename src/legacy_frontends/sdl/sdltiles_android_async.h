@@ -4,6 +4,7 @@
 
 #if defined(TILES)
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -31,23 +32,35 @@ namespace sdltiles_shared
  *   art and text.
  * - "linear" explicitly opts into SDL_SCALEMODE_LINEAR filtering.
  */
-SDL_ScaleMode resolve_display_buffer_scale_mode(
-    std::string_view scaling_mode_opt, int buf_w, int buf_h,
-    int dst_w, int dst_h, bool is_android ) noexcept;
+inline SDL_ScaleMode resolve_display_buffer_scale_mode(
+    const std::string_view scaling_mode_opt, const int /*buf_w*/, const int /*buf_h*/,
+    const int /*dst_w*/, const int /*dst_h*/, const bool /*is_android*/ ) noexcept
+{
+    if( scaling_mode_opt == "linear" ) {
+        return SDL_SCALEMODE_LINEAR;
+    }
+    return SDL_SCALEMODE_NEAREST;
+}
 
 /**
  * Pure policy: an async published gameplay frame satisfies a pending recovery
  * redraw only when no modal/overlay UI adaptor sits above the main viewport.
  */
-bool should_complete_recovery_redraw_after_published_frame(
-    bool recovery_redraw_pending, std::size_t ui_stack_size ) noexcept;
+inline bool should_complete_recovery_redraw_after_published_frame(
+    const bool recovery_redraw_pending, const std::size_t ui_stack_size ) noexcept
+{
+    return recovery_redraw_pending && ui_stack_size <= 1;
+}
 
 /**
  * Pure policy: only schedule a deferred font/shader prewarm when GPU texture
  * resources were actually rebuilt, avoiding stalls on resize-only events.
  */
-bool should_schedule_recovery_prewarm(
-    std::uint64_t before_textures_gen, std::uint64_t after_textures_gen ) noexcept;
+inline bool should_schedule_recovery_prewarm(
+    const std::uint64_t before_textures_gen, const std::uint64_t after_textures_gen ) noexcept
+{
+    return after_textures_gen != before_textures_gen;
+}
 
 /**
  * Build a named gameplay action payload for the sim_thread input queue and
@@ -64,6 +77,7 @@ struct android_shortcut_mutation {
     enum class kind {
         move_to_front,
         remove_event,
+        add_to_front,
     };
     kind op = kind::move_to_front;
     std::string list_key;
@@ -71,11 +85,59 @@ struct android_shortcut_mutation {
     int action_counter = 0;
 };
 
+struct android_top_level_key_shortcut_decision {
+    bool stop_text_input = false;
+    bool add_shortcut = false;
+    input_event shortcut_event;
+};
+
+inline android_top_level_key_shortcut_decision resolve_android_top_level_key_shortcut(
+    const Uint32 sdl_ev_type, const input_event &key_evt,
+    const bool hardware_keyboard_available, const bool auto_keyboard,
+    const bool legacy_shortcuts_enabled, const bool has_keyname )
+{
+    android_top_level_key_shortcut_decision out;
+    if( hardware_keyboard_available ||
+        ( sdl_ev_type != CATA_KEYDOWN && sdl_ev_type != CATA_TEXTINPUT ) ) {
+        return out;
+    }
+    out.stop_text_input = auto_keyboard;
+    if( !legacy_shortcuts_enabled || key_evt.type != input_event_t::keyboard_char ) {
+        return out;
+    }
+    const int lc = key_evt.get_first_input();
+    if( lc <= 0 || ( key_evt.text.empty() && !has_keyname ) ) {
+        return out;
+    }
+    out.add_shortcut = true;
+    out.shortcut_event = input_event( lc, input_event_t::keyboard_char );
+    out.shortcut_event.modifiers = key_evt.modifiers;
+    if( !has_keyname ) {
+        out.shortcut_event.text = key_evt.text;
+    }
+    return out;
+}
+
 struct android_shortcut_snapshot {
     std::string list_key = "DEFAULTMODE";
     std::vector<input_event> shortcuts;
     int user_action_counter = 0;
 };
+
+inline void apply_shortcut_mutation_to_snapshot(
+    android_shortcut_snapshot &snapshot, const android_shortcut_mutation &mutation )
+{
+    if( mutation.list_key != snapshot.list_key ) {
+        return;
+    }
+    auto &items = snapshot.shortcuts;
+    if( mutation.op == android_shortcut_mutation::kind::remove_event ) {
+        items.erase( std::remove( items.begin(), items.end(), mutation.event ), items.end() );
+    } else if( mutation.op == android_shortcut_mutation::kind::add_to_front ) {
+        items.erase( std::remove( items.begin(), items.end(), mutation.event ), items.end() );
+        items.insert( items.begin(), mutation.event );
+    }
+}
 
 class android_top_level_state_store
 {
@@ -126,6 +188,7 @@ android_top_level_state_store &android_top_level_state();
  * Safe to call on non-Android platforms (updates only atomic flags).
  */
 void publish_android_top_level_sim_state( game &g_inst, const Character &u, map &here );
+void flush_android_pending_shortcut_mutations_on_sim();
 
 /**
  * Drain one pending New UI HUD named action from cata::input_context_actions
@@ -135,6 +198,7 @@ void publish_android_top_level_sim_state( game &g_inst, const Character &u, map 
 bool pump_android_hud_queued_actions_from_ui( bool driving_mode );
 
 #if defined(__ANDROID__)
+void on_android_top_level_key_event( Uint32 sdl_ev_type, const input_event &key_evt );
 bool pump_android_top_level_pre_sdl_events( bool driving_mode, uint32_t ticks );
 bool dispatch_android_top_level_sdl_event( const SDL_Event &ev, uint32_t ticks,
         bool &out_keep_draining );
