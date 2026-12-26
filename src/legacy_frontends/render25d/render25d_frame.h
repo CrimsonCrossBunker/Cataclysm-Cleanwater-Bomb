@@ -28,14 +28,53 @@ enum class geom_hint : std::uint8_t {
     wall_half,
     wall_thin,
     slab_low,
+    cabinet_3d,
     veh_cabin,
     veh_body,
+    veh_roof,
     billboard,
     overlay
 };
 
+namespace ter_sem
+{
+constexpr std::uint8_t WALL = 1u << 0;
+constexpr std::uint8_t WINDOW = 1u << 1;
+constexpr std::uint8_t DOOR = 1u << 2;
+constexpr std::uint8_t TREE = 1u << 3;
+constexpr std::uint8_t WATER = 1u << 4;
+constexpr std::uint8_t OPAQUE = 1u << 5;
+} // namespace ter_sem
+
+namespace furn_sem
+{
+constexpr std::uint8_t HAS_FURN = 1u << 0;
+constexpr std::uint8_t FLAT_SURF = 1u << 1;
+constexpr std::uint8_t MOUNTABLE = 1u << 2;
+constexpr std::uint8_t CONTAINER = 1u << 3;
+constexpr std::uint8_t OPAQUE = 1u << 4;
+} // namespace furn_sem
+
+namespace veh_sem
+{
+constexpr std::uint8_t HAS_VEH = 1u << 0;
+constexpr std::uint8_t ROOF = 1u << 1;
+constexpr std::uint8_t OPAQUE = 1u << 2;
+constexpr std::uint8_t WINDOW = 1u << 3;
+constexpr std::uint8_t BOARDABLE = 1u << 4;
+constexpr std::uint8_t WHEEL = 1u << 5;
+} // namespace veh_sem
+
+struct cell_semantics_25d {
+    std::uint8_t ter_flags = 0;
+    std::uint8_t furn_flags = 0;
+    std::uint8_t veh_flags = 0;
+    std::uint8_t pad = 0;
+};
+
 struct camera_3d_state {
     std::array<float, 16> view_proj{};
+    std::array<float, 16> sun_view_proj{};
     float cam_center_px_x = 0.0f;
     float cam_center_px_y = 0.0f;
     float grid_offset_x = 0.0f;
@@ -43,6 +82,14 @@ struct camera_3d_state {
     float focus_depth = 30.0f;
     float eye_y = 20.0f;
     float eye_z = 20.0f;
+    float pitch_rad = 0.6981317f;
+    float fov_y_rad = 0.4188790f;
+    float aspect = 1.7777778f;
+    float dist = 30.0f;
+    int vp_w = 1;
+    int vp_h = 1;
+    int tile_w = 32;
+    int tile_h = 32;
     bool hd2d_enabled = true;
 };
 
@@ -133,6 +180,7 @@ struct frame_25d {
     float grid_origin_px_x = 0.0f;
     float grid_origin_px_y = 0.0f;
     std::vector<std::uint8_t> grid_rgba;
+    std::vector<cell_semantics_25d> cell_meta;
     std::vector<sprite_25d> sprites;
     std::vector<rect_25d> overlay_rects;
     std::vector<light_25d> lights;
@@ -149,6 +197,7 @@ struct frame_25d {
         particles.clear();
         shockwaves.clear();
         grid_rgba.clear();
+        cell_meta.clear();
         grid_w = 0;
         grid_h = 0;
         capture_valid = true;
@@ -157,8 +206,8 @@ struct frame_25d {
 
 // Packed 3D quad instance matching data/shaders/r25d_sprite.vert locations 1..7.
 struct gpu_quad_3d {
-    float origin_w[4];     // xyz = 3D corner at a_corner=(0,0), w = 0
-    float right_w[4];      // xyz = +u edge vector, w = 0
+    float origin_w[4];     // xyz = 3D corner at a_corner=(0,0), w = roughness
+    float right_w[4];      // xyz = +u edge vector, w = edge_tint_mode (0=sprite, 1=solid, 2=glass)
     float down_w[4];       // xyz = +v edge vector, w = 0
     float normal_flag[4];  // xyz = unit 3D face normal, w = material_flag
     float uv_rect[4];      // u0, v0, u1, v1

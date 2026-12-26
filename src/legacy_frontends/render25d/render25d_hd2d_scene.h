@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "domains/map/point.h"
 #include "legacy_frontends/render25d/render25d_frame.h"
 #include "legacy_frontends/render25d/render25d_gpu.h"
 
@@ -20,7 +21,15 @@ struct quad_batch_3d {
     Uint32 count = 0;
 };
 
-camera_3d_state build_hd2d_camera( const frame_25d &frame, bool hd2d_enabled ) noexcept;
+camera_3d_state build_hd2d_camera( const frame_25d &frame,
+                                   bool hd2d_enabled,
+                                   int pitch_deg ) noexcept;
+
+bool unproject_screen_to_2d_px( const camera_3d_state &cam,
+                                const point &scr_pos,
+                                const point &win_size,
+                                float &out_x,
+                                float &out_y ) noexcept;
 
 void build_hd2d_quads( const frame_25d &frame,
                        const camera_3d_state &cam,

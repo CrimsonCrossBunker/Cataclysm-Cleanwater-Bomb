@@ -208,14 +208,22 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
                                              "bed", "sofa", "couch" } ) ) {
             prof.kind = material_kind::wall;
             prof.geom = geom_hint::slab_low;
-        } else {
-            // Upright furniture sprites use standing billboards to preserve front-facing art.
-            prof.kind = material_kind::entity;
-            prof.geom = geom_hint::billboard;
+        } else if( contains_any( sprite_id, { "locker", "fridge", "freezer", "cabinet",
+                                             "dresser", "bookcase", "shelf", "rack", "safe",
+                                             "vending", "console", "terminal", "computer",
+                                             "stove", "oven", "washer", "dryer", "crate",
+                                             "cupboard", "wardrobe", "arcade" } ) ) {
+            prof.kind = material_kind::wall;
+            prof.geom = geom_hint::cabinet_3d;
             if( contains_any( sprite_id, { "console", "terminal", "computer", "control" } ) ) {
                 prof.kind = material_kind::emissive_prop;
                 prof.emissive = { 0.30f, 0.88f, 1.0f, 1.55f };
-            } else if( contains_any( sprite_id, { "brazier", "fireplace", "forge", "kiln" } ) ) {
+            }
+        } else {
+            // Remaining upright/organic furniture uses standing billboards to preserve art.
+            prof.kind = material_kind::entity;
+            prof.geom = geom_hint::billboard;
+            if( contains_any( sprite_id, { "brazier", "fireplace", "forge", "kiln" } ) ) {
                 prof.kind = material_kind::emissive_prop;
                 prof.emissive = { 1.0f, 0.56f, 0.20f, 1.85f };
             }
@@ -252,11 +260,16 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
         }
     } else if( category == TILE_CATEGORY::VEHICLE_PART ) {
         prof.kind = material_kind::entity;
-        const bool is_cabin = !is_fg || contains_any( sprite_id, {
+        if( contains_any( sprite_id, { "roof", "curtain", "canvas" } ) ) {
+            prof.geom = geom_hint::veh_roof;
+        } else if( !is_fg || contains_any( sprite_id, {
             "seat", "aisle", "floor", "frame", "wheel", "controls",
             "dashboard", "pedal", "harness", "saddle", "turret"
-        } );
-        prof.geom = is_cabin ? geom_hint::veh_cabin : geom_hint::veh_body;
+        } ) ) {
+            prof.geom = geom_hint::veh_cabin;
+        } else {
+            prof.geom = geom_hint::veh_body;
+        }
         if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
                                        "lantern_on", "lamp" } ) ) {
             prof.kind = material_kind::emissive_prop;

@@ -20,6 +20,8 @@ layout(location = 2) out vec4 v_emissive;
 layout(location = 3) out vec4 v_normal_flag;
 layout(location = 4) out vec4 v_world_grid;
 layout(location = 5) out vec2 v_local_uv;
+layout(location = 6) flat out vec4 v_uv_bounds;
+layout(location = 7) out vec2 v_mat_extra;
 
 void main()
 {
@@ -35,5 +37,7 @@ void main()
                          world_p.y,
                          clip_p.w );
     v_local_uv = a_corner;
+    v_uv_bounds = i_uv_rect;
+    v_mat_extra = vec2( i_origin.w, i_right.w );
     gl_Position = clip_p;
 }

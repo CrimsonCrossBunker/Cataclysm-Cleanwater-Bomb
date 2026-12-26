@@ -32,13 +32,19 @@ struct particle_frame_uniforms {
     float inv_viewport_size[2];
 };
 
+struct shadow_uniforms {
+    float sun_view_proj[16];
+};
+
 struct lighting_uniforms {
+    float sun_view_proj[16];
     float viewport_and_tile[4];
     float grid_bounds[4];
     float sun_params[4];
     float sun_color[4];
     float ambient_color[4];
     float light_meta[4];
+    float cam_eye_params[4];
     float lights_pos_rad[MAX_LIGHTS][4];
     float lights_col_flicker[MAX_LIGHTS][4];
 };
@@ -165,6 +171,42 @@ void draw_quad_batches( SDL_GPURenderPass *pass, detail::context_25d &ctx,
     }
 }
 
+bool run_shadow_map_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                          const camera_3d_state &cam,
+                          const std::vector<quad_batch_3d> &opaque_batches,
+                          const bool shadows_on )
+{
+    SDL_GPUDepthStencilTargetInfo depth_target{};
+    depth_target.texture = ctx.shadow_map_tex;
+    depth_target.load_op = SDL_GPU_LOADOP_CLEAR;
+    depth_target.store_op = SDL_GPU_STOREOP_STORE;
+    depth_target.clear_depth = 1.0f;
+
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, nullptr, 0, &depth_target );
+    if( !pass ) {
+        return false;
+    }
+    if( shadows_on && !opaque_batches.empty() ) {
+        SDL_BindGPUGraphicsPipeline( pass, ctx.shadow_pipeline );
+        shadow_uniforms ubo{};
+        std::memcpy( ubo.sun_view_proj, cam.sun_view_proj.data(), sizeof( ubo.sun_view_proj ) );
+        SDL_PushGPUVertexUniformData( cmd, 0, &ubo, sizeof( ubo ) );
+
+        SDL_GPUBufferBinding vbs[2]{};
+        vbs[0].buffer = ctx.quad_vb;
+        vbs[1].buffer = ctx.instance_vb;
+        SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
+
+        for( const quad_batch_3d &batch : opaque_batches ) {
+            const SDL_GPUTextureSamplerBinding bind{ batch.atlas, ctx.nearest_sampler };
+            SDL_BindGPUFragmentSamplers( pass, 0, &bind, 1 );
+            SDL_DrawGPUPrimitives( pass, 6, batch.count, 0, batch.first );
+        }
+    }
+    SDL_EndGPURenderPass( pass );
+    return true;
+}
+
 bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                           const camera_3d_state &cam,
                           const std::vector<quad_batch_3d> &opaque_batches,
@@ -194,7 +236,7 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     SDL_GPUDepthStencilTargetInfo depth_target{};
     depth_target.texture = ctx.depth_tex;
     depth_target.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth_target.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depth_target.store_op = SDL_GPU_STOREOP_STORE;
     depth_target.clear_depth = 1.0f;
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, targets, 4, &depth_target );
@@ -231,7 +273,7 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
 
 bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                         const camera_3d_state &cam,
-                        const bool shadows_on, const bool debug_on )
+                        const bool shadows_on, const bool ssao_on, const bool debug_on )
 {
     SDL_GPUColorTargetInfo target{};
     target.texture = ctx.lit_hdr;
@@ -244,25 +286,28 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     }
     SDL_BindGPUGraphicsPipeline( pass, ctx.lighting_pipeline );
 
-    const SDL_GPUTextureSamplerBinding samplers[5] = {
+    const SDL_GPUTextureSamplerBinding samplers[7] = {
         { ctx.albedo_hdr, ctx.nearest_sampler },
         { ctx.emissive_hdr, ctx.nearest_sampler },
         { ctx.gbuffer, ctx.nearest_sampler },
         { ctx.tile_grid_tex, ctx.nearest_sampler },
-        { ctx.world_pos_rt, ctx.nearest_sampler }
+        { ctx.world_pos_rt, ctx.nearest_sampler },
+        { ctx.shadow_map_tex, ctx.nearest_sampler },
+        { ctx.depth_tex, ctx.nearest_sampler }
     };
-    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 5 );
+    SDL_BindGPUFragmentSamplers( pass, 0, samplers, 7 );
 
     const frame_25d &f = ctx.frame;
     const float tw = static_cast<float>( std::max( f.tile_w, 1 ) );
     const float th = static_cast<float>( std::max( f.tile_h, 1 ) );
     lighting_uniforms ubo{};
+    std::memcpy( ubo.sun_view_proj, cam.sun_view_proj.data(), sizeof( ubo.sun_view_proj ) );
     ubo.viewport_and_tile[0] = static_cast<float>( ctx.target_w );
     ubo.viewport_and_tile[1] = static_cast<float>( ctx.target_h );
     ubo.viewport_and_tile[2] = tw;
     ubo.viewport_and_tile[3] = th;
-    ubo.grid_bounds[0] = f.grid_origin_px_x;
-    ubo.grid_bounds[1] = f.grid_origin_px_y;
+    ubo.grid_bounds[0] = cam.grid_offset_x;
+    ubo.grid_bounds[1] = cam.grid_offset_y;
     ubo.grid_bounds[2] = static_cast<float>( std::max( f.grid_w, 1 ) );
     ubo.grid_bounds[3] = static_cast<float>( std::max( f.grid_h, 1 ) );
     ubo.sun_params[0] = f.sun_dir_x;
@@ -282,6 +327,10 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     ubo.light_meta[0] = static_cast<float>( n_lights );
     ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
     ubo.light_meta[2] = cam.focus_depth;
+    ubo.cam_eye_params[0] = 0.0f;
+    ubo.cam_eye_params[1] = cam.eye_y;
+    ubo.cam_eye_params[2] = cam.eye_z;
+    ubo.cam_eye_params[3] = ( cam.hd2d_enabled && ssao_on ) ? 1.0f : 0.0f;
     for( std::size_t i = 0; i < n_lights; ++i ) {
         const light_25d &l = f.lights[i];
         ubo.lights_pos_rad[i][0] = ( l.x - f.grid_origin_px_x ) / tw;
@@ -515,6 +564,8 @@ bool render_captured_frame( SDL_Renderer *renderer,
     apply_z_parallax_and_roof_fade( ctx.frame );
 
     const bool hd2d_on = get_option<bool>( "RENDER25D_HD2D" );
+    const int pitch_deg = get_option<int>( "RENDER25D_PITCH" );
+    const bool ssao_on = get_option<bool>( "RENDER25D_SSAO" );
     const bool dof_on = get_option<bool>( "RENDER25D_DOF" );
     const bool shadows_on = get_option<bool>( "RENDER25D_SHADOWS" );
     const bool bloom_on = get_option<bool>( "RENDER25D_BLOOM" );
@@ -525,7 +576,9 @@ bool render_captured_frame( SDL_Renderer *renderer,
     std::vector<gpu_particle_instance> particle_instances;
     ctx.effects.update( ctx.frame, particles_on, particle_instances );
 
-    const camera_3d_state cam = build_hd2d_camera( ctx.frame, hd2d_on );
+    const camera_3d_state cam = build_hd2d_camera( ctx.frame, hd2d_on, pitch_deg );
+    ctx.last_camera = cam;
+    ctx.last_camera_valid = true;
     std::vector<gpu_quad_3d> opaque_quads;
     std::vector<quad_batch_3d> opaque_batches;
     std::vector<gpu_quad_3d> overlay_quads;
@@ -552,8 +605,9 @@ bool render_captured_frame( SDL_Renderer *renderer,
         return false;
     }
     if( !upload_frame_resources( ctx, cmd, opaque_quads, particle_instances ) ||
+        !run_shadow_map_pass( ctx, cmd, cam, opaque_batches, shadows_on ) ||
         !run_mrt_sprite_pass( ctx, cmd, cam, opaque_batches, overlay_batches ) ||
-        !run_lighting_pass( ctx, cmd, cam, shadows_on, debug_on ) ||
+        !run_lighting_pass( ctx, cmd, cam, shadows_on, ssao_on, debug_on ) ||
         !run_water_pass( ctx, cmd, water_on ) ||
         !run_particles_pass( ctx, cmd, particle_instances.size() ) ||
         !run_bloom_passes( ctx, cmd, bloom_on ) ||
@@ -654,6 +708,18 @@ bool draw_published_terrain_window( SDL_Renderer *renderer,
     const auto hdr = tilecontext->latest_snapshot_header();
     const tripoint_bub_ms view_p = hdr.has_value() ? hdr->ter_view_p : tripoint_bub_ms::zero;
     return render_captured_frame( renderer, dest, view_p, *ctx );
+}
+
+bool try_unproject_screen_to_2d_px( const point &scr_pos,
+                                    const point &win_size,
+                                    float &out_x,
+                                    float &out_y ) noexcept
+{
+    const detail::context_25d &ctx = detail::get_context();
+    if( !ctx.last_camera_valid || !ctx.last_camera.hd2d_enabled ) {
+        return false;
+    }
+    return unproject_screen_to_2d_px( ctx.last_camera, scr_pos, win_size, out_x, out_y );
 }
 
 void teardown()

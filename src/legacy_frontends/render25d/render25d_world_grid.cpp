@@ -19,6 +19,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/calendar_queries.h"
 #include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -92,6 +93,67 @@ void compute_sun_and_ambient( frame_25d &frame, const level_cache &cache ) noexc
     }
 }
 
+cell_semantics_25d sample_cell_semantics( const map &here, const tripoint_bub_ms &tp,
+        const ter_t &ter, const bool opaque, const bool is_tree, const bool water,
+        const bool has_furn, const optional_vpart_position &vp ) noexcept
+{
+    cell_semantics_25d sem{};
+    if( ter.has_flag( ter_furn_flag::TFLAG_WALL ) ||
+        ter.has_flag( ter_furn_flag::TFLAG_CONNECT_WITH_WALL ) ) {
+        sem.ter_flags |= ter_sem::WALL;
+    }
+    if( ter.has_flag( ter_furn_flag::TFLAG_WINDOW ) ) {
+        sem.ter_flags |= ter_sem::WINDOW;
+    }
+    if( ter.has_flag( ter_furn_flag::TFLAG_DOOR ) ) {
+        sem.ter_flags |= ter_sem::DOOR;
+    }
+    if( is_tree ) {
+        sem.ter_flags |= ter_sem::TREE;
+    }
+    if( water ) {
+        sem.ter_flags |= ter_sem::WATER;
+    }
+    if( opaque ) {
+        sem.ter_flags |= ter_sem::OPAQUE;
+    }
+    if( has_furn ) {
+        const furn_t &furn = here.furn( tp ).obj();
+        sem.furn_flags |= furn_sem::HAS_FURN;
+        if( furn.has_flag( ter_furn_flag::TFLAG_FLAT_SURF ) ) {
+            sem.furn_flags |= furn_sem::FLAT_SURF;
+        }
+        if( furn.has_flag( ter_furn_flag::TFLAG_MOUNTABLE ) ) {
+            sem.furn_flags |= furn_sem::MOUNTABLE;
+        }
+        if( furn.has_flag( ter_furn_flag::TFLAG_CONTAINER ) ) {
+            sem.furn_flags |= furn_sem::CONTAINER;
+        }
+        if( !furn.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
+            sem.furn_flags |= furn_sem::OPAQUE;
+        }
+    }
+    if( vp ) {
+        sem.veh_flags |= veh_sem::HAS_VEH;
+        if( vp.part_with_feature( VPFLAG_ROOF, true ).has_value() ) {
+            sem.veh_flags |= veh_sem::ROOF;
+        }
+        if( vp.part_with_feature( VPFLAG_OPAQUE, true ).has_value() ) {
+            sem.veh_flags |= veh_sem::OPAQUE;
+        }
+        if( vp.part_with_feature( VPFLAG_WINDOW, true ).has_value() ) {
+            sem.veh_flags |= veh_sem::WINDOW;
+        }
+        if( vp.part_with_feature( VPFLAG_BOARDABLE, true ).has_value() ) {
+            sem.veh_flags |= veh_sem::BOARDABLE;
+        }
+        if( vp.part_with_feature( VPFLAG_WHEEL, true ).has_value() ) {
+            sem.veh_flags |= veh_sem::WHEEL;
+        }
+    }
+    return sem;
+}
+
 void build_tile_grid_and_lights( frame_25d &frame, const map &here,
                                  const level_cache &cache, const int view_z )
 {
@@ -116,6 +178,7 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
     frame.grid_origin_px_x += static_cast<float>( min_x ) * tw;
     frame.grid_origin_px_y += static_cast<float>( min_y ) * th;
     frame.grid_rgba.assign( static_cast<std::size_t>( gw * gh ) * 4, 0 );
+    frame.cell_meta.assign( static_cast<std::size_t>( gw * gh ), cell_semantics_25d{} );
 
     const float local_thresh = std::max( cache.natural_light_level_cache + 1.8f, 4.8f );
     std::vector<light_candidate> candidates;
@@ -129,19 +192,26 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
             const ter_t &ter = here.ter( tp ).obj();
             const bool is_tree = ter.has_flag( ter_furn_flag::TFLAG_TREE ) ||
                                  ter.id.str().find( "tree" ) != std::string::npos;
+            const bool water = ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
+                               ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER );
+            const bool has_furn = here.has_furn( tp );
+            const optional_vpart_position vp = here.veh_at( tp );
+            const cell_semantics_25d sem = sample_cell_semantics(
+                                               here, tp, ter, opaque, is_tree, water, has_furn, vp );
+
             uint8_t caster_h = 0;
             if( opaque && !is_tree ) {
                 caster_h = 255;
             } else if( is_tree ) {
                 caster_h = 190;
-            } else if( here.has_furn( tp ) || here.veh_at( tp ) ) {
+            } else if( has_furn || vp ) {
                 caster_h = 115;
             }
-            const bool water = ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
-                               ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER );
             const bool seen = cache.seen_cache[pt] > 0.01f;
 
-            const std::size_t idx = static_cast<std::size_t>( ( y - min_y ) * gw + ( x - min_x ) ) * 4;
+            const std::size_t cidx = static_cast<std::size_t>( ( y - min_y ) * gw + ( x - min_x ) );
+            frame.cell_meta[cidx] = sem;
+            const std::size_t idx = cidx * 4;
             frame.grid_rgba[idx + 0] = caster_h;
             frame.grid_rgba[idx + 1] = outdoors ? 255 : 0;
             frame.grid_rgba[idx + 2] = water ? 200 : 0;

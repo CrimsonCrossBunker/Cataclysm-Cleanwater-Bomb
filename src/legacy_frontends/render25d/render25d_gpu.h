@@ -18,11 +18,13 @@ namespace render25d::detail
 {
 
 constexpr int BLOOM_LEVELS = 5;
+constexpr int SHADOW_MAP_SIZE = 2048;
 
 struct context_25d {
     SDL_GPUDevice *device = nullptr;
     SDL_Renderer *renderer = nullptr;
 
+    SDL_GPUGraphicsPipeline *shadow_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *sprite_mrt_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *sprite_mrt_overlay_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *lighting_pipeline = nullptr;
@@ -59,6 +61,7 @@ struct context_25d {
     SDL_GPUTexture *gbuffer = nullptr;
     SDL_GPUTexture *world_pos_rt = nullptr;
     SDL_GPUTexture *depth_tex = nullptr;
+    SDL_GPUTexture *shadow_map_tex = nullptr;
     SDL_GPUTexture *lit_hdr = nullptr;
     SDL_GPUTexture *scene_hdr = nullptr;
     std::array<SDL_GPUTexture *, BLOOM_LEVELS> bloom_a{};
@@ -71,6 +74,8 @@ struct context_25d {
     int target_h = 0;
 
     bool init_failed = false;
+    bool last_camera_valid = false;
+    camera_3d_state last_camera{};
     frame_25d frame;
 };
 

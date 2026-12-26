@@ -31,6 +31,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/render25d/render25d_entry.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -486,14 +487,25 @@ std::pair<point_bub_ms, point> cata_tiles::screen_to_player_subtile(
     }
     const point base_tile = get_window_base_tile_counts( win_size, tile_size, iso );
     if( !iso ) {
-        const point colrow( divide_round_down( scr_pos.x, tile_size.x ),
-                            divide_round_down( scr_pos.y, tile_size.y ) );
+        point eff_pos = scr_pos;
+        if( !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) &&
+            get_option<bool>( "RENDER25D_MODERN" ) &&
+            get_option<bool>( "RENDER25D_HD2D" ) ) {
+            float ux = 0.0f;
+            float uy = 0.0f;
+            if( render25d::try_unproject_screen_to_2d_px( scr_pos, win_size, ux, uy ) ) {
+                eff_pos = point( static_cast<int>( std::floor( ux ) ),
+                                 static_cast<int>( std::floor( uy ) ) );
+            }
+        }
+        const point colrow( divide_round_down( eff_pos.x, tile_size.x ),
+                            divide_round_down( eff_pos.y, tile_size.y ) );
         const point_bub_ms tile = tile_to_player( colrow,
                                   center - point_rel_ms( win_size.x / tile_size.x / 2,
                                           win_size.y / tile_size.y / 2 ),
                                   base_tile, iso ).value();
-        const point remainder( scr_pos.x - colrow.x * tile_size.x,
-                               scr_pos.y - colrow.y * tile_size.y );
+        const point remainder( eff_pos.x - colrow.x * tile_size.x,
+                               eff_pos.y - colrow.y * tile_size.y );
         const point subtile( std::clamp( remainder.x * 8 / tile_size.x, 0, 7 ),
                              std::clamp( remainder.y * 8 / tile_size.y, 0, 7 ) );
         return { tile, subtile };

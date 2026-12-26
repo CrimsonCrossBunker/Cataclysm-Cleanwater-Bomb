@@ -30,6 +30,11 @@ bool draw_published_terrain_window( SDL_Renderer *renderer,
                                     std::multimap<point, formatted_text> &overlay_strings,
                                     color_block_overlay_container &color_blocks );
 
+bool try_unproject_screen_to_2d_px( const point &scr_pos,
+                                    const point &win_size,
+                                    float &out_x,
+                                    float &out_y ) noexcept;
+
 void teardown();
 
 } // namespace render25d

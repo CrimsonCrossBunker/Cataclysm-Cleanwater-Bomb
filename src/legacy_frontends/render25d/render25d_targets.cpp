@@ -66,7 +66,7 @@ SDL_GPUTexture *create_depth_rt( SDL_GPUDevice *device, int width, int height )
     SDL_GPUTextureCreateInfo ci{};
     ci.type = SDL_GPU_TEXTURETYPE_2D;
     ci.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
     ci.width = static_cast<Uint32>( std::max( width, 1 ) );
     ci.height = static_cast<Uint32>( std::max( height, 1 ) );
     ci.layer_count_or_depth = 1;
@@ -130,6 +130,9 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
     ctx.world_pos_rt = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
                                   width, height );
     ctx.depth_tex = create_depth_rt( ctx.device, width, height );
+    if( !ctx.shadow_map_tex ) {
+        ctx.shadow_map_tex = create_depth_rt( ctx.device, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE );
+    }
     ctx.lit_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
                              width, height );
     ctx.scene_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
@@ -137,7 +140,8 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
     ctx.output_rgba8 = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                   width, height );
     bool ok = ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.world_pos_rt &&
-              ctx.depth_tex && ctx.lit_hdr && ctx.scene_hdr && ctx.output_rgba8;
+              ctx.depth_tex && ctx.shadow_map_tex && ctx.lit_hdr && ctx.scene_hdr &&
+              ctx.output_rgba8;
     for( int i = 0; i < BLOOM_LEVELS && ok; ++i ) {
         const int div = 1 << ( i + 1 );
         ctx.bloom_w[i] = std::max( 1, ( width + div - 1 ) / div );
@@ -299,6 +303,7 @@ void teardown_context( context_25d &ctx )
     ctx.effects.clear();
     release_targets( ctx );
     if( ctx.device ) {
+        release_gpu_pipe( ctx.device, ctx.shadow_pipeline );
         release_gpu_pipe( ctx.device, ctx.sprite_mrt_pipeline );
         release_gpu_pipe( ctx.device, ctx.sprite_mrt_overlay_pipeline );
         release_gpu_pipe( ctx.device, ctx.lighting_pipeline );
@@ -324,6 +329,7 @@ void teardown_context( context_25d &ctx )
         release_gpu_tex( ctx.device, ctx.tile_grid_tex );
         release_gpu_tex( ctx.device, ctx.fallback_emissive );
         release_gpu_tex( ctx.device, ctx.fallback_normal );
+        release_gpu_tex( ctx.device, ctx.shadow_map_tex );
     }
     ctx.instance_capacity = 0;
     ctx.particle_capacity = 0;
@@ -332,6 +338,7 @@ void teardown_context( context_25d &ctx )
     ctx.device = nullptr;
     ctx.renderer = nullptr;
     ctx.init_failed = false;
+    ctx.last_camera_valid = false;
     ctx.frame.clear();
 }
 

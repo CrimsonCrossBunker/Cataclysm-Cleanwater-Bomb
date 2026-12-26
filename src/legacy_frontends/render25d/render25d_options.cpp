@@ -36,7 +36,15 @@ void register_options( options_manager &mgr )
                  true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "RENDER25D_HD2D", page_id,
                  to_translation( "HD-2D 3D perspective camera" ),
-                 to_translation( "Enable 48-degree tilted perspective, 3D extruded walls and furniture, standing pixel billboards, and hardware depth buffer." ),
+                 to_translation( "Enable tilted perspective, 3D extruded walls/cabinets/vehicles, standing pixel billboards, and hardware depth buffer." ),
+                 true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_PITCH", page_id,
+                 to_translation( "HD-2D camera pitch angle" ),
+                 to_translation( "Camera tilt angle in degrees (35 = dramatic diorama, 60 = steeper tactical view)." ),
+                 35, 60, 40, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_SSAO", page_id,
+                 to_translation( "HD-2D depth contact shadows (SSAO)" ),
+                 to_translation( "Enable screen-space depth ambient occlusion under walls, vehicles, cabinets, and characters." ),
                  true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "RENDER25D_DOF", page_id,
                  to_translation( "HD-2D tilt-shift depth of field" ),
@@ -49,6 +57,8 @@ void register_options( options_manager &mgr )
 
         mgr.get_option( "RENDER25D_MODERN" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "RENDER25D_HD2D" ).setPrerequisite( "RENDER25D_MODERN" );
+        mgr.get_option( "RENDER25D_PITCH" ).setPrerequisite( "RENDER25D_HD2D" );
+        mgr.get_option( "RENDER25D_SSAO" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_DOF" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_SHADOWS" ).setPrerequisite( "RENDER25D_MODERN" );
         mgr.get_option( "RENDER25D_BLOOM" ).setPrerequisite( "RENDER25D_MODERN" );
