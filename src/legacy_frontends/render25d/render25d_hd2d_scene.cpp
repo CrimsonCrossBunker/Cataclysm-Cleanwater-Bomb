@@ -22,6 +22,9 @@ constexpr float LEVEL_HEIGHT = 1.15f;
 constexpr float WALL_TALL_H = 1.15f;
 constexpr float WALL_HALF_H = 0.72f;
 constexpr float WALL_CUTAWAY_H = 0.38f;
+constexpr float SLAB_LOW_H = 0.24f;
+constexpr float VEH_CABIN_H = 0.14f;
+constexpr float VEH_BODY_H = 0.34f;
 
 struct hd2d_grid_info {
     int gw = 0;
@@ -29,8 +32,11 @@ struct hd2d_grid_info {
     int player_gx = -999;
     int player_gy = -999;
     std::vector<float> box_h;
+    std::vector<uint8_t> has_vehicle;
+    std::vector<uint8_t> has_slab;
     std::vector<uint16_t> ground_layer;
     std::vector<uint16_t> billboard_layer;
+    std::vector<uint16_t> veh_layer;
 
     bool in_bounds( int gx, int gy ) const noexcept {
         return gx >= 0 && gy >= 0 && gx < gw && gy < gh;
@@ -41,6 +47,20 @@ struct hd2d_grid_info {
             return 0.0f;
         }
         return box_h[static_cast<std::size_t>( gy * gw + gx )];
+    }
+
+    bool is_vehicle( int gx, int gy ) const noexcept {
+        if( !in_bounds( gx, gy ) ) {
+            return false;
+        }
+        return has_vehicle[static_cast<std::size_t>( gy * gw + gx )] != 0;
+    }
+
+    bool is_slab( int gx, int gy ) const noexcept {
+        if( !in_bounds( gx, gy ) ) {
+            return false;
+        }
+        return has_slab[static_cast<std::size_t>( gy * gw + gx )] != 0;
     }
 };
 
@@ -130,15 +150,20 @@ void push_quad( std::vector<gpu_quad_3d> &out,
     }
 }
 
-void emit_flat_quad( std::vector<gpu_quad_3d> &out,
-                     std::vector<quad_batch_3d> &batches,
-                     const sprite_25d &s,
-                     const sidecar_textures &sc,
-                     const float wx0, const float wz0,
-                     const float w, const float h,
-                     const float y,
-                     const std::array<float, 4> &uv )
+void emit_flat_quad_tinted( std::vector<gpu_quad_3d> &out,
+                            std::vector<quad_batch_3d> &batches,
+                            const sprite_25d &s,
+                            const sidecar_textures &sc,
+                            const float wx0, const float wz0,
+                            const float w, const float h,
+                            const float y,
+                            const std::array<float, 4> &uv,
+                            const float tint )
 {
+    const std::array<float, 4> col{
+        s.color_mod[0] * tint, s.color_mod[1] * tint,
+        s.color_mod[2] * tint, s.color_mod[3]
+    };
     if( std::abs( s.angle_rad ) > 1.0e-4f ) {
         const float cx = wx0 + w * 0.5f;
         const float cz = wz0 + h * 0.5f;
@@ -152,11 +177,96 @@ void emit_flat_quad( std::vector<gpu_quad_3d> &out,
             cz - 0.5f * ( right[2] + down[2] )
         };
         push_quad( out, batches, s, sc, origin, right, down,
-        { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+        { 0.0f, 1.0f, 0.0f }, uv, col );
     } else {
         push_quad( out, batches, s, sc,
         { wx0, y, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
-        { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+        { 0.0f, 1.0f, 0.0f }, uv, col );
+    }
+}
+
+void emit_flat_quad( std::vector<gpu_quad_3d> &out,
+                     std::vector<quad_batch_3d> &batches,
+                     const sprite_25d &s,
+                     const sidecar_textures &sc,
+                     const float wx0, const float wz0,
+                     const float w, const float h,
+                     const float y,
+                     const std::array<float, 4> &uv )
+{
+    emit_flat_quad_tinted( out, batches, s, sc, wx0, wz0, w, h, y, uv, 1.0f );
+}
+
+void emit_low_slab( const sprite_25d &s, const sidecar_textures &sc,
+                    const hd2d_grid_info &info, const int view_z,
+                    const int gx, const int gy,
+                    const float wx0, const float wz0, const float w, const float h,
+                    const float floor_y, const std::array<float, 4> &uv,
+                    std::vector<gpu_quad_3d> &out,
+                    std::vector<quad_batch_3d> &batches )
+{
+    const float y1 = floor_y + SLAB_LOW_H;
+    emit_flat_quad( out, batches, s, sc, wx0, wz0, w, h, y1, uv );
+
+    std::array<float, 4> rim_uv = uv;
+    rim_uv[1] = uv[1] + ( uv[3] - uv[1] ) * 0.72f;
+    const std::array<float, 4> rim_col{
+        s.color_mod[0] * 0.68f, s.color_mod[1] * 0.68f,
+        s.color_mod[2] * 0.68f, s.color_mod[3]
+    };
+    const bool cull = ( s.z_delta == view_z );
+    if( !cull || !info.is_slab( gx, gy + 1 ) ) {
+        push_quad( out, batches, s, sc,
+        { wx0, y1, wz0 + h }, { w, 0.0f, 0.0f }, { 0.0f, -SLAB_LOW_H, 0.0f },
+        { 0.0f, 0.0f, 1.0f }, rim_uv, rim_col );
+    }
+    if( !cull || !info.is_slab( gx - 1, gy ) ) {
+        push_quad( out, batches, s, sc,
+        { wx0, y1, wz0 }, { 0.0f, 0.0f, h }, { 0.0f, -SLAB_LOW_H, 0.0f },
+        { -1.0f, 0.0f, 0.0f }, rim_uv, rim_col );
+    }
+    if( !cull || !info.is_slab( gx + 1, gy ) ) {
+        push_quad( out, batches, s, sc,
+        { wx0 + w, y1, wz0 + h }, { 0.0f, 0.0f, -h }, { 0.0f, -SLAB_LOW_H, 0.0f },
+        { 1.0f, 0.0f, 0.0f }, rim_uv, rim_col );
+    }
+}
+
+void emit_vehicle_stack( const sprite_25d &s, const sidecar_textures &sc,
+                         hd2d_grid_info &info,
+                         const int gx, const int gy,
+                         const float wx0, const float wz0, const float w, const float h,
+                         const float floor_y, const std::array<float, 4> &uv,
+                         std::vector<gpu_quad_3d> &out,
+                         std::vector<quad_batch_3d> &batches )
+{
+    float layer = 0.0f;
+    if( info.in_bounds( gx, gy ) ) {
+        const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
+        layer = static_cast<float>( info.veh_layer[cidx]++ );
+    }
+    const float l_off = layer * 0.008f;
+
+    sprite_25d base_s = s;
+    base_s.emissive = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    if( s.geom == geom_hint::veh_body ) {
+        // 3D sprite stacking preserves rounded bumpers and diagonal rotation seamlessly.
+        emit_flat_quad_tinted( out, batches, base_s, sc, wx0, wz0, w, h,
+                               floor_y + 0.03f + l_off, uv, 0.20f );
+        emit_flat_quad_tinted( out, batches, base_s, sc, wx0, wz0, w, h,
+                               floor_y + 0.10f + l_off, uv, 0.48f );
+        emit_flat_quad_tinted( out, batches, base_s, sc, wx0, wz0, w, h,
+                               floor_y + 0.18f + l_off, uv, 0.64f );
+        emit_flat_quad_tinted( out, batches, base_s, sc, wx0, wz0, w, h,
+                               floor_y + 0.26f + l_off, uv, 0.80f );
+        emit_flat_quad_tinted( out, batches, s, sc, wx0, wz0, w, h,
+                               floor_y + VEH_BODY_H + l_off, uv, 1.00f );
+    } else {
+        emit_flat_quad_tinted( out, batches, base_s, sc, wx0, wz0, w, h,
+                               floor_y + 0.03f + l_off, uv, 0.20f );
+        emit_flat_quad_tinted( out, batches, s, sc, wx0, wz0, w, h,
+                               floor_y + VEH_CABIN_H + l_off, uv, 1.00f );
     }
 }
 
@@ -167,8 +277,11 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     info.gh = std::max( frame.grid_h, 1 );
     const std::size_t cells = static_cast<std::size_t>( info.gw * info.gh );
     info.box_h.assign( cells, 0.0f );
+    info.has_vehicle.assign( cells, 0 );
+    info.has_slab.assign( cells, 0 );
     info.ground_layer.assign( cells, 0 );
     info.billboard_layer.assign( cells, 0 );
+    info.veh_layer.assign( cells, 0 );
 
     info.player_gx = static_cast<int>( std::floor(
                                            ( frame.player_px_x - frame.grid_origin_px_x ) / tw ) );
@@ -195,6 +308,14 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
             continue;
         }
         const std::size_t idx = static_cast<std::size_t>( gy * info.gw + gx );
+        if( s.geom == geom_hint::veh_cabin || s.geom == geom_hint::veh_body ) {
+            info.has_vehicle[idx] = 1;
+            continue;
+        }
+        if( s.geom == geom_hint::slab_low ) {
+            info.has_slab[idx] = 1;
+            continue;
+        }
         if( s.geom == geom_hint::wall_thin ) {
             // Keep adjacent thick walls capped cleanly against thin doors/windows.
             info.box_h[idx] = 0.0f;
@@ -437,17 +558,30 @@ void build_hd2d_quads( const frame_25d &frame,
                          : ( layer * 0.0015f );
             }
             emit_flat_quad( out, batches, s, sc, wx0, wz0, w, h, floor_y + y_bias, uv );
+        } else if( s.geom == geom_hint::slab_low ) {
+            emit_low_slab( s, sc, info, frame.view_z, gx, gy,
+                           wx0, wz0, w, h, floor_y, uv, out, batches );
+        } else if( s.geom == geom_hint::veh_cabin || s.geom == geom_hint::veh_body ) {
+            emit_vehicle_stack( s, sc, info, gx, gy,
+                                wx0, wz0, w, h, floor_y, uv, out, batches );
         } else if( s.geom == geom_hint::billboard ) {
             float z_bias = 0.0f;
             if( info.in_bounds( gx, gy ) ) {
                 const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
                 z_bias = static_cast<float>( info.billboard_layer[cidx]++ ) * 0.008f;
             }
-            const float cz = wz0 + h - 0.12f + z_bias;
+            float base_y = floor_y;
+            float cz = wz0 + h - 0.12f + z_bias;
+            if( info.is_vehicle( gx, gy ) ) {
+                base_y = floor_y + VEH_CABIN_H + 0.05f;
+                cz += 0.08f;
+            } else if( info.is_slab( gx, gy ) ) {
+                base_y = floor_y + SLAB_LOW_H + 0.01f;
+            }
             const float bh_y = h * BILLBOARD_TILT_COS;
             const float bh_z = h * BILLBOARD_TILT_SIN;
             push_quad( out, batches, s, sc,
-            { wx0, floor_y + bh_y, cz - bh_z },
+            { wx0, base_y + bh_y, cz - bh_z },
             { w, 0.0f, 0.0f },
             { 0.0f, -bh_y, bh_z },
             { 0.0f, 0.34f, 0.94f }, uv, s.color_mod );

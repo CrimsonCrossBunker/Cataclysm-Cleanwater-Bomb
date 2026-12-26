@@ -27,8 +27,9 @@ enum class geom_hint : std::uint8_t {
     wall_tall,
     wall_half,
     wall_thin,
-    furniture,
-    vehicle,
+    slab_low,
+    veh_cabin,
+    veh_body,
     billboard,
     overlay
 };

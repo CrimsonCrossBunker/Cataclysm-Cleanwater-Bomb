@@ -199,9 +199,17 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.kind = material_kind::ground;
             prof.geom = geom_hint::flat;
             prof.height_25d = 0.0f;
+        } else if( contains_any( sprite_id, { "rug", "carpet", "mat", "blanket", "tarp",
+                                             "stairs", "ramp", "grate", "drain", "manhole",
+                                             "pool", "pit", "track", "rail" } ) ) {
+            prof.kind = material_kind::ground;
+            prof.geom = geom_hint::flat;
+        } else if( contains_any( sprite_id, { "bench", "table", "counter", "desk",
+                                             "bed", "sofa", "couch" } ) ) {
+            prof.kind = material_kind::wall;
+            prof.geom = geom_hint::slab_low;
         } else {
-            // Furniture sprites have pre-drawn front faces and transparent borders;
-            // standing billboards preserve authentic art without broken cube seams.
+            // Upright furniture sprites use standing billboards to preserve front-facing art.
             prof.kind = material_kind::entity;
             prof.geom = geom_hint::billboard;
             if( contains_any( sprite_id, { "console", "terminal", "computer", "control" } ) ) {
@@ -243,9 +251,12 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
         }
     } else if( category == TILE_CATEGORY::VEHICLE_PART ) {
-        // Keep vehicle parts as layered, rotated flat quads so chassis/glass align seamlessly.
         prof.kind = material_kind::entity;
-        prof.geom = geom_hint::flat;
+        const bool is_cabin = !is_fg || contains_any( sprite_id, {
+            "seat", "aisle", "floor", "frame", "wheel", "controls",
+            "dashboard", "pedal", "harness", "saddle", "turret"
+        } );
+        prof.geom = is_cabin ? geom_hint::veh_cabin : geom_hint::veh_body;
         if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
                                        "lantern_on", "lamp" } ) ) {
             prof.kind = material_kind::emissive_prop;

@@ -38,9 +38,23 @@ vec4 sample_grid_cell( vec2 tile_coord )
     return texture( u_tile_grid, uv );
 }
 
+float sample_caster_smooth( vec2 tile_coord )
+{
+    vec2 p = tile_coord - vec2( 0.5 );
+    vec2 f = fract( p );
+    vec2 b = floor( p ) + vec2( 0.5 );
+    float c00 = sample_wall_opacity( b );
+    float c10 = sample_wall_opacity( b + vec2( 1.0, 0.0 ) );
+    float c01 = sample_wall_opacity( b + vec2( 0.0, 1.0 ) );
+    float c11 = sample_wall_opacity( b + vec2( 1.0, 1.0 ) );
+    return mix( mix( c00, c10, f.x ), mix( c01, c11, f.x ), f.y );
+}
+
 float dda_shadow_ray( vec2 start_tile, vec2 dir, float max_dist, int steps )
 {
     ivec2 origin_cell = ivec2( floor( start_tile ) );
+    float origin_caster = sample_wall_opacity( start_tile );
+    bool is_low_origin = ( origin_caster > 0.35 && origin_caster < 0.60 );
     vec2 pos = start_tile;
     float step_len = max_dist / float( steps );
     float occ = 0.0;
@@ -49,27 +63,27 @@ float dda_shadow_ray( vec2 start_tile, vec2 dir, float max_dist, int steps )
         if( all( equal( ivec2( floor( pos ) ), origin_cell ) ) ) {
             continue;
         }
-        float caster = sample_wall_opacity( pos );
-        if( caster > 0.35 ) {
-            float dist = float( i ) * step_len;
-            float weight = 0.0;
-            if( caster > 0.85 ) {
-                weight = 0.85;
-            } else if( caster > 0.60 ) {
-                weight = 0.72;
-            } else if( dist < 1.8 ) {
-                weight = 0.48;
+        float raw_c = sample_wall_opacity( pos );
+        float sm_c = sample_caster_smooth( pos );
+        if( sm_c > 0.28 ) {
+            if( is_low_origin && raw_c <= 0.60 && sm_c <= 0.60 ) {
+                continue;
             }
+            float dist = float( i ) * step_len;
+            float h_factor = smoothstep( 0.28, 0.85, sm_c );
+            float weight = ( raw_c <= 0.60 && sm_c <= 0.60 )
+                ? smoothstep( 2.0, 0.3, dist ) * 0.55
+                : h_factor * 0.82;
             if( weight > 0.0 ) {
                 float fade = 1.0 - float( i ) / float( steps + 3 );
                 occ = max( occ, fade * weight );
-                if( occ > 0.88 ) {
+                if( occ > 0.90 ) {
                     break;
                 }
             }
         }
     }
-    return clamp( 1.0 - occ, 0.08, 1.0 );
+    return clamp( 1.0 - occ * 0.78, 0.24, 1.0 );
 }
 
 float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float world_h )
@@ -81,9 +95,9 @@ float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float world_h )
     float s_len = mix( 7.5, 2.8, clamp( sun_params.z, 0.0, 1.0 ) );
 
     float v0 = dda_shadow_ray( tile_coord, n_dir, s_len, 22 );
-    float ca = cos( 0.15 );
-    float sa = sin( 0.15 );
-    vec2 perp = vec2( -n_dir.y, n_dir.x ) * 0.22;
+    float ca = cos( 0.16 );
+    float sa = sin( 0.16 );
+    vec2 perp = vec2( -n_dir.y, n_dir.x ) * 0.28;
     vec2 d1 = vec2( n_dir.x * ca - n_dir.y * sa, n_dir.x * sa + n_dir.y * ca );
     vec2 d2 = vec2( n_dir.x * ca + n_dir.y * sa, -n_dir.x * sa + n_dir.y * ca );
     float v1 = dda_shadow_ray( tile_coord + perp, d1, s_len, 16 );
