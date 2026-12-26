@@ -478,5 +478,8 @@ add_executable(sim_thread_bridge_test
     "${CCB_ROOT}/src/session/sim_thread_runner.cpp")
 target_include_directories(sim_thread_bridge_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(sim_thread_bridge_test PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(sim_thread_bridge_test PRIVATE winmm)
+endif()
 add_test(NAME sim_thread_bridge COMMAND sim_thread_bridge_test)
 set_tests_properties(sim_thread_bridge PROPERTIES TIMEOUT 30)

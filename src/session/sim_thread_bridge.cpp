@@ -178,6 +178,28 @@ void SimThreadBridge::post_async_to_ui_thread( std::function<void()> fn )
 void SimThreadBridge::request_viewport_invalidation() noexcept
 {
     viewport_invalidation_seq_.fetch_add( 1, std::memory_order_release );
+    notify_ui_waiter_if_sleeping();
+}
+
+void SimThreadBridge::begin_modal_ui_session() noexcept
+{
+    modal_ui_session_depth_.fetch_add( 1, std::memory_order_acq_rel );
+}
+
+void SimThreadBridge::end_modal_ui_session() noexcept
+{
+    const int prev = modal_ui_session_depth_.fetch_sub( 1, std::memory_order_acq_rel );
+    if( prev <= 1 ) {
+        if( prev < 1 ) {
+            modal_ui_session_depth_.store( 0, std::memory_order_release );
+        }
+        notify_ui_waiter_if_sleeping();
+    }
+}
+
+bool SimThreadBridge::is_modal_ui_session_active() const noexcept
+{
+    return modal_ui_session_depth_.load( std::memory_order_acquire ) > 0;
 }
 
 void SimThreadBridge::signal_cancel_from_ui() noexcept
@@ -247,7 +269,10 @@ void SimThreadBridge::set_top_level_input_state( const bool ready, const bool dr
 {
     mouse_move_epoch_.fetch_add( 1, std::memory_order_acq_rel );
     top_level_driving_mode_.store( driving, std::memory_order_release );
-    top_level_input_ready_.store( ready, std::memory_order_release );
+    const bool was_ready = top_level_input_ready_.exchange( ready, std::memory_order_release );
+    if( ready && !was_ready ) {
+        notify_ui_waiter_if_sleeping();
+    }
 }
 
 bool SimThreadBridge::is_top_level_input_ready() const noexcept
@@ -451,6 +476,11 @@ std::size_t SimThreadBridge::drain_async_ui_tasks()
         async_ui_tasks_.fetch_add( drained, std::memory_order_relaxed );
     }
     return drained;
+}
+
+std::uint64_t SimThreadBridge::viewport_invalidation_seq() const noexcept
+{
+    return viewport_invalidation_seq_.load( std::memory_order_acquire );
 }
 
 bool SimThreadBridge::consume_viewport_invalidation( std::uint64_t &seen_seq ) const noexcept

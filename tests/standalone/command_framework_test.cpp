@@ -155,6 +155,29 @@ void test_json_roundtrips()
         assert( dec_txt.has_value() && dec_txt->choice && *dec_txt->choice == txt_def );
         assert( dec_txt->choice->default_text == "DefaultTag" );
 
+        const ChoiceSpec notice_flags = ChoiceSpec::notice(
+                                            "npctalk::receive_item", "Smokes gives you 25 Merch.",
+                                            "Smokes gives you 25 Merch.", 1 );
+        assert( notice_flags.kind == ChoiceKind::notice );
+        assert( !notice_flags.allow_cancel );
+        assert( notice_flags.default_int == 1 );
+        const auto dec_notice_flags = command_result_from_json(
+                                          to_json( CommandResult::need_choice( notice_flags ) ) );
+        assert( dec_notice_flags.has_value() && dec_notice_flags->choice &&
+                *dec_notice_flags->choice == notice_flags );
+        assert( dec_notice_flags->choice->kind == ChoiceKind::notice );
+        assert( dec_notice_flags->choice->default_int == 1 );
+
+        const ChoiceSpec notice_plain = ChoiceSpec::notice( "iuse::notice", "Done." );
+        assert( notice_plain.kind == ChoiceKind::notice );
+        assert( !notice_plain.allow_cancel );
+        assert( !notice_plain.default_int.has_value() );
+        const auto dec_notice_plain = command_result_from_json(
+                                          to_json( CommandResult::need_choice( notice_plain ) ) );
+        assert( dec_notice_plain.has_value() && dec_notice_plain->choice &&
+                *dec_notice_plain->choice == notice_plain );
+        assert( !dec_notice_plain->choice->default_int.has_value() );
+
         const CommandResult r_applied = CommandResult::applied( 125 );
         assert( *command_result_from_json( to_json( r_applied ) ) == r_applied );
 

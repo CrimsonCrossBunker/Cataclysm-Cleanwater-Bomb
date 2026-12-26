@@ -173,6 +173,9 @@ static std::optional<ccb::protocol::ChoiceAnswer> resolve_dev_bridge_choice(
         case ccb::protocol::ChoiceKind::text_input:
             call.kind = ccb::sim::prompts::ScriptedPromptKind::text_input;
             break;
+        case ccb::protocol::ChoiceKind::notice:
+            call.kind = ccb::sim::prompts::ScriptedPromptKind::popup_info;
+            break;
     }
     const ccb::sim::prompts::ScriptedPromptDecision dec =
         dev_bridge_prompt_handler().handle_prompt( call );

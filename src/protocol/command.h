@@ -58,7 +58,8 @@ enum class ChoiceKind : std::uint8_t {
     select_many,
     target_coord,
     integer_input,
-    text_input
+    text_input,
+    notice
 };
 
 struct ChoiceOption {
@@ -97,6 +98,8 @@ struct ChoiceSpec {
                                      std::optional<int> default_val = std::nullopt );
     static ChoiceSpec text_input( std::string id, std::string prompt, bool cancelable = true,
                                   std::string default_val = {} );
+    static ChoiceSpec notice( std::string choice_id, std::string prompt_key,
+                              std::string prompt_fallback = {}, int popup_flags = 0 );
 
     bool operator==( const ChoiceSpec &other ) const noexcept;
     bool operator!=( const ChoiceSpec &other ) const noexcept;

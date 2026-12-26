@@ -309,6 +309,182 @@ void test_snapshot_refresh_wakes_sleeping_sim_input_wait()
     REQUIRE( wait_ms.load( std::memory_order_acquire ) < 500 );
 }
 
+void test_viewport_invalidation_wakes_sleeping_ui_thread()
+{
+    ccb::session::SimThreadBridge bridge;
+    const auto t0 = std::chrono::steady_clock::now();
+    const auto deadline = t0 + std::chrono::milliseconds( 500 );
+    std::thread waker( [&]() {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 15 ) );
+        bridge.request_viewport_invalidation();
+    } );
+    bridge.wait_for_ui_work_until( deadline );
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - t0 ).count();
+    waker.join();
+    REQUIRE( bridge.viewport_invalidation_seq() == 1 );
+    REQUIRE( elapsed_ms < 250 );
+}
+
+void test_top_level_input_ready_wakes_sleeping_ui_thread()
+{
+    ccb::session::SimThreadBridge bridge;
+    const auto t0 = std::chrono::steady_clock::now();
+    const auto deadline = t0 + std::chrono::milliseconds( 500 );
+    std::thread waker( [&]() {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 15 ) );
+        bridge.set_top_level_input_state( true, false );
+    } );
+    bridge.wait_for_ui_work_until( deadline );
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - t0 ).count();
+    waker.join();
+    REQUIRE( bridge.is_top_level_input_ready() );
+    REQUIRE( elapsed_ms < 250 );
+}
+
+void test_back_to_back_sync_calls_suppress_intermediate_render()
+{
+    std::atomic<int> sync_step{ 0 };
+    std::atomic<int> intermediate_renders{ 0 };
+
+    ( void )ccb::session::run_with_sim_thread(
+    [&]() {
+        for( int i = 0; i < 6; ++i ) {
+            ccb::sim::session::invoke_sync_on_ui_thread( [&]() {
+                sync_step.store( i + 1, std::memory_order_release );
+            } );
+            // Simulate ChoiceSession / dialogue turn transition gap between two modal prompts.
+            std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+        }
+    },
+    [&]( bool & rendered ) {
+        const int step = sync_step.load( std::memory_order_acquire );
+        if( step >= 1 && step < 6 ) {
+            intermediate_renders.fetch_add( 1, std::memory_order_relaxed );
+        }
+        rendered = true;
+    },
+    std::chrono::microseconds( 4000 ) );
+
+    REQUIRE( sync_step.load( std::memory_order_acquire ) == 6 );
+    REQUIRE( intermediate_renders.load( std::memory_order_acquire ) == 0 );
+}
+
+void test_post_sync_hold_releases_on_invalidation_and_input_ready()
+{
+    for( int mode = 0; mode < 2; ++mode ) {
+        std::atomic<bool> sync_done{ false };
+        std::atomic<bool> rendered_after_release{ false };
+        std::chrono::steady_clock::time_point release_tp{};
+        std::atomic<std::int64_t> latency_ms{ 9999 };
+        std::atomic<bool> allow_finish{ false };
+
+        ( void )ccb::session::run_with_sim_thread(
+        [&]() {
+            ccb::sim::session::invoke_sync_on_ui_thread( [&]() {
+                sync_done.store( true, std::memory_order_release );
+            } );
+            std::this_thread::sleep_for( std::chrono::milliseconds( 4 ) );
+            release_tp = std::chrono::steady_clock::now();
+            if( mode == 0 ) {
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+            } else {
+                ccb::sim::session::set_top_level_input_state( true, false );
+            }
+            const auto wait_deadline = std::chrono::steady_clock::now() +
+                                       std::chrono::milliseconds( 300 );
+            while( !allow_finish.load( std::memory_order_acquire ) &&
+                   std::chrono::steady_clock::now() < wait_deadline ) {
+                std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+            }
+            ccb::sim::session::set_top_level_input_state( false, false );
+        },
+        [&]( bool & rendered ) {
+            if( sync_done.load( std::memory_order_acquire ) &&
+                !rendered_after_release.load( std::memory_order_relaxed ) ) {
+                latency_ms.store(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - release_tp ).count(),
+                    std::memory_order_release );
+                rendered_after_release.store( true, std::memory_order_release );
+                allow_finish.store( true, std::memory_order_release );
+            }
+            rendered = true;
+        },
+        std::chrono::microseconds( 16667 ) );
+
+        REQUIRE( rendered_after_release.load( std::memory_order_acquire ) );
+        REQUIRE( latency_ms.load( std::memory_order_acquire ) < 35 );
+    }
+}
+
+void test_vsync_paced_render_avoids_half_framerate_stall()
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+    []() {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 240 ) );
+    },
+    []( bool & rendered ) {
+        // Simulate a 60 Hz VSync-blocking RenderPresent (~16 ms).
+        std::this_thread::sleep_for( std::chrono::milliseconds( 16 ) );
+        rendered = true;
+    },
+    std::chrono::microseconds( 16667 ) );
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - t0 ).count();
+    REQUIRE( elapsed_ms >= 200 );
+    // Without the VSync slack / before_render anchor, half-rate drops this to ~7 frames.
+    REQUIRE( stats.ui_frames_total >= 11 );
+}
+
+void test_scoped_modal_ui_session_holds_past_50ms_and_releases_on_exit()
+{
+    std::atomic<int> renders_during_modal{ 0 };
+    std::atomic<bool> in_modal_gap{ false };
+    std::atomic<bool> rendered_after_exit{ false };
+    std::atomic<bool> allow_finish{ false };
+    std::chrono::steady_clock::time_point exit_tp{};
+    std::atomic<int64_t> wake_latency_ms{ 9999 };
+
+    ( void )ccb::session::run_with_sim_thread(
+    [&]() {
+        {
+            const ccb::sim::session::ScopedModalUiSession modal_guard;
+            ccb::sim::session::invoke_sync_on_ui_thread( []() {} );
+            in_modal_gap.store( true, std::memory_order_release );
+            // Exceed the 50 ms fallback hold to prove deterministic zero-flicker hold.
+            std::this_thread::sleep_for( std::chrono::milliseconds( 85 ) );
+            in_modal_gap.store( false, std::memory_order_release );
+            ccb::sim::session::invoke_sync_on_ui_thread( []() {} );
+            exit_tp = std::chrono::steady_clock::now();
+        }
+        while( !allow_finish.load( std::memory_order_acquire ) ) {
+            std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+        }
+    },
+    [&]( bool & rendered ) {
+        if( in_modal_gap.load( std::memory_order_acquire ) ) {
+            renders_during_modal.fetch_add( 1, std::memory_order_relaxed );
+        } else if( exit_tp.time_since_epoch().count() != 0 &&
+                   !rendered_after_exit.load( std::memory_order_relaxed ) ) {
+            wake_latency_ms.store(
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - exit_tp ).count(),
+                std::memory_order_release );
+            rendered_after_exit.store( true, std::memory_order_release );
+            allow_finish.store( true, std::memory_order_release );
+        }
+        rendered = true;
+    },
+    std::chrono::microseconds( 16667 ) );
+
+    REQUIRE( renders_during_modal.load( std::memory_order_relaxed ) == 0 );
+    REQUIRE( rendered_after_exit.load( std::memory_order_acquire ) );
+    REQUIRE( wake_latency_ms.load( std::memory_order_acquire ) < 75 );
+}
+
 } // namespace
 
 int main()
@@ -319,6 +495,12 @@ int main()
     test_lock_free_cancel_and_key_interrupt_signals();
     test_lock_free_ui_to_sim_gameplay_input_queue();
     test_snapshot_refresh_wakes_sleeping_sim_input_wait();
+    test_viewport_invalidation_wakes_sleeping_ui_thread();
+    test_top_level_input_ready_wakes_sleeping_ui_thread();
+    test_back_to_back_sync_calls_suppress_intermediate_render();
+    test_post_sync_hold_releases_on_invalidation_and_input_ready();
+    test_scoped_modal_ui_session_holds_past_50ms_and_releases_on_exit();
+    test_vsync_paced_render_avoids_half_framerate_stall();
     std::printf( "sim_thread_bridge_test: all assertions passed\n" );
     return 0;
 }

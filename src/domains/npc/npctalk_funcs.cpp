@@ -27,9 +27,14 @@ using ccb::internal::dialogue_split::vehicle_part_repair_is_selectable;
 
 namespace
 {
-void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
+void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &source,
                       const std::string &msg )
 {
+    if( world != nullptr && world->can_invoke_interactive_choice() ) {
+        ( void )world->invoke_interactive_choice(
+            ccb::protocol::ChoiceSpec::notice( source, msg, msg, static_cast<int>( PF_NONE ) ) );
+        return;
+    }
     ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 

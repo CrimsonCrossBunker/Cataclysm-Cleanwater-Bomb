@@ -103,6 +103,21 @@ bool cata_tiles::has_published_snapshot() const
     return snapshot_producer_ && snapshot_producer_->channel.published_count() > 0;
 }
 
+std::uint64_t cata_tiles::published_snapshot_count() const
+{
+    return snapshot_producer_ ? snapshot_producer_->channel.published_count() : 0;
+}
+
+bool cata_tiles::has_pending_vfx_events() const
+{
+    return snapshot_producer_ && !snapshot_producer_->vfx_ring.empty();
+}
+
+bool cata_tiles::is_external_draw_cache_dirty() const
+{
+    return external_draw_cache_dirty_.load( std::memory_order_acquire );
+}
+
 std::optional<ccb::session::RenderFrameHeader> cata_tiles::latest_snapshot_header() const
 {
     if( !snapshot_producer_ || snapshot_producer_->channel.consumed_count() == 0 ) {

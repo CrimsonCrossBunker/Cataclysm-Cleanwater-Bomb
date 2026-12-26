@@ -549,33 +549,43 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             } else if( now - substep_pacing_start_ >= std::chrono::milliseconds( 96 ) ) {
                 return false;
             }
-            int64_t target_ms = ccb::frame_clock::target_frame_period_ms();
-            if( target_ms <= 0 ) {
+            int64_t target_us = ccb::frame_clock::instance().atomic_frame_period_us();
+            if( target_us <= 0 ) {
                 const double hz = ccb::frame_clock::display_refresh_hz();
-                target_ms = ( hz >= 24.0 && hz <= 240.0 )
-                            ? std::max<int64_t>( 8, static_cast<int64_t>( std::lround( 1000.0 / hz ) ) )
-                            : 16;
+                target_us = ( hz >= 24.0 && hz <= 240.0 )
+                            ? std::max<int64_t>( 4167, static_cast<int64_t>( std::llround( 1000000.0 / hz ) ) )
+                            : 16667;
             }
             if( ccb::sim::session::on_sim_thread() ) {
-                if( !ccb::legacy_frontends::is_tileset_render_active() ) {
+                if( !ccb::legacy_frontends::is_tileset_render_active() ||
+                    ccb::sim::session::is_process_quit_requested() ||
+                    ccb::sim::session::has_queued_hot_gameplay_input() ||
+                    ccb::sim::session::peek_key_interrupt_from_sim() ) {
                     return false;
                 }
-                g->publish_gameplay_render_snapshot( false, step_index == 0 );
+                g->publish_gameplay_render_snapshot( false, false );
                 ccb::sim::session::request_viewport_invalidation_from_sim();
-                const auto pace_until = now + std::chrono::milliseconds( target_ms );
-                while( std::chrono::steady_clock::now() < pace_until &&
-                       !ccb::sim::session::peek_key_interrupt_from_sim() ) {
-                    std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+                const auto pace_until = now + std::chrono::microseconds( target_us );
+                while( !ccb::sim::session::peek_key_interrupt_from_sim() &&
+                       !ccb::sim::session::is_process_quit_requested() ) {
+                    const auto cur = std::chrono::steady_clock::now();
+                    if( cur >= pace_until ) {
+                        break;
+                    }
+                    const auto remaining = std::chrono::duration_cast<std::chrono::microseconds>(
+                                               pace_until - cur );
+                    std::this_thread::sleep_for(
+                        std::min( remaining, std::chrono::microseconds( 1000 ) ) );
                 }
                 return true;
             }
             g->invalidate_main_ui_adaptor();
             ui_manager::redraw();
             inp_mngr.pump_events();
-            const auto spent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            const auto spent_us = std::chrono::duration_cast<std::chrono::microseconds>(
                                       std::chrono::steady_clock::now() - now ).count();
-            if( spent_ms < target_ms ) {
-                SDL_Delay( static_cast<Uint32>( target_ms - spent_ms ) );
+            if( spent_us < target_us ) {
+                SDL_Delay( static_cast<Uint32>( ( target_us - spent_us + 999 ) / 1000 ) );
             }
             return true;
 #else

@@ -111,6 +111,8 @@ struct game_mid_step_render_key {
 struct game_mid_step_render_state {
     bool has_last_key = false;
     game_mid_step_render_key last_key;
+    bool sidebar_throttled_pending = false;
+    std::chrono::steady_clock::time_point last_sidebar_snapshot_pub{};
 };
 
 void delete_game_mid_step_render_state( game_mid_step_render_state *const state ) noexcept
@@ -272,6 +274,7 @@ std::shared_ptr<const ccb::session::RenderWeatherSnapshot> capture_weather_overl
 bool game::should_skip_mid_step_render( const Character &u, const map &m ) const
 {
     if( snapshot_throttled_pending_ || queue_screenshot || !mid_step_render_state_ ||
+        mid_step_render_state_->sidebar_throttled_pending ||
         !mid_step_render_state_->has_last_key ) {
         return false;
     }
@@ -280,11 +283,27 @@ bool game::should_skip_mid_step_render( const Character &u, const map &m ) const
 
 void game::flush_throttled_render_snapshot_if_pending()
 {
-    if( !snapshot_throttled_pending_ || skip_mid_step_render ) {
+    const bool sidebar_ready_to_flush =
+        mid_step_render_state_ && mid_step_render_state_->sidebar_throttled_pending &&
+        ( ccb::sim::session::is_top_level_input_ready() ||
+          mid_step_render_state_->last_sidebar_snapshot_pub.time_since_epoch().count() == 0 ||
+          std::chrono::duration_cast<std::chrono::milliseconds>(
+              std::chrono::steady_clock::now() -
+              mid_step_render_state_->last_sidebar_snapshot_pub ).count() >= 64 );
+    if( skip_mid_step_render ) {
         snapshot_throttled_pending_ = false;
+        if( mid_step_render_state_ ) {
+            mid_step_render_state_->sidebar_throttled_pending = false;
+        }
+        return;
+    }
+    if( !snapshot_throttled_pending_ && !sidebar_ready_to_flush ) {
         return;
     }
     snapshot_throttled_pending_ = false;
+    if( mid_step_render_state_ ) {
+        mid_step_render_state_->sidebar_throttled_pending = false;
+    }
     if( ccb::sim::session::on_sim_thread() &&
         ccb::legacy_frontends::is_tileset_render_active() ) {
         map &here = runtime().current_map();
@@ -293,7 +312,7 @@ void game::flush_throttled_render_snapshot_if_pending()
         if( game_windows( *this ).liveview ) {
             game_windows( *this ).liveview->refresh_if_enabled( here );
         }
-        publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
+        publish_gameplay_render_snapshot( /*map_cache_ready=*/true, /*refresh_sidebar=*/true );
         ccb::sim::session::request_viewport_invalidation_from_sim();
     }
 }
@@ -345,6 +364,11 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
         ScopedSidebarCapture cap( *sidebar );
         draw_panels( true );
 #endif
+        if( !mid_step_render_state_ ) {
+            mid_step_render_state_.reset( new game_mid_step_render_state() );
+        }
+        mid_step_render_state_->sidebar_throttled_pending = false;
+        mid_step_render_state_->last_sidebar_snapshot_pub = std::chrono::steady_clock::now();
     }
     sdltiles_shared::publish_android_top_level_sim_state( *this, u, here );
     mark( sidebar_ms );
@@ -405,13 +429,27 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
             last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - last_mid_step_snapshot_pub_ ).count() < 16;
-        if( allow_throttle && ccb::sim::session::has_queued_hot_gameplay_input() &&
-            !queue_screenshot && within_budget ) {
+        const bool hot_input_pending =
+            ccb::sim::session::has_queued_hot_gameplay_input() ||
+            ccb::sim::session::peek_key_interrupt_from_sim();
+        if( allow_throttle && hot_input_pending && !queue_screenshot && within_budget ) {
             snapshot_throttled_pending_ = true;
             throttled = true;
         } else if( tileset_active ) {
             refresh_vis_and_liveview();
-            publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
+            const bool burst_driving_or_input =
+                allow_throttle && !queue_screenshot &&
+                ( hot_input_pending || u.body_state().controlling_vehicle );
+            const bool sidebar_within_budget =
+                burst_driving_or_input && mid_step_render_state_ &&
+                mid_step_render_state_->last_sidebar_snapshot_pub.time_since_epoch().count() != 0 &&
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() -
+                    mid_step_render_state_->last_sidebar_snapshot_pub ).count() < 64;
+            if( sidebar_within_budget ) {
+                mid_step_render_state_->sidebar_throttled_pending = true;
+            }
+            publish_gameplay_render_snapshot( /*map_cache_ready=*/true, !sidebar_within_budget );
             ccb::sim::session::request_viewport_invalidation_from_sim();
         } else if( on_sim ) {
             refresh_vis_and_liveview();

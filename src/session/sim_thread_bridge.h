@@ -47,6 +47,9 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         void set_loading_progress( bool active, int completed, int total,
                                    std::string_view label ) noexcept override;
         ccb::sim::session::LoadingProgressSnapshot read_loading_progress() const noexcept override;
+        void begin_modal_ui_session() noexcept override;
+        void end_modal_ui_session() noexcept override;
+        bool is_modal_ui_session_active() const noexcept override;
         void invoke_sync_on_ui_thread( std::function<void()> fn ) override;
         void post_async_to_ui_thread( std::function<void()> fn ) override;
         void request_viewport_invalidation() noexcept override;
@@ -77,6 +80,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         bool has_pending_sync_ui_request() const noexcept;
         bool try_service_sync_ui_request();
         std::size_t drain_async_ui_tasks();
+        std::uint64_t viewport_invalidation_seq() const noexcept;
         bool consume_viewport_invalidation( std::uint64_t &seen_seq ) const noexcept;
         bool has_pending_ui_work() const noexcept;
         void wait_for_ui_work_until( std::chrono::steady_clock::time_point deadline );
@@ -110,6 +114,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         std::atomic<bool> sync_pending_{ false };
         std::atomic<bool> sync_done_{ false };
         std::atomic<std::uint64_t> sync_ui_thread_token_{ 0 };
+        std::atomic<int> modal_ui_session_depth_{ 0 };
 
         // Lock-free-when-inactive loading progress state (render path skips mutex when false)
         std::atomic<bool> loading_active_{ false };

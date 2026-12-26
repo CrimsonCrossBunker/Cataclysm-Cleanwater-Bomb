@@ -119,3 +119,22 @@ TEST_CASE( "loot_options_query_uses_imgui_text_input_choice_spec", "[choice_spec
     CHECK_FALSE( opts.query( mgr, get_avatar() ) );
     CHECK( opts.get_mark_value() == "c:food,-rotten" );
 }
+
+TEST_CASE( "present_choice_spec_notice_routes_through_notify_popup_hook", "[choice_spec][popup]" )
+{
+    ccb::core::scripted_ui_prompt_handler prompt_handler(
+        ccb::core::ui_prompt_fallback_policy::cancel );
+    ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
+
+    const ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::notice(
+            "npctalk::receive_item", "Smokes gives you 25 Merch.",
+            "Smokes gives you 25 Merch.", static_cast<int>( PF_GET_KEY ) );
+    const ccb::protocol::ChoiceAnswer ans = ccb::legacy_frontends::menus::present_choice_spec( spec );
+    CHECK( ans.choice_id == "npctalk::receive_item" );
+    CHECK( ans.confirmed );
+    CHECK_FALSE( ans.cancelled );
+    REQUIRE_FALSE( prompt_handler.audit_log().empty() );
+    CHECK( prompt_handler.audit_log().back().kind == ccb::core::ui_prompt_kind::popup_info );
+    CHECK( prompt_handler.audit_log().back().source == "npctalk::receive_item" );
+    CHECK( prompt_handler.audit_log().back().message == "Smokes gives you 25 Merch." );
+}
