@@ -13,6 +13,7 @@
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/global_vars.h"
 #include "legacy_frontends/game.h"
 #include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
@@ -31,9 +32,16 @@
 #include "domains/dialogue/talker_character.h"
 #include "domains/dialogue/talker_npc.h"
 #include "domains/dialogue/talker_topic.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/path_info.h"
 #include "domains/systems/units.h"
+#include "lua_platform_test_support.h"
+#include "map_helpers_tests.h"
+#include "player_helpers.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -352,6 +360,55 @@ TEST_CASE( "lua_platform_npc_write_gate_precedes_exact_resolution",
     CHECK_FALSE( envelope["ok"].get<bool>() );
     CHECK( envelope["error"].get<sol::table>()["code"].get<std::string>() ==
            "stale_runtime" );
+}
+
+TEST_CASE( "refugee_center_10am_guard_shift_unwraps_unique_npc_snapshot_handle",
+           "[lua_platform][npc][refugee]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+
+    const time_point old_calendar = calendar::turn;
+    const time_point old_runtime_now = calendar::now( g->runtime() );
+    const on_out_of_scope restore_state( [&]() {
+        if( g->unique_npc_exists( "GUARD1" ) ) {
+            g->unique_npc_despawn( "GUARD1" );
+        }
+        if( g->runtime().global_vars() != nullptr ) {
+            g->runtime().global_vars()->remove_global_value( "GUARD1_Second" );
+        }
+        calendar::set_now( g->runtime(), old_runtime_now );
+        set_time( old_calendar );
+    } );
+
+    map &here = get_map();
+    const character_id gid =
+        here.place_npc( point_bub_ms( 62, 60 ), string_id<npc_template>( "test_talker" ) );
+    npc *const guard = g->find_npc( gid );
+    REQUIRE( guard != nullptr );
+    guard->set_unique_id( "GUARD1" );
+    REQUIRE( g->unique_npc_exists( "GUARD1" ) );
+
+    const tripoint_abs_ms post_target = guard->pos_abs() + tripoint::east;
+    REQUIRE( g->runtime().global_vars() != nullptr );
+    g->runtime().global_vars()->set_global_value( "GUARD1_Second", post_target );
+
+    const time_point nine_am = calendar::turn_zero + 9_hours;
+    calendar::set_now( g->runtime(), nine_am );
+    set_time( nine_am );
+    cata::lua_platform::runtime_world_load_started();
+    cata::lua_platform::runtime_world_ready( true, &g->runtime() );
+
+    const time_point ten_am = nine_am + 1_hours;
+    calendar::set_now( g->runtime(), ten_am );
+    set_time( ten_am );
+
+    const std::string err = capture_debugmsg_during( [&]() {
+        cata::lua_platform::runtime_process_tasks();
+    } );
+    CHECK( err.empty() );
+    REQUIRE( guard->get_guard_post().has_value() );
+    CHECK( *guard->get_guard_post() == post_target );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM
