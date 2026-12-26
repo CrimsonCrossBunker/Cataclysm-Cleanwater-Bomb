@@ -98,7 +98,7 @@ static sol::object platform_callback_entity_to_lua(
         case cata::lua_platform::native_callback_entity_kind::item: {
             const safe_reference<item> reference = entity.item_reference();
             item *value = reference.get();
-            if( value == nullptr ) {
+            if( value == nullptr || value->is_null() ) {
                 return sol::make_object( lua, sol::lua_nil );
             }
             return sol::make_object( lua, cata::lua_platform::game_handle::from_item(
@@ -523,7 +523,7 @@ sol::object platform_talker_to_lua( runtime &owner, const const_talker &talker )
         return sol::make_object( lua, platform_creature_handle( owner, *creature ) );
     }
     if( const item_location *location = talker.get_const_item() ) {
-        if( const item *value = location->get_item() ) {
+        if( const item *value = location->get_item(); value != nullptr && !value->is_null() ) {
             return sol::make_object( lua, cata::lua_platform::game_handle::from_item(
             const_cast<item &>( *value ), {
                 "platform_callback_talker_item", value->uid().get_value(), 0, 0, 0, {}

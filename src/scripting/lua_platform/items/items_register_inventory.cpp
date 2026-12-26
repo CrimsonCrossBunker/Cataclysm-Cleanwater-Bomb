@@ -26,7 +26,7 @@ sol::table inventory_matching_items(
     std::vector<item_location> matches = character->all_items_loc();
     matches.erase( std::remove_if( matches.begin(),
     matches.end(), [&]( const item_location & location ) {
-        return !location || !matches_item( *character, *location );
+        return !location || location->is_null() || !matches_item( *character, *location );
     } ), matches.end() );
     if( shuffle && !matches.empty() ) {
         std::shuffle( matches.begin(), matches.end(),
