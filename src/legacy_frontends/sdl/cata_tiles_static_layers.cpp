@@ -80,6 +80,26 @@ const texture *apply_color_grading_with_guard( const SDL_Renderer_Ptr &renderer,
     return sprite_tex;
 }
 
+std::pair<const texture *, point> resolve_warped_sprite_with_guard(
+    const SDL_Renderer_Ptr &renderer, const tileset &ts, const active_uv_warp *warp,
+    const texture *sprite_tex, const tile_type &tile, const int retract, const point &offset )
+{
+    if( warp == nullptr || warp->surface == nullptr || !*warp->surface ) {
+        return { sprite_tex, offset };
+    }
+    const point tile_offset = retract > 0 ? tile.offset_retracted : tile.offset;
+    const warped_texture_result warped = ts.get_warped_tile( renderer, sprite_tex, *warp, tile_offset );
+    if( warped.tex != nullptr ) {
+        return { warped.tex, offset + warped.warp_offset };
+    }
+    if( renderer_boundary_recovery_pending() || display_buffer_scope_recovery_pending() ) {
+        display_buffer_scope_signal_recovery_required();
+        throw std::runtime_error(
+            "cata_tiles::draw_sprite_at: UV warp lost render target boundary" );
+    }
+    return { sprite_tex, offset };
+}
+
 const texture *select_unshaded_classic_tile( const tileset &ts, const int sprite_index,
         const tile_render_params &rp )
 {
@@ -291,16 +311,18 @@ bool cata_tiles::draw_sprite_at(
         shader_bound = ( br == cata_shader::variant_pass::begin_result::bound );
     }
 
-    const texture *const sprite_tex = resolve_lit_and_graded_sprite( sprite_index, rp, variant,
-                                      shader_bound );
+    const auto [sprite_tex, effective_offset] = resolve_warped_sprite_with_guard(
+                renderer, *tileset_ptr, active_uv_warp_,
+                resolve_lit_and_graded_sprite( sprite_index, rp, variant, shader_bound ),
+                tile, retract, offset );
     int width = 0;
     int height = 0;
     std::tie( width, height ) = sprite_tex->dimension();
 
     sprite_geometry_input geometry_input = build_sprite_geometry_input(
-            p, sprite_tex, tile, tileset_ptr, tile_width, tile_height, width, height, offset,
-            height_3d, retract, rotate_sprite, rota, is_isometric(), allow_diagonal_rota,
-            m_cur_bounds != nullptr );
+            p, sprite_tex, tile, tileset_ptr, tile_width, tile_height, width, height,
+            effective_offset, height_3d, retract, rotate_sprite, rota, is_isometric(),
+            allow_diagonal_rota, m_cur_bounds != nullptr );
     apply_subtile_sprite_geometry( tile, static_cast<int>( picked->size() ), sprite_num,
                                    rotate_sprite, geometry_input );
     sprite_draw_command command{ *ticket, sprite_index,
@@ -320,7 +342,7 @@ bool cata_tiles::draw_sprite_at(
                                    m_cur_bounds, m_cur_tint_sprites );
 
     apply_sprite_lighting_command( tile, rp, sprite_tex, p, destination, render_turn, render_flip,
-                                   width, height, retract, height_3d, offset, variant,
+                                   width, height, retract, height_3d, effective_offset, variant,
                                    shader_bound, command );
     if( pending_gray_overlay_ ) {
         const SDL_Color &color = *pending_gray_overlay_;

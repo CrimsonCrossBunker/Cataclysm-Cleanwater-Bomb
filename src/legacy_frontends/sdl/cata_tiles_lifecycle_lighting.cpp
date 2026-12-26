@@ -46,6 +46,12 @@ void tileset::clear()
     memory_tile_values.clear();
     silhouette_tile_values.clear();
     tinted_tile_values.clear();
+    state_modifiers.clear();
+    global_warp_whitelist.clear();
+    global_warp_blacklist.clear();
+    modifier_sprite_surfaces.clear();
+    warped_tile_values.clear();
+    warp_surface_cache.clear();
     atlas_descriptors.clear();
     default_item_highlight_index.reset();
     renderer_instance_generation_at_upload = 0;

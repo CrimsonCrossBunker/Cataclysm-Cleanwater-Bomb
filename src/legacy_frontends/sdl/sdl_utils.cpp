@@ -175,11 +175,11 @@ std::vector<SDL_Color> color_linear_interpolate( const SDL_Color &start_color,
     for( unsigned i = 0; i < steps - 2; i++ ) {
         const float percent = ( i + 1 ) * step;
         const Uint8 r = static_cast<Uint8>( start_color.r + static_cast<Uint8>( percent *
-            ( end_color.r - start_color.r ) ) );
+                                            ( end_color.r - start_color.r ) ) );
         const Uint8 g = static_cast<Uint8>( start_color.g + static_cast<Uint8>( percent *
-            ( end_color.g - start_color.g ) ) );
+                                            ( end_color.g - start_color.g ) ) );
         const Uint8 b = static_cast<Uint8>( start_color.b + static_cast<Uint8>( percent *
-            ( end_color.b - start_color.b ) ) );
+                                            ( end_color.b - start_color.b ) ) );
         colors.push_back( { r, g, b, 255 } );
     }
     colors.push_back( end_color );
@@ -208,6 +208,73 @@ SDL_Rect fit_rect_inside( const SDL_Rect &inner, const SDL_Rect &outer )
     const point p( outer.x + ( outer.w - w ) / 2, outer.y + ( outer.h - h ) / 2 );
 
     return SDL_Rect{ p.x, p.y, w, h };
+}
+
+void get_pixel_rgba( const SDL_Surface *surface, const int x, const int y,
+                     Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), adapted for SDL3.
+    // License: CC-BY-SA-3.0
+    if( surface == nullptr || surface->pixels == nullptr ) {
+        r = g = b = a = 0;
+        return;
+    }
+    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails( surface->format );
+    if( details == nullptr ) {
+        r = g = b = a = 0;
+        return;
+    }
+    const int bpp = details->bytes_per_pixel;
+    const Uint8 *p = static_cast<const Uint8 *>( surface->pixels ) + y * surface->pitch + x * bpp;
+
+    Uint32 pixel = 0;
+    if( bpp == 4 ) {
+        pixel = *reinterpret_cast<const Uint32 *>( p );
+    } else if( bpp == 3 ) {
+        if constexpr( SDL_BYTEORDER == SDL_BIG_ENDIAN ) {
+            pixel = ( static_cast<Uint32>( p[0] ) << 16 ) | ( static_cast<Uint32>( p[1] ) << 8 ) | p[2];
+        } else {
+            pixel = p[0] | ( static_cast<Uint32>( p[1] ) << 8 ) | ( static_cast<Uint32>( p[2] ) << 16 );
+        }
+    } else if( bpp == 1 ) {
+        pixel = p[0];
+    }
+
+    SDL_GetRGBA( pixel, details, SDL_GetSurfacePalette( const_cast<SDL_Surface *>( surface ) ),
+                 &r, &g, &b, &a );
+}
+
+void set_pixel_rgba( const SDL_Surface *surface, const int x, const int y,
+                     const Uint8 r, const Uint8 g, const Uint8 b, const Uint8 a )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), adapted for SDL3.
+    // License: CC-BY-SA-3.0
+    if( surface == nullptr || surface->pixels == nullptr ) {
+        return;
+    }
+    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails( surface->format );
+    if( details == nullptr ) {
+        return;
+    }
+    const Uint32 pixel = SDL_MapRGBA( details,
+                                      SDL_GetSurfacePalette( const_cast<SDL_Surface *>( surface ) ),
+                                      r, g, b, a );
+    const int bpp = details->bytes_per_pixel;
+    Uint8 *p = static_cast<Uint8 *>( surface->pixels ) + y * surface->pitch + x * bpp;
+
+    if( bpp == 4 ) {
+        *reinterpret_cast<Uint32 *>( p ) = pixel;
+    } else if( bpp == 3 ) {
+        if constexpr( SDL_BYTEORDER == SDL_BIG_ENDIAN ) {
+            p[0] = ( pixel >> 16 ) & 0xff;
+            p[1] = ( pixel >> 8 ) & 0xff;
+            p[2] = pixel & 0xff;
+        } else {
+            p[0] = pixel & 0xff;
+            p[1] = ( pixel >> 8 ) & 0xff;
+            p[2] = ( pixel >> 16 ) & 0xff;
+        }
+    }
 }
 
 #endif // SDL_TILES

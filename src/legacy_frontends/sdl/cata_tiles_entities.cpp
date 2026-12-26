@@ -350,25 +350,61 @@ void cata_tiles::draw_zlevel_overlay( const tripoint_bub_ms &p, const lit_level 
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
 }
 
+namespace
+{
+
+const active_uv_warp *resolve_entity_uv_warp(
+    const tileset &ts, const character_state_snapshot &snap,
+    const std::vector<bool> &signature, active_uv_warp &out_warp )
+{
+    const warp_surface_entry *entry = ts.get_or_build_warp_composite( snap, signature );
+    if( entry == nullptr || !entry->surface ) {
+        return nullptr;
+    }
+    out_warp = active_uv_warp{ &entry->surface, entry->offset, entry->offset_mode, entry->hash };
+    return &out_warp;
+}
+
+} // namespace
+
 void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoint_bub_ms &p,
                                    lit_level ll, int &height_3d )
 {
     const int base_height = height_3d;
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    restore_on_out_of_scope restore_warp( active_uv_warp_ );
     const bool frozen_fallback = pending_frozen_fallback_;
     pending_color_grading_ = view.color_grading;
+
+    const auto &state_modifiers = tileset_ptr->get_state_modifiers();
+    const bool apply_warps = use_state_modifiers && view.state_modifiers.has_value() &&
+                             !state_modifiers.empty();
+
     if( !view.body.empty() ) {
         const auto category = to_TILE_CATEGORY.find( view.category );
         if( category == to_TILE_CATEGORY.end() ) {
             debugmsg( "invalid tile category %s", view.category );
         }
+        active_uv_warp base_warp;
+        active_uv_warp_ = nullptr;
+        if( apply_warps ) {
+            std::vector<bool> base_sig( state_modifiers.size(), false );
+            for( size_t i = 0; i < state_modifiers.size(); ++i ) {
+                base_sig[i] = state_modifiers[i].whitelist.empty();
+            }
+            active_uv_warp_ = resolve_entity_uv_warp(
+                                  *tileset_ptr, *view.state_modifiers, base_sig, base_warp );
+        }
         if( view.rotation >= -1 ) {
-            draw_from_id_string( view.body, category == to_TILE_CATEGORY.end() ? TILE_CATEGORY::NONE :
+            draw_from_id_string( view.body,
+                                 category == to_TILE_CATEGORY.end() ? TILE_CATEGORY::NONE :
                                  category->second, empty_string, p, corner, view.rotation, ll,
                                  false, height_3d );
         }
     }
+    const auto &global_whitelist = tileset_ptr->get_global_warp_whitelist();
+    const auto &global_blacklist = tileset_ptr->get_global_warp_blacklist();
     for( size_t i = 0; i < view.overlays.size(); ++i ) {
         const auto &overlay = view.overlays[i];
         const bool icon = is_creature_overlay_icon( overlay.first );
@@ -377,14 +413,26 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
                                  view.overlay_masks[i] : view.color_grading;
         pending_frozen_fallback_ = !icon && frozen_fallback;
         std::string id = overlay.first;
-        if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
-            int overlay_height = view.stack_overlays ? height_3d : base_height;
-            if( view.rotation >= -1 ) {
-                draw_from_id_string( id, TILE_CATEGORY::NONE, empty_string, p, corner,
-                                     view.rotation, ll, false, overlay_height );
-            }
-            height_3d = std::max( height_3d, overlay_height );
+        if( !find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
+            continue;
         }
+        active_uv_warp overlay_warp;
+        active_uv_warp_ = nullptr;
+        if( !icon && apply_warps ) {
+            std::vector<bool> overlay_sig( state_modifiers.size(), false );
+            for( size_t g = 0; g < state_modifiers.size(); ++g ) {
+                overlay_sig[g] = group_applies_to_overlay(
+                                     state_modifiers[g], overlay.first, global_whitelist, global_blacklist );
+            }
+            active_uv_warp_ = resolve_entity_uv_warp(
+                                  *tileset_ptr, *view.state_modifiers, overlay_sig, overlay_warp );
+        }
+        int overlay_height = view.stack_overlays ? height_3d : base_height;
+        if( view.rotation >= -1 ) {
+            draw_from_id_string( id, TILE_CATEGORY::NONE, empty_string, p, corner,
+                                 view.rotation, ll, false, overlay_height );
+        }
+        height_3d = std::max( height_3d, overlay_height );
     }
 }
 

@@ -24,6 +24,45 @@ int rotation_for( FacingDirection facing )
 {
     return facing == FacingDirection::RIGHT ? 0 : facing == FacingDirection::LEFT ? -1 : -2;
 }
+
+std::string body_size_to_modifier_state( const creature_size size )
+{
+    switch( size ) {
+        case creature_size::tiny:
+            return "tiny";
+        case creature_size::small:
+            return "small";
+        case creature_size::medium:
+            return "medium";
+        case creature_size::large:
+            return "large";
+        case creature_size::huge:
+            return "huge";
+        default:
+            return "medium";
+    }
+}
+
+character_state_snapshot capture_character_state_snapshot( const Character &ch )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), CC-BY-SA-3.0.
+    character_state_snapshot snap;
+    const move_mode_id mode = ch.current_movement_mode();
+    if( mode.is_valid() && !mode.str().empty() ) {
+        snap.movement_mode = mode.str();
+    }
+    snap.downed = ch.has_effect( efftype_id( "downed" ) );
+    snap.lying_down = ch.has_effect( efftype_id( "lying_down" ) );
+    if( const npc *guy = dynamic_cast<const npc *>( &ch ) ) {
+        if( guy->current_activity_id ) {
+            snap.activity = guy->current_activity_id.str();
+        }
+    } else if( ch.mind().activity ) {
+        snap.activity = ch.mind().activity.id().str();
+    }
+    snap.body_size = body_size_to_modifier_state( ch.get_size() );
+    return snap;
+}
 } // namespace
 
 bool is_creature_overlay_icon( const std::string &id )
@@ -37,6 +76,7 @@ entity_render_view capture_character_render_view( const Character &ch,
     entity_render_view view;
     view.male = ch.get_gender();
     view.color_grading = ch.get_color_grading_mask();
+    view.state_modifiers = capture_character_state_snapshot( ch );
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
     const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,

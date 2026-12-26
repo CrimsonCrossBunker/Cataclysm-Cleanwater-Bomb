@@ -224,6 +224,7 @@ struct cata_tiles_render_state {
     std::optional<RGBColor> pending_part_tint_ = std::nullopt;
     std::optional<color_grading_mask> pending_color_grading_;
     bool pending_frozen_fallback_ = false;
+    const active_uv_warp *active_uv_warp_ = nullptr;
     std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
     point pending_part_offset_ = point::zero;
     float pending_part_scale_x_ = 1.0f;

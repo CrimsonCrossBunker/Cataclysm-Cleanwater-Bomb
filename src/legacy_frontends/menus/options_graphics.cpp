@@ -296,6 +296,9 @@ void add_graphics_tileset_options( options_manager &mgr,
         mgr.add( "CREATURE_OVERLAY_ICONS", page_id, to_translation( "Show overlay icons over creatures" ),
                  to_translation( "If true, show overlay icons over creatures such as effects, move mode and whether creatures can see the player." ),
                  true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "STATE_MODIFIERS", page_id, to_translation( "Character state modifiers" ),
+                 to_translation( "If true, enables tileset-defined character sprite modifications based on movement state (crouching, running, etc.)." ),
+                 true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "VEHICLE_EDIT_TILES", page_id, to_translation( "Graphical vehicle display" ),
                  to_translation( "If true, the vehicle interaction screen displays the vehicle layout using graphical tiles instead of ASCII symbols." ),
                  true, options_manager::COPT_CURSES_HIDE );
@@ -314,6 +317,7 @@ void add_graphics_tileset_options( options_manager &mgr,
         mgr.get_option( "DISTANT_TILES" ).setPrerequisite( "USE_DISTANT_TILES" );
         mgr.get_option( "SWAP_ZOOM" ).setPrerequisite( "USE_DISTANT_TILES" );
         mgr.get_option( "CREATURE_OVERLAY_ICONS" ).setPrerequisite( "USE_TILES" );
+        mgr.get_option( "STATE_MODIFIERS" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "VEHICLE_EDIT_TILES" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "VEHICLE_PART_COLOR" ).setPrerequisite( "USE_TILES" );
         mgr.get_option( "USE_CHARACTER_PREVIEW" ).setPrerequisite( "USE_TILES" );
