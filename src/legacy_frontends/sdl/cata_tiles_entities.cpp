@@ -24,6 +24,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -345,9 +346,13 @@ void cata_tiles::draw_zlevel_overlay( const tripoint_bub_ms &p, const lit_level 
         fog_color = curses_color_to_SDL( c_dark_gray );
     }
     fog_color.a = fog_alpha;
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
-    geometry->rect( renderer, draw_rect, fog_color );
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    if( render25d::capture_is_active() ) {
+        render25d::capture_overlay_rect( draw_rect, fog_color );
+    } else {
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        geometry->rect( renderer, draw_rect, fog_color );
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    }
 }
 
 namespace

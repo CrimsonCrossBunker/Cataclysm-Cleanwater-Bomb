@@ -8,6 +8,7 @@
 #include "domains/systems/translations.h"
 
 #if defined(TILES)
+    #include "legacy_frontends/render25d/render25d_options.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
 #endif
 
@@ -618,6 +619,10 @@ void options_manager::add_options_graphics()
     add_graphics_tileset_options( *this, build_tilesets_list() );
     add_empty_line( "graphics" );
     add_graphics_render3d_options( *this );
+#if defined(TILES)
+    add_empty_line( "graphics" );
+    render25d::register_options( *this );
+#endif
     add_empty_line( "graphics" );
     add_graphics_overlay_and_minimap_options( *this );
     add_empty_line( "graphics" );

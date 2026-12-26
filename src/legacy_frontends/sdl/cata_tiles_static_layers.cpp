@@ -21,6 +21,7 @@
 #include "domains/systems/color.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/type_id.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -283,10 +284,21 @@ bool cata_tiles::draw_sprite_at(
     const cata_shader::variant_kind variant = compute_variant_kind( rp.ll,
             rp.use_night_vision_tiles );
     const bool use_subtile_angle = rotate_sprite && pending_part_exact_angle_deg_.has_value();
-    const bool scene_lit = smooth_lighting::lit_path_for( smooth_lighting_active,
+    const bool r25d_capture = render25d::capture_is_active();
+    const bool scene_lit = !r25d_capture && smooth_lighting::lit_path_for( smooth_lighting_active,
                            rp.light == draw_light::scene, lit_extent.covers( rp.pos ) ) &&
                            !allow_diagonal_rota && !use_subtile_angle;
-    const bool shown_unlit = smooth_lighting_active && !scene_lit;
+    const bool shown_unlit = !r25d_capture && smooth_lighting_active && !scene_lit;
+    if( r25d_capture ) {
+        render25d::set_capture_hint( render25d::sprite_semantic_hint{
+            rp.pos.x(), rp.pos.y(), 0, height_3d,
+            rp.ll == lit_level::MEMORIZED,
+            rp.ll == lit_level::LOW,
+            rp.use_night_vision_tiles,
+            rp.light == draw_light::fixed,
+            rota_fg
+        } );
+    }
     if( test_draw_light_log && test_draw_id ) {
         test_draw_light_log->push_back( { *test_draw_id, rp.light,
                                           smooth_lighting::chosen_light_anchor( tile.light_anchor, rp.anchor ) } );
@@ -299,16 +311,18 @@ bool cata_tiles::draw_sprite_at(
         }
     } );
     bool shader_bound = false;
-    if( cata_shader::variant_pass *vp = get_shared_variant_pass() ) {
-        vp->set_lit_suspended( shown_unlit );
-        const cata_shader::variant_pass::begin_result br =
-            vp->try_begin( variant, m_zlev_tint_bound );
-        if( br == cata_shader::variant_pass::begin_result::abort_frame ) {
-            display_buffer_scope_signal_recovery_required();
-            throw std::runtime_error(
-                "cata_tiles::draw_sprite_at: variant_pass left renderer in undefined shader-state bind" );
+    if( !r25d_capture ) {
+        if( cata_shader::variant_pass *vp = get_shared_variant_pass() ) {
+            vp->set_lit_suspended( shown_unlit );
+            const cata_shader::variant_pass::begin_result br =
+                vp->try_begin( variant, m_zlev_tint_bound );
+            if( br == cata_shader::variant_pass::begin_result::abort_frame ) {
+                display_buffer_scope_signal_recovery_required();
+                throw std::runtime_error(
+                    "cata_tiles::draw_sprite_at: variant_pass left renderer in undefined shader-state bind" );
+            }
+            shader_bound = ( br == cata_shader::variant_pass::begin_result::bound );
         }
-        shader_bound = ( br == cata_shader::variant_pass::begin_result::bound );
     }
 
     const auto [sprite_tex, effective_offset] = resolve_warped_sprite_with_guard(
@@ -504,7 +518,11 @@ void cata_tiles::draw_square_below( const point_bub_ms &p, const nc_color &col,
         sdlrect.x = screen.x + divide_round_down( tile_width - sdlrect.w, 2 );
         sdlrect.y = screen.y + divide_round_down( tile_height - sdlrect.h, 2 );
     }
-    geometry->rect( renderer, sdlrect, sdlcol );
+    if( render25d::capture_is_active() ) {
+        render25d::capture_overlay_rect( sdlrect, sdlcol );
+    } else {
+        geometry->rect( renderer, sdlrect, sdlcol );
+    }
 }
 
 bool cata_tiles::draw_layer_view( const tile_layer_view &view, int &height_3d )

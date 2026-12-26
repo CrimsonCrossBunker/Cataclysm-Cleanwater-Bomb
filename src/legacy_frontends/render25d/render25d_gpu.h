@@ -1,0 +1,61 @@
+#pragma once
+#ifndef CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_GPU_H
+#define CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_GPU_H
+
+#if defined(TILES)
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+#include "legacy_frontends/render25d/render25d_frame.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+
+namespace render25d::detail
+{
+
+struct context_25d {
+    SDL_GPUDevice *device = nullptr;
+    SDL_Renderer *renderer = nullptr;
+
+    SDL_GPUGraphicsPipeline *sprite_mrt_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *tonemap_pipeline = nullptr;
+
+    SDL_GPUSampler *nearest_sampler = nullptr;
+    SDL_GPUSampler *linear_sampler = nullptr;
+
+    SDL_GPUBuffer *quad_vb = nullptr;
+    SDL_GPUBuffer *instance_vb = nullptr;
+    SDL_GPUTransferBuffer *instance_tb = nullptr;
+    std::size_t instance_capacity = 0;
+
+    SDL_GPUTexture *albedo_hdr = nullptr;
+    SDL_GPUTexture *emissive_hdr = nullptr;
+    SDL_GPUTexture *gbuffer = nullptr;
+    SDL_GPUTexture *output_rgba8 = nullptr;
+    SDL_Texture *output_sdl = nullptr;
+    int target_w = 0;
+    int target_h = 0;
+
+    bool init_failed = false;
+    frame_25d frame;
+};
+
+context_25d &get_context();
+
+SDL_GPUShader *load_shader( SDL_GPUDevice *device, const std::string &basename,
+                            SDL_GPUShaderStage stage, unsigned int num_uniform_buffers,
+                            unsigned int num_samplers );
+
+bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
+                                  SDL_GPUDevice *device );
+bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int height );
+bool ensure_instance_capacity( context_25d &ctx, std::size_t count );
+void release_targets( context_25d &ctx );
+void teardown_context( context_25d &ctx );
+
+} // namespace render25d::detail
+
+#endif // TILES
+
+#endif // CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_GPU_H
