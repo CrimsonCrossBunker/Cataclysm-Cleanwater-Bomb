@@ -527,7 +527,10 @@ function M.npc_mood_write(npc, field, val, op)
     services.npcs.modify_opinion(npc, { [field] = delta })
 end
 
-function M.find_unique_npc(uid) return ok_val(services.npcs.find_unique(uid)) end
+function M.find_unique_npc(uid)
+    local snap = ok_val(services.npcs.find_unique(uid))
+    return (type(snap) == "table" and snap.handle) or snap
+end
 
 function M.has_mission(actor, mission_id)
     local gid = M.safe_id("mission", mission_id)

@@ -44,6 +44,8 @@
 #include "domains/character/character.h"
 #include "domains/map/map.h"
 
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+
 namespace
 {
 template<typename Comp>
@@ -491,7 +493,9 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
     data.read( "components", selected.components, true );
     data.read( "tools", selected.tools, true );
     const requirement_data requirements = ccb::domains::items::get_continue_reqs( craft );
-    if( !canonical_selections( selected.components, requirements.get_components(), 1, false ) ) {
+    const bool debug_hs = who.has_trait( trait_DEBUG_HS );
+    if( !( debug_hs && selected.components.empty() ) &&
+        !canonical_selections( selected.components, requirements.get_components(), 1, false ) ) {
         return std::nullopt;
     }
     const ::recipe &rec = ccb::domains::items::get_making( craft );
@@ -499,7 +503,9 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
         return std::nullopt;
     }
     if( selected.replaces_tools ) {
-        if( rec.has_steps() ) {
+        if( debug_hs && selected.tools.empty() ) {
+            selected.allocations.clear();
+        } else if( rec.has_steps() ) {
             size_t index = 0;
             bool cancelled = false;
             const auto choose = [&]( const std::vector<tool_comp> &group ) {
@@ -538,7 +544,8 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
             }
             selected.allocations = retain_paid_tools( craft, { step0 } );
         }
-        if( !selected_tools_available( who, selected.tools, selected.batch, rec.has_steps() ) ) {
+        if( !( debug_hs && selected.tools.empty() ) &&
+            !selected_tools_available( who, selected.tools, selected.batch, rec.has_steps() ) ) {
             return std::nullopt;
         }
     } else if( !selected.tools.empty() ) {
@@ -575,8 +582,9 @@ bool craft_resume_selection::apply( Character &who, item &craft ) const
           !ccb::domains::character::preview_crafting_components( who,  components, 1, filter ) ) ) {
         return false;
     }
-    if( replaces_tools && !selected_tools_available( who, tools, batch,
-            ccb::domains::items::get_making( craft ).has_steps() ) ) {
+    if( replaces_tools && !( who.has_trait( trait_DEBUG_HS ) && tools.empty() ) &&
+        !selected_tools_available( who, tools, batch,
+                                   ccb::domains::items::get_making( craft ).has_steps() ) ) {
         return false;
     }
     for( const auto &selection : components ) {

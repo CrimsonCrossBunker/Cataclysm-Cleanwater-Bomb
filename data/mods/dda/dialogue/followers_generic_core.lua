@@ -467,7 +467,8 @@ end)
 
 ccb.runtime.handler("dlg_act_npc_camper_van_traveler_on_enter_traveler_random_destination", function(ctx)
     local r = services.npcs.find_unique("TRAVELER")
-    if r.ok and r.value then
-        hooks.call("dda:random_encounters.traveler_random_destination_direction", { actor = r.value, target = dlg.u(ctx) })
+    local handle = r and r.ok and r.value and r.value.handle or nil
+    if handle then
+        hooks.call("dda:random_encounters.traveler_random_destination_direction", { actor = handle, target = dlg.u(ctx) })
     end
 end)

@@ -82,6 +82,89 @@ using ccb::internal::crafting_split::settled_tool_bucket;
 using ccb::internal::crafting_split::step_buckets_for_fraction;
 using ccb::internal::crafting_split::tool_covered_by_binding;
 
+namespace
+{
+
+comp_selection<tool_comp> prompt_tool_component_choice(
+    Character &char_self,
+    temp_crafting_inventory &map_inv,
+    const std::vector<tool_comp> &map_has,
+    const std::vector<tool_comp> &player_has,
+    const std::vector<tool_comp> &both_has,
+    const std::function<int( const tool_comp &, bool )> &calc_charges,
+    bool can_cancel )
+{
+    comp_selection<tool_comp> selected;
+    struct tool_choice_entry {
+        std::string id;
+        std::string label;
+    };
+    std::vector<tool_choice_entry> entries;
+    entries.reserve( map_has.size() + player_has.size() + both_has.size() );
+    for( const tool_comp &map_ha : map_has ) {
+        std::string tmp_str = item::find_type( map_ha.type )->maximum_charges() > 1
+                              ? string_format( _( "%s (%d/%d charges nearby)" ),
+                                               item::nname( map_ha.type ), calc_charges( map_ha, true ),
+                                               map_inv.charges_of( map_ha.type ) )
+                              : item::nname( map_ha.type ) + _( " (nearby)" );
+        entries.push_back( { map_ha.type.str(), std::move( tmp_str ) } );
+    }
+    for( const tool_comp &player_ha : player_has ) {
+        std::string tmp_str = item::find_type( player_ha.type )->maximum_charges() > 1
+                              ? string_format( _( "%s (%d/%d charges on person)" ),
+                                               item::nname( player_ha.type ), calc_charges( player_ha, true ),
+                                               char_self.charges_of( player_ha.type ) )
+                              : item::nname( player_ha.type );
+        entries.push_back( { player_ha.type.str(), std::move( tmp_str ) } );
+    }
+    for( const tool_comp &both_ha : both_has ) {
+        std::string tmp_str = item::find_type( both_ha.type )->maximum_charges() > 1
+                              ? string_format( _( "%s (%d/%d charges nearby or on person)" ),
+                                               item::nname( both_ha.type ), calc_charges( both_ha, true ),
+                                               char_self.charges_of( both_ha.type ) )
+                              : item::nname( both_ha.type ) + _( " (at hand)" );
+        entries.push_back( { both_ha.type.str(), std::move( tmp_str ) } );
+    }
+
+    if( entries.empty() ) {
+        selected.use_from = usage_from::none;
+        return selected;
+    }
+
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( entries.size() );
+    for( const tool_choice_entry &entry : entries ) {
+        options.push_back( { entry.id, entry.label, true } );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::select_tool_component", _( "Use which tool?" ),
+                    std::move( options ), can_cancel ) );
+    const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
+                           ? *ans->selected_index : -1;
+    const size_t total_count = map_has.size() + player_has.size() + both_has.size();
+    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= total_count ) {
+        selected.use_from = usage_from::cancel;
+        return selected;
+    }
+
+    size_t uselection = static_cast<size_t>( chosen_ret );
+    if( uselection < map_has.size() ) {
+        selected.use_from = usage_from::map;
+        selected.comp = map_has[uselection];
+    } else if( uselection < map_has.size() + player_has.size() ) {
+        selected.use_from = usage_from::player;
+        selected.comp = player_has[uselection - map_has.size()];
+    } else {
+        selected.use_from = usage_from::both;
+        selected.comp = both_has[uselection - map_has.size() - player_has.size()];
+    }
+    return selected;
+}
+
+} // namespace
+
 comp_selection < tool_comp >
 ccb::domains::character::select_tool_component( Character &char_self,
         const std::vector < tool_comp > &tools, int batch,
@@ -144,88 +227,10 @@ ccb::domains::character::select_tool_component( Character &char_self,
             selected.use_from = usage_from::none;
             return selected;
         }
-    } else { // Variety of options, list them and pick one
-        // Populate the list
-        struct tool_choice_entry {
-            std::string id;
-            std::string label;
-        };
-        std::vector<tool_choice_entry> entries;
-        entries.reserve( map_has.size() + player_has.size() + both_has.size() );
-        for( const tool_comp &map_ha : map_has ) {
-            std::string tmpStr;
-            if( item::find_type( map_ha.type )->maximum_charges() > 1 ) {
-                tmpStr = string_format( _( "%s (%d/%d charges nearby)" ),
-                                        item::nname( map_ha.type ), calc_charges( map_ha, true ),
-                                        map_inv.charges_of( map_ha.type ) );
-            } else {
-                tmpStr = item::nname( map_ha.type ) + _( " (nearby)" );
-            }
-            entries.push_back( { map_ha.type.str(), std::move( tmpStr ) } );
-        }
-        for( const tool_comp &player_ha : player_has ) {
-            std::string tmpStr;
-            if( item::find_type( player_ha.type )->maximum_charges() > 1 ) {
-                tmpStr = string_format( _( "%s (%d/%d charges on person)" ),
-                                        item::nname( player_ha.type ), calc_charges( player_ha, true ),
-                                        char_self.charges_of( player_ha.type ) );
-            } else {
-                tmpStr = item::nname( player_ha.type );
-            }
-            entries.push_back( { player_ha.type.str(), std::move( tmpStr ) } );
-        }
-        for( const tool_comp &both_ha : both_has ) {
-            std::string tmpStr;
-            if( item::find_type( both_ha.type )->maximum_charges() > 1 ) {
-                tmpStr = string_format( _( "%s (%d/%d charges nearby or on person)" ),
-                                        item::nname( both_ha.type ), calc_charges( both_ha, true ),
-                                        char_self.charges_of( both_ha.type ) );
-            } else {
-                tmpStr = item::nname( both_ha.type ) + _( " (at hand)" );
-            }
-            entries.push_back( { both_ha.type.str(), std::move( tmpStr ) } );
-        }
-
-        if( entries.empty() ) {  // This SHOULD only happen if cooking with a fire,
-            selected.use_from = usage_from::none;
-            return selected;    // and the fire goes out.
-        }
-
-        const std::string prompt_title = _( "Use which tool?" );
-        std::vector<ccb::protocol::ChoiceOption> options;
-        options.reserve( entries.size() );
-        for( size_t i = 0; i < entries.size(); ++i ) {
-            options.push_back( { entries[i].id, entries[i].label, true } );
-        }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    char_self.world(),
-                    ccb::protocol::ChoiceSpec::select_one(
-                        "crafting::select_tool_component", prompt_title, std::move( options ), can_cancel ) );
-        const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
-                               ? *ans->selected_index : -1;
-
-        if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= map_has.size()
-            + player_has.size() + both_has.size() ) {
-            selected.use_from = usage_from::cancel;
-            return selected;
-        }
-
-        size_t uselection = static_cast < size_t >( chosen_ret );
-        if( uselection < map_has.size() ) {
-            selected.use_from = usage_from::map;
-            selected.comp = map_has[uselection];
-        } else if( uselection < map_has.size() + player_has.size() ) {
-            uselection -= map_has.size();
-            selected.use_from = usage_from::player;
-            selected.comp = player_has[uselection];
-        } else {
-            uselection -= map_has.size() + player_has.size();
-            selected.use_from = usage_from::both;
-            selected.comp = both_has[uselection];
-        }
+        return selected;
     }
-
-    return selected;
+    return prompt_tool_component_choice(
+               char_self, map_inv, map_has, player_has, both_has, calc_charges, can_cancel );
 }
 
 bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &craft,
@@ -338,6 +343,9 @@ bool ccb::domains::character::consume_step_tool_targets( Character &char_self,  
         const std::vector < int > &targets,
         const tripoint_bub_ms &origin, int radius, bool pin_to_map, bool report_shortfall )
 {
+    if( char_self.has_trait( trait_DEBUG_HS ) ) {
+        return true;
+    }
     const craft_reservation::scoped_own_claims own_claims( char_self.world(), craft );
     std::vector < std::vector < step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs(
                 craft );
