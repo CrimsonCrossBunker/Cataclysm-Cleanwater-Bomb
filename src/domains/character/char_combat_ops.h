@@ -111,8 +111,15 @@ void reduce_moves_from_attack( Character &char_self, int forced_movecost, int mo
 bool try_break_relax_gas( Character &char_self, const std::string &msg_success,
                           const std::string &msg_failure );
 bool can_reach_attack( const Character &char_self, const Creature &target );
-void reach_attack( Character &char_self, const tripoint_bub_ms &p, int forced_movecost = -1,
-                   std::optional<bool> allow_collateral = std::nullopt );
+// Capture the impact before knockback, death or a map shift can change it.
+// A committed blind swing or obstacle bash has a location but no victim.
+struct melee_impact {
+    tripoint_abs_ms position;
+    std::optional<int> target_character_id;
+};
+
+std::optional<melee_impact> reach_attack( Character &char_self, const tripoint_bub_ms &p,
+        int forced_movecost = -1, std::optional<bool> allow_collateral = std::nullopt );
 std::string melee_special_effects( Character &char_self, Creature &t, damage_instance &d,
                                    item &weap );
 void perform_special_attacks( Character &char_self, Creature &t, dealt_damage_instance &dealt_dam );

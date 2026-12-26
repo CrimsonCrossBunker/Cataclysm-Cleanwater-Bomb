@@ -364,7 +364,6 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
                     ccb::protocol::MeleeActionKind::strike );
             } else {
                 u.melee_attack( who, true );
-                who.on_attacked( u );
             }
         }
     } else if( choice == npc_choice_disarm ) {
