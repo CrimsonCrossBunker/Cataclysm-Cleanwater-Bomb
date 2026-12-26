@@ -674,13 +674,12 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
     }
     SDL_PumpEvents();
     drain_renderer_recovery();
-#if !defined(__ANDROID__)
+#if defined(__ANDROID__)
+    android_service_display_refresh_requests();
+#endif
     if( renderer_recovery_redraw_pending() ) {
         ui_manager::redraw_invalidated();
     }
-#else
-    android_service_display_refresh_requests();
-#endif
 
 #if !defined(__ANDROID__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE == 1)
     if( actual_keyboard_mode( preferred_keyboard_mode ) == keyboard_mode::keychar ) {

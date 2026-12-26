@@ -49,6 +49,7 @@ int display_buffer_scope_depth = 0;
 bool display_buffer_scope_aborted = false;
 bool display_buffer_scope_invalid = false;
 bool display_buffer_scope_recovery_required = false;
+bool deferred_recovery_prewarm_pending = false;
 
 bool blit_display_buffer_warped( const point &shake )
 {
@@ -440,20 +441,27 @@ void refresh_display()
     if( ccb::frame_profiler::profiler().enabled() ) {
         ccb::frame_profiler::profiler().end_frame( now_us );
     }
+    if( deferred_recovery_prewarm_pending && !test_mode &&
+        !renderer_should_abort_frame() && !renderer_coordinator.lifecycle_paused() ) {
+        static thread_local bool in_recovery_prewarm = false;
+        if( !in_recovery_prewarm ) {
+            deferred_recovery_prewarm_pending = false;
+            in_recovery_prewarm = true;
+            on_out_of_scope reset_guard( []() {
+                in_recovery_prewarm = false;
+            } );
+            prewarm_renderer_resources();
+        }
+    }
 }
 
 void drain_renderer_recovery()
 {
-    static thread_local bool in_recovery_prewarm = false;
-    const uint64_t before_gen = renderer_coordinator.resource_generation();
+    const uint64_t before_tex_gen = renderer_coordinator.textures_generation();
     renderer_coordinator.drain_pending();
-    const uint64_t after_gen = renderer_coordinator.resource_generation();
-    if( after_gen != before_gen && !test_mode && !in_recovery_prewarm ) {
-        in_recovery_prewarm = true;
-        on_out_of_scope reset_guard( []() {
-            in_recovery_prewarm = false;
-        } );
-        prewarm_renderer_resources();
+    const uint64_t after_tex_gen = renderer_coordinator.textures_generation();
+    if( should_schedule_recovery_prewarm( before_tex_gen, after_tex_gen ) && !test_mode ) {
+        deferred_recovery_prewarm_pending = true;
     }
 }
 
@@ -759,6 +767,10 @@ bool present_published_gameplay_frame_from_ui_loop()
     }
     if( !render_published_gameplay_frame() ) {
         return false;
+    }
+    if( should_complete_recovery_redraw_after_published_frame(
+            renderer_recovery_redraw_pending(), ui_adaptor::ui_stack_size() ) ) {
+        renderer_recovery_redraw_complete();
     }
     refresh_display();
     return true;

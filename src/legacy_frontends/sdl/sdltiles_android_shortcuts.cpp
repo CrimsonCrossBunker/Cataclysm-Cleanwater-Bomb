@@ -530,6 +530,9 @@ void android_force_full_redraw()
 
 void android_service_display_refresh_requests()
 {
+    if( renderer_should_abort_frame() ) {
+        return;
+    }
     static uint32_t serviced_request_sequence = 0;
     static unsigned serviced_render_epoch = 0;
     const uint32_t requested_sequence =

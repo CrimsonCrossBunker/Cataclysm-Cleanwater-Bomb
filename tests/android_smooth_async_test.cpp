@@ -507,4 +507,21 @@ TEST_CASE( "smooth_camera_snaps_stale_glide_after_modal_pause",
     CHECK( pan4.x > 0 );
 }
 
+TEST_CASE( "recovery_redraw_completion_and_deferred_prewarm_policies",
+           "[android_smooth][renderer_recovery]" )
+{
+    using sdltiles_shared::should_complete_recovery_redraw_after_published_frame;
+    using sdltiles_shared::should_schedule_recovery_prewarm;
+
+    CHECK_FALSE( should_complete_recovery_redraw_after_published_frame( false, 0 ) );
+    CHECK_FALSE( should_complete_recovery_redraw_after_published_frame( false, 1 ) );
+    CHECK( should_complete_recovery_redraw_after_published_frame( true, 0 ) );
+    CHECK( should_complete_recovery_redraw_after_published_frame( true, 1 ) );
+    CHECK_FALSE( should_complete_recovery_redraw_after_published_frame( true, 2 ) );
+
+    CHECK_FALSE( should_schedule_recovery_prewarm( 0, 0 ) );
+    CHECK_FALSE( should_schedule_recovery_prewarm( 4, 4 ) );
+    CHECK( should_schedule_recovery_prewarm( 4, 5 ) );
+}
+
 #endif // TILES
