@@ -8,6 +8,7 @@
 
 #include "domains/map/mapdata.h"
 #include "legacy_frontends/render25d/render25d_materials.h"
+#include "legacy_frontends/render25d/render25d_mesh.h"
 #include "legacy_frontends/sdl/cata_tiles_types.h"
 #include "legacy_frontends/sdl/sprite_draw_command.h"
 #include "legacy_frontends/sdl/sprite_submission.h"
@@ -189,11 +190,11 @@ bool capture_submit_sprite( const sprite_draw_command &command,
     if( tls_category == TILE_CATEGORY::LIGHTING ) {
         float dim = 1.0f;
         if( tls_sprite_id.find( "lowlight_light" ) != std::string_view::npos ) {
-            dim = 0.26f;
+            dim = 0.18f;
         } else if( tls_sprite_id.find( "lowlight_dark" ) != std::string_view::npos ) {
-            dim = 0.50f;
+            dim = 0.35f;
         } else if( tls_sprite_id.find( "hidden" ) != std::string_view::npos ) {
-            dim = 0.75f;
+            dim = 0.50f;
         }
         entry.color_mod[0] *= dim;
         entry.color_mod[1] *= dim;
@@ -212,6 +213,12 @@ bool capture_submit_sprite( const sprite_draw_command &command,
     entry.height_25d = mat.height_25d;
     entry.material_flag = mat.material_flag;
     entry.is_entity = tls_in_entity_draw || ( tls_category == TILE_CATEGORY::MONSTER );
+    entry.is_memory = tls_hint.is_memory;
+    entry.is_low_light = tls_hint.is_low_light;
+    const mesh_match_result mm = resolve_mesh_id(
+                                     tls_category, tls_sprite_id, tls_hint.is_fg, tls_hint.is_memory );
+    entry.mesh_id = mm.id;
+    entry.mesh_broken = mm.broken;
     entry.geom = mat.geom;
     entry.z_delta = tls_z_delta;
     entry.tile_x = tls_hint.tile_x;

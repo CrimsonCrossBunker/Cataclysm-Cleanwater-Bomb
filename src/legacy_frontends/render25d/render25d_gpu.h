@@ -12,6 +12,7 @@
 #include "legacy_frontends/render25d/render25d_effects.h"
 #include "legacy_frontends/render25d/render25d_frame.h"
 #include "legacy_frontends/render25d/render25d_materials.h"
+#include "legacy_frontends/render25d/render25d_mesh.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 namespace render25d::detail
@@ -55,6 +56,7 @@ struct context_25d {
     SDL_GPUTexture *fallback_normal = nullptr;
     sidecar_cache sidecars;
     effects_simulator effects;
+    mesh_library meshes;
 
     SDL_GPUTexture *albedo_hdr = nullptr;
     SDL_GPUTexture *emissive_hdr = nullptr;
@@ -75,6 +77,12 @@ struct context_25d {
 
     bool init_failed = false;
     bool last_camera_valid = false;
+    bool orbit_dragging = false;
+    bool pitch_custom = false;
+    int last_option_pitch = 40;
+    float live_pitch_deg = 40.0f;
+    float live_yaw_deg = 0.0f;
+    Uint64 last_mid_click_ms = 0;
     camera_3d_state last_camera{};
     frame_25d frame;
 };

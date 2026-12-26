@@ -35,6 +35,10 @@ bool try_unproject_screen_to_2d_px( const point &scr_pos,
                                     float &out_x,
                                     float &out_y ) noexcept;
 
+bool handle_orbit_button( bool down ) noexcept;
+bool handle_orbit_motion( float dx, float dy ) noexcept;
+void cancel_orbit() noexcept;
+
 void teardown();
 
 } // namespace render25d

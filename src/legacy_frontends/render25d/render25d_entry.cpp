@@ -174,6 +174,7 @@ void draw_quad_batches( SDL_GPURenderPass *pass, detail::context_25d &ctx,
 bool run_shadow_map_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                           const camera_3d_state &cam,
                           const std::vector<quad_batch_3d> &opaque_batches,
+                          const std::vector<mesh_batch_3d> &mesh_batches,
                           const bool shadows_on )
 {
     SDL_GPUDepthStencilTargetInfo depth_target{};
@@ -186,22 +187,25 @@ bool run_shadow_map_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     if( !pass ) {
         return false;
     }
-    if( shadows_on && !opaque_batches.empty() ) {
-        SDL_BindGPUGraphicsPipeline( pass, ctx.shadow_pipeline );
+    if( shadows_on && ( !opaque_batches.empty() || !mesh_batches.empty() ) ) {
         shadow_uniforms ubo{};
         std::memcpy( ubo.sun_view_proj, cam.sun_view_proj.data(), sizeof( ubo.sun_view_proj ) );
         SDL_PushGPUVertexUniformData( cmd, 0, &ubo, sizeof( ubo ) );
 
-        SDL_GPUBufferBinding vbs[2]{};
-        vbs[0].buffer = ctx.quad_vb;
-        vbs[1].buffer = ctx.instance_vb;
-        SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
+        if( !opaque_batches.empty() ) {
+            SDL_BindGPUGraphicsPipeline( pass, ctx.shadow_pipeline );
+            SDL_GPUBufferBinding vbs[2]{};
+            vbs[0].buffer = ctx.quad_vb;
+            vbs[1].buffer = ctx.instance_vb;
+            SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
 
-        for( const quad_batch_3d &batch : opaque_batches ) {
-            const SDL_GPUTextureSamplerBinding bind{ batch.atlas, ctx.nearest_sampler };
-            SDL_BindGPUFragmentSamplers( pass, 0, &bind, 1 );
-            SDL_DrawGPUPrimitives( pass, 6, batch.count, 0, batch.first );
+            for( const quad_batch_3d &batch : opaque_batches ) {
+                const SDL_GPUTextureSamplerBinding bind{ batch.atlas, ctx.nearest_sampler };
+                SDL_BindGPUFragmentSamplers( pass, 0, &bind, 1 );
+                SDL_DrawGPUPrimitives( pass, 6, batch.count, 0, batch.first );
+            }
         }
+        detail::draw_mesh_shadow_pass( pass, ctx, mesh_batches );
     }
     SDL_EndGPURenderPass( pass );
     return true;
@@ -210,7 +214,8 @@ bool run_shadow_map_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
 bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                           const camera_3d_state &cam,
                           const std::vector<quad_batch_3d> &opaque_batches,
-                          const std::vector<quad_batch_3d> &overlay_batches )
+                          const std::vector<quad_batch_3d> &overlay_batches,
+                          const std::vector<mesh_batch_3d> &mesh_batches )
 {
     SDL_GPUColorTargetInfo targets[4]{};
     targets[0].texture = ctx.albedo_hdr;
@@ -262,10 +267,14 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
             SDL_BindGPUGraphicsPipeline( pass, ctx.sprite_mrt_pipeline );
             draw_quad_batches( pass, ctx, opaque_batches );
         }
+        detail::draw_mesh_mrt_pass( pass, ctx, mesh_batches );
         if( !overlay_batches.empty() ) {
+            SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
             SDL_BindGPUGraphicsPipeline( pass, ctx.sprite_mrt_overlay_pipeline );
             draw_quad_batches( pass, ctx, overlay_batches );
         }
+    } else if( !mesh_batches.empty() ) {
+        detail::draw_mesh_mrt_pass( pass, ctx, mesh_batches );
     }
     SDL_EndGPURenderPass( pass );
     return true;
@@ -327,7 +336,7 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     ubo.light_meta[0] = static_cast<float>( n_lights );
     ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
     ubo.light_meta[2] = cam.focus_depth;
-    ubo.cam_eye_params[0] = 0.0f;
+    ubo.cam_eye_params[0] = cam.eye_x;
     ubo.cam_eye_params[1] = cam.eye_y;
     ubo.cam_eye_params[2] = cam.eye_z;
     ubo.cam_eye_params[3] = ( cam.hd2d_enabled && ssao_on ) ? 1.0f : 0.0f;
@@ -564,7 +573,14 @@ bool render_captured_frame( SDL_Renderer *renderer,
     apply_z_parallax_and_roof_fade( ctx.frame );
 
     const bool hd2d_on = get_option<bool>( "RENDER25D_HD2D" );
-    const int pitch_deg = get_option<int>( "RENDER25D_PITCH" );
+    const int opt_pitch = get_option<int>( "RENDER25D_PITCH" );
+    if( opt_pitch != ctx.last_option_pitch ) {
+        ctx.last_option_pitch = opt_pitch;
+        ctx.pitch_custom = false;
+    }
+    if( !ctx.pitch_custom ) {
+        ctx.live_pitch_deg = static_cast<float>( opt_pitch );
+    }
     const bool ssao_on = get_option<bool>( "RENDER25D_SSAO" );
     const bool dof_on = get_option<bool>( "RENDER25D_DOF" );
     const bool shadows_on = get_option<bool>( "RENDER25D_SHADOWS" );
@@ -576,15 +592,18 @@ bool render_captured_frame( SDL_Renderer *renderer,
     std::vector<gpu_particle_instance> particle_instances;
     ctx.effects.update( ctx.frame, particles_on, particle_instances );
 
-    const camera_3d_state cam = build_hd2d_camera( ctx.frame, hd2d_on, pitch_deg );
+    const camera_3d_state cam = build_hd2d_camera( ctx.frame, hd2d_on,
+                                ctx.live_pitch_deg, ctx.live_yaw_deg );
     ctx.last_camera = cam;
     ctx.last_camera_valid = true;
     std::vector<gpu_quad_3d> opaque_quads;
     std::vector<quad_batch_3d> opaque_batches;
     std::vector<gpu_quad_3d> overlay_quads;
     std::vector<quad_batch_3d> overlay_batches;
+    std::vector<mesh_instance_3d> mesh_instances;
+    std::vector<mesh_batch_3d> mesh_batches;
     build_hd2d_quads( ctx.frame, cam, ctx, opaque_quads, opaque_batches,
-                      overlay_quads, overlay_batches );
+                      overlay_quads, overlay_batches, mesh_instances, mesh_batches );
 
     const Uint32 overlay_base = static_cast<Uint32>( opaque_quads.size() );
     opaque_quads.insert( opaque_quads.end(), overlay_quads.begin(), overlay_quads.end() );
@@ -605,8 +624,9 @@ bool render_captured_frame( SDL_Renderer *renderer,
         return false;
     }
     if( !upload_frame_resources( ctx, cmd, opaque_quads, particle_instances ) ||
-        !run_shadow_map_pass( ctx, cmd, cam, opaque_batches, shadows_on ) ||
-        !run_mrt_sprite_pass( ctx, cmd, cam, opaque_batches, overlay_batches ) ||
+        !detail::upload_mesh_instances( ctx, cmd, mesh_instances ) ||
+        !run_shadow_map_pass( ctx, cmd, cam, opaque_batches, mesh_batches, shadows_on ) ||
+        !run_mrt_sprite_pass( ctx, cmd, cam, opaque_batches, overlay_batches, mesh_batches ) ||
         !run_lighting_pass( ctx, cmd, cam, shadows_on, ssao_on, debug_on ) ||
         !run_water_pass( ctx, cmd, water_on ) ||
         !run_particles_pass( ctx, cmd, particle_instances.size() ) ||
@@ -720,6 +740,59 @@ bool try_unproject_screen_to_2d_px( const point &scr_pos,
         return false;
     }
     return unproject_screen_to_2d_px( ctx.last_camera, scr_pos, win_size, out_x, out_y );
+}
+
+bool handle_orbit_button( const bool down ) noexcept
+{
+    if( get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ||
+        !get_option<bool>( "RENDER25D_MODERN" ) ||
+        !get_option<bool>( "RENDER25D_HD2D" ) ) {
+        return false;
+    }
+    detail::context_25d &ctx = detail::get_context();
+    if( !ctx.last_camera_valid ) {
+        return false;
+    }
+    if( down ) {
+        const Uint64 now = SDL_GetTicks();
+        if( ctx.last_mid_click_ms != 0 && ( now - ctx.last_mid_click_ms ) <= 350 ) {
+            ctx.live_yaw_deg = 0.0f;
+            ctx.pitch_custom = false;
+            ctx.live_pitch_deg = static_cast<float>( get_option<int>( "RENDER25D_PITCH" ) );
+            ctx.last_mid_click_ms = 0;
+            ctx.orbit_dragging = false;
+        } else {
+            ctx.last_mid_click_ms = now;
+            ctx.orbit_dragging = true;
+        }
+    } else {
+        ctx.orbit_dragging = false;
+    }
+    return true;
+}
+
+bool handle_orbit_motion( const float dx, const float dy ) noexcept
+{
+    detail::context_25d &ctx = detail::get_context();
+    if( !ctx.orbit_dragging || get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ||
+        !get_option<bool>( "RENDER25D_MODERN" ) || !get_option<bool>( "RENDER25D_HD2D" ) ) {
+        return false;
+    }
+    ctx.live_yaw_deg += dx * 0.35f;
+    while( ctx.live_yaw_deg >= 180.0f ) {
+        ctx.live_yaw_deg -= 360.0f;
+    }
+    while( ctx.live_yaw_deg < -180.0f ) {
+        ctx.live_yaw_deg += 360.0f;
+    }
+    ctx.live_pitch_deg = std::clamp( ctx.live_pitch_deg + dy * 0.25f, 20.0f, 80.0f );
+    ctx.pitch_custom = true;
+    return true;
+}
+
+void cancel_orbit() noexcept
+{
+    detail::get_context().orbit_dragging = false;
 }
 
 void teardown()

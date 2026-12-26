@@ -194,6 +194,14 @@ void main()
     }
 
     vec3 ambient = ambient_color.rgb * mix( 0.48, 1.0, outdoors ) * ao;
+    float seen = cell.a;
+    if( seen < 0.5 ) {
+        float l = dot( albedo, vec3( 0.2126, 0.7152, 0.0722 ) );
+        albedo = mix( albedo, vec3( l ) * vec3( 0.75, 0.80, 0.92 ), 0.78 );
+        sun_contrib *= 0.10;
+        spec = 0.0;
+        ambient *= 0.45;
+    }
     vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) + sun_color.rgb * spec + emissive;
 
     // Volumetric warm sunbeam glow where real sunlight streams through indoor windows.

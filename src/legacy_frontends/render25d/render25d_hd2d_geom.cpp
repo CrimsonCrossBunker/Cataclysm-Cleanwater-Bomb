@@ -139,6 +139,11 @@ void emit_extruded_box( const quad_emit_ctx &c, const hd2d_grid_info &info, cons
         { c.wx0, y1, c.wz0 + c.h }, { c.w, 0.0f, 0.0f }, { 0.0f, -box_h, 0.0f },
         { 0.0f, 0.0f, 1.0f }, c.uv, c.s.color_mod, 0.80f, 0.0f );
     }
+    if( !cull || info.height_at( c.gx, c.gy - 1 ) < box_h - 0.05f ) {
+        push_quad( out, batches, c.s, c.sc,
+        { c.wx0 + c.w, y1, c.wz0 }, { -c.w, 0.0f, 0.0f }, { 0.0f, -box_h, 0.0f },
+        { 0.0f, 0.0f, -1.0f }, c.uv, c.s.color_mod, 0.80f, 0.0f );
+    }
     if( !cull || info.height_at( c.gx - 1, c.gy ) < box_h - 0.05f ) {
         push_quad( out, batches, c.s, c.sc,
         { c.wx0, y1, c.wz0 }, { 0.0f, 0.0f, c.h }, { 0.0f, -box_h, 0.0f },
@@ -212,6 +217,11 @@ void emit_low_slab( const quad_emit_ctx &c, const hd2d_grid_info &info, const in
         { c.wx0, y1, c.wz0 + c.h }, { c.w, 0.0f, 0.0f }, { 0.0f, -SLAB_LOW_H, 0.0f },
         { 0.0f, 0.0f, 1.0f }, c.uv, rim_col, 0.68f, 1.0f );
     }
+    if( !cull || !info.is_slab( c.gx, c.gy - 1 ) ) {
+        push_quad( out, batches, c.s, c.sc,
+        { c.wx0 + c.w, y1, c.wz0 }, { -c.w, 0.0f, 0.0f }, { 0.0f, -SLAB_LOW_H, 0.0f },
+        { 0.0f, 0.0f, -1.0f }, c.uv, rim_col, 0.68f, 1.0f );
+    }
     if( !cull || !info.is_slab( c.gx - 1, c.gy ) ) {
         push_quad( out, batches, c.s, c.sc,
         { c.wx0, y1, c.wz0 }, { 0.0f, 0.0f, c.h }, { 0.0f, -SLAB_LOW_H, 0.0f },
@@ -254,6 +264,9 @@ void emit_cabinet_3d( const quad_emit_ctx &c, const hd2d_grid_info &info, const 
     push_quad( out, batches, side_s, c.sc,
     { sx0 + sw, y1, sz0 + d }, { 0.0f, 0.0f, -d }, { 0.0f, -cab_h, 0.0f },
     { 1.0f, 0.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.50f, 1.0f );
+    push_quad( out, batches, side_s, c.sc,
+    { sx0 + sw, y1, sz0 }, { -sw, 0.0f, 0.0f }, { 0.0f, -cab_h, 0.0f },
+    { 0.0f, 0.0f, -1.0f }, c.uv, scale_rgb( c.s.color_mod, 0.74f ), 0.52f, 1.0f );
 }
 
 void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int view_z,

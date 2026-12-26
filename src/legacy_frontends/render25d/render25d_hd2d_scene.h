@@ -23,7 +23,8 @@ struct quad_batch_3d {
 
 camera_3d_state build_hd2d_camera( const frame_25d &frame,
                                    bool hd2d_enabled,
-                                   int pitch_deg ) noexcept;
+                                   float pitch_deg,
+                                   float yaw_deg = 0.0f ) noexcept;
 
 bool unproject_screen_to_2d_px( const camera_3d_state &cam,
                                 const point &scr_pos,
@@ -37,7 +38,9 @@ void build_hd2d_quads( const frame_25d &frame,
                        std::vector<gpu_quad_3d> &opaque_out,
                        std::vector<quad_batch_3d> &opaque_batches,
                        std::vector<gpu_quad_3d> &overlay_out,
-                       std::vector<quad_batch_3d> &overlay_batches );
+                       std::vector<quad_batch_3d> &overlay_batches,
+                       std::vector<mesh_instance_3d> &mesh_out,
+                       std::vector<mesh_batch_3d> &mesh_batches );
 
 } // namespace render25d
 

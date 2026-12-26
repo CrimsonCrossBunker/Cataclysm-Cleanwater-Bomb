@@ -301,6 +301,7 @@ void teardown_context( context_25d &ctx )
     }
     ctx.sidecars.clear( ctx.device );
     ctx.effects.clear();
+    release_mesh_library( ctx );
     release_targets( ctx );
     if( ctx.device ) {
         release_gpu_pipe( ctx.device, ctx.shadow_pipeline );

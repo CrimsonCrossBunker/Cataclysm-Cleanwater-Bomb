@@ -34,8 +34,10 @@ struct hd2d_grid_info {
     bool player_in_veh = false;
     bool player_near_veh = false;
     std::vector<float> box_h;
+    std::vector<float> slab_h;
     std::vector<std::uint8_t> has_vehicle;
     std::vector<std::uint8_t> has_slab;
+    std::vector<std::uint8_t> has_bench;
     std::vector<std::uint8_t> veh_skirt_emitted;
     std::vector<std::uint16_t> ground_layer;
     std::vector<std::uint16_t> billboard_layer;
@@ -57,6 +59,15 @@ struct hd2d_grid_info {
     bool is_slab( int gx, int gy ) const noexcept {
         return in_bounds( gx, gy ) &&
                has_slab[static_cast<std::size_t>( gy * gw + gx )] != 0;
+    }
+
+    bool is_bench( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) &&
+               has_bench[static_cast<std::size_t>( gy * gw + gx )] != 0;
+    }
+
+    float slab_height_at( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) ? slab_h[static_cast<std::size_t>( gy * gw + gx )] : 0.0f;
     }
 };
 

@@ -1,0 +1,106 @@
+#pragma once
+#ifndef CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_MESH_H
+#define CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_MESH_H
+
+#if defined(TILES)
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/tile_category.h"
+
+namespace render25d
+{
+
+enum mesh_asset_id : std::uint16_t {
+    MESH_NONE = 0,
+    MESH_LOCKER,
+    MESH_BENCH,
+    MESH_TABLE,
+    MESH_CHAIR,
+    MESH_TRASHCAN,
+    MESH_CONSOLE,
+    MESH_FRIDGE,
+    MESH_BOOKCASE,
+    MESH_BULLETIN,
+    MESH_COUNT
+};
+
+struct mesh_match_result {
+    mesh_asset_id id = MESH_NONE;
+    bool broken = false;
+};
+
+struct mesh_vertex_3d {
+    float pos[3];
+    float normal[3];
+    float uv[2];
+};
+
+static_assert( sizeof( mesh_vertex_3d ) == 32, "mesh_vertex_3d must be 32 bytes" );
+
+struct mesh_instance_3d {
+    float pos_scale[4]; // xyz = world bottom-center, w = uniform scale
+    float rot_meta[4];  // x = yaw_rad, y = material_flag, z = desat_amount, w = emissive_strength
+    float color_mod[4]; // rgba
+};
+
+static_assert( sizeof( mesh_instance_3d ) == 48, "mesh_instance_3d must be 48 bytes" );
+
+struct mesh_batch_3d {
+    mesh_asset_id id = MESH_NONE;
+    Uint32 first = 0;
+    Uint32 count = 0;
+};
+
+mesh_match_result resolve_mesh_id( TILE_CATEGORY category,
+                                   std::string_view sprite_id,
+                                   bool is_fg,
+                                   bool is_memory ) noexcept;
+
+namespace detail
+{
+
+struct gpu_mesh_asset {
+    SDL_GPUBuffer *vb = nullptr;
+    SDL_GPUBuffer *ib = nullptr;
+    Uint32 index_count = 0;
+    SDL_GPUTexture *albedo_tex = nullptr;
+    SDL_GPUTexture *emissive_tex = nullptr;
+    SDL_GPUTexture *orm_tex = nullptr;
+    bool load_attempted = false;
+    bool valid = false;
+};
+
+struct mesh_library {
+    std::array<gpu_mesh_asset, MESH_COUNT> assets{};
+    SDL_GPUGraphicsPipeline *mrt_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *shadow_pipeline = nullptr;
+    SDL_GPUBuffer *inst_vb = nullptr;
+    SDL_GPUTransferBuffer *inst_tb = nullptr;
+    std::size_t inst_capacity = 0;
+    SDL_GPUTexture *fallback_orm = nullptr;
+};
+
+struct context_25d;
+
+bool ensure_mesh_pipelines( context_25d &ctx );
+bool ensure_mesh_loaded( context_25d &ctx, std::uint16_t mesh_id );
+bool upload_mesh_instances( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
+                            const std::vector<mesh_instance_3d> &instances );
+void draw_mesh_shadow_pass( SDL_GPURenderPass *pass, context_25d &ctx,
+                            const std::vector<mesh_batch_3d> &batches );
+void draw_mesh_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
+                         const std::vector<mesh_batch_3d> &batches );
+void release_mesh_library( context_25d &ctx );
+
+} // namespace detail
+} // namespace render25d
+
+#endif // TILES
+
+#endif // CATA_SRC_LEGACY_FRONTENDS_RENDER25D_RENDER25D_MESH_H

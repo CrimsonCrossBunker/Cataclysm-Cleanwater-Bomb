@@ -80,9 +80,11 @@ struct camera_3d_state {
     float grid_offset_x = 0.0f;
     float grid_offset_y = 0.0f;
     float focus_depth = 30.0f;
+    float eye_x = 0.0f;
     float eye_y = 20.0f;
     float eye_z = 20.0f;
     float pitch_rad = 0.6981317f;
+    float yaw_rad = 0.0f;
     float fov_y_rad = 0.4188790f;
     float aspect = 1.7777778f;
     float dist = 30.0f;
@@ -105,6 +107,10 @@ struct sprite_25d {
     float height_25d = 0.0f;
     float material_flag = 0.0f;
     bool is_entity = false;
+    bool is_memory = false;
+    bool is_low_light = false;
+    bool mesh_broken = false;
+    std::uint16_t mesh_id = 0;
     geom_hint geom = geom_hint::flat;
     int z_delta = 0;
     int tile_x = 0;
