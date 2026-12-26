@@ -2,6 +2,7 @@
 
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/systems/past_achievements_info.h"
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
@@ -122,6 +123,13 @@ static void step_adaptive_creator_input( character_creator_ui &ui,
 bool character_creator_ui::display( pool_type &pool )
 {
     init_creator_pool_state( pool );
+    // Preload past achievements and memorial data before registering the ImGui
+    // character creator window.  When a mod whitelists a single scenario (e.g.
+    // Sky Island), std::stable_sort in recalc_scenario_list() makes zero
+    // comparisons and skips scenario::can_pick(); deferring that load until
+    // draw_controls() triggers past_games_info::ensure_loaded()'s status popup
+    // redraw inside ImGui::BeginTabItem() and crashes with SIGSEGV.
+    get_past_achievements();
 
     std::unique_ptr<character_creator_ui_impl> standard_ccui;
 #if defined(__ANDROID__)

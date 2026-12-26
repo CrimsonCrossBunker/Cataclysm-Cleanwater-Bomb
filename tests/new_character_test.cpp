@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -22,6 +23,8 @@
 #include "domains/systems/event.h"
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/past_achievements_info.h"
+#include "domains/systems/past_games_info.h"
 #include "domains/systems/profession.h"
 #include "domains/systems/scenario.h"
 #include "domains/systems/stats_tracker.h"
@@ -265,4 +268,20 @@ TEST_CASE( "character_preview_signature_and_live_resolution", "[character][charg
     CHECK( preview_world.transient_state().chargen_outfit_gender == false );
     CHECK( ccb::domains::character::has_trait_variant( preview, { trait_hair_crewcut, "blond" } ) );
     CHECK( preview.is_armed() );
+}
+
+TEST_CASE( "single_whitelisted_scenario_preloads_past_achievements_before_can_pick",
+           "[new_character][scenario]" )
+{
+    clear_past_achievements();
+    clear_past_games();
+    get_past_achievements();
+
+    const scenario *scen = scenario::generic();
+    REQUIRE( scen != nullptr );
+    std::vector<const scenario *> only_one = { scen };
+    scenario_sorter sorter{ true, true, true };
+    std::stable_sort( only_one.begin(), only_one.end(), sorter );
+    REQUIRE( only_one.size() == 1 );
+    CHECK( only_one.front()->can_pick().success() );
 }
