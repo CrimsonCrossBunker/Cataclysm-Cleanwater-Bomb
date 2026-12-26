@@ -159,6 +159,7 @@ add_executable(domain_script_port_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_husbandry.cpp"
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
     "${CCB_ROOT}/src/session/opaque_sync.cpp"
     "${CCB_ROOT}/src/session/thread_pool.cpp")
@@ -373,6 +374,7 @@ add_executable(world_runtime_isolation_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_husbandry.cpp"
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
     "${CCB_ROOT}/src/session/opaque_sync.cpp"
     "${CCB_ROOT}/src/session/thread_pool.cpp")
@@ -428,6 +430,7 @@ add_executable(stage5b_isolation_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_husbandry.cpp"
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
     "${CCB_ROOT}/src/session/opaque_sync.cpp"
     "${CCB_ROOT}/src/session/thread_pool.cpp")
@@ -456,6 +459,7 @@ add_executable(async_save_writer_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_husbandry.cpp"
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
     "${CCB_ROOT}/src/session/opaque_sync.cpp"
     "${CCB_ROOT}/src/session/thread_pool.cpp")
