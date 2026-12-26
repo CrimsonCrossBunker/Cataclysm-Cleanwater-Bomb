@@ -33,6 +33,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 template<typename TKey>
 static void load_add_and_multiply( const JsonObject &jo, std::string_view array_key,
@@ -91,13 +92,14 @@ void enchant_cache::restore_template_behavior( const enchant_cache &prototype )
         bool ambiguous = false;
         for( const special_vision &source : prototype.special_vision_vector ) {
             if( source.definition_source.is_empty() || !float_equals( vision.range, source.range ) ||
-                vision.special_vision_descriptions_vector.size() != source.special_vision_descriptions_vector.size() ||
+                vision.special_vision_descriptions_vector.size() != source.special_vision_descriptions_vector.size()
+                ||
                 !std::equal( vision.special_vision_descriptions_vector.begin(),
                              vision.special_vision_descriptions_vector.end(),
                              source.special_vision_descriptions_vector.begin(),
-            []( const special_vision_descriptions &saved, const special_vision_descriptions &current ) {
-                return saved.id == current.id;
-            } ) ) {
+            []( const special_vision_descriptions & saved, const special_vision_descriptions & current ) {
+            return saved.id == current.id;
+        } ) ) {
                 continue;
             }
             if( match != nullptr ) {
@@ -548,21 +550,25 @@ void enchant_cache::add_hit_you( const fake_spell &sp )
 void enchant_cache::activate_passive( Character &guy ) const
 {
     // since it's a modifier, need to remove original value from the math
-    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::str, "enchantment:passive", "Enchantment",
-                           static_cast<int>( modify_value( enchant_vals::mod::STRENGTH,
-                                   guy.get_str_base() ) - guy.get_str_base() ) );
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::str, "enchantment:passive",
+            "Enchantment",
+            static_cast<int>( modify_value( enchant_vals::mod::STRENGTH,
+                                            guy.get_str_base() ) - guy.get_str_base() ) );
 
-    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::dex, "enchantment:passive", "Enchantment",
-                           static_cast<int>( modify_value( enchant_vals::mod::DEXTERITY,
-                                   guy.get_dex_base() ) - guy.get_dex_base() ) );
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::dex, "enchantment:passive",
+            "Enchantment",
+            static_cast<int>( modify_value( enchant_vals::mod::DEXTERITY,
+                                            guy.get_dex_base() ) - guy.get_dex_base() ) );
 
-    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::per, "enchantment:passive", "Enchantment",
-                           static_cast<int>( modify_value( enchant_vals::mod::PERCEPTION,
-                                   guy.get_per_base() ) - guy.get_per_base() ) );
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::per, "enchantment:passive",
+            "Enchantment",
+            static_cast<int>( modify_value( enchant_vals::mod::PERCEPTION,
+                                            guy.get_per_base() ) - guy.get_per_base() ) );
 
-    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::intel, "enchantment:passive", "Enchantment",
-                           static_cast<int>( modify_value( enchant_vals::mod::INTELLIGENCE,
-                                   guy.get_int_base() ) - guy.get_int_base() ) );
+    ccb::domains::character::add_stat_modifier( guy,  ccb::sim::StatId::intel, "enchantment:passive",
+            "Enchantment",
+            static_cast<int>( modify_value( enchant_vals::mod::INTELLIGENCE,
+                                            guy.get_int_base() ) - guy.get_int_base() ) );
 
     guy.mod_num_dodges_bonus( modify_value( enchant_vals::mod::BONUS_DODGE,
                                             guy.get_num_dodges_base() ) - guy.get_num_dodges_base() );

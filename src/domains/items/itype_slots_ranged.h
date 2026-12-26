@@ -15,7 +15,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "item.h"
 #include "domains/items/itype_slots_armor_book.h" // IWYU pragma: export
 #include "domains/items/itype_slots_base.h" // IWYU pragma: export
 #include "domains/map/mapdata.h"
@@ -25,7 +24,18 @@
 
 // IWYU pragma: no_forward_declare std::hash
 class item;
+class JsonObject;
 template <typename E> struct enum_traits;
+
+struct disp_mod_by_barrel {
+    units::length barrel_length;
+    int dispersion_modifier;
+
+    disp_mod_by_barrel();
+    disp_mod_by_barrel( units::length bl, int disp ) : barrel_length( bl ),
+        dispersion_modifier( disp ) {}
+    void deserialize( const JsonObject &jo );
+};
 
 // TODO: this shares a lot with the ammo item type, merge into a separate slot type?
 struct islot_gun : common_ranged_data {
@@ -218,6 +228,17 @@ struct islot_gun : common_ranged_data {
      * Soundpack variant key under "fire_gun" played when releasing a locked-open bolt.
      */
     std::string bolt_release_sound = "bolt_release";
+
+    /** Base moves to manually cock the hammer (0 uses action default). */
+    int hammer_cock_time = 0;
+    /** Sound description emitted when manually cocking the hammer. */
+    translation hammer_cock_noise = to_translation( "click." );
+    /** Hearing volume of manually cocking the hammer. */
+    int hammer_cock_noise_volume = 4;
+    /** Soundpack variant key under "fire_gun" played when cocking the hammer. */
+    std::string hammer_cock_sound = "hammer_cock";
+    /** Dispersion penalty for double-action trigger pulls (0 uses action default). */
+    int da_dispersion_penalty = 0;
 
     std::map<ammotype, std::set<itype_id>> cached_ammos; // NOLINT(cata-serialize)
 

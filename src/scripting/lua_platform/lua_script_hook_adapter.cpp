@@ -68,14 +68,17 @@ native_callback_arguments to_native_arguments( const ccb::sim::HookArgs &args )
     for( const auto &entry : args.entries ) {
         native_callback_value converted = std::visit( []( const auto & val ) -> native_callback_value {
             using T = std::decay_t<decltype( val )>;
-            if constexpr( std::is_same_v<T, ccb::protocol::entity_ref> ) {
+            if constexpr( std::is_same_v<T, ccb::protocol::entity_ref> )
+            {
                 return native_callback_value( to_native_id( val ) );
-            } else if constexpr( std::is_same_v<T, ccb::protocol::world_coord> ) {
+            } else if constexpr( std::is_same_v<T, ccb::protocol::world_coord> )
+            {
                 return native_callback_value( native_callback_point{
                     "abs_ms",
                     tripoint_rel_ms( val.x, val.y, val.z )
                 } );
-            } else {
+            } else
+            {
                 return native_callback_value( val );
             }
         }, entry.second );
@@ -108,20 +111,25 @@ native_callback_arguments to_native_domain_arguments(
     for( const ccb::sim::scripting::DomainCallbackArg &entry : args ) {
         native_callback_value converted = std::visit( []( const auto & val ) -> native_callback_value {
             using T = std::decay_t<decltype( val )>;
-            if constexpr( std::is_same_v<T, std::monostate> ) {
+            if constexpr( std::is_same_v<T, std::monostate> )
+            {
                 return native_callback_value( static_cast<const Creature *>( nullptr ) );
-            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackPoint> ) {
+            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackPoint> )
+            {
                 return native_callback_value( native_callback_point{
                     val.coordinate_space,
                     tripoint_rel_ms( val.x, val.y, val.z )
                 } );
-            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackId> ) {
+            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackId> )
+            {
                 return native_callback_value( native_callback_id{ val.kind, val.value } );
-            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackMission> ) {
+            } else if constexpr( std::is_same_v<T, ccb::sim::scripting::DomainCallbackMission> )
+            {
                 return native_callback_value( native_callback_mission{
                     val.uid, val.identity_generation
                 } );
-            } else {
+            } else
+            {
                 return native_callback_value( val );
             }
         }, entry.value.storage() );
@@ -369,7 +377,8 @@ std::optional<bool> LuaDomainScriptPortAdapter::invoke_computer_access_handler(
     return cata::lua_platform::invoke_computer_access_handler( terminal, character );
 }
 
-bool LuaDomainScriptPortAdapter::has_platform_item_use_handler( const std::string_view item_id ) const
+bool LuaDomainScriptPortAdapter::has_platform_item_use_handler( const std::string_view item_id )
+const
 {
     return cata::lua_platform::has_platform_item_use_handler( item_id );
 }
@@ -432,6 +441,11 @@ void LuaDomainScriptPortAdapter::invoke_overmap_terrain_handler(
         character );
 }
 
+bool LuaDomainScriptPortAdapter::has_overmap_special_handlers() const
+{
+    return cata::lua_platform::has_overmap_special_handlers();
+}
+
 std::optional<bool> LuaDomainScriptPortAdapter::invoke_overmap_special_condition_handler(
     const std::string_view special_id,
     const ccb::sim::scripting::DomainPoint3 abs_omt, const int rotation,
@@ -448,7 +462,8 @@ namespace
 LuaDomainScriptPortAdapter g_shared_lua_domain_script_port;
 LuaScriptHookAdapter g_shared_lua_script_hook_adapter;
 
-const bool default_domain_script_port_registered = []() noexcept {
+const bool default_domain_script_port_registered = []() noexcept
+{
     ccb::sim::scripting::set_default_domain_script_port( &g_shared_lua_domain_script_port );
     return true;
 }();
@@ -510,68 +525,113 @@ ccb::domains::registries::OptionSliderNativeDefinition to_domain_option_slider(
 
 } // namespace
 
-generic_factory<bodygraph> &bodygraph_registry() { return ccb::domains::registries::bodygraph_registry(); }
-generic_factory<bionic_data> &bionic_registry() { return ccb::domains::registries::bionic_registry(); }
-void refresh_bionic_registry_cache() { ccb::domains::registries::refresh_bionic_registry_cache(); }
-void insert_platform_bionic_migration( const platform_migration_data &value ) {
+generic_factory<bodygraph> &bodygraph_registry()
+{
+    return ccb::domains::registries::bodygraph_registry();
+}
+generic_factory<bionic_data> &bionic_registry()
+{
+    return ccb::domains::registries::bionic_registry();
+}
+void refresh_bionic_registry_cache()
+{
+    ccb::domains::registries::refresh_bionic_registry_cache();
+}
+void insert_platform_bionic_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::insert_platform_bionic_migration( to_domain_migration( value ) );
 }
-void erase_platform_bionic_migration( const platform_migration_data &value ) {
+void erase_platform_bionic_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::erase_platform_bionic_migration( to_domain_migration( value ) );
 }
-generic_factory<construction> &construction_registry() { return ccb::domains::registries::construction_registry(); }
-generic_factory<crafting_category> &crafting_category_registry() {
+generic_factory<construction> &construction_registry()
+{
+    return ccb::domains::registries::construction_registry();
+}
+generic_factory<crafting_category> &crafting_category_registry()
+{
     return ccb::domains::registries::crafting_category_registry();
 }
-generic_factory<end_screen> &end_screen_registry() { return ccb::domains::registries::end_screen_registry(); }
-generic_factory<spell_type> &spell_registry() { return ccb::domains::registries::spell_registry(); }
-generic_factory<widget> &widget_registry() { return ccb::domains::registries::widget_registry(); }
-generic_factory<option_slider> &option_slider_registry() { return ccb::domains::registries::option_slider_registry(); }
-option_slider make_option_slider_native( const option_slider_native_definition &definition ) {
+generic_factory<end_screen> &end_screen_registry()
+{
+    return ccb::domains::registries::end_screen_registry();
+}
+generic_factory<spell_type> &spell_registry()
+{
+    return ccb::domains::registries::spell_registry();
+}
+generic_factory<widget> &widget_registry()
+{
+    return ccb::domains::registries::widget_registry();
+}
+generic_factory<option_slider> &option_slider_registry()
+{
+    return ccb::domains::registries::option_slider_registry();
+}
+option_slider make_option_slider_native( const option_slider_native_definition &definition )
+{
     return ccb::domains::registries::make_option_slider_native(
                to_domain_option_slider( definition ) );
 }
-std::size_t platform_item_blacklist_count() { return ccb::domains::registries::platform_item_blacklist_count(); }
-void insert_platform_item_blacklist( const platform_blacklist_data &value ) {
+std::size_t platform_item_blacklist_count()
+{
+    return ccb::domains::registries::platform_item_blacklist_count();
+}
+void insert_platform_item_blacklist( const platform_blacklist_data &value )
+{
     ccb::domains::registries::insert_platform_item_blacklist( to_domain_blacklist( value ) );
 }
-void truncate_platform_item_blacklist( const std::size_t count ) {
+void truncate_platform_item_blacklist( const std::size_t count )
+{
     ccb::domains::registries::truncate_platform_item_blacklist( count );
 }
-void insert_platform_savegame_blacklist( const platform_blacklist_data &value ) {
+void insert_platform_savegame_blacklist( const platform_blacklist_data &value )
+{
     ccb::domains::registries::insert_platform_savegame_blacklist( to_domain_blacklist( value ) );
 }
-void erase_platform_savegame_blacklist( const platform_blacklist_data &value ) {
+void erase_platform_savegame_blacklist( const platform_blacklist_data &value )
+{
     ccb::domains::registries::erase_platform_savegame_blacklist( to_domain_blacklist( value ) );
 }
-void insert_platform_savegame_migration( const platform_migration_data &value ) {
+void insert_platform_savegame_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::insert_platform_savegame_migration( to_domain_migration( value ) );
 }
-void erase_platform_savegame_migration( const platform_migration_data &value ) {
+void erase_platform_savegame_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::erase_platform_savegame_migration( to_domain_migration( value ) );
 }
-std::vector<std::pair<std::string, std::string>> terrain_migration_snapshot() {
+std::vector<std::pair<std::string, std::string>> terrain_migration_snapshot()
+{
     return ccb::domains::registries::terrain_migration_snapshot();
 }
-std::vector<std::pair<std::string, std::string>> furniture_migration_snapshot() {
+std::vector<std::pair<std::string, std::string>> furniture_migration_snapshot()
+{
     return ccb::domains::registries::furniture_migration_snapshot();
 }
-std::vector<std::pair<std::string, std::string>> trap_migration_snapshot() {
+std::vector<std::pair<std::string, std::string>> trap_migration_snapshot()
+{
     return ccb::domains::registries::trap_migration_snapshot();
 }
-std::vector<std::string> charge_removal_blacklist_snapshot() {
+std::vector<std::string> charge_removal_blacklist_snapshot()
+{
     return ccb::domains::registries::charge_removal_blacklist_snapshot();
 }
-std::vector<std::string> temperature_removal_blacklist_snapshot() {
+std::vector<std::string> temperature_removal_blacklist_snapshot()
+{
     return ccb::domains::registries::temperature_removal_blacklist_snapshot();
 }
-void insert_platform_oter_migration( const platform_migration_data &value ) {
+void insert_platform_oter_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::insert_platform_oter_migration( to_domain_migration( value ) );
 }
-void erase_platform_oter_migration( const platform_migration_data &value ) {
+void erase_platform_oter_migration( const platform_migration_data &value )
+{
     ccb::domains::registries::erase_platform_oter_migration( to_domain_migration( value ) );
 }
-std::vector<std::pair<std::string, std::string>> oter_migration_snapshot() {
+std::vector<std::pair<std::string, std::string>> oter_migration_snapshot()
+{
     return ccb::domains::registries::oter_migration_snapshot();
 }
 

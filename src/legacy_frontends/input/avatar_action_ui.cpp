@@ -52,6 +52,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace ccb::legacy_frontends::input
 {
@@ -148,8 +149,9 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
         auto dangers = g->get_dangerous_tile( you, destination );
         if( !dangers.empty() ) {
             const std::string policy = get_option<std::string>( "DANGEROUS_TERRAIN_WARNING_PROMPT" );
-            const move_mode_id mode = you.can_switch_to( you.get_desired_move_mode() ) ?
-                                      you.get_desired_move_mode() : you.current_movement_mode();
+            const move_mode_id mode = ccb::domains::character::can_switch_to( you,
+                                      ccb::domains::character::get_desired_move_mode( you ) ) ?
+                                      ccb::domains::character::get_desired_move_mode( you ) : you.current_movement_mode();
             if( ( ( policy == "RUNNING" || policy == "NEVER" ) &&
                   mode->type() != move_mode_type::RUNNING ) ||
                 ( policy == "CROUCHING" && mode->type() != move_mode_type::CROUCHING ) ) {
@@ -266,7 +268,8 @@ void active_technique( avatar &you, map &m )
     menu.hilight_disabled = true;
     for( size_t i = 0; i < available.size(); ++i ) {
         const matec_id technique = available[i];
-        const ret_val<void> status = you.active_technique_availability( technique );
+        const ret_val<void> status = ccb::domains::character::active_technique_availability( you,
+                                     technique );
         const bool is_charge = technique == tec_mounted_charge || technique == tec_wild_charge;
         bool enabled = status.success() && ( !is_charge ||
                                              ( !cata_mp::is_client_mode() &&

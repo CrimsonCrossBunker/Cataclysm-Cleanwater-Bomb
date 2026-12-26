@@ -339,6 +339,8 @@ void map::generate_atlas_tower_floor( const tripoint_abs_omt &p )
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
     cache_state_.mapgen_in_progress = true;
     cache_state_.vertical_origin = p.z();
+    grid_view_ = ccb::sim::SubmapGridView<submap>(
+                     grid_view_.mapsize(), grid_view_.zlevels(), min_z(), max_z(), SEEX, SEEY );
     const tripoint_abs_sm base = project_to<coords::sm>( p );
     set_abs_sub( base );
     const int mapsize = grid_view_.mapsize();
@@ -364,9 +366,9 @@ void map::generate_atlas_tower_floor( const tripoint_abs_omt &p )
             if( x < 2 && y < 2 && !submaps().submap_exists( base + point( x, y ) ) ) {
                 submaps().add_submap( base + point( x, y ), tile );
             }
-            setsubmap( get_nonant( tripoint_rel_sm( x, y, p.z() ) ), nullptr );
         }
     }
+    std::fill( grid_view_.raw_grid().begin(), grid_view_.raw_grid().end(), nullptr );
 }
 
 namespace ccb::internal::mapgen_split

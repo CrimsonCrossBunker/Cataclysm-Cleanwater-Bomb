@@ -7,6 +7,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 #include "domains/character/effect_source.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
@@ -74,7 +75,7 @@ bool can_grab( Character &who, Creature &victim )
         return false;
     }
     const monster *mon = victim.as_monster();
-    if( who.is_armed() || who.get_working_arm_count() < 1 ||
+    if( who.is_armed() || ccb::domains::character::get_working_arm_count( who ) < 1 ||
         who.has_effect_with_flag( flag_id( "NO_GRAB" ) ) || who.get_stamina() < 400 ||
         who.get_grab_type() != object_type::NONE || who.is_mounted() || holding( who ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || victim.is_hallucination() ||

@@ -56,7 +56,7 @@ class CMakeVersionTest(unittest.TestCase):
 
     def check_revision(self, path, dirty=False):
         revision = self.git(path, "describe", "--tags", "--always",
-                            "--match", "cdda-*")
+                            "--match", "ccb-*")
         header, result = self.generate(path)
         suffix = revision + ("-dirty" if dirty else "")
         self.assertIn(suffix + '"', header)
@@ -102,8 +102,8 @@ class CMakeVersionTest(unittest.TestCase):
     def test_source_archive_without_version_has_valid_fallback(self):
         path = self.source(self.root / "archive")
         header, result = self.generate(path)
-        self.assertIn('#define VERSION "unknown"', header)
-        self.assertIn("unknown", result.stderr)
+        self.assertIn('#define VERSION "CCB"', header)
+        self.assertIn("CCB", result.stderr)
 
 
 if __name__ == "__main__":

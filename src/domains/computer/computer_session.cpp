@@ -24,6 +24,7 @@
 #include "domains/items/game_inventory.h"
 #include "domains/items/item_location.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/mapdata.h"
@@ -56,6 +57,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/computer/computer_session_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const furn_str_id furn_f_counter( "f_counter" );
 static const itype_id itype_sewage( "sewage" );
@@ -258,8 +261,8 @@ bool computer_session::hack_attempt( Character &you, int Security ) const
 
     you.mod_moves( -( 10 * ( 5 + Security * 2 ) / std::max( 1, hack_skill + 1 ) ) );
 
-    int player_roll = round( ccb::domains::character::get_greater_skill_or_knowledge_level( you, 
-                                 skill_computer ) ); //this relates to the success of the roll for hacking - the practical skill covers the time.
+    int player_roll = round( ccb::domains::character::get_greater_skill_or_knowledge_level( you,
+                             skill_computer ) ); //this relates to the success of the roll for hacking - the practical skill covers the time.
     ///\EFFECT_INT <8 randomly penalizes hack attempts, 50% of the time
     if( you.get_int() < 8 && ccb::sim::random::chance( you.world(),  2 ) ) {
         player_roll -= ccb::sim::random::range( you.world(),  0, 8 - you.get_int() );
@@ -371,7 +374,7 @@ bool computer_session::can_activate( computer_action action, const map &here, co
         case COMPACT_RELEASE:
         case COMPACT_RELEASE_DISARM:
             return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab,
-                                        25 );
+                    25 );
 
         case COMPACT_RELEASE_BIONICS:
             return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
@@ -421,24 +424,24 @@ void computer_session::action_open_disarm( map &here, Character &you )
 void computer_session::action_open( map &here, Character &you )
 {
     ccb::domains::maps::translate_radius( here,  ter_t_door_metal_locked, ter_t_floor, 25.0,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Doors opened.  Press any key…" ) );
 }
 
 void computer_session::action_open_gate( map &here, Character &you )
 {
     ccb::domains::maps::translate_radius( here,  ter_t_wall_metal, ter_t_metal_floor, 8.0,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Gates opened.  Press any key…" ) );
 }
 
 void computer_session::action_close_gate( map &here, Character &you )
 {
     ccb::domains::maps::translate_radius( here,  ter_t_metal_floor, ter_t_wall_metal, 8.0,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Gates closed.  Press any key…" ) );
 }
 
@@ -450,8 +453,8 @@ void computer_session::action_close_gate( map &here, Character &you )
 void computer_session::action_lock( map &here, Character &you )
 {
     ccb::domains::maps::translate_radius( here,  ter_t_door_metal_c, ter_t_door_metal_locked, 8.0,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Lock enabled.  Press any key…" ) );
 }
 
@@ -464,8 +467,8 @@ void computer_session::action_unlock_disarm( map &here, Character &you )
 void computer_session::action_unlock( map &here, Character &you )
 {
     ccb::domains::maps::translate_radius( here,  ter_t_door_metal_locked, ter_t_door_metal_c, 8.0,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Lock disabled.  Press any key…" ) );
 }
 
@@ -525,8 +528,8 @@ void computer_session::helper_release( float radius, map &here, const Character 
                    "environment",
                    "alarm" );
     ccb::domains::maps::translate_radius( here,  ter_t_reinforced_glass_lab, ter_t_thconc_floor, radius,
-                           you.pos_bub(),
-                           true );
+                                          you.pos_bub(),
+                                          true );
     query_any( _( "Containment shields opened.  Press any key…" ) );
 }
 
@@ -601,7 +604,8 @@ void computer_session::action_emerg_ref_center( map & /*here*/, Character &you )
 
     tripoint_abs_omt mission_target;
     // Check completed missions too, so people can't repeatedly get the mission.
-    const std::vector<mission *> completed_missions = you.get_completed_missions();
+    const std::vector<mission *> completed_missions = ccb::domains::character::get_completed_missions(
+                you );
     std::vector<mission *> missions = you.get_active_missions();
     missions.insert( missions.end(), completed_missions.begin(), completed_missions.end() );
 
@@ -645,7 +649,7 @@ bool computer_session::query_any()
 {
     return ccb::sim::prompts::wait_terminal_any_key(
     "computer_session::query_any", "", []() {
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
     } );
 }
 

@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/addiction.h"
 #include "domains/items/auto_pickup.h"
@@ -71,6 +70,9 @@
 #include "domains/systems/units.h"
 #include "domains/character/vitamin.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
+#include "domains/creatures/monster.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 
@@ -277,6 +279,18 @@ void ccb::domains::character::load_mission_state( Character &char_self,  const J
 namespace
 {
 
+template<typename Map, typename Less>
+auto sorted_map_entry_ptrs( const Map &map, Less &&less )
+{
+    std::vector<const typename Map::value_type *> out;
+    out.reserve( map.size() );
+    for( const auto &elem : map ) {
+        out.push_back( &elem );
+    }
+    std::sort( out.begin(), out.end(), std::forward<Less>( less ) );
+    return out;
+}
+
 void store_character_stats_and_needs( const Character &ch, JsonOut &json )
 {
     const auto &inv = ch.inventory_state();
@@ -381,8 +395,11 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
 
     json.member( "skills" );
     json.start_object();
-    for( const auto &pair : *prog._skills ) {
-        json.member( pair.first.str(), pair.second );
+    for( const auto *pair : sorted_map_entry_ptrs( *prog._skills,
+    []( const auto * a, const auto * b ) {
+    return a->first.str() < b->first.str();
+    } ) ) {
+        json.member( pair->first.str(), pair->second );
     }
     json.end_object();
 
@@ -395,9 +412,12 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     if( !prog.overmap_time.empty() ) {
         json.member( "overmap_time" );
         json.start_array();
-        for( const std::pair<const point_abs_omt, time_duration> &pr : prog.overmap_time ) {
-            json.write( pr.first );
-            json.write( pr.second );
+        for( const auto *pr : sorted_map_entry_ptrs( prog.overmap_time,
+        []( const auto * a, const auto * b ) {
+        return a->first < b->first;
+    } ) ) {
+            json.write( pr->first );
+            json.write( pr->second );
         }
         json.end_array();
     }
@@ -406,12 +426,15 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "automoveroute", mnd.auto_move_route );
     json.member( "known_traps" );
     json.start_array();
-    for( const auto &elem : prog.known_traps ) {
+    for( const auto *elem : sorted_map_entry_ptrs( prog.known_traps,
+    []( const auto * a, const auto * b ) {
+    return a->first < b->first;
+} ) ) {
         json.start_object();
-        json.member( "x", elem.first.x() );
-        json.member( "y", elem.first.y() );
-        json.member( "z", elem.first.z() );
-        json.member( "trap", elem.second );
+        json.member( "x", elem->first.x() );
+        json.member( "y", elem->first.y() );
+        json.member( "z", elem->first.z() );
+        json.member( "trap", elem->second );
         json.end_object();
     }
     json.end_array();
@@ -491,11 +514,14 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
 
     json.member( "faction_warnings" );
     json.start_array();
-    for( const auto &elem : ident.warning_record ) {
+    for( const auto *elem : sorted_map_entry_ptrs( ident.warning_record,
+    []( const auto * a, const auto * b ) {
+    return a->first.str() < b->first.str();
+    } ) ) {
         json.start_object();
-        json.member( "fac_warning_id", elem.first );
-        json.member( "fac_warning_num", elem.second.first );
-        json.member( "fac_warning_time", elem.second.second );
+        json.member( "fac_warning_id", elem->first );
+        json.member( "fac_warning_num", elem->second.first );
+        json.member( "fac_warning_time", elem->second.second );
         json.end_object();
     }
     json.end_array();

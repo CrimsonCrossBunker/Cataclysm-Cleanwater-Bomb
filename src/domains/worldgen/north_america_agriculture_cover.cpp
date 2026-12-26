@@ -26,7 +26,6 @@
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -153,11 +152,11 @@ void clear_crop_tile_to_grass( mapgendata &dat, const point_bub_ms &p, bool plan
 }
 
 void plant_perimeter_windbreak( mapgendata &dat, const point_bub_ms &p,
-                              const std::array<int, 4> &edge_distance,
-                              const detail::farm_style &style, const detail::farm_plot &plot_omt,
-                              point_abs_omt field,
-                              const weighted_int_list<ter_id> &trees,
-                              const weighted_int_list<ter_id> &shrubs )
+                                const std::array<int, 4> &edge_distance,
+                                const detail::farm_style &style, const detail::farm_plot &plot_omt,
+                                point_abs_omt field,
+                                const weighted_int_list<ter_id> &trees,
+                                const weighted_int_list<ter_id> &shrubs )
 {
     static constexpr std::array<std::string_view, 4> side_names = {
         "north", "east", "south", "west"
@@ -180,7 +179,7 @@ void plant_perimeter_windbreak( mapgendata &dat, const point_bub_ms &p,
             continue;
         }
         const bool windward = std::any_of( style.windward.begin(), style.windward.end(),
-        [&]( const std::string &w ) {
+        [&]( const std::string & w ) {
             return w == side_names[side];
         } );
         if( !windward ) {
@@ -191,7 +190,7 @@ void plant_perimeter_windbreak( mapgendata &dat, const point_bub_ms &p,
             continue;
         }
         const double macro_roll = detail::hash2d_unit( plot_omt.macro_key.x + side * 131,
-                                               plot_omt.macro_key.y, 0x57494E44ULL );
+                                  plot_omt.macro_key.y, 0x57494E44ULL );
         if( macro_roll >= wb_prob ) {
             continue;
         }
@@ -244,9 +243,9 @@ void place_native_farm_cover( mapgendata &dat )
     const bool horizontal_belt = belt && neighbors[0] && neighbors[2];
     const bool vertical_belt = belt && neighbors[1] && neighbors[3];
     if( !crops && !belt &&
-        ( !forest || std::none_of( neighbors.begin(), neighbors.end(), []( bool farm ) {
-        return farm;
-    } ) ) ) {
+    ( !forest || std::none_of( neighbors.begin(), neighbors.end(), []( bool farm ) {
+    return farm;
+} ) ) ) {
         return;
     }
     const point_abs_omt field = dat.pos().xy();

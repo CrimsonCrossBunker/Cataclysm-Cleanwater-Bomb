@@ -6,7 +6,6 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 
 extern "C" {
@@ -49,7 +48,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_items.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/overmapbuffer.h" // IWYU pragma: export
 #include "domains/character/stomach.h" // IWYU pragma: export
 

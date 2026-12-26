@@ -44,7 +44,6 @@ extern "C" {
 
 #include "domains/character/bodypart.h" // IWYU pragma: export
 #include "domains/systems/calendar.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/creatures/creature.h" // IWYU pragma: export
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
@@ -55,7 +54,6 @@ extern "C" {
 #include "domains/items/gun_mode.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
 #include "sim/world/world_sim_ops.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/itype.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
@@ -64,15 +62,12 @@ extern "C" {
 #include "domains/systems/magic.h" // IWYU pragma: export
 #include "domains/systems/magic_enchantment.h" // IWYU pragma: export
 #include "domains/character/martialarts.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/systems/memorial_logger.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/npc/npctalk.h" // IWYU pragma: export
 #include "domains/movement/move_mode.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/overmapbuffer.h" // IWYU pragma: export
 #include "domains/systems/profession.h" // IWYU pragma: export
 #include "domains/systems/rng.h" // IWYU pragma: export
@@ -81,7 +76,6 @@ extern "C" {
 #include "domains/dialogue/talker_topic.h" // IWYU pragma: export
 #include "domains/systems/translation.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vpart_position.h" // IWYU pragma: export
 #include "domains/worldgen/weather.h" // IWYU pragma: export
 #include "domains/systems/widget.h" // IWYU pragma: export
@@ -524,6 +518,51 @@ sol::table configure_monster_summon(
     const sol::optional<bool> &temporary_drop_items,
     const game_handle_runtime &runtime_generation,
     std::size_t world_generation );
+
+sol::table get_monster_ammo(
+    sol::this_state lua, const game_handle &handle, const script_game_id &item_id,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_ammo(
+    sol::this_state lua, const game_handle &handle, const script_game_id &item_id,
+    std::int64_t amount,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_all_ammo(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table make_monster_pet(
+    sol::this_state lua, const game_handle &handle, const sol::object &actor_obj,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_reproduction(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_baby_timer(
+    sol::this_state lua, const game_handle &handle, const sol::object &time_obj,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_reproduces(
+    sol::this_state lua, const game_handle &handle, bool reproduces,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table get_monster_upgrade_state(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_upgrade_time(
+    sol::this_state lua, const game_handle &handle, std::int64_t day,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table set_monster_upgrade_in_days(
+    sol::this_state lua, const game_handle &handle, std::int64_t days,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
+
+sol::table try_monster_upgrade(
+    sol::this_state lua, const game_handle &handle, const sol::optional<bool> &pin_time,
+    const game_handle_runtime &runtime_generation, std::size_t world_generation );
 
 void register_creatures_and_monsters_services(
     sol::table &services,

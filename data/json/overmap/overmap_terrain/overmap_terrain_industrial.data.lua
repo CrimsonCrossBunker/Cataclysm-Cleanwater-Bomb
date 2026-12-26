@@ -362,6 +362,16 @@ ccb.content.define_overmap_terrain {
     flags = { "KNOWN_UP" },
 }
 
+-- Adapted from Cataclysm: Bright Nights PR #7162 (CC-BY-SA-3.0).
+ccb.content.define_overmap_terrain {
+    id = "mine_shaft_lower_sub_station",
+    vision_levels = "underground_stone",
+    name = ccb.content.text("subway station?"),
+    symbol = "S",
+    color = "dark_gray",
+    see_cost = "full_high",
+}
+
 ccb.content.define_overmap_terrain {
     id = {
         "mine_spiral_west", "mine_spiral_central", "mine_spiral_east", "mine_spiral_-1_nw",

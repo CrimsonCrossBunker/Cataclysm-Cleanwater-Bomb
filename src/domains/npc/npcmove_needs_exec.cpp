@@ -5,6 +5,9 @@
 #include "sim/creatures/ai_planner.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const activity_id ACT_FORAGE( "ACT_FORAGE" );
@@ -64,13 +67,13 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
     bool found_tool = false;
     visit_items( [this, &found_tool]( item * it, item * ) -> VisitResponse {
         if( craft_reservation::usable_by_automation( world(), *it ) &&
-        is_usable_npc_firestarter( *this, *it ) )
-    {
-        found_tool = true;
-        return VisitResponse::ABORT;
-    }
-    return VisitResponse::NEXT;
-} );
+            is_usable_npc_firestarter( *this, *it ) )
+        {
+            found_tool = true;
+            return VisitResponse::ABORT;
+        }
+        return VisitResponse::NEXT;
+    } );
     if( !found_tool ) {
         return std::nullopt;
     }
@@ -163,7 +166,8 @@ static npc::need_result execute_warmth_fire_spot( npc &who, map &here,
     const iuse_actor *actor = nullptr;
     who.visit_items( [&who, &fire_tool, &actor]( item * it, item * ) -> VisitResponse {
         if( !craft_reservation::usable_by_automation( who.world(), *it ) ||
-            !is_usable_npc_firestarter( who, *it ) ) {
+            !is_usable_npc_firestarter( who, *it ) )
+        {
             return VisitResponse::NEXT;
         }
         fire_tool = it;
@@ -178,13 +182,16 @@ static npc::need_result execute_warmth_fire_spot( npc &who, map &here,
         item *fuel = nullptr;
         const item *wielded_ptr = who.get_wielded_item().get_item();
         who.visit_items( [&who, &fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {
-            if( it == wielded_ptr ) {
+            if( it == wielded_ptr )
+            {
                 return VisitResponse::NEXT;
             }
-            if( craft_reservation::contains_reserved( who.world(), *it ) ) {
+            if( craft_reservation::contains_reserved( who.world(), *it ) )
+            {
                 return VisitResponse::SKIP;
             }
-            if( it->has_flag( flag_FIREWOOD ) ) {
+            if( it->has_flag( flag_FIREWOOD ) )
+            {
                 fuel = it;
                 return VisitResponse::ABORT;
             }
@@ -508,7 +515,7 @@ std::vector<npc::need_candidate> npc::find_sleep_candidates()
     }
     if( search_positions.empty() ) {
         search_positions = closest_points_first( pos_bub(),
-            is_player_ally() && attitude == NPCATT_FOLLOW ? 6 : MAX_VIEW_DISTANCE );
+                           is_player_ally() && attitude == NPCATT_FOLLOW ? 6 : MAX_VIEW_DISTANCE );
     }
 
     int best_sleepy = candidates.empty() ? INT_MIN :

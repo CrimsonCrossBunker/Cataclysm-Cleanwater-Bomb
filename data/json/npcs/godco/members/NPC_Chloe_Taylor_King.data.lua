@@ -103,7 +103,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_GODCO_chloe",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

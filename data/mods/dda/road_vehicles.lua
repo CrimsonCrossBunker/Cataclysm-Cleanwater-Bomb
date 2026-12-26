@@ -49,6 +49,7 @@ register_entries {
         calls = {
             { "builtin", "no_vehicles", 100 },
             { "vehicle", "trains_draisine", 100, { placement = "subway_deadend", number = { 1, 2 }, fuel = -1, status = -1 } },
+            { "vehicle", "trains_lab_entrance", 40, { placement = "subway_deadend", number = 1, fuel = -1, status = -1 } },
         },
     },
 }

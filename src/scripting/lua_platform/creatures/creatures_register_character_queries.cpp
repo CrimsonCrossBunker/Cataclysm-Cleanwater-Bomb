@@ -1,6 +1,9 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "domains/systems/memorial_logger.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -20,7 +23,7 @@ void register_character_basic_actions(
     characters.set_function(
         "avatar",
         [current_runtime_generation, current_world_generation,
-    require_read]() {
+                                require_read]() {
         require_read();
         const game_handle_runtime runtime = current_runtime_generation();
         ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
@@ -96,7 +99,7 @@ void register_character_basic_actions(
     characters.set_function(
         "drop_weapon",
         [current_runtime_generation, current_world_generation,
-         require_write]( sol::this_state lua_state,
+                                     require_write]( sol::this_state lua_state,
     const game_handle & handle ) {
         require_write();
         sol::state_view state( lua_state );
@@ -156,7 +159,8 @@ void register_character_social_and_lookup(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        return make_game_value_result( state, sol::make_object( state, character->intimidation() ) );
+        return make_game_value_result( state, sol::make_object( state,
+                                       ccb::domains::character::intimidation( *character ) ) );
     } );
     characters.set_function(
         "kill_experience",

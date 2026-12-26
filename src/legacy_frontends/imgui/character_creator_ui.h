@@ -1,4 +1,5 @@
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -57,6 +58,29 @@ class character_creator_callback : public uilist_callback
         void refresh( uilist *menu ) override;
 };
 
+struct SDL_Texture;
+
+struct preview_trait_override {
+    trait_id trait;
+    std::string variant_id;
+};
+
+struct character_preview_cache {
+    std::string last_sig;
+    SDL_Texture *cached_tex = nullptr;
+    int cached_w = 0;
+    int cached_h = 0;
+    uint64_t last_renderer_generation = 0;
+
+    void reset() {
+        last_sig.clear();
+        cached_tex = nullptr;
+        cached_w = 0;
+        cached_h = 0;
+        last_renderer_generation = 0;
+    }
+};
+
 // never serialized, just to keep state in one place
 struct character_creator_uistate {
 
@@ -96,6 +120,8 @@ struct character_creator_uistate {
 
     pool_type pool = pool_type::FREEFORM;
     std::optional<pool_type> compatibility_pool;
+    std::optional<preview_trait_override> preview_variant_override;
+    character_preview_cache preview_cache;
 
     bool recalc_rating = true;
     bool recalc_scenarios = true;

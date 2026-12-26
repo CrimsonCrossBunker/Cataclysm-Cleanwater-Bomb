@@ -19,7 +19,9 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -63,7 +65,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -103,6 +104,9 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -211,7 +215,7 @@ std::optional<int> fireweapon_on_actor::use( Character *p, item &it,
     }
 
     if( !p ) {
-        if( ccb::domains::maps::is_water_shallow_current( *(here),  pos ) || here->is_divable( pos ) ) {
+        if( ccb::domains::maps::is_water_shallow_current( *( here ),  pos ) || here->is_divable( pos ) ) {
             // Item is on ground on water
             extinguish = true;
         }
@@ -394,7 +398,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
 
     // Check for worn or wielded - no "floating"/bionic instruments for now
     // TODO: Distinguish instruments played with hands and with mouth, consider encumbrance
-    const int inv_pos = ccb::domains::character::get_item_position( *(p),  &it );
+    const int inv_pos = ccb::domains::character::get_item_position( *( p ),  &it );
     if( inv_pos >= 0 || inv_pos == INT_MIN ) {
         p->add_msg_player_or_npc( m_bad,
                                   _( "You need to hold or wear %s to play it." ),
@@ -454,7 +458,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
                        "musical_instrument_bad", it.typeId().str() );
     }
 
-    if( desc != "music" && ccb::domains::character::can_hear( *(p),  p->pos_bub( *here ), volume ) ) {
+    if( desc != "music" && ccb::domains::character::can_hear( *( p ),  p->pos_bub( *here ), volume ) ) {
         p->add_msg_if_player( m_info, desc );
     }
 
@@ -497,12 +501,12 @@ void cast_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
 {
     if( mundane ) {
         const std::string message = string_format( _( "This item when activated: %1$s" ),
-            item_spell->description );
+                                    item_spell->description );
         dump.emplace_back( "DESCRIPTION", message );
     } else {
         //~ %1$s: spell name, %2$i: spell level
         const std::string message = string_format( _( "This item casts %1$s at level %2$i." ),
-            item_spell->name, spell_level );
+                                    item_spell->name, spell_level );
         dump.emplace_back( "DESCRIPTION", message );
         if( no_fail ) {
             dump.emplace_back( "DESCRIPTION", _( "This item never fails." ) );
@@ -618,7 +622,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
             choice_opts.push_back( { std::to_string( i ), opts[i], true } );
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
-            ccb::protocol::ChoiceSpec::select_one( "iuse_actor::holster", title, std::move( choice_opts ) ) );
+                ccb::protocol::ChoiceSpec::select_one( "iuse_actor::holster", title, std::move( choice_opts ) ) );
         int ret = ( ans && !ans->cancelled && ans->selected_index ) ? *ans->selected_index : -1;
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
             pos = -2;
@@ -647,7 +651,8 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
     if( pos >= 0 ) {
         item_location weapon =  you->get_wielded_item();
         if( weapon && weapon.get_item()->has_flag( flag_NO_UNWIELD ) ) {
-            std::optional<bionic *> bio_opt = you->find_bionic_by_uid( you->get_weapon_bionic_uid() );
+            std::optional<bionic *> bio_opt = you->find_bionic_by_uid(
+                                                  ccb::domains::character::get_weapon_bionic_uid( *you ) );
             if( !bio_opt || !you->deactivate_bionic( **bio_opt ) ) {
                 you->add_msg_if_player( m_bad, _( "You can't unwield your %s." ), weapon.get_item()->tname() );
                 return std::nullopt;
@@ -655,9 +660,10 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
         // worn holsters ignore penalty effects (e.g. GRABBED) when determining number of moves to consume
         if( you->is_worn( it ) ) {
-            ccb::domains::character::wield_contents( *(you),  it, internal_item, false, ccb::domains::items::obtain_cost( it,  *internal_item ) );
+            ccb::domains::character::wield_contents( *( you ),  it, internal_item, false,
+                    ccb::domains::items::obtain_cost( it,  *internal_item ) );
         } else {
-            ccb::domains::character::wield_contents( *(you),  it, internal_item );
+            ccb::domains::character::wield_contents( *( you ),  it, internal_item );
         }
 
     } else {
@@ -677,8 +683,8 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse_actor::holster_insert", prompt, std::move( insert_opts ) ) );
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse_actor::holster_insert", prompt, std::move( insert_opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 const item_location &picked = candidates[*ans->selected_index];
@@ -709,7 +715,7 @@ void ammobelt_actor::load( const JsonObject &obj, const std::string & )
 void ammobelt_actor::info( const item &, std::vector<iteminfo> &dump ) const
 {
     dump.emplace_back( "AMMO", string_format( _( "Can be used to assemble: %s" ),
-            item::nname( belt ) ) );
+                       item::nname( belt ) ) );
 }
 
 std::optional<int> ammobelt_actor::use( Character *p, item &, map *, const tripoint_bub_ms & ) const
@@ -717,7 +723,7 @@ std::optional<int> ammobelt_actor::use( Character *p, item &, map *, const tripo
     item mag( belt );
     ccb::domains::items::ammo_unset( mag );
 
-    if( ccb::domains::character::rate_action_reload( *(p),  mag ) != hint_rating::good ) {
+    if( ccb::domains::character::rate_action_reload( *( p ),  mag ) != hint_rating::good ) {
         p->add_msg_if_player( _( "Insufficient ammunition to assemble %s" ), mag.tname() );
         return std::nullopt;
     }

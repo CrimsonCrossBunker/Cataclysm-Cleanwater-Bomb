@@ -113,8 +113,8 @@ SDL_Texture_Ptr CreateTexture( const SDL_Renderer_Ptr &renderer, Uint32 format, 
         return SDL_Texture_Ptr();
     }
     SDL_Texture_Ptr result( SDL_CreateTexture( renderer.get(),
-            static_cast<SDL_PixelFormat>( format ),
-            static_cast<SDL_TextureAccess>( access ), w, h ) );
+                            static_cast<SDL_PixelFormat>( format ),
+                            static_cast<SDL_TextureAccess>( access ), w, h ) );
     printErrorIf( !result, "SDL_CreateTexture failed" );
     if( result ) {
         SDL_SetTextureScaleMode( result.get(),
@@ -508,7 +508,7 @@ void RenderCopyEx( const SDL_Renderer_Ptr &renderer, SDL_Texture *const texture,
     const SDL_FRect *fdstp = dstrect ? &( fdst = to_frect( *dstrect ) ) : nullptr;
     const SDL_FPoint *fcenterp = center ? &( fcenter = to_fpoint( *center ) ) : nullptr;
     printErrorIf( !SDL_RenderTextureRotated( renderer.get(), texture, fsrcp, fdstp, angle,
-            fcenterp, flip ),
+                  fcenterp, flip ),
                   "SDL_RenderTextureRotated failed" );
 }
 
@@ -659,7 +659,7 @@ SDL_Surface_Ptr ConvertSurfaceFormat( const SDL_Surface_Ptr &surface, const Uint
         return SDL_Surface_Ptr();
     }
     SDL_Surface_Ptr result( SDL_ConvertSurface( surface.get(),
-            static_cast<SDL_PixelFormat>( pixel_format ) ) );
+                            static_cast<SDL_PixelFormat>( pixel_format ) ) );
     printErrorIf( !result, "SDL_ConvertSurface failed" );
     return result;
 }
@@ -812,6 +812,29 @@ bool GetDesktopDisplayMode( const int displayIndex, SDL_DisplayMode *mode )
     return true;
 }
 
+double GetWindowDisplayRefreshRate( SDL_Window *window )
+{
+    const SDL_DisplayMode *dm = nullptr;
+    if( window != nullptr ) {
+        const SDL_DisplayID disp = SDL_GetDisplayForWindow( window );
+        if( disp != 0 ) {
+            dm = SDL_GetCurrentDisplayMode( disp );
+            if( !dm || dm->refresh_rate <= 0.0f ) {
+                dm = SDL_GetDesktopDisplayMode( disp );
+            }
+        }
+    }
+    if( dm && dm->refresh_rate >= 24.0f && dm->refresh_rate <= 360.0f ) {
+        return static_cast<double>( dm->refresh_rate );
+    }
+    SDL_DisplayMode fallback_mode{};
+    if( GetDesktopDisplayMode( 0, &fallback_mode ) &&
+        fallback_mode.refresh_rate >= 24.0f && fallback_mode.refresh_rate <= 360.0f ) {
+        return static_cast<double>( fallback_mode.refresh_rate );
+    }
+    return 60.0;
+}
+
 
 int GetNumRenderDrivers()
 {
@@ -873,11 +896,11 @@ bool GetRendererMaxTextureSize( const SDL_Renderer_Ptr &renderer, int *max_w, in
     }
     if( max_w ) {
         *max_w = static_cast<int>( SDL_GetNumberProperty( props,
-            SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0 ) );
+                                   SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0 ) );
     }
     if( max_h ) {
         *max_h = static_cast<int>( SDL_GetNumberProperty( props,
-            SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0 ) );
+                                   SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0 ) );
     }
     return true;
 }
@@ -918,7 +941,7 @@ void RenderSetLogicalSize( const SDL_Renderer_Ptr &renderer, const int w, const 
         return;
     }
     printErrorIf( !SDL_SetRenderLogicalPresentation( renderer.get(), w, h,
-            SDL_LOGICAL_PRESENTATION_LETTERBOX ),
+                  SDL_LOGICAL_PRESENTATION_LETTERBOX ),
                   "SDL_SetRenderLogicalPresentation failed" );
 }
 
@@ -944,7 +967,7 @@ bool RenderReadPixels( const SDL_Renderer_Ptr &renderer, const SDL_Rect *rect,
     // SDL3 chooses the surface format. Honor the caller's requested format
     // and pitch instead of copying bytes from a potentially different layout.
     const bool converted = SDL_ConvertPixels( surf->w, surf->h, surf->format,
-        surf->pixels, surf->pitch, static_cast<SDL_PixelFormat>( format ), pixels, pitch );
+                           surf->pixels, surf->pitch, static_cast<SDL_PixelFormat>( format ), pixels, pitch );
     SDL_DestroySurface( surf );
     return converted;
 }

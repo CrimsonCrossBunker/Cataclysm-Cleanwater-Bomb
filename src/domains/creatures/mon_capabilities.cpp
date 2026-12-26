@@ -5,6 +5,10 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -133,12 +137,12 @@ bool monster::digs() const
     return has_flag( mon_flag_DIGS ) || type->move_skills.dig.has_value() ;
 }
 
-int monster::get_dig_mod() const
+int ccb::domains::creatures::get_dig_mod( const monster &mon )
 {
-    if( type->move_skills.dig.has_value() ) {
-        int percentile = type->move_skills.dig.value() * ( move_skills_data::max_movemod_penalty / 10 );
+    if( mon.type->move_skills.dig.has_value() ) {
+        int percentile = mon.type->move_skills.dig.value() * ( move_skills_data::max_movemod_penalty / 10 );
         return move_skills_data::max_movemod_penalty - percentile;
-    } else if( has_flag( mon_flag_DIGS ) || has_flag( mon_flag_CAN_DIG ) ) {
+    } else if( mon.has_flag( mon_flag_DIGS ) || mon.has_flag( mon_flag_CAN_DIG ) ) {
         return 1;
     }
 
@@ -146,10 +150,10 @@ int monster::get_dig_mod() const
     return -1;
 }
 
-int monster::dig_skill() const
+int ccb::domains::creatures::dig_skill( const monster &mon )
 {
-    return type->move_skills.dig.value_or( has_flag( mon_flag_DIGS ) ||
-                                           has_flag( mon_flag_CAN_DIG ) ? 9 : -1 );
+    return mon.type->move_skills.dig.value_or( mon.has_flag( mon_flag_DIGS ) ||
+            mon.has_flag( mon_flag_CAN_DIG ) ? 9 : -1 );
 }
 
 bool monster::flies() const
@@ -162,18 +166,19 @@ bool monster::climbs() const
     return has_flag( mon_flag_CLIMBS ) || type->move_skills.climb.has_value();
 }
 
-int monster::climb_skill() const
+int ccb::domains::creatures::climb_skill( const monster &mon )
 {
-    return type->move_skills.climb.value_or( has_flag( mon_flag_CLIMBS ) ? 9 : -1 );
+    return mon.type->move_skills.climb.value_or( mon.has_flag( mon_flag_CLIMBS ) ? 9 : -1 );
 }
 
 
-int monster::get_climb_mod() const
+int ccb::domains::creatures::get_climb_mod( const monster &mon )
 {
-    if( type->move_skills.climb.has_value() ) {
-        int percentile = type->move_skills.climb.value() * ( move_skills_data::max_movemod_penalty / 10 );
+    if( mon.type->move_skills.climb.has_value() ) {
+        int percentile = mon.type->move_skills.climb.value() * ( move_skills_data::max_movemod_penalty /
+                         10 );
         return move_skills_data::max_movemod_penalty - percentile;
-    } else if( has_flag( mon_flag_CLIMBS ) ) {
+    } else if( mon.has_flag( mon_flag_CLIMBS ) ) {
         // only for backwards compatibility. In future move away from flags
         return 1;
     }
@@ -188,31 +193,32 @@ bool monster::swims() const
            type->move_skills.swim.has_value();
 }
 
-int monster::swim_skill() const
+int ccb::domains::creatures::swim_skill( const monster &mon )
 {
-    if( type->move_skills.swim.has_value() ) {
-        return type->move_skills.swim.value();
-    } else if( has_flag( mon_flag_SWIMS ) ) {
+    if( mon.type->move_skills.swim.has_value() ) {
+        return mon.type->move_skills.swim.value();
+    } else if( mon.has_flag( mon_flag_SWIMS ) ) {
         // Backwardscompatibility only
         return 10;
-    } else if( has_flag( mon_flag_AQUATIC ) ) {
+    } else if( mon.has_flag( mon_flag_AQUATIC ) ) {
         // arbitrary value, if a specific speed is desired, use move_skills
         return 6;
     }
     return -1;
 }
 
-int monster::get_swim_mod() const
+int ccb::domains::creatures::get_swim_mod( const monster &mon )
 {
-    if( type->move_skills.swim.has_value() ) {
-        int percentile = type->move_skills.swim.value() * ( move_skills_data::max_movemod_penalty / 10 );
+    if( mon.type->move_skills.swim.has_value() ) {
+        int percentile = mon.type->move_skills.swim.value() * ( move_skills_data::max_movemod_penalty /
+                         10 );
         return move_skills_data::max_movemod_penalty - percentile;
 
-    } else if( has_flag( mon_flag_SWIMS ) ) {
+    } else if( mon.has_flag( mon_flag_SWIMS ) ) {
         // only for backwards compatibility. In future move away from flags
         // vanilla fish have fastest possible swimspeed
         return 0;
-    } else if( can_submerge() ) {
+    } else if( mon.can_submerge() ) {
         // monsters that can submerge can walk underwater. Simulated with min swimskill
         return move_skills_data::max_movemod_penalty;
     }
@@ -223,7 +229,8 @@ int monster::get_swim_mod() const
 
 bool monster::can_act() const
 {
-    return moves > 0 && !is_weather_frozen() && !is_weather_dormant() &&
+    return moves > 0 && !ccb::domains::creatures::is_weather_frozen( *this ) &&
+           !ccb::domains::creatures::is_weather_dormant( *this ) &&
            ( effects->empty() ||
              ( !has_effect( effect_stunned ) && !has_effect( effect_psi_stunned ) &&
                !has_effect( effect_downed ) && !has_effect( effect_webbed ) ) );
@@ -232,7 +239,9 @@ bool monster::can_act() const
 int monster::sight_range( const float light_level ) const
 {
     // Non-aquatic monsters can't see much when submerged
-    if( is_weather_frozen() || is_weather_dormant() || !can_see() || effect_cache[VISION_IMPAIRED] ||
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) || !can_see() ||
+        effect_cache[VISION_IMPAIRED] ||
         ( underwater && !swims() && !has_flag( mon_flag_AQUATIC ) && !digging() ) ) {
         return 1;
     }
@@ -259,9 +268,9 @@ bool monster::made_of_any( const std::set<material_id> &ms ) const
     return type->made_of_any( ms );
 }
 
-bool monster::shearable() const
+bool ccb::domains::creatures::shearable( const monster &mon )
 {
-    return type->shearing.valid();
+    return mon.type->shearing.valid();
 }
 
 bool monster::made_of( phase_id p ) const
@@ -274,29 +283,29 @@ bool monster::is_pet() const
     return friendly == -1 && has_effect( effect_pet );
 }
 
-bool monster::is_pet_follow() const
+bool ccb::domains::creatures::is_pet_follow( const monster &mon )
 {
-    return is_pet() && !has_flag( mon_flag_PET_WONT_FOLLOW );
+    return mon.is_pet() && !mon.has_flag( mon_flag_PET_WONT_FOLLOW );
 }
 
-bool monster::has_intelligence() const
+bool ccb::domains::creatures::has_intelligence( const monster &mon )
 {
-    return has_flag( mon_flag_PATH_AVOID_FALL ) ||
-           has_flag( mon_flag_PATH_AVOID_FIRE ) ||
-           has_flag( mon_flag_PATH_AVOID_DANGER ) ||
-           has_flag( mon_flag_PRIORITIZE_TARGETS ) ||
-           get_pathfinding_settings().avoid_sharp ||
-           get_pathfinding_settings().avoid_traps;
+    return mon.has_flag( mon_flag_PATH_AVOID_FALL ) ||
+           mon.has_flag( mon_flag_PATH_AVOID_FIRE ) ||
+           mon.has_flag( mon_flag_PATH_AVOID_DANGER ) ||
+           mon.has_flag( mon_flag_PRIORITIZE_TARGETS ) ||
+           mon.get_pathfinding_settings().avoid_sharp ||
+           mon.get_pathfinding_settings().avoid_traps;
 }
 
-std::vector<material_id> monster::get_absorb_material() const
+std::vector<material_id> ccb::domains::creatures::get_absorb_material( const monster &mon )
 {
-    return type->absorb_material;
+    return mon.type->absorb_material;
 }
 
-std::vector<material_id> monster::get_no_absorb_material() const
+std::vector<material_id> ccb::domains::creatures::get_no_absorb_material( const monster &mon )
 {
-    return type->no_absorb_material;
+    return mon.type->no_absorb_material;
 }
 
 
@@ -455,13 +464,13 @@ int monster::impact( const int force, const tripoint_bub_ms &p )
     int total_dealt = 0;
     if( target_map( *this ).has_flag( ter_furn_flag::TFLAG_SHARP, p ) ) {
         const int cut_damage = std::max( 0.0f, 10 * mod - get_armor_type( damage_cut,
-            bodypart_id( "torso" ) ) );
+                                         bodypart_id( "torso" ) ) );
         apply_damage( nullptr, bodypart_id( "torso" ), cut_damage );
         total_dealt += 10 * mod;
     }
 
     const int bash_damage = std::max( 0.0f, force * mod - get_armor_type( damage_bash,
-        bodypart_id( "torso" ) ) );
+                                      bodypart_id( "torso" ) ) );
     apply_damage( nullptr, bodypart_id( "torso" ), bash_damage );
     total_dealt += force * mod;
 
@@ -591,9 +600,9 @@ int monster::get_hp() const
     return hp;
 }
 
-float monster::get_mountable_weight_ratio() const
+float ccb::domains::creatures::get_mountable_weight_ratio( const monster &mon )
 {
-    return type->mountable_weight_ratio;
+    return mon.type->mountable_weight_ratio;
 }
 
 const pathfinding_settings &monster::get_pathfinding_settings() const
@@ -606,7 +615,8 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
     return [this]( const tripoint_bub_ms & p ) {
         map &here = target_map( *this );
         // If we can't move there and can't bash it, don't path through it.
-        if( !can_move_to( p ) && ( !type->bash_skill.empty() || !ccb::domains::maps::is_bashable( here,  p ) ) ) {
+        if( !can_move_to( p ) && ( !type->bash_skill.empty() ||
+                                   !ccb::domains::maps::is_bashable( here,  p ) ) ) {
             return true;
         }
 

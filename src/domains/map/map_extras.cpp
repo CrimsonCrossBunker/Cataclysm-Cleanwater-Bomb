@@ -52,6 +52,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #include "domains/map/map_extras_internal.h"
+#include "domains/map/map.h"
 
 namespace ccb::internal::map_extras_split
 {
@@ -204,7 +205,7 @@ std::vector<map_extra_id> get_all_function_names()
 {
     const auto *state = DynamicDataLoader::get_instance()
                         .find_domain_state<ccb::domains::registries::map_extras_catalog_state>();
-    return state != nullptr ? state->all_function_names : std::vector<map_extra_id>{};
+    return state != nullptr ? state->all_function_names : std::vector<map_extra_id> {};
 }
 
 void apply_function( const map_extra_id &id, map &m, const tripoint_abs_sm &abs_sub )

@@ -1,6 +1,7 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/vehicles/vpart_range.h"
 
 #include "domains/systems/calendar.h"
@@ -41,7 +42,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -63,6 +63,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/worldfactory.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 item_location vehicle::part_base( int p )
@@ -106,7 +108,7 @@ std::optional<vpart_reference> find_avail_world_part( const vpart_position &pos,
 std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
         const std::vector<int> &candidates, const bool has_boardable )
 {
-    const auto has_open_door_at_mount = [&]( const tripoint_rel_ms &mount ) {
+    const auto has_open_door_at_mount = [&]( const tripoint_rel_ms & mount ) {
         for( const int other_idx : candidates ) {
             const vehicle_part &ovp = veh.part( other_idx );
             if( !ovp.removed && !ovp.is_broken() && ovp.mount_pos3() == mount &&
@@ -255,7 +257,8 @@ std::optional<vpart_reference> vpart_position::part_with_tool( map &here,
         if( vp.part().is_broken() ) {
             continue;
         }
-        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),  here, vp.part() );
+        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),
+                                          here, vp.part() );
         if( std::find_if( tools.begin(), tools.end(),
         [&tool_type]( const std::pair<const item, int> &pair ) {
         return pair.first.typeId() == tool_type;
@@ -280,7 +283,8 @@ std::optional<vpart_reference> vpart_position::part_with_unreserved_tool( map &h
                   vp.part().get_base().uid().get_value() ) ) ) {
             continue;
         }
-        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),  here, vp.part() );
+        const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),
+                                          here, vp.part() );
         if( std::find_if( tools.begin(), tools.end(),
         [&tool_type]( const std::pair<const item, int> &pair ) {
         return pair.first.typeId() == tool_type;
@@ -302,7 +306,8 @@ std::vector<vpart_tool_source> vpart_position::get_tools_with_sources( map &here
         if( vp.is_broken() ) {
             continue;
         }
-        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools( this->vehicle(),  here, vp ) ) {
+        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools(
+                 this->vehicle(),  here, vp ) ) {
             res.push_back( { tool_item, hk, part_idx, vp.get_base().uid().get_value() } );
         }
     }
@@ -320,7 +325,8 @@ std::map<item, int> vpart_position::get_tools( map &here ) const
         if( vp.is_broken() ) {
             continue;
         }
-        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools( this->vehicle(),  here, vp ) ) {
+        for( const auto &[tool_item, hk] : ccb::domains::vehicles::interaction::prepare_tools(
+                 this->vehicle(),  here, vp ) ) {
             res[tool_item] = hk;
         }
     }

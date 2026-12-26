@@ -9,6 +9,7 @@
 #include "player_helpers.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const recipe_id
 recipe_cudgel_character_requirements_all_stats( "cudgel_character_requirements_all_stats" );
@@ -129,9 +130,12 @@ TEST_CASE( "character_requirements_affect_craft_start_availability",
     const recipe &control = recipe_cudgel_character_requirements_control.obj();
     const recipe &restricted = recipe_cudgel_character_requirements_restricted.obj();
 
-    REQUIRE( character.can_start_craft( &control, recipe_filter_flags::none ) );
-    CHECK_FALSE( character.can_start_craft( &restricted, recipe_filter_flags::none ) );
+    REQUIRE( ccb::domains::character::can_start_craft( character,  &control,
+             recipe_filter_flags::none ) );
+    CHECK_FALSE( ccb::domains::character::can_start_craft( character,  &restricted,
+                 recipe_filter_flags::none ) );
 
     character.set_str_base( 9 );
-    CHECK( character.can_start_craft( &restricted, recipe_filter_flags::none ) );
+    CHECK( ccb::domains::character::can_start_craft( character,  &restricted,
+            recipe_filter_flags::none ) );
 }

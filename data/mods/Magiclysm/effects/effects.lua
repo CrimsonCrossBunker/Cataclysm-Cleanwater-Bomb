@@ -1554,8 +1554,8 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "effect_feral_stormshaper_stormhammer",
-    name = "Wielding Stormhammer",
-    description = "You are a monster wielding a stormhammer, as this effect indicates.",
+    name = ccb.content.text("Wielding Stormhammer"),
+    description = ccb.content.text("You are a monster wielding a stormhammer, as this effect indicates."),
     show_in_info = true,
 })
 
@@ -1569,7 +1569,7 @@ content.add(content.EffectType {
 content.add(content.EffectType {
     id = "effect_feral_technomancer_bless",
     name = ccb.content.text("Bless"),
-    description = "You get bonuses to hit and dodge because monsters don't have stats.",
+    description = ccb.content.text("You get bonuses to hit and dodge because monsters don't have stats."),
     show_in_info = true,
 }
     :modifier("hit", "amount", { base = 2 })
@@ -1578,7 +1578,7 @@ content.add(content.EffectType {
 content.add(content.EffectType {
     id = "effect_feral_high_technomancer_mage_armor",
     name = ccb.content.text("Mage Armor"),
-    description = "You are a monster wearing conjured armor, as this effect indicates.",
+    description = ccb.content.text("You are a monster wearing conjured armor, as this effect indicates."),
     show_in_info = true,
 }
     :enchantment("INLINE_ENCH_effect_feral_high_technomancer_mage_armor_0"))

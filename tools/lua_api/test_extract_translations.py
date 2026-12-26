@@ -312,6 +312,263 @@ local sp = string.format(
             output,
         )
 
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_static_defines_extract_bare_literals_and_skip_tags(self):
+        data_file = self.root / "spells.data.lua"
+        data_file.write_text(
+            """
+local ccb = require("ccb")
+ccb.content.define_spell {
+    id = "spirit_walk",
+    name = "Spirit-Walking",
+    description = "Turn into spirit.",
+    message = "<u_val:spell_msg>",
+}
+ccb.content.define_spell {
+    id = "hidden_spell",
+    name = ccb.content.text_without_extraction("Hidden Debug"),
+    description = ccb.content.text_without_extraction("Do not extract."),
+}
+ccb.content.define_item {
+    id = "shotgun_primer",
+    name = "shotgun primer",
+    description = "A primer from a shotgun shell.",
+}
+ccb.content.define_martial_art {
+    id = "style_aikido",
+    name = "Aikido",
+    description = "Japanese martial art.",
+    initiate = { "You enter stance.", "%s enters stance." },
+    static_buffs = {
+        { id = "b1", name = "Aikido Stance", description = "Defense buff." },
+    },
+}
+ccb.content.define_dialogue_topic {
+    id = "TALK_TEST",
+    actions = {
+        actions.set_translated_string(
+            { scope = "conversation", key = "req" },
+            { "Must have level 8", "<trait_name:foo>" }
+        ),
+    },
+}
+ccb.content.define_widget {
+    id = "bar",
+    text = "████",
+}
+""",
+            encoding="utf-8",
+        )
+        output = extract([data_file])
+        self.assertIn('msgid "Spirit-Walking"', output)
+        self.assertIn('msgid "Turn into spirit."', output)
+        self.assertNotIn("Hidden Debug", output)
+        self.assertNotIn("<u_val:spell_msg>", output)
+        self.assertIn(
+            'msgid "shotgun primer"\nmsgid_plural "shotgun primers"', output
+        )
+        self.assertIn('msgid "Aikido"', output)
+        self.assertIn('msgid "You enter stance."', output)
+        self.assertIn('msgid "Aikido Stance"', output)
+        self.assertIn('msgid "Must have level 8"', output)
+        self.assertNotIn("<trait_name:foo>", output)
+        self.assertNotIn("████", output)
+
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_native_paths_and_logic_helpers_extract_translations(self):
+        dream_file = self.root / "dreams.lua"
+        dream_file.write_text(
+            'register_dreams { { category = "CAT", messages = '
+            '{ "You dream of cats." } } }\n',
+            encoding="utf-8",
+        )
+        stats_dir = self.root / "statistics"
+        stats_dir.mkdir()
+        stat_file = stats_dir / "combat.lua"
+        stat_file.write_text(
+            'return { { id = "k", description = "zombie killed", '
+            'description_plural = "zombies killed" } }\n',
+            encoding="utf-8",
+        )
+        eff_dir = self.root / "native_effects"
+        eff_dir.mkdir()
+        eff_file = eff_dir / "fire.lua"
+        eff_file.write_text(
+            'return { { id = "onfire", '
+            'apply_memorial_log = "Caught on fire." } }\n',
+            encoding="utf-8",
+        )
+        logic_dir = self.root / "logic"
+        logic_dir.mkdir()
+        logic_file = logic_dir / "power.lua"
+        logic_file.write_text(
+            """
+helpers.msg("Power activated.", "good", actor)
+core.notice("A shadow stirs.", actor)
+H.tr("Alarm triggered")
+local s = { label = "Purge Asthma", fail = "No asthma.", id_debug = "SKIP" }
+""",
+            encoding="utf-8",
+        )
+        output = extract([dream_file, stat_file, eff_file, logic_file])
+        self.assertIn('msgid "You dream of cats."', output)
+        self.assertIn(
+            'msgid "zombie killed"\nmsgid_plural "zombies killed"', output
+        )
+        self.assertIn(
+            'msgctxt "memorial_male"\nmsgid "Caught on fire."', output
+        )
+        self.assertIn(
+            'msgctxt "memorial_female"\nmsgid "Caught on fire."', output
+        )
+        self.assertIn('msgid "Power activated."', output)
+        self.assertIn('msgid "A shadow stirs."', output)
+        self.assertIn('msgid "Alarm triggered"', output)
+        self.assertIn('msgid "Purge Asthma"', output)
+        self.assertIn('msgid "No asthma."', output)
+        self.assertNotIn("SKIP", output)
+
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_filtered_calls_skip_tags_and_support_content_alias(self):
+        data_file = self.root / "short.data.lua"
+        data_file.write_text(
+            """
+local content = require("ccb").content
+content.define_martial_art {
+    id = "style_test",
+    name = "Fighting Style",
+    description = "Fight well.",
+}
+content.define_monster {
+    id = "mon_test",
+    name = "test beast",
+    special_attacks = {
+        {
+            casting_message = "The %s leaps!",
+            avatar_hit = "%1$s hits your %2$s!",
+        },
+    },
+}
+content.define_item {
+    id = "necklace",
+    conditional_names = {
+        { kind = "COMPONENT_ID", key = "c", name = "shell necklace" },
+    },
+}
+content.define_mapgen {
+    sign_placements = { { x = 1, y = 2, text = "Keep Out" } },
+}
+helpers.msg("<global_val:x>", "neutral", actor)
+core.notice("[<context_val:id>]", actor)
+helpers.msg("  <npc_name>", "neutral", actor)
+say(actor, "You hunt for cans.")
+""",
+            encoding="utf-8",
+        )
+        output = extract([data_file])
+        self.assertIn('msgid "Fighting Style"', output)
+        self.assertIn('msgid "The %s leaps!"', output)
+        self.assertIn('msgid "%1$s hits your %2$s!"', output)
+        self.assertIn(
+            'msgid "shell necklace"\nmsgid_plural "shell necklaces"', output
+        )
+        self.assertIn('msgid "Keep Out"', output)
+        self.assertIn('msgid "You hunt for cans."', output)
+        self.assertNotIn("<global_val:x>", output)
+        self.assertNotIn("<context_val:id>", output)
+        self.assertNotIn("<npc_name>", output)
+
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_nested_inheritance_mapgen_overmap_and_logic_fields(self):
+        data_file = self.root / "extra.data.lua"
+        data_file.write_text(
+            """
+ccb.content.define_monster {
+    id = "mon_boss",
+    inheritance = {
+        add = {
+            attacks = {
+                { avatar_hit = "Boss hits your %2$s!" },
+            },
+        },
+    },
+}
+ccb.content.define_item {
+    id = "sword",
+    tick_actions = {
+        {
+            noise_message = "The blade hums.",
+            charges_extinguish_message = "The Light Fades.",
+        },
+    },
+}
+ccb.content.define_mapgen {
+    object = {
+        computer_glyphs = {
+            ["!"] = {
+                name = "Lab PC",
+                access_denied = "Credentials Unrecognized.",
+            },
+        },
+        graffiti_placements = {
+            { x = 1, y = 2, text = "Cargo Bay 01" },
+        },
+    },
+}
+ccb.content.define_overmap_special {
+    id = "om_forge",
+    overmaps = {
+        { point = { 0, 0, 0 }, camp_name = "Forge of Wonders" },
+    },
+}
+""",
+            encoding="utf-8",
+        )
+        logic_file = self.root / "logic" / "extra.lua"
+        logic_file.parent.mkdir(parents=True)
+        logic_file.write_text(
+            """
+local specs = {
+    { msg_not_cloudy = "Rain begins to fall.", spiritual_msg = "Ethereal." },
+    { notice = "A wave approaches." },
+}
+H.emit_sound(pos, 15, "movement", "*ENGINE IDLES*", false)
+helpers.expand_text("Your mind steadies.", actor)
+""",
+            encoding="utf-8",
+        )
+        dlg_file = self.root / "dialogue" / "handlers.lua"
+        dlg_file.parent.mkdir(parents=True)
+        dlg_file.write_text(
+            '{ id = "d1", msg = "Attack repelled!" }\n',
+            encoding="utf-8",
+        )
+        output = extract([data_file, logic_file, dlg_file])
+        for expected in (
+            'msgid "Boss hits your %2$s!"',
+            'msgid "The blade hums."',
+            'msgid "The Light Fades."',
+            'msgid "Lab PC"',
+            'msgid "Credentials Unrecognized."',
+            'msgid "Cargo Bay 01"',
+            'msgid "Forge of Wonders"',
+            'msgid "Rain begins to fall."',
+            'msgid "Ethereal."',
+            'msgid "A wave approaches."',
+            'msgid "*ENGINE IDLES*"',
+            'msgid "Your mind steadies."',
+            'msgid "Attack repelled!"',
+        ):
+            self.assertIn(expected, output)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -44,6 +44,7 @@
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/vehicles/vehicle_part_location.h"
 #include "domains/game/worldfactory.h"
+#include "domains/creatures/pet_slot.h"
 
 namespace cata::lua_platform::loader_detail
 {

@@ -8,6 +8,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <ostream>
 #include <stdexcept>
@@ -24,6 +25,7 @@
 #include <zstd/common/mem.h>
 
 #include "cata_catch.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/filesystem.h"
@@ -33,6 +35,8 @@
 #include "domains/systems/std_hash_fs_path.h"
 #include "domains/systems/zzip.h"
 #include "domains/systems/zzip_stack.h"
+#include "session/async_save_writer_backend.h"
+#include "session/async_save_writer_test_hooks.h"
 
 namespace
 {
@@ -462,4 +466,101 @@ TEST_CASE( "zzip_repeated_entries_preserve_latest_content", "[zzip][save][regres
     REQUIRE( archive->add_file( name, changed ) );
     CHECK( archive->get_content_size() > written );
     CHECK( _view( archive->get_file( name ) ) == changed );
+}
+
+TEST_CASE( "async_save_zzip_stack_long_paths_use_short_staging_dir",
+           "[zzip][save][async_save][regression]" )
+{
+    const std::filesystem::path root =
+        std::filesystem::absolute(
+            std::filesystem::u8path( PATH_INFO::user_dir() ) /
+            std::filesystem::u8path( "async-zzip-long-" + std::string( 200, 'x' ) ) );
+    REQUIRE_FALSE( std::filesystem::exists( native_file_path( root ) ) );
+    on_out_of_scope cleanup( [&]() {
+        std::error_code error;
+        std::filesystem::remove_all( native_file_path( root, true ), error );
+    } );
+
+    const std::filesystem::path world_dir = root / "save" / "world";
+    const std::string stack_name =
+        "#5Lqa5Y6G5YWL6KW-5pavwrcn5rOV5Lq65ZCO6KOUJ8K35byX5qC85qOu.mm1";
+    const std::filesystem::path stack_dir = world_dir / std::filesystem::u8path( stack_name );
+    REQUIRE( assure_dir_exist( stack_dir ) );
+    REQUIRE( stack_dir.native().size() > 260 );
+
+    const std::filesystem::path cold_path =
+        stack_dir / std::filesystem::u8path( stack_name + ".cold.zzip" );
+    std::optional<zzip> cold_zip = zzip::load( cold_path );
+    REQUIRE( cold_zip.has_value() );
+    REQUIRE( cold_zip->add_file( std::filesystem::u8path( "0.0.0.mmr" ), "cold-v1" ) );
+    cold_zip.reset();
+
+    auto writer = ccb::session::make_async_save_writer();
+    std::mutex mu;
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renames;
+    ccb::session::set_async_save_before_rename_hook_for_test(
+        *writer,
+    [&]( const std::filesystem::path & staged, const std::filesystem::path & target ) {
+        std::lock_guard<std::mutex> lock( mu );
+        renames.emplace_back( staged, target );
+    } );
+
+    const std::filesystem::path hot_entry = std::filesystem::u8path( "0.0.1.mmr" );
+    for( const char *const payload : {
+             "hot-v1", "hot-v2"
+         } ) {
+        std::vector<ccb::domains::savegame::zzip_entry_op> ops;
+        ops.push_back( { hot_entry, std::make_shared<std::string>( payload ), false, false } );
+        REQUIRE( writer->enqueue_zzip_stack_batch( stack_dir, {}, std::move( ops ), 3.0 ) );
+        REQUIRE( writer->flush() );
+        CHECK_FALSE( writer->has_error() );
+        CHECK_FALSE( writer->has_failed_entries() );
+    }
+
+    {
+        std::lock_guard<std::mutex> lock( mu );
+        REQUIRE_FALSE( renames.empty() );
+        for( const auto &[staged, target] : renames ) {
+            const std::filesystem::path stage_parent = staged.parent_path();
+            const std::string stage_dir_name = stage_parent.filename().generic_u8string();
+            const std::string stage_file_name = staged.filename().generic_u8string();
+            CHECK( stage_parent.parent_path() == world_dir );
+            CHECK( stage_dir_name.rfind( ".zst.", 0 ) == 0 );
+            CHECK( stage_dir_name.size() <= 40 );
+            CHECK( stage_dir_name.size() < stack_name.size() );
+            CHECK( stage_file_name.size() <= 52 );
+            CHECK( target.parent_path() == stack_dir );
+        }
+    }
+
+    std::error_code dir_ec;
+    for( const auto &entry :
+         std::filesystem::directory_iterator( native_file_path( world_dir ), dir_ec ) ) {
+        const std::string name = entry.path().filename().generic_u8string();
+        CHECK( name.rfind( ".zst.", 0 ) != 0 );
+    }
+    CHECK_FALSE( dir_ec );
+
+    std::shared_ptr<zzip_stack> loaded = zzip_stack::load( stack_dir );
+    REQUIRE( loaded != nullptr );
+    CHECK( _view( loaded->get_file( std::filesystem::u8path( "0.0.0.mmr" ) ) ) == "cold-v1" );
+    CHECK( _view( loaded->get_file( hot_entry ) ) == "hot-v2" );
+
+    const std::filesystem::path single_archive =
+        world_dir / std::filesystem::u8path( "overmap.zzip" );
+    const std::filesystem::path omap_entry = std::filesystem::u8path( "0.0.0.omap" );
+    for( const char *const payload : {
+             "v1", "v2"
+         } ) {
+        std::vector<ccb::domains::savegame::zzip_entry_op> ops;
+        ops.push_back( { omap_entry, std::make_shared<std::string>( payload ), false, false } );
+        REQUIRE( writer->enqueue_zzip_batch( single_archive, {}, std::move( ops ), 3.0 ) );
+        REQUIRE( writer->flush() );
+        CHECK_FALSE( writer->has_error() );
+        CHECK_FALSE( writer->has_failed_entries() );
+    }
+
+    std::optional<zzip> reloaded = zzip::load( single_archive );
+    REQUIRE( reloaded.has_value() );
+    CHECK( _view( reloaded->get_file( omap_entry ) ) == "v2" );
 }

@@ -9,8 +9,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -20,7 +18,6 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/proficiency.h"

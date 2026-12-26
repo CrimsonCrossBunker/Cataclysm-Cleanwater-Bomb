@@ -145,4 +145,45 @@ TEST_CASE( "ttf_atlas_retries_a_page_that_failed_to_create", "[tiles][sdl_font]"
     }
 }
 
+TEST_CASE( "ttf_atlas_prewarms_ascii_in_one_batch", "[tiles][sdl_font]" )
+{
+    software_render_fixture fx;
+    if( !fx.available() ) {
+        WARN( "dummy SDL video backend unavailable; skipping" );
+        return;
+    }
+    REQUIRE( renderer_recovery_test_support::install_test_font(
+                 PATH_INFO::fontdir() + "unifont.ttf", 8, 16, 16, false ) );
+    Font &font = *renderer_recovery_test_support::test_font();
+    const CachedTTFFont *ttf = dynamic_cast<const CachedTTFFont *>( &font );
+    REQUIRE( ttf != nullptr );
+    override_text_atlas( true );
+    on_out_of_scope disarm( []() {
+        arm_glyph_page_create_failures( 0 );
+        override_text_atlas( std::nullopt );
+    } );
+
+    GIVEN( "batch prewarm hits an injected page failure" ) {
+        arm_glyph_page_create_failures( 1 );
+        font.prewarm_ascii( get_sdl_renderer() );
+        THEN( "no glyphs or pages are committed" ) {
+            CHECK( ttf->atlas_glyph_count() == 0 );
+            CHECK( ttf->atlas_page_count() == 0 );
+        }
+        WHEN( "retried without fault" ) {
+            font.prewarm_ascii( get_sdl_renderer() );
+            THEN( "all printable ASCII glyphs fit onto page zero atomically" ) {
+                CHECK( ttf->atlas_page_count() == 1 );
+                CHECK( ttf->atlas_glyph_count() >= 94 );
+                const size_t warmed = ttf->atlas_glyph_count();
+                font.OutputChar( get_sdl_renderer(), "A", point::zero, 7 );
+                font.OutputChar( get_sdl_renderer(), "9", point::zero, 7 );
+                font.OutputChar( get_sdl_renderer(), "%", point::zero, 7 );
+                CHECK( ttf->atlas_glyph_count() == warmed );
+                CHECK( ttf->atlas_page_count() == 1 );
+            }
+        }
+    }
+}
+
 #endif // TILES

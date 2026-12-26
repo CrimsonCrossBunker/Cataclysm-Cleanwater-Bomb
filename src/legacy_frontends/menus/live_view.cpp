@@ -36,17 +36,28 @@ void live_view::init()
     hide();
 }
 
-void live_view::hide()
+bool live_view::hide()
 {
+    const bool was_enabled = ui != nullptr;
     ui = nullptr;
+    return was_enabled;
 }
 
-void live_view::show( const tripoint &p, const std::optional<point> subtile )
+bool live_view::show( const tripoint &p, const std::optional<point> subtile )
 {
     map &here = get_map();
+    const time_point now = calendar::now( here.world() );
+    const std::uint64_t seen_gen = here.seen_generation();
+    const bool changed = !ui || mouse_position != p || mouse_subtile != subtile ||
+                         last_turn != now || last_seen_gen != seen_gen;
+    if( !changed ) {
+        return false;
+    }
 
     mouse_position = p;
     mouse_subtile = subtile;
+    last_turn = now;
+    last_seen_gen = seen_gen;
     if( !ui ) {
         ui = std::make_unique<ui_adaptor>();
         ui->on_screen_resize( [this, &here]( ui_adaptor & ui ) {
@@ -81,6 +92,21 @@ void live_view::show( const tripoint &p, const std::optional<point> subtile )
     }
     // Always mark ui for resize as the required box height may have changed.
     ui->mark_resize();
+    return true;
+}
+
+void live_view::refresh_if_enabled( const map &here )
+{
+    if( !ui ) {
+        return;
+    }
+    const time_point now = calendar::now( here.world() );
+    const std::uint64_t seen_gen = here.seen_generation();
+    if( last_turn != now || last_seen_gen != seen_gen ) {
+        last_turn = now;
+        last_seen_gen = seen_gen;
+        ui->mark_resize();
+    }
 }
 
 bool live_view::is_enabled()

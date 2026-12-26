@@ -47,6 +47,8 @@
 #include "domains/map/map_destruction_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_adrenaline( "adrenaline" );
@@ -304,7 +306,8 @@ void eff_fun_tetanus( Character &char_self, effect & )
 
 void eff_fun_anemia( Character &char_self, effect &it )
 {
-    if( calendar::once_every( char_self.world(), char_self.vitamin_rate( vitamin_redcells ) ) ) {
+    if( calendar::once_every( char_self.world(), ccb::domains::character::vitamin_rate( char_self,
+                              vitamin_redcells ) ) ) {
         char_self.vitamin_mod( vitamin_redcells, -ccb::sim::random::range( char_self.world(),  0,
                                it.get_intensity() ) );
     }
@@ -463,7 +466,7 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
             sounds::sound( char_self.world(), pos, 16, sounds::sound_t::alarm,
                            _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
         }
-    } else if( dur == 2_turns && char_self.has_alarm_clock() ) {
+    } else if( dur == 2_turns && ccb::domains::character::has_alarm_clock( char_self ) ) {
         sounds::sound( char_self.world(), pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ),
                        false, "tool", "alarm_clock" );
         if( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr &&

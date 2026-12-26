@@ -12,6 +12,7 @@
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 
 using namespace sdltiles_shared;
 
@@ -470,6 +471,10 @@ bool renderer_resource_coordinator::install_renderer_with_fallback()
         }
         record_display_buffer_dims();
         software_renderer_ = IsRendererSoftware( renderer );
+        ccb::frame_clock::set_display_refresh_hz(
+            GetWindowDisplayRefreshRate( sdltiles_shared::window.get() ) );
+        ccb::frame_clock::set_vsync_enabled( !software_renderer_ );
+        ccb::frame_clock::sync_from_options();
         ++renderer_instance_generation_;
         ++gpu_textures_generation_;
         return true;

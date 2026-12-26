@@ -8,6 +8,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 #include "domains/character/effect.h"
 #include "domains/combat/ranged.h"
 #include "domains/combat/ranged_target_modes.h"
@@ -127,7 +128,8 @@ bool execute_throw( Character &who, map &here, const grab_selection &choice )
         !who.world() || who.get_moves() <= 0 || who.is_armed() || who.is_mounted() ||
         !here.inbounds( *choice.throw_target ) ||
         choice.throw_target->z() != choice.position.z() ||
-        rl_dist( who.pos_abs(), choice.position ) != 1 || who.get_working_arm_count() < 1 ||
+        rl_dist( who.pos_abs(), choice.position ) != 1 ||
+        ccb::domains::character::get_working_arm_count( who ) < 1 ||
         !ccb::domains::maps::valid_move( here, who.pos_bub(), victim->pos_bub(), false, false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         victim->has_effect( efftype_id( "incorporeal" ) ) ) {

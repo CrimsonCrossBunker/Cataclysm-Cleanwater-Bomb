@@ -5,6 +5,7 @@
 #include <cmath>
 #include <complex>
 #include <limits>
+#include <vector>
 
 #include "domains/character/character.h"
 #include "domains/systems/calendar.h"
@@ -19,54 +20,187 @@
 namespace
 {
 
+struct engine_drive_entry {
+    double power = 0.0;
+    bool combustion_rated = false;
+    int idle_rpm = 0;
+    int rated_rpm = 0;
+    double redline = 0.0;
+    double continuous = 0.0;
+    double peak_at = 0.0;
+    double rated_torque = 0.0;
+    double peak = 0.0;
+    double launch_floor = 0.0;
+};
+
+struct road_drive_context {
+    bool has_drivable_wheels = true;
+    bool road_transmission = false;
+    bool transmission_ok = false;
+    bool explicit_gear = true;
+    bool reverse = false;
+    double available_power = 0.0;
+    double radius = 0.0;
+    double driveline_eff = 0.0;
+    double engine_load = 0.0;
+    double shift_loss = 0.0;
+    const vpslot_transmission *box = nullptr;
+    double condition = 0.0;
+    std::vector<engine_drive_entry> active_engines;
+
+    static road_drive_context build( const vehicle &veh, map &here, const bool fueled,
+                                     const bool safe, const bool known_road_trans );
+
+    double wheel_force( const double speed_mps, const int gear, const bool rev,
+                        const bool is_explicit_gear, const bool safe ) const;
+};
+
+double eval_combustion_wheel_force( const engine_drive_entry &e, const vpslot_transmission &box,
+                                    const double speed_mps, const double wheel_rpm,
+                                    const double fixed_ratio, const double radius,
+                                    const bool rev, const bool is_explicit_gear,
+                                    const bool safe, const double engine_load )
+{
+    double ratio = fixed_ratio;
+    if( !rev && box.type == "CVT" ) {
+        const double target = safe ? e.continuous : is_explicit_gear ? e.rated_rpm :
+                              e.idle_rpm + ( e.rated_rpm - e.idle_rpm ) *
+                              std::clamp( engine_load, 0.15, 1.0 );
+        ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
+                            box.cvt_min_ratio, box.cvt_max_ratio );
+    }
+    const double coupled_rpm = std::max( static_cast<double>( e.idle_rpm ),
+                                         wheel_rpm * ratio * box.final_drive );
+    if( coupled_rpm >= ( safe ? e.continuous : e.redline ) ) {
+        return 0.0;
+    }
+    const double rpm = std::max( coupled_rpm, e.launch_floor );
+    double torque = e.rated_torque;
+    if( rpm < e.peak_at ) {
+        torque = e.peak * ( 0.6 + 0.4 * std::clamp( ( rpm - e.idle_rpm ) /
+                            std::max( 1.0, e.peak_at - e.idle_rpm ), 0.0, 1.0 ) );
+    } else if( rpm < e.rated_rpm ) {
+        torque = e.peak + ( e.rated_torque - e.peak ) * ( rpm - e.peak_at ) /
+                 std::max( 1.0, e.rated_rpm - e.peak_at );
+    } else {
+        torque = e.rated_torque * ( 1.0 - 0.12 * ( rpm - e.rated_rpm ) /
+                                    std::max( 1.0, e.redline - e.rated_rpm ) );
+    }
+    const double wf = torque * ratio * box.final_drive / radius;
+    return std::min( wf, e.power / std::max( 0.5, speed_mps ) );
+}
+
+engine_drive_entry make_engine_drive_entry( const vehicle &veh, map &here, const vehicle_part &vp )
+{
+    engine_drive_entry entry;
+    entry.power = units::to_watt(
+                      ccb::domains::vehicles::fuel::part_vpower_w( veh, here, vp ) );
+    entry.combustion_rated =
+        ccb::domains::vehicles::fuel::is_engine_type_combustion( veh, vp ) &&
+        vp.info().engine_info->rated_rpm > 0;
+    if( entry.combustion_rated ) {
+        const vpslot_engine &engine = *vp.info().engine_info;
+        const double redline = veh.engine_redline( vp );
+        entry.idle_rpm = engine.idle_rpm;
+        entry.rated_rpm = engine.rated_rpm;
+        entry.redline = redline;
+        entry.continuous = engine.continuous_rpm > 0 ? engine.continuous_rpm : redline * 0.9;
+        entry.peak_at = engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm :
+                        engine.rated_rpm * 0.65;
+        entry.rated_torque = entry.power * 60.0 / ( 2.0 * M_PI * engine.rated_rpm );
+        entry.peak = std::max( entry.rated_torque, engine.peak_torque_nm > 0 ?
+                               engine.peak_torque_nm * entry.power / std::max( 1.0,
+                                       static_cast<double>( units::to_watt( vp.info().power ) ) ) :
+                               entry.rated_torque * 1.12 );
+        entry.launch_floor = std::min( entry.peak_at, redline * 0.45 );
+    }
+    return entry;
+}
+
+road_drive_context road_drive_context::build( const vehicle &veh, map &here, const bool fueled,
+        const bool safe, const bool known_road_trans )
+{
+    road_drive_context ctx;
+    if( veh.tags.count( "DRIVELINE_REQUIRED" ) && veh.driven_wheels().empty() ) {
+        ctx.has_drivable_wheels = false;
+        return ctx;
+    }
+    ctx.available_power = units::to_watt(
+                              ccb::domains::vehicles::kinematics::total_power( veh, here, fueled, safe ) );
+    ctx.radius = veh.driven_wheel_radius();
+    ctx.driveline_eff = veh.driveline_efficiency();
+    ctx.road_transmission = known_road_trans ? true : veh.uses_road_transmission();
+    if( !ctx.road_transmission ) {
+        return ctx;
+    }
+    const int index = veh.transmission_part();
+    if( ( index >= 0 && !veh.parts[index].is_available() ) ||
+        ( index < 0 && veh.tags.count( "TRANSMISSION_REQUIRED" ) ) ) {
+        return ctx;
+    }
+    ctx.transmission_ok = true;
+    ctx.engine_load = veh.engine_load;
+    ctx.shift_loss = veh.transmission_shift_loss;
+    ctx.box = index >= 0 ? &*veh.parts[index].info().transmission_info :
+              &ccb::domains::vehicles::drivetrain::legacy_transmission();
+    ctx.active_engines.reserve( veh.engines.size() );
+    double rated_power = 0.0;
+    for( const int p : veh.engines ) {
+        const vehicle_part &vp = veh.parts[p];
+        if( !ccb::domains::vehicles::fuel::is_engine_on( veh, vp ) ||
+            ( fueled && !ccb::domains::vehicles::fuel::engine_fuel_left( veh, here, vp ) ) ) {
+            continue;
+        }
+        const engine_drive_entry entry = make_engine_drive_entry( veh, here, vp );
+        rated_power += entry.power;
+        ctx.active_engines.push_back( entry );
+    }
+    ctx.condition = rated_power > 0 ? std::clamp( ctx.available_power / rated_power, 0.0, 1.0 ) : 0.0;
+    return ctx;
+}
+
+double road_drive_context::wheel_force( const double speed_mps, const int gear, const bool rev,
+                                        const bool is_explicit_gear, const bool safe ) const
+{
+    if( !has_drivable_wheels ) {
+        return 0.0;
+    }
+    if( !road_transmission ) {
+        return std::max( 0.0, available_power ) * driveline_eff / std::max( 2.5, speed_mps );
+    }
+    if( gear == 0 || !transmission_ok || box == nullptr ) {
+        return 0.0;
+    }
+    const vpslot_transmission &tbox = *box;
+    const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * radius );
+    const double fixed_ratio = rev ? tbox.reverse_ratio :
+                               tbox.ratios[std::clamp( gear, 1, static_cast<int>( tbox.ratios.size() ) ) - 1];
+    double force = 0.0;
+    for( const engine_drive_entry &e : active_engines ) {
+        if( !e.combustion_rated ) {
+            force += e.power / std::max( 2.5, speed_mps );
+            continue;
+        }
+        force += eval_combustion_wheel_force( e, tbox, speed_mps, wheel_rpm, fixed_ratio,
+                                              radius, rev, is_explicit_gear, safe, engine_load );
+    }
+    return force * condition * tbox.efficiency * driveline_eff *
+           ( is_explicit_gear ? 1.0 : 1.0 - shift_loss );
+}
+
 double single_engine_wheel_force( const vehicle &veh, map &here, const vehicle_part &vp,
                                   double speed_mps, double radius, bool reverse, bool explicit_gear,
                                   int gear, bool safe, const vpslot_transmission &box )
 {
-    const double power = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh, here, vp ) );
-    if( !ccb::domains::vehicles::fuel::is_engine_type_combustion( veh, vp ) ||
-        vp.info().engine_info->rated_rpm <= 0 ) {
-        return power / std::max( 2.5, speed_mps );
+    const engine_drive_entry entry = make_engine_drive_entry( veh, here, vp );
+    if( !entry.combustion_rated ) {
+        return entry.power / std::max( 2.5, speed_mps );
     }
-    const vpslot_engine &engine = *vp.info().engine_info;
-    const double redline = veh.engine_redline( vp );
-    double ratio = reverse ? box.reverse_ratio :
-                   box.ratios[std::clamp( gear, 1, static_cast<int>( box.ratios.size() ) ) - 1];
     const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * radius );
-    const double continuous = engine.continuous_rpm > 0 ? engine.continuous_rpm : redline * 0.9;
-    if( !reverse && box.type == "CVT" ) {
-        const double target = safe ? continuous : explicit_gear ? engine.rated_rpm :
-                              engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
-                              std::clamp( veh.engine_load, 0.15, 1.0 );
-        ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
-                            box.cvt_min_ratio, box.cvt_max_ratio );
-    }
-    const double coupled_rpm = std::max( static_cast<double>( engine.idle_rpm ),
-                                         wheel_rpm * ratio * box.final_drive );
-    if( coupled_rpm >= ( safe ? continuous : redline ) ) {
-        return 0.0;
-    }
-    const double peak_at = engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm :
-                           engine.rated_rpm * 0.65;
-    const double rated_torque = power * 60.0 / ( 2.0 * M_PI * engine.rated_rpm );
-    const double peak = std::max( rated_torque, engine.peak_torque_nm > 0 ?
-                                  engine.peak_torque_nm * power / std::max( 1.0,
-                                          static_cast<double>( units::to_watt( vp.info().power ) ) ) :
-                                  rated_torque * 1.12 );
-    const double rpm = std::max( coupled_rpm, std::min( peak_at, redline * 0.45 ) );
-    double torque = rated_torque;
-    if( rpm < peak_at ) {
-        torque = peak * ( 0.6 + 0.4 * std::clamp( ( rpm - engine.idle_rpm ) /
-                          std::max( 1.0, peak_at - engine.idle_rpm ), 0.0, 1.0 ) );
-    } else if( rpm < engine.rated_rpm ) {
-        torque = peak + ( rated_torque - peak ) * ( rpm - peak_at ) /
-                 std::max( 1.0, engine.rated_rpm - peak_at );
-    } else {
-        torque = rated_torque * ( 1.0 - 0.12 * ( rpm - engine.rated_rpm ) /
-                                  std::max( 1.0, redline - engine.rated_rpm ) );
-    }
-    const double wheel_force = torque * ratio * box.final_drive / radius;
-    return std::min( wheel_force, power / std::max( 0.5, speed_mps ) );
+    const double fixed_ratio = reverse ? box.reverse_ratio :
+                               box.ratios[std::clamp( gear, 1, static_cast<int>( box.ratios.size() ) ) - 1];
+    return eval_combustion_wheel_force( entry, box, speed_mps, wheel_rpm, fixed_ratio,
+                                        radius, reverse, explicit_gear, safe, veh.engine_load );
 }
 
 int select_auto_gear( const vehicle &veh, map &here, const vpslot_transmission &box,
@@ -78,34 +212,57 @@ int select_auto_gear( const vehicle &veh, map &here, const vpslot_transmission &
                                   veh ) * speed * speed +
                               ccb::domains::vehicles::kinematics::coeff_rolling_drag( veh, here ) *
                               ( speed + vehicles::rolling_constant_to_variable );
-    const double current_force = veh.wheel_drive_force( here, speed, true, selected );
+    const road_drive_context ctx = road_drive_context::build( veh, here, true, false, true );
+    const double current_force = ctx.wheel_force( speed, selected, false, true, false );
     const bool power_shift = accelerating && veh.velocity >= 0 &&
                              ( veh.engine_load > 0.65 || current_force < resistance * 1.10 );
+    const int ratio_count = static_cast<int>( box.ratios.size() );
     if( power_shift ) {
         double best_force = current_force;
-        for( int candidate = 1; candidate <= static_cast<int>( box.ratios.size() ); ++candidate ) {
-            const double force = veh.wheel_drive_force( here, speed, true, candidate );
+        for( int candidate = 1; candidate <= ratio_count; ++candidate ) {
+            const double force = ctx.wheel_force( speed, candidate, false, true, false );
             if( force > best_force * 1.03 ) {
                 best_force = force;
                 selected = candidate;
             }
         }
     }
+    const double radius = ctx.has_drivable_wheels ? ctx.radius : veh.driven_wheel_radius();
+    const double wheel_rpm = speed * 60.0 / ( 2.0 * M_PI * radius );
     for( int p : veh.engines ) {
         const vehicle_part &vp = veh.parts[p];
         if( !ccb::domains::vehicles::fuel::is_engine_on( veh, vp ) ||
             !ccb::domains::vehicles::fuel::is_engine_type_combustion( veh, vp ) ) {
             continue;
         }
+        const vpslot_engine &engine = *vp.info().engine_info;
         const double redline = veh.engine_redline( vp );
         const double up = redline * ( power_shift ? 0.94 : 0.45 );
         const double down = redline * ( power_shift ? 0.5 : 0.22 );
-        while( selected < static_cast<int>( box.ratios.size() ) &&
-               veh.engine_rpm( vp, speed, selected ) > up ) {
+        const auto rpm_for_gear = [&]( const int g ) {
+            if( !veh.engine_on ) {
+                return 0.0;
+            }
+            double ratio = box.ratios[std::clamp( g, 1, ratio_count ) - 1];
+            if( veh.velocity < 0 ) {
+                ratio = box.reverse_ratio;
+            } else if( box.type == "CVT" ) {
+                const double target = engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
+                                      std::clamp( veh.engine_load, 0.15, 1.0 );
+                ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
+                                    box.cvt_min_ratio, box.cvt_max_ratio );
+            }
+            const double launch_rpm = speed < 2.5 && veh.engine_load > 0.6 ?
+                                      std::min( redline * 0.45,
+                                                engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm : engine.rated_rpm * 0.65 ) :
+                                      engine.idle_rpm;
+            return std::max( launch_rpm, wheel_rpm * ratio * box.final_drive );
+        };
+        while( selected < ratio_count && rpm_for_gear( selected ) > up ) {
             ++selected;
         }
-        while( selected > 1 && veh.engine_rpm( vp, speed, selected ) < down &&
-               veh.engine_rpm( vp, speed, selected - 1 ) < up * 0.95 ) {
+        while( selected > 1 && rpm_for_gear( selected ) < down &&
+               rpm_for_gear( selected - 1 ) < up * 0.95 ) {
             --selected;
         }
         break;
@@ -359,15 +516,34 @@ double vehicle::road_speed_limit( map &here, bool fueled, bool safe ) const
     if( !uses_road_transmission() ) {
         return std::max( 0.0, upper );
     }
-    upper = std::min( upper, transmission_speed_limit( safe ) );
+    const road_drive_context ctx = road_drive_context::build( *this, here, fueled, safe, true );
+    const vpslot_transmission &box =
+        ctx.box != nullptr ? *ctx.box : transmission();
+    const double radius = ctx.has_drivable_wheels ? ctx.radius : driven_wheel_radius();
+    const double top_ratio = ( box.type == "CVT" ? box.cvt_min_ratio : box.ratios.back() ) *
+                             box.final_drive;
+    double trans_limit = std::numeric_limits<double>::max();
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( ccb::domains::vehicles::fuel::is_engine_on( *this, vp ) &&
+            ccb::domains::vehicles::fuel::is_engine_type_combustion( *this, vp ) &&
+            vp.info().engine_info->rated_rpm > 0 ) {
+            const int continuous = vp.info().engine_info->continuous_rpm;
+            const double rpm = safe ? ( continuous > 0 ? continuous : engine_redline( vp ) * 0.9 ) :
+                               engine_redline( vp );
+            trans_limit = std::min( trans_limit, rpm * 2.0 * M_PI * radius / ( 60.0 * top_ratio ) );
+        }
+    }
+    upper = std::min( upper, trans_limit );
+    const int ratio_count = static_cast<int>( box.ratios.size() );
     double lower = 0;
     for( int iteration = 0; iteration < 28; ++iteration ) {
         const double speed = ( lower + upper ) / 2.0;
         const double resistance = air * speed * speed +
                                   rolling * ( speed + vehicles::rolling_constant_to_variable );
         double force = 0;
-        for( int gear = 1; gear <= static_cast<int>( transmission().ratios.size() ); ++gear ) {
-            force = std::max( force, wheel_drive_force( here, speed, fueled, gear, safe ) );
+        for( int gear = 1; gear <= ratio_count; ++gear ) {
+            force = std::max( force, ctx.wheel_force( speed, gear, false, true, safe ) );
         }
         if( force >= resistance ) {
             lower = speed;

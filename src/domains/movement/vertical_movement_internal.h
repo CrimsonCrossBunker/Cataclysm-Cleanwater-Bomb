@@ -2,8 +2,6 @@
 #ifndef CATA_SRC_DOMAINS_MOVEMENT_VERTICAL_MOVEMENT_INTERNAL_H
 #define CATA_SRC_DOMAINS_MOVEMENT_VERTICAL_MOVEMENT_INTERNAL_H
 
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class Character;
 class Creature;

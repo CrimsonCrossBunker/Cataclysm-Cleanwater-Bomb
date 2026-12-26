@@ -33,7 +33,6 @@
 #include "domains/iuse/iuse.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/items/pocket_type.h"
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"

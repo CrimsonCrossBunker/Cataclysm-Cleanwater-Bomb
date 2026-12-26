@@ -1,6 +1,7 @@
 #define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
+#include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/coordinates.h"
 #include <imgui/imgui.h>
@@ -22,7 +23,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -77,7 +77,6 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "domains/items/inventory.h"
 #include "legacy_frontends/menus/inventory_ui.h"
-#include "item.h"
 #include "domains/items/item_action.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
@@ -90,11 +89,9 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -220,18 +217,34 @@ void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &of
 
 } // namespace
 
+namespace
+{
+int g_panels_previous_turn = -1;
+} // namespace
+
+void game::reset_panel_draw_cache()
+{
+    g_panels_previous_turn = -1;
+}
+
 void game::draw_panels( bool force_draw )
 {
-    static int previous_turn = -1;
     const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
-    const bool draw_this_turn = current_turn > previous_turn || force_draw;
+    const bool draw_this_turn = current_turn > g_panels_previous_turn || force_draw;
     panel_manager &mgr = panel_manager::get_manager();
+    const auto &panels = mgr.get_current_layout().panels();
+    if( !draw_this_turn && !show_panel_adm &&
+    std::none_of( panels.begin(), panels.end(), []( const window_panel & p ) {
+    return p.always_draw && p.toggle;
+} ) ) {
+        return;
+    }
     const bool sidebar_right = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
     const int spacer = get_option<bool>( "SIDEBAR_SPACERS" ) ? 1 : 0;
     int log_height = compute_panel_log_height( mgr, spacer );
     int y = 0;
 
-    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
+    for( const window_panel &panel : panels ) {
         if( !panel.render() || !panel.toggle ) {
             continue;
         }
@@ -245,8 +258,8 @@ void game::draw_panels( bool force_draw )
         }
         if( panel.always_draw || draw_this_turn ) {
             catacurses::window w = catacurses::newwin(
-                h, panel.get_width(),
-                point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
+                                       h, panel.get_width(),
+                                       point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
             const int tmp_h = panel.draw( { sim_world().u, w, panel.get_widget() } );
             h += tmp_h;
             if( tmp_h < 0 ) {
@@ -260,7 +273,9 @@ void game::draw_panels( bool force_draw )
         }
         y += h;
     }
-    previous_turn = current_turn;
+    if( !cata_cursesport::is_capturing_sidebar_snapshot() ) {
+        g_panels_previous_turn = current_turn;
+    }
 }
 
 void game::draw_ter( const bool draw_sounds )
@@ -284,8 +299,8 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
 
     if( draw_sounds ) {
         draw_footsteps( game_windows( *this ).w_terrain, tripoint_rel_ms( -center.x(), -center.y(),
-                center.z() ) + point( POSX,
-                                      POSY ) );
+                        center.z() ) + point( POSX,
+                                              POSY ) );
     }
 
     for( Creature &critter : all_creatures() ) {
@@ -385,7 +400,8 @@ int creature_ui::print_info( const Creature &c, const catacurses::window &w, int
     return vStart;
 }
 
-int creature_ui::print_avatar_info( const Character &a, const catacurses::window &w, int vStart, int,
+int creature_ui::print_avatar_info( const Character &a, const catacurses::window &w, int vStart,
+                                    int,
                                     int column )
 {
     return vStart + fold_and_print( w, point( column, vStart ), getmaxx( w ) - column - 1, c_dark_gray,
@@ -436,7 +452,8 @@ int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int 
     }
 
     // Worn gear list on following lines.
-    const std::list<item_location> visible_worn_items = ccb::domains::character::get_visible_worn_items( n );
+    const std::list<item_location> visible_worn_items = ccb::domains::character::get_visible_worn_items(
+                n );
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
     visible_worn_items.end(), []( const item_location & it ) {
         return it.get_item()->tname();
@@ -456,7 +473,7 @@ int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int 
         return line;
     }
 
-    int visibility_cap = player_character.get_mutation_visibility_cap( &n );
+    int visibility_cap = ccb::domains::character::get_mutation_visibility_cap( player_character,  &n );
     const std::string trait_str = ccb::domains::character::visible_mutations( n,  visibility_cap );
     if( !trait_str.empty() ) {
         std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );

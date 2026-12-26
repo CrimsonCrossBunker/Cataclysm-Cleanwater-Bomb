@@ -294,11 +294,11 @@ function M.has_any_trait(actor, trait_ids)
 end
 
 function M.grant_trait(actor, trait_id, variant)
-    actor_typed_call(actor, "mutation", trait_id, services.mutations.grant, variant)
+    actor_typed_call(actor, "mutation", trait_id, services.mutations.replace, variant)
 end
 
 function M.lose_trait(actor, trait_id)
-    actor_typed_call(actor, "mutation", trait_id, services.mutations.remove)
+    actor_typed_call(actor, "mutation", trait_id, services.mutations.erase)
 end
 
 function M.mutate(actor, true_random_chance, use_vitamins)
@@ -312,7 +312,9 @@ function M.mutate_category(actor, cat_id, use_vitamins, true_random)
 end
 
 function M.has_flag(actor, flag_id)
-    return actor_typed_bool(actor, "json_flag", flag_id, services.characters.has_flag)
+    if not (actor and type(flag_id) == "string" and flag_id ~= "") then return false end
+    local r = services.creatures.has_flag_text(actor, flag_id)
+    return r.ok and r.value == true
 end
 
 function M.has_worn_flag(actor, flag_id)

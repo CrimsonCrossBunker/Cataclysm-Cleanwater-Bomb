@@ -33,6 +33,7 @@ extern "C" {
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace cata::lua_platform
 {
@@ -75,7 +76,7 @@ sol::table replace_conflicting_state(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( handle, runtime_generation, world_generation,
-        error );
+                           error );
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -106,7 +107,7 @@ sol::table replace_conflicting_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bool present = character->has_permanent_trait( id );
+    const bool present = ccb::domains::character::has_permanent_trait( *character,  id );
     const std::string resulting_variant = mutation_variant_id( *character, id, false );
     sol::table result = state.create_table();
     result["present"] = present;
@@ -133,7 +134,7 @@ sol::table grant_state(
     }
     const trait_id id( requested_id.value() );
     if( character->has_trait( id ) ||
-        character->has_permanent_trait( id ) ) {
+        ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "already_present",
@@ -151,7 +152,7 @@ sol::table grant_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( !character->has_permanent_trait( id ) ) {
+    if( !ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "rejected",
@@ -188,12 +189,12 @@ sol::table erase_state(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( handle, runtime_generation, world_generation,
-        error );
+                           error );
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const trait_id id( requested_id.value() );
-    const bool existed = character->has_permanent_trait( id );
+    const bool existed = ccb::domains::character::has_permanent_trait( *character,  id );
     character->unset_mutation( id );
     character = resolve_exact_character(
                     handle, runtime_generation,
@@ -201,7 +202,7 @@ sol::table erase_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bool present = character->has_permanent_trait( id );
+    const bool present = ccb::domains::character::has_permanent_trait( *character,  id );
     const bool base_trait = character->has_base_trait( id );
     sol::table result = state.create_table();
     result["existed"] = existed;
@@ -227,7 +228,7 @@ sol::table remove_state(
         return make_game_error_result( state, *error );
     }
     const trait_id id( requested_id.value() );
-    if( !character->has_permanent_trait( id ) ) {
+    if( !ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "not_permanent",
@@ -246,7 +247,7 @@ sol::table remove_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( character->has_permanent_trait( id ) ) {
+    if( ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         if( character->has_base_trait( id ) ) {
             character->toggle_trait( id, mutation_variant_id( *character, id, false ) );
         } else {
@@ -271,7 +272,7 @@ sol::table remove_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bool present = character->has_permanent_trait( id );
+    const bool present = ccb::domains::character::has_permanent_trait( *character,  id );
     sol::table value = state.create_table();
     value["removed"] = std::move( before );
     value["present"] = present;
@@ -289,7 +290,7 @@ sol::table invoke_activation(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( handle, runtime_generation, world_generation,
-        error );
+                           error );
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -305,7 +306,7 @@ sol::table invoke_activation(
     if( after_character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const bool present = after_character->has_permanent_trait( id );
+    const bool present = ccb::domains::character::has_permanent_trait( *after_character,  id );
     const bool is_active = after_character->has_active_mutation( id );
     sol::table result = state.create_table();
     result["present"] = present;
@@ -330,7 +331,7 @@ sol::table set_active_state(
         return make_game_error_result( state, *error );
     }
     const trait_id id( requested_id.value() );
-    if( !character->has_permanent_trait( id ) ) {
+    if( !ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "not_permanent",
@@ -356,11 +357,11 @@ sol::table set_active_state(
         return make_game_error_result( state, *error );
     }
     if( desired ) {
-        if( character->has_permanent_trait( id ) &&
+        if( ccb::domains::character::has_permanent_trait( *character,  id ) &&
             ( retrigger || !character->has_active_mutation( id ) ) ) {
             character->activate_mutation( id );
         }
-    } else if( character->has_permanent_trait( id ) &&
+    } else if( ccb::domains::character::has_permanent_trait( *character,  id ) &&
                ( retrigger || character->has_active_mutation( id ) ) ) {
         character->deactivate_mutation( id );
     }
@@ -371,7 +372,7 @@ sol::table set_active_state(
         return make_game_error_result( state, *error );
     }
     const bool present =
-        after_character->has_permanent_trait( id );
+        ccb::domains::character::has_permanent_trait( *after_character,  id );
     const bool active = present &&
                         after_character->has_active_mutation( id );
     std::optional<mutation_state_snapshot> after_snapshot;
@@ -414,7 +415,7 @@ sol::table set_variant_state(
         return make_game_error_result( state, *error );
     }
     const trait_id id( requested_id.value() );
-    if( !character->has_permanent_trait( id ) ) {
+    if( !ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return make_game_error_result(
         state, game_handle_error{
             "not_permanent",
@@ -434,14 +435,14 @@ sol::table set_variant_state(
     character = resolve_exact_character(
                     handle, runtime_generation,
                     world_generation, error );
-    if( character == nullptr || !character->has_permanent_trait( id ) ) {
+    if( character == nullptr || !ccb::domains::character::has_permanent_trait( *character,  id ) ) {
         return character == nullptr ? make_game_error_result( state, *error ) :
         make_game_error_result( state, game_handle_error{
             "not_permanent",
             "The character no longer owns the requested mutation"
         } );
     }
-    character->set_mut_variant( id, variant );
+    ccb::domains::character::set_mut_variant( *character,  id, variant );
     character = resolve_exact_character(
                     handle, runtime_generation,
                     world_generation, error );

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "domains/systems/debug_capture.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 namespace cata::lua_platform
@@ -59,6 +60,7 @@ struct PurityScope {
 
 struct HookTraceScope {
     const std::string *hook_id = nullptr;
+    std::string error;
     int depth = 0;
     bool success = false;
     std::chrono::steady_clock::time_point started;
@@ -75,6 +77,10 @@ struct HookTraceScope {
         success = true;
     }
 
+    void set_error( std::string msg ) noexcept {
+        error = std::move( msg );
+    }
+
     ~HookTraceScope() {
         if( hook_id == nullptr ) {
             return;
@@ -82,7 +88,7 @@ struct HookTraceScope {
         const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
                                  std::chrono::steady_clock::now() - started );
         debug_menu::debug_capture::instance().push_hook_trace(
-            *hook_id, success, elapsed, depth );
+            *hook_id, success, elapsed, depth, error );
     }
 };
 
@@ -329,7 +335,8 @@ std::vector<HookValue> HookRegistry::invoke_target_run(
                                           entry_depth_sinks_, entry_sink_frames_, *target, call_stack_.size(),
                                           runtime_local_depth_of( target->mod_id ), active_frame_chain() );
     detail::callback_scope scope( *target );
-    const sol::protected_function_result res = hook.winning_run( p_lua );
+    const sol::protected_function_result res =
+        detail::call_protected_with_traceback( hook.winning_run, p_lua );
     if( !res.valid() ) {
         throw std::runtime_error( extract_lua_error( res, hook.id ) );
     }
@@ -364,7 +371,7 @@ std::vector<HookValue> HookRegistry::invoke_chain(
     next_holder.set_function(
         "next",
         [this, &hook, frame_index, frame_id, step_index, step_alive,
-         params_val, wr_rt]( sol::this_state lua_state, sol::variadic_args va ) -> sol::variadic_results {
+          params_val, wr_rt]( sol::this_state lua_state, sol::variadic_args va ) -> sol::variadic_results {
         if( !*step_alive || frame_index >= call_stack_.size() ||
             call_stack_[frame_index].frame_id != frame_id )
         {
@@ -372,10 +379,10 @@ std::vector<HookValue> HookRegistry::invoke_chain(
                 "stale or out-of-scope hook next() call for '" + hook.id + "'" );
         }
         const HookValue next_params = va.size() > 0 ?
-                                      marshal_from_lua( sol::object( va[0] ), wr_rt.get(), hook.id ) :
-                                      params_val;
+        marshal_from_lua( sol::object( va[0] ), wr_rt.get(), hook.id ) :
+        params_val;
         const std::vector<HookValue> inner_results = invoke_chain(
-                hook, frame_index, frame_id, step_index + 1, next_params );
+            hook, frame_index, frame_id, step_index + 1, next_params );
         return unmarshal_variadic_results( lua_state, inner_results, *wr_rt );
     } );
     sol::protected_function next_fn = next_holder["next"];
@@ -385,7 +392,8 @@ std::vector<HookValue> HookRegistry::invoke_chain(
                                           entry_depth_sinks_, entry_sink_frames_, *wr_rt, call_stack_.size(),
                                           runtime_local_depth_of( wr_rt->mod_id ), active_frame_chain() );
     detail::callback_scope scope( *wr_rt );
-    const sol::protected_function_result res = wrapper.wrap_fn( next_fn, p_lua );
+    const sol::protected_function_result res =
+        detail::call_protected_with_traceback( wrapper.wrap_fn, next_fn, p_lua );
     if( !res.valid() ) {
         throw std::runtime_error( extract_lua_error( res, hook.id ) );
     }
@@ -418,21 +426,29 @@ bool HookRegistry::eval_when_value(
         }
     } pop{ call_stack_ };
     HookTraceScope trace( hook.id, call_stack_.size() );
-
-    const sol::object p_lua = marshal_to_lua( *when_rt->lua, params_val, *when_rt );
-    const EntrySinkGuard sink_guard = make_synced_entry_sink(
-                                          entry_depth_sinks_, entry_sink_frames_, *when_rt,
-                                          call_stack_.size(),
-                                          runtime_local_depth_of( when_rt->mod_id ),
-                                          active_frame_chain() );
-    detail::callback_scope scope( *when_rt );
-    const sol::protected_function_result res = hook.winning_when( p_lua );
-    if( !res.valid() ) {
-        throw std::runtime_error( extract_lua_error( res, hook.id + ":when" ) );
+    try {
+        const sol::object p_lua = marshal_to_lua( *when_rt->lua, params_val, *when_rt );
+        const EntrySinkGuard sink_guard = make_synced_entry_sink(
+                                              entry_depth_sinks_, entry_sink_frames_, *when_rt,
+                                              call_stack_.size(),
+                                              runtime_local_depth_of( when_rt->mod_id ),
+                                              active_frame_chain() );
+        detail::callback_scope scope( *when_rt );
+        const sol::protected_function_result res =
+            detail::call_protected_with_traceback( hook.winning_when, p_lua );
+        if( !res.valid() ) {
+            throw std::runtime_error( extract_lua_error( res, hook.id + ":when" ) );
+        }
+        const bool matched = res.return_count() > 0 && is_lua_truthy( sol::object( res[0] ) );
+        trace.mark_success();
+        return matched;
+    } catch( const std::exception &err ) {
+        trace.set_error( err.what() );
+        throw;
+    } catch( ... ) {
+        trace.set_error( "unknown exception" );
+        throw;
     }
-    const bool matched = res.return_count() > 0 && is_lua_truthy( sol::object( res[0] ) );
-    trace.mark_success();
-    return matched;
 }
 
 std::vector<HookValue> HookRegistry::call_slot(
@@ -459,9 +475,17 @@ std::vector<HookValue> HookRegistry::call_slot(
         }
     } pop{ call_stack_ };
     HookTraceScope trace( hook.id, call_stack_.size() );
-    std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
-    trace.mark_success();
-    return result;
+    try {
+        std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
+        trace.mark_success();
+        return result;
+    } catch( const std::exception &err ) {
+        trace.set_error( err.what() );
+        throw;
+    } catch( ... ) {
+        trace.set_error( "unknown exception" );
+        throw;
+    }
 }
 
 std::vector<HookValue> HookRegistry::query_slot(
@@ -489,35 +513,44 @@ std::vector<HookValue> HookRegistry::query_slot(
         }
     } pop{ call_stack_ };
     HookTraceScope trace( hook.id, call_stack_.size() );
-    if( hook.winning_when.valid() ) {
-        const std::shared_ptr<runtime> when_rt = hook.when_owner.lock();
-        if( !when_rt || !when_rt->lua ) {
-            throw std::runtime_error(
-                "when predicate runtime for hook '" + hook.id + "' is no longer active" );
+    try {
+        if( hook.winning_when.valid() ) {
+            const std::shared_ptr<runtime> when_rt = hook.when_owner.lock();
+            if( !when_rt || !when_rt->lua ) {
+                throw std::runtime_error(
+                    "when predicate runtime for hook '" + hook.id + "' is no longer active" );
+            }
+            const sol::object p_lua = marshal_to_lua( *when_rt->lua, params_val, *when_rt );
+            const EntrySinkGuard sink_guard = make_synced_entry_sink(
+                                                  entry_depth_sinks_, entry_sink_frames_, *when_rt,
+                                                  call_stack_.size(),
+                                                  runtime_local_depth_of( when_rt->mod_id ),
+                                                  active_frame_chain() );
+            detail::callback_scope scope( *when_rt );
+            const sol::protected_function_result when_res =
+                detail::call_protected_with_traceback( hook.winning_when, p_lua );
+            if( !when_res.valid() ) {
+                throw std::runtime_error( extract_lua_error( when_res, hook.id + ":when" ) );
+            }
+            if( when_res.return_count() == 0 ) {
+                trace.mark_success();
+                return { HookValue( std::monostate{} ) };
+            }
+            if( !is_lua_truthy( sol::object( when_res[0] ) ) ) {
+                trace.mark_success();
+                return { marshal_from_lua( sol::object( when_res[0] ), when_rt.get(), hook.id ) };
+            }
         }
-        const sol::object p_lua = marshal_to_lua( *when_rt->lua, params_val, *when_rt );
-        const EntrySinkGuard sink_guard = make_synced_entry_sink(
-                                              entry_depth_sinks_, entry_sink_frames_, *when_rt,
-                                              call_stack_.size(),
-                                              runtime_local_depth_of( when_rt->mod_id ),
-                                              active_frame_chain() );
-        detail::callback_scope scope( *when_rt );
-        const sol::protected_function_result when_res = hook.winning_when( p_lua );
-        if( !when_res.valid() ) {
-            throw std::runtime_error( extract_lua_error( when_res, hook.id + ":when" ) );
-        }
-        if( when_res.return_count() == 0 ) {
-            trace.mark_success();
-            return { HookValue( std::monostate{} ) };
-        }
-        if( !is_lua_truthy( sol::object( when_res[0] ) ) ) {
-            trace.mark_success();
-            return { marshal_from_lua( sol::object( when_res[0] ), when_rt.get(), hook.id ) };
-        }
+        std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
+        trace.mark_success();
+        return result;
+    } catch( const std::exception &err ) {
+        trace.set_error( err.what() );
+        throw;
+    } catch( ... ) {
+        trace.set_error( "unknown exception" );
+        throw;
     }
-    std::vector<HookValue> result = invoke_chain( hook, frame_index, frame_id, 0, params_val );
-    trace.mark_success();
-    return result;
 }
 
 bool HookRegistry::eval_when_slot(
@@ -548,28 +581,36 @@ void HookRegistry::emit_slot(
         }
     } pop{ call_stack_ };
     HookTraceScope trace( hook.id, call_stack_.size() );
-
-    if( hook.winning_run.valid() ) {
-        static_cast<void>( invoke_target_run( hook, params_val ) );
-    }
-    for( const HookOnSpec &ls : hook.listeners ) {
-        const std::shared_ptr<runtime> ls_rt = ls.owner.lock();
-        if( !ls_rt || !ls_rt->lua ) {
-            continue;
+    try {
+        if( hook.winning_run.valid() ) {
+            static_cast<void>( invoke_target_run( hook, params_val ) );
         }
-        const sol::object p_lua = marshal_to_lua( *ls_rt->lua, params_val, *ls_rt );
-        const EntrySinkGuard sink_guard = make_synced_entry_sink(
-                                              entry_depth_sinks_, entry_sink_frames_, *ls_rt,
-                                              call_stack_.size(),
-                                              runtime_local_depth_of( ls_rt->mod_id ),
-                                              active_frame_chain() );
-        detail::callback_scope scope( *ls_rt );
-        const sol::protected_function_result res = ls.listener_fn( p_lua );
-        if( !res.valid() ) {
-            throw std::runtime_error( extract_lua_error( res, hook.id ) );
+        for( const HookOnSpec &ls : hook.listeners ) {
+            const std::shared_ptr<runtime> ls_rt = ls.owner.lock();
+            if( !ls_rt || !ls_rt->lua ) {
+                continue;
+            }
+            const sol::object p_lua = marshal_to_lua( *ls_rt->lua, params_val, *ls_rt );
+            const EntrySinkGuard sink_guard = make_synced_entry_sink(
+                                                  entry_depth_sinks_, entry_sink_frames_, *ls_rt,
+                                                  call_stack_.size(),
+                                                  runtime_local_depth_of( ls_rt->mod_id ),
+                                                  active_frame_chain() );
+            detail::callback_scope scope( *ls_rt );
+            const sol::protected_function_result res =
+                detail::call_protected_with_traceback( ls.listener_fn, p_lua );
+            if( !res.valid() ) {
+                throw std::runtime_error( extract_lua_error( res, hook.id ) );
+            }
         }
+        trace.mark_success();
+    } catch( const std::exception &err ) {
+        trace.set_error( err.what() );
+        throw;
+    } catch( ... ) {
+        trace.set_error( "unknown exception" );
+        throw;
     }
-    trace.mark_success();
 }
 
 std::vector<HookValue> HookRegistry::dispatch_value_by_id(
@@ -602,9 +643,17 @@ std::vector<HookValue> HookRegistry::dispatch_value_by_id(
         }
     } pop{ call_stack_ };
     HookTraceScope trace( hook->id, call_stack_.size() );
-    std::vector<HookValue> result = invoke_chain( *hook, frame_index, frame_id, 0, params_val );
-    trace.mark_success();
-    return result;
+    try {
+        std::vector<HookValue> result = invoke_chain( *hook, frame_index, frame_id, 0, params_val );
+        trace.mark_success();
+        return result;
+    } catch( const std::exception &err ) {
+        trace.set_error( err.what() );
+        throw;
+    } catch( ... ) {
+        trace.set_error( "unknown exception" );
+        throw;
+    }
 }
 
 } // namespace cata::lua_platform

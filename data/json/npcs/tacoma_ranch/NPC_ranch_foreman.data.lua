@@ -78,7 +78,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.any_equal({ "phase_1", { scope = "speaker", key = "recruit_general_Nunez_Tacoma" } })),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

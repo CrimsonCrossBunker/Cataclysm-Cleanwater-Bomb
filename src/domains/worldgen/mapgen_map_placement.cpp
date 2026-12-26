@@ -19,7 +19,9 @@
 #include "domains/items/item_group.h"
 #include "domains/items/itype.h"
 #include "domains/map/level_cache.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/power_network.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/worldgen/omdata.h"
@@ -33,6 +35,7 @@
 #include "domains/map/submap.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -44,6 +47,8 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -295,12 +300,12 @@ bool try_merge_overlapping_wreck( map &map_self, vehicle &first_veh, vehicle &ve
     const std::set<tripoint_abs_ms> first_points = first_veh.get_points( true );
     for( const tripoint_abs_ms &map_pos : first_points ) {
         std::vector<vehicle_part *> parts_to_move = veh_to_add.get_parts_at( map_pos, "",
-            part_status_flag::any );
+                part_status_flag::any );
         if( parts_to_move.empty() ) {
             continue;
         }
         std::vector<vehicle_part *> first_veh_parts = first_veh.get_parts_at( map_pos, "",
-            part_status_flag::any );
+                part_status_flag::any );
         if( first_veh_parts.empty() || first_veh_parts.front()->is_fake ) {
             continue;
         }
@@ -407,19 +412,20 @@ std::vector<item *> map::place_items(
     }
     for( item *e : res ) {
         if( e->is_tool() || e->is_gun() || e->is_magazine() ) {
-            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(e) );
+            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *( e ) );
             const bool is_multi_well = well_defaults.size() > 1;
             bool roll_mag = ccb::sim::random::range( world(),  0, 99 ) < magazine &&
                             !ccb::domains::items::magazine_integral( *( e ) );
             if( !is_multi_well ) {
-                roll_mag = roll_mag && !ccb::domains::items::magazine_current( *(e) );
+                roll_mag = roll_mag && !ccb::domains::items::magazine_current( *( e ) );
             }
             const bool roll_ammo = ccb::sim::random::range( world(),  0, 99 ) < ammo;
             if( is_multi_well ) {
-                ccb::domains::items::dress_magazine_wells( *(e),  roll_mag, roll_ammo );
+                ccb::domains::items::dress_magazine_wells( *( e ),  roll_mag, roll_ammo );
             } else {
-                if( roll_mag && ccb::domains::items::magazine_default( *(e) ) ) {
-                    e->put_in( item( ccb::domains::items::magazine_default( *(e) ), ccb::domains::items::birthday( *(e) ) ), pocket_type::MAGAZINE_WELL );
+                if( roll_mag && ccb::domains::items::magazine_default( *( e ) ) ) {
+                    e->put_in( item( ccb::domains::items::magazine_default( *( e ) ),
+                                     ccb::domains::items::birthday( *( e ) ) ), pocket_type::MAGAZINE_WELL );
                 }
                 if( roll_ammo && e->ammo_default() && e->ammo_remaining() == 0 ) {
                     e->ammo_set( e->ammo_default() );
@@ -462,7 +468,8 @@ void map::add_spawn(
     const mtype_id &type, int count, const tripoint_bub_ms &p, bool friendly, int faction_id,
     int mission_id, const std::optional<std::string> &name, const spawn_data &data )
 {
-    if( p.x() < 0 || p.x() >= SEEX * grid_view_.mapsize() || p.y() < 0 || p.y() >= SEEY * grid_view_.mapsize() ) {
+    if( p.x() < 0 || p.x() >= SEEX * grid_view_.mapsize() || p.y() < 0 ||
+        p.y() >= SEEY * grid_view_.mapsize() ) {
         debugmsg( "Out of bounds add_spawn(%s, %d, %d, %d)", type.c_str(), count, p.x(), p.y() );
         return;
     }
@@ -499,6 +506,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
                                            type.c_str(), to_degrees( dir ), p.x(), p.y(), p.z() );
         return nullptr;
     }
+    ccb::domains::maps::materialize_deferred_at_bub( *this, p );
 
     std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( type );
     veh->bind_world( world() );
@@ -512,7 +520,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
     veh->place_spawn_items( *this );
     veh->face.init( dir );
     veh->turn_dir = dir;
-    ccb::domains::vehicles::topology::precalc_mounts( *(veh),  0, dir, point_rel_ms::zero );
+    ccb::domains::vehicles::topology::precalc_mounts( *( veh ),  0, dir, point_rel_ms::zero );
 
     std::unique_ptr<vehicle> placed_vehicle_up =
         ccb::domains::maps::add_vehicle_to_map( *this,  std::move( veh ), merge_wrecks );
@@ -531,7 +539,12 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
 
         level_cache &ch = get_cache( placed_vehicle->sm_pos.z() );
         ch.vehicle_list.insert( placed_vehicle );
+        ccb::domains::vehicles::sleep::sync_level_cache_vehicle_lists( ch, *placed_vehicle );
         ccb::domains::maps::add_vehicle_to_cache( *this,  placed_vehicle );
+        cache_state_.appliance_power_dirty = true;
+        if( world() != nullptr && world()->power_networks() != nullptr ) {
+            world()->power_networks()->mark_topology_dirty();
+        }
 
         ccb::domains::maps::rebuild_vehicle_level_caches( *this );
         set_pathfinding_cache_dirty( p.z() );
@@ -543,8 +556,8 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
     return placed_vehicle;
 }
 
-std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self, 
-    std::unique_ptr<vehicle> veh_to_add, const bool merge_wrecks )
+std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
+        std::unique_ptr<vehicle> veh_to_add, const bool merge_wrecks )
 {
     std::vector<int> frame_indices = veh_to_add->all_parts_at_location( vpart_location_structure );
     const bool can_float = size( veh_to_add->get_avail_parts( "FLOATS" ) ) > 2;
@@ -580,7 +593,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
 
             const int parts_before_merge = total_veh_parts( *veh_to_add );
             if( try_merge_overlapping_wreck( map_self, *first_veh, *veh_to_add ) ) {
-                ccb::domains::vehicles::collision::smash( *(first_veh),  map_self );
+                ccb::domains::vehicles::collision::smash( *( first_veh ),  map_self );
                 ccb::domains::maps::remove_vehicle_from_cache(
                     map_self, veh_to_add.get(), map_self.min_z(), map_self.max_z() );
                 ccb::domains::maps::rebuild_vehicle_level_caches( map_self );
@@ -588,9 +601,10 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                 if( parts_after_merge == 0 || parts_after_merge >= parts_before_merge ) {
                     return nullptr;
                 }
-                std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,  std::move( veh_to_add ), true );
+                std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,
+                                                   std::move( veh_to_add ), true );
                 if( new_veh != nullptr ) {
-                    ccb::domains::vehicles::collision::smash( *(new_veh),  map_self );
+                    ccb::domains::vehicles::collision::smash( *( new_veh ),  map_self );
                     return new_veh;
                 }
                 return nullptr;
@@ -611,7 +625,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
     }
 
     if( needs_smashing ) {
-        ccb::domains::vehicles::collision::smash( *(veh_to_add),  map_self );
+        ccb::domains::vehicles::collision::smash( *( veh_to_add ),  map_self );
     }
 
     veh_to_add->refresh();

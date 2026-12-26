@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "domains/items/item_stack.h"
-#include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
@@ -35,7 +34,6 @@
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/regional_climate.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );
@@ -152,10 +150,12 @@ parcel_split subdivide_macro_section( int mw, int mh, int /*mx*/, int /*my*/, do
             return { 0, lx, ly, mw, mh };
         case 1:
             return lx >= sx ? parcel_split{ 1, lx - sx, ly, mw - sx, mh }
-                   : parcel_split{ 0, lx, ly, sx, mh };
+                   :
+                   parcel_split{ 0, lx, ly, sx, mh };
         case 2:
             return ly >= sy ? parcel_split{ 2, lx, ly - sy, mw, mh - sy }
-                   : parcel_split{ 0, lx, ly, mw, sy };
+                   :
+                   parcel_split{ 0, lx, ly, mw, sy };
         case 3: {
             const bool right = lx >= sx;
             const bool bot = ly >= sy;
@@ -167,18 +167,20 @@ parcel_split subdivide_macro_section( int mw, int mh, int /*mx*/, int /*my*/, do
                 return { 0, lx, ly, sx, mh };
             }
             return ly >= sy ? parcel_split{ 2, lx - sx, ly - sy, mw - sx, mh - sy }
-                   : parcel_split{ 1, lx - sx, ly, mw - sx, sy };
+                   :
+                   parcel_split{ 1, lx - sx, ly, mw - sx, sy };
         default:
             if( ly < sy ) {
                 return { 0, lx, ly, mw, sy };
             }
             return lx >= sx ? parcel_split{ 2, lx - sx, ly - sy, mw - sx, mh - sy }
-                   : parcel_split{ 1, lx, ly - sy, sx, mh - sy };
+                   :
+                   parcel_split{ 1, lx, ly - sy, sx, mh - sy };
     }
 }
 
 detail::farm_plot rotated_ribbon_plot( const detail::farm_style &style, double x, double y,
-                                        double c, double s )
+                                       double c, double s )
 {
     const int kx = static_cast<int>( std::floor( x / style.parcel.x ) );
     const int ky = static_cast<int>( std::floor( y / style.parcel.y ) );
@@ -200,7 +202,7 @@ detail::farm_plot rotated_ribbon_plot( const detail::farm_style &style, double x
     const double cx = ( kx + 0.5 ) * style.parcel.x;
     const double cy = ky * style.parcel.y + ( sub == 1 ? style.parcel.y / 2 + sh * 0.5 : sh * 0.5 );
     const point pkey( kx * 2 + sub, ky );
-    return { pkey, lx, ry, style.parcel.x, sh, cx * c - cy * s, cy * c + cx * s,
+    return { pkey, lx, ry, style.parcel.x, sh, cx *c - cy * s, cy *c + cx * s,
              lx, ly, style.parcel.x, style.parcel.y, point( kx, ky ),
              false, false, false };
 }
@@ -243,7 +245,7 @@ double agricultural_tract_rank( const detail::farm_plot &plot )
     const double sx = fx * fx * ( 3 - 2 * fx );
     const double sy = fy * fy * ( 3 - 2 * fy );
     const std::array<double, 4> weights = {
-        ( 1 - sx ) * ( 1 - sy ), sx * ( 1 - sy ), ( 1 - sx ) * sy, sx * sy
+        ( 1 - sx ) *( 1 - sy ), sx *( 1 - sy ), ( 1 - sx ) *sy, sx *sy
     };
     double combined = 0.0;
     double weight_squared = 0.0;
@@ -289,8 +291,8 @@ const farm_style &farm_style_at( point_abs_omt pos )
         if( contains_geo( style.bounds, geo ) &&
             ( style.jurisdictions.empty() || std::any_of( style.jurisdictions.begin(),
         style.jurisdictions.end(), [&]( const std::string & code ) {
-            return jurisdiction == code ||
-                   ( code.size() == 2 && jurisdiction.substr( 0, 2 ) == code );
+        return jurisdiction == code ||
+               ( code.size() == 2 && jurisdiction.substr( 0, 2 ) == code );
         } ) ) ) {
             return style;
         }
@@ -323,9 +325,9 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
             const double cxs = ( kx + 0.5 ) * style.parcel.x;
             const double cys = ( ky + 0.5 ) * style.parcel.y;
             return { key, lx, ly, style.parcel.x, style.parcel.y,
-                     cxs * c - cys * s, cys * c + cxs * s,
+                     cxs *c - cys * s, cys *c + cxs * s,
                      lx, ly, style.parcel.x, style.parcel.y, key,
-                     true, dx * dx + dy * dy > r * r,
+                     true, dx *dx + dy *dy > r * r,
                      hash2d_unit( kx, ky, 0x4F524945ULL ) < 0.5 };
         }
     }
@@ -350,7 +352,7 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
                                 hash2d_unit( pkey.x, pkey.y, 0x4F524945ULL ) < 0.5 );
     const bool horiz = rows_along_x == ( std::abs( c ) >= std::abs( s ) );
     return { pkey, sp.rx, sp.ry, sp.sw, sp.sh,
-             cxs * c - cys * s, cys * c + cxs * s,
+             cxs *c - cys * s, cys *c + cxs * s,
              lx, ly, mw, mh, point( mx, my ), false, false, horiz };
 }
 
@@ -377,7 +379,7 @@ double windbreak_probability( point_abs_omt pos )
 }
 
 std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const /*world*/,
-                                            point_abs_omt pos, const oter_id &/*original*/ )
+        point_abs_omt pos, const oter_id &/*original*/ )
 {
     const char observed = detailed_cropland_class_at( pos );
     if( observed == 'H' || observed == 'P' || observed == 'G' ) {
@@ -405,7 +407,7 @@ std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const 
         if( oter_field.is_valid() && plot_has_headland( plot ) &&
             std::all_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
         [&]( point offset ) {
-            return detailed_cropland_class_at( pos + offset ) == observed;
+        return detailed_cropland_class_at( pos + offset ) == observed;
         } ) ) {
             return oter_field.id();
         }
@@ -419,7 +421,7 @@ std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const 
     const double crops = ( fraction >= 0 ? fraction : coverage / 100.0 ) * suitability;
     constexpr double planted_share = 0.88;
     if( crops <= 0.0 || ( crops < planted_share &&
-                         agricultural_tract_rank( plot ) >= crops / planted_share ) ) {
+                          agricultural_tract_rank( plot ) >= crops / planted_share ) ) {
         return std::nullopt;
     }
     if( plot.pivot_outer || plot_has_headland( plot ) ||
@@ -482,10 +484,10 @@ bool farm_boundary_at( point_abs_omt pos )
     const char observed = detailed_cropland_class_at( pos );
     if( is_detailed_crop_class( observed ) &&
         std::any_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
-        [&]( point offset ) {
-            const char next = detailed_cropland_class_at( pos + offset );
-            return next != '.' && next != observed;
-        } ) ) {
+    [&]( point offset ) {
+    const char next = detailed_cropland_class_at( pos + offset );
+        return next != '.' && next != observed;
+    } ) ) {
         return true;
     }
     const detail::farm_style &style = detail::farm_style_at( pos );

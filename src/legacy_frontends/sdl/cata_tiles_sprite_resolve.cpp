@@ -18,11 +18,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
-#include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/trap.h"
-#include "domains/npc/npc.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -41,6 +39,7 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sprite_variation.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
@@ -116,19 +115,20 @@ uint32_t normalize_wall_line_symbol( const uint32_t sym )
 void lookup_ascii_symbol_for_category( const std::string &id, const std::string &found_id,
                                        TILE_CATEGORY category, int &subtile, int &rota,
                                        lit_level ll, const std::string &variant,
+                                       season_type season,
                                        bool &is_linear, uint32_t &sym, nc_color &col )
 {
     if( category == TILE_CATEGORY::FURNITURE ) {
         const furn_str_id fid( found_id );
         if( fid.is_valid() ) {
-            sym = fid.obj().symbol( calendar::turn );
-            col = fid.obj().color( calendar::turn );
+            sym = fid.obj().symbol( season );
+            col = fid.obj().color( season );
         }
     } else if( category == TILE_CATEGORY::TERRAIN ) {
         const ter_str_id tid( found_id );
         if( tid.is_valid() ) {
-            sym = tid.obj().symbol( calendar::turn );
-            col = tid.obj().color( calendar::turn );
+            sym = tid.obj().symbol( season );
+            col = tid.obj().color( season );
         }
     } else if( category == TILE_CATEGORY::MONSTER ) {
         const mtype_id mid( found_id );
@@ -267,7 +267,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
     }
     unsigned int loc_rand = 0;
     if( ttype.fg.size() > 1 || ttype.bg.size() > 1 ) {
-        loc_rand = sprite_variation::mix_seed( resolve_sprite_seed( get_map(), res->id(), category, p ) );
+        loc_rand = sprite_variation::mix_seed( resolve_sprite_seed( res->id(), category, p ) );
         if( ttype.animated ) {
             has_animated_tiles_ = true;
             const auto now_ms = std::chrono::time_point_cast<std::chrono::milliseconds>(
@@ -379,8 +379,10 @@ bool cata_tiles::try_draw_ascii_fallback( const std::string &id, const std::stri
     bool is_linear = false;
     uint32_t sym = UNKNOWN_UNICODE;
     nc_color col = c_white;
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
     lookup_ascii_symbol_for_category( id, found_id, category, subtile, rota, ll, variant,
-                                      is_linear, sym, col );
+                                      season, is_linear, sym, col );
     if( sym == 0 || sym >= 256 ) {
         return false;
     }
@@ -442,14 +444,20 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
         }
     }
 
-    map &here = get_map();
     const std::string &found_id = res ? res->id() : id;
     if( !tt ) {
-        if( category == TILE_CATEGORY::TERRAIN &&
-            !ccb::domains::maps::dont_draw_lower_floor( here, tripoint_bub_ms( pos ) ) ) {
-            draw_zlevel_overlay( tripoint_bub_ms( pos ), ll, height_3d );
-            if( id == "t_open_air" ) {
-                return true;
+        if( category == TILE_CATEGORY::TERRAIN ) {
+            bool suppress_lower = false;
+            if( m_cur_tile != nullptr &&
+                std::holds_alternative<tile_render_info::sprite>( m_cur_tile->var ) ) {
+                suppress_lower =
+                    std::get<tile_render_info::sprite>( m_cur_tile->var ).dont_draw_lower_floor;
+            }
+            if( !suppress_lower ) {
+                draw_zlevel_overlay( tripoint_bub_ms( pos ), ll, height_3d );
+                if( id == "t_open_air" ) {
+                    return true;
+                }
             }
         }
         if( try_draw_ascii_fallback( id, found_id, category, pos, subtile, rota, ll, retract,
@@ -457,12 +465,12 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
             return true;
         }
     }
-    return finish_draw_matched_tile( here, res, tt, found_id, category, subcategory, pos,
+    return finish_draw_matched_tile( res, tt, found_id, category, subcategory, pos,
                                      screen_pos, subtile, rota, ll, retract, nv_color_active,
                                      height_3d, offset );
 }
 
-bool cata_tiles::finish_draw_matched_tile( map &here, const std::optional<tile_lookup_res> &res,
+bool cata_tiles::finish_draw_matched_tile( const std::optional<tile_lookup_res> &res,
         const tile_type *tt, const std::string &found_id, const TILE_CATEGORY category,
         const std::string &subcategory, const tripoint_bub_ms &pos, const point &screen_pos,
         const int subtile, int rota, const lit_level ll, int retract, const bool nv_color_active,
@@ -513,7 +521,7 @@ bool cata_tiles::finish_draw_matched_tile( map &here, const std::optional<tile_l
     const bool has_choices = display_tile.fg.size() > 1 || display_tile.bg.size() > 1;
     const unsigned int seed = sprite_variation::capture_seed(
     { has_choices, category == TILE_CATEGORY::WEATHER }, [&]() {
-        return resolve_sprite_seed( here, *sprite_id, category, pos );
+        return resolve_sprite_seed( *sprite_id, category, pos );
     } );
     if( !display_tile.rotates && category != TILE_CATEGORY::NONE &&
         category != TILE_CATEGORY::MONSTER && category != TILE_CATEGORY::BULLET ) {
@@ -551,28 +559,45 @@ bool cata_tiles::finish_draw_matched_tile( map &here, const std::optional<tile_l
     return true;
 }
 
-unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string &found_id,
+unsigned int cata_tiles::resolve_sprite_seed( const std::string &found_id,
         TILE_CATEGORY category, const tripoint_bub_ms &pos ) const
 {
+    const auto abs_xy = [&]() -> point {
+        if( active_snapshot_ != nullptr )
+        {
+            return active_snapshot_->header.abs_pos( pos ).raw().xy();
+        }
+        return pos.raw().xy();
+    };
     switch( category ) {
         case TILE_CATEGORY::TERRAIN:
         case TILE_CATEGORY::FIELD:
         case TILE_CATEGORY::LIGHTING:
-            return simple_point_hash( here.get_abs( pos ).raw().xy() );
+            return simple_point_hash( abs_xy() );
         case TILE_CATEGORY::VEHICLE_PART: {
-            const auto vp_override = vpart_override.find( tripoint_bub_ms( pos ) );
-            if( vp_override != vpart_override.end() && std::get<0>( vp_override->second ) ) {
-                return simple_point_hash( std::get<4>( vp_override->second ).raw() );
+            if( active_snapshot_ != nullptr ) {
+                const auto &vp_ov = active_snapshot_->vpart_overrides();
+                if( !vp_ov.empty() ) {
+                    const auto vp_override = vp_ov.find( tripoint_bub_ms( pos ) );
+                    if( vp_override != vp_ov.end() && std::get<0>( vp_override->second ) ) {
+                        return simple_point_hash( std::get<4>( vp_override->second ).raw() );
+                    }
+                }
             }
-            if( const optional_vpart_position vp = here.veh_at( pos ) ) {
-                return simple_point_hash( vp->mount_pos().raw() );
+            if( m_cur_tile != nullptr &&
+                std::holds_alternative<tile_render_info::sprite>( m_cur_tile->var ) ) {
+                const tile_render_info::sprite &cap =
+                    std::get<tile_render_info::sprite>( m_cur_tile->var );
+                if( cap.vpart_vehicle_id != 0 ) {
+                    return simple_point_hash( cap.vpart_mount_pos.raw() );
+                }
             }
             return 0;
         }
         case TILE_CATEGORY::FURNITURE: {
             const furn_str_id fid( found_id );
             if( fid.is_valid() && !fid.obj().is_movable() ) {
-                return simple_point_hash( here.get_abs( pos ).raw().xy() );
+                return simple_point_hash( abs_xy() );
             }
             return 0;
         }
@@ -583,10 +608,22 @@ unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string
             return simple_point_hash( pos.raw().xy() );
         case TILE_CATEGORY::NONE:
             if( found_id == "graffiti" ) {
-                return std::hash<std::string> {}( ccb::domains::maps::graffiti_at( here, pos ) );
+                if( active_snapshot_ != nullptr ) {
+                    if( const render_tile_override_views *const ov =
+                            active_snapshot_->find_override_views( pos );
+                        ov != nullptr && ov->has_graffiti_override ) {
+                        return std::hash<std::string> {}( ov->graffiti_text );
+                    }
+                }
+                if( m_cur_tile != nullptr &&
+                    std::holds_alternative<tile_render_info::sprite>( m_cur_tile->var ) ) {
+                    return std::hash<std::string> {}(
+                               std::get<tile_render_info::sprite>( m_cur_tile->var ).graffiti_content );
+                }
+                return 0;
             }
             if( string_starts_with( found_id, "graffiti" ) ) {
-                return simple_point_hash( here.get_abs( pos ).raw().xy() );
+                return simple_point_hash( abs_xy() );
             }
             return 0;
         case TILE_CATEGORY::WEATHER: {
@@ -594,18 +631,21 @@ unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string
             return static_cast<unsigned int>( weather_tile_rng() );
         }
         case TILE_CATEGORY::MONSTER:
-            if( monster_override.find( tripoint_bub_ms( pos ) ) == monster_override.end() ) {
-                return reinterpret_cast<uintptr_t>( get_creature_tracker().creature_at<monster>(
-                                                        here.get_abs( pos ) ) );
+            if( active_snapshot_ != nullptr &&
+                active_snapshot_->monster_overrides().find( tripoint_bub_ms( pos ) ) ==
+                active_snapshot_->monster_overrides().end() ) {
+                if( const render_creature_entry *const crit = active_snapshot_->find_creature( pos ) ) {
+                    return crit->sprite_seed;
+                }
             }
             return 0;
         default:
-            if( string_starts_with( found_id, "player_" ) ) {
-                return std::hash<std::string> {}( get_player_character().identity().name );
+            if( string_starts_with( found_id, "player_" ) && active_snapshot_ != nullptr ) {
+                return active_snapshot_->header.player_name_hash;
             }
-            if( string_starts_with( found_id, "npc_" ) ) {
-                if( const npc *const guy = get_creature_tracker().creature_at<npc>( here.get_abs( pos ) ) ) {
-                    return guy->getID().get_value();
+            if( string_starts_with( found_id, "npc_" ) && active_snapshot_ != nullptr ) {
+                if( const render_creature_entry *const crit = active_snapshot_->find_creature( pos ) ) {
+                    return static_cast<unsigned int>( crit->npc_id );
                 }
             }
             return 0;

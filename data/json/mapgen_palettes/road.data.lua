@@ -4,7 +4,7 @@ local ccb = require("ccb")
 ccb.content.define_mapgen_palette {
     id = "road_palette",
     layout = {
-        sign_glyphs = { ["@"] = { text = ccb.content.text("<statue_plaque>"), furniture = "f_statue" } },
+        sign_glyphs = { ["@"] = { text = ccb.content.text_without_extraction("<statue_plaque>"), furniture = "f_statue" } },
         terrain = {
             ["."] = "t_pavement",
             [":"] = "t_atlas_pavement_white",

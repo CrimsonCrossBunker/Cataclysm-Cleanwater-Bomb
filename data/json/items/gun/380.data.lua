@@ -38,6 +38,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "rugerlcp",
     copy_from = "gun_base_380_semi_pistol",
+    inheritance = { add = { flags = { "DAO" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Ruger LCP pistol"),
     description = ccb.content.text("One of the best-selling modern day 'pocket pistols', the LCP is an affordable, polymer framed pistol chambered in .380 ACP.  Despite the round's relatively low power, the pistol's low weight and short sight radius make for moderately poor handling."),
@@ -152,6 +153,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "swbodyguard",
     copy_from = "gun_base_380_semi_pistol",
+    inheritance = { add = { flags = { "DAO" } } },
     looks_like = "glock_17",
     name = ccb.content.text(".380 conceal carry handgun"),
     description = ccb.content.text("A very small and lightweight handgun, firing the .380 ACP cartridge."),

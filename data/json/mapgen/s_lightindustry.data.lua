@@ -369,7 +369,7 @@ ccb.content.define_mapgen {
             ["5"] = "f_machinery_electronic",
             ["6"] = "f_machinery_light",
             ["7"] = { { id = "f_machinery_heavy", copies = 70 }, { id = "f_power_hammer", copies = 30 } },
-            ["8"] = "f_machinery_old",
+            ["8"] = { { id = "f_machinery_old", copies = 70 }, { id = "f_industrial_grain_dryer", copies = 20 } },
             k = "f_sink",
             l = "f_oven",
             m = "f_fridge",

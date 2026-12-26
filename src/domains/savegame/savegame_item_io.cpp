@@ -41,6 +41,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_camera( "camera" );
 static const itype_id itype_camera_pro( "camera_pro" );

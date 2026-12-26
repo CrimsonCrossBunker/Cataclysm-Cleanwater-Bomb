@@ -292,6 +292,37 @@ ccb.content.define_furniture {
 }
 
 ccb.content.define_furniture {
+    id = "f_food_dryer_cabinet",
+    name = ccb.content.text("food dryer cabinet"),
+    looks_like = "f_fridge",
+    description = ccb.content.text("A commercial 20-tier dehydrator cabinet designed to automatically dry grain and food placed inside.  You could disconnect it and plug it into a working power grid."),
+    symbol = "#",
+    color = "light_gray",
+    move_cost_mod = 4,
+    coverage = 75,
+    required_strength = 10,
+    mass = "32 kg",
+    appliance_conversion = { furniture = "f_null", item = "food_dryer_cabinet" },
+    flags = {
+        "PLACE_ITEM",
+        "TRANSPARENT",
+        "EASY_DECONSTRUCT",
+        "CONTAINER",
+        "BLOCKSDOOR",
+        "MOUNTABLE",
+        "NO_SELF_CONNECT",
+    },
+    base_item = "food_dryer_cabinet",
+    max_volume = "100 L",
+    bash = {
+        minimum_strength = 8,
+        maximum_strength = 35,
+        sound = ccb.content.text("metal screeching!"),
+        failure_sound = ccb.content.text("clang!"),
+    },
+}
+
+ccb.content.define_furniture {
     id = "f_gas_oven",
     name = ccb.content.text("gas oven"),
     looks_like = "f_oven",

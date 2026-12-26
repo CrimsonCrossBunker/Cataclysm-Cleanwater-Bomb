@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_PROFESSION_INTERNAL_H
 #define CATA_SRC_PROFESSION_INTERNAL_H
 
-#include "item.h" // IWYU pragma: export
 
 namespace profession_detail
 {

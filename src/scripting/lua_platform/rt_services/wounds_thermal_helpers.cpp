@@ -18,6 +18,7 @@
 #include "domains/character/wound.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/character/char_health_ops.h"
 
 namespace cata::lua_platform::rt_services_detail
 {
@@ -92,7 +93,7 @@ sol::table add_thermal_wound_result( sol::state_view lua_state, Character &chara
                               *character.get_part( main );
     sol::table before = make_wound_snapshot( lua_state, storage );
     const bool already_present = storage.has_wound( wound_id );
-    character.apply_wound( contact.get_id(), wound_id );
+    ccb::domains::character::apply_wound( character,  contact.get_id(), wound_id );
     sol::table value = lua_state.create_table();
     // The thermal policy changes storage only by installing a previously absent tier.
     value["changed"] = !already_present && storage.has_wound( wound_id );

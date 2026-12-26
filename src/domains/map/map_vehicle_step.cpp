@@ -5,15 +5,18 @@
 #include <set>
 #include <vector>
 
+#include "domains/character/character.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_types.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );

@@ -1375,6 +1375,40 @@ ccb.content.define_vehicle_part {
 }
 
 ccb.content.define_vehicle_part {
+    id = "app_food_dryer_cabinet",
+    name = ccb.content.text("food dryer cabinet"),
+    item = "food_dryer_cabinet",
+    categories = { "utility" },
+    location = "center",
+    description = ccb.content.text("A commercial 20-tier food dryer cabinet connected to a power grid.  Place grain, meat, fruit, or vegetables inside and activate it to automatically dehydrate them."),
+    color = "light_gray",
+    broken_color = "dark_gray",
+    durability = 60,
+    damage_modifier = 10,
+    damage_reduction = { all = 5 },
+    flags = { "APPLIANCE", "CARGO", "COVERED", "OBSTACLE", "AUTO_DRYER", "ENABLED_DRAINS_EPOWER" },
+    size = "100 L",
+    epower = "-2000 W",
+    requirements = {
+        repair = {
+            skills = { { "mechanics", 2 }, { "electronics", 1 } },
+            duration = "20 m",
+            using_requirements = { { "repair_welding_standard", 2 }, { "soldering_standard", 3 } },
+        },
+        removal = { duration = "2 m" },
+    },
+    breaks_into = {
+        { item = "plastic_chunk", count = { 4, 8 } },
+        { item = "mc_steel_chunk", count = { 4, 8 } },
+        { item = "sheet_metal_small", count = { 6, 12 } },
+        { item = "scrap", count = { 4, 8 } },
+        { item = "element", count = { 1, 2 } },
+        { item = "cable", count = { 2, 4 } },
+    },
+    variants = { { symbols = "#", broken_symbols = "x" } },
+}
+
+ccb.content.define_vehicle_part {
     id = "ap_bulk_liquid_tank",
     name = ccb.content.text("bulk liquid tank"),
     looks_like = "f_storage_tank",

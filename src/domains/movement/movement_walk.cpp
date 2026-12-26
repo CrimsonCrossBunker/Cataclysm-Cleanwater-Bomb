@@ -56,6 +56,9 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -105,7 +108,8 @@ bool check_walk_passage_and_mount( Character &who, const map &here,
 
     if( who.is_mounted() ) {
         monster *mons = who.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            !ccb::domains::creatures::check_mech_powered( *mons ) ) {
             who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
                                    mons->get_name() );
             return false;
@@ -308,7 +312,7 @@ bool compute_walk_slope_climb_cost( Character &who, const map &here, const tripo
     const double grade = std::abs( north_america::grade_between( here, pos, dest_loc ) );
     const bool rope = who.has_amount( itype_rope_30, 1 );
     if( who.is_mounted() || who.get_grab_type() != object_type::NONE ||
-        who.get_working_arm_count() < 2 ||
+        ccb::domains::character::get_working_arm_count( who ) < 2 ||
         ( !climb_slope && !rope && !anchor && !who.has_flag( json_flag_CLIMB_NO_LADDER ) ) ||
         grade > north_america::rope_grade_limit ) {
         who.add_msg_if_player( m_info, _( "That slope is too steep to cross on foot." ) );
@@ -342,7 +346,7 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
                                   dest_loc ) * 100.0 / crit_speed;
         const double encumb_moves = who.get_weight() / 4800.0_gram;
         who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
-        crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
+        ccb::domains::creatures::use_mech_power( *crit,  who.current_movement_mode()->mech_power_use() );
     } else {
         who.mod_moves( -ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) - climb_cost );
         ccb::domains::character::burn_move_stamina( who, ( grabbed_has_wheels ? 0.50 : 1.0 ) *
@@ -441,7 +445,8 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     if( who.will_be_cramped_in_vehicle_tile( here, dest_loc_abs ) ) {
         if( who.get_size() == creature_size::huge ) {
             who.add_msg_if_player( m_warning, _( "You barely fit in this tiny human vehicle." ) );
-        } else if( who.get_total_volume() > ccb::domains::character::get_base_volume( who ) ) {
+        } else if( ccb::domains::character::get_total_volume( who ) >
+                   ccb::domains::character::get_base_volume( who ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "All the stuff you're carrying isn't making it any easier to move in here." ) );
         }
@@ -468,7 +473,8 @@ bool check_walk_destination_passable( Character &who, map &here, const tripoint_
             tripoint_rel_ms diff = dest_loc - pos;
             diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
             diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
-            who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
+            ccb::domains::creatures::shove_vehicle( *who.body_state().mounted_creature,  dest_loc + diff.xy(),
+                                                    dest_loc );
         } else if( who.world() != nullptr && who.world()->primary_avatar() == &who &&
                    vp_there &&
                    ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(),

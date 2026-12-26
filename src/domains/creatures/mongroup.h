@@ -15,7 +15,7 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/io_tags.h"
 #include "domains/worldgen/mapgen_primitives.h"
-#include "domains/creatures/monster.h"
+#include "core/monster_fwd.h"
 #include "domains/map/point.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_types.h"
@@ -195,17 +195,15 @@ struct mongroup {
     horde_behaviour behaviour = horde_behaviour::none;
 
     mongroup( const mongroup_id &ptype, const tripoint_abs_sm &ppos,
-              unsigned int ppop )
-        : type( ptype )
-        , abs_pos( ppos )
-        , population( ppop )
-        , target( abs_pos.xy() ) {
-    }
+              unsigned int ppop );
     mongroup( const std::string &ptype, const tripoint_abs_sm &ppos,
-              unsigned int ppop, point_abs_sm ptarget, int pint, bool pdie, bool phorde ) :
-        type( ptype ), abs_pos( ppos ), population( ppop ), target( ptarget ),
-        interest( pint ), dying( pdie ), horde( phorde ) { }
-    mongroup() = default;
+              unsigned int ppop, point_abs_sm ptarget, int pint, bool pdie, bool phorde );
+    mongroup();
+    mongroup( const mongroup & );
+    mongroup( mongroup && ) noexcept;
+    mongroup &operator=( const mongroup & );
+    mongroup &operator=( mongroup && ) noexcept;
+    ~mongroup();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     std::uint64_t lua_identity() const noexcept {
         return lua_identity_.value();

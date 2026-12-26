@@ -8,8 +8,11 @@
 #include "protocol/command.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
 #include "sim/world/world_session_hooks.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
@@ -269,15 +272,15 @@ dialogue_choice_status resolve_dialogue_choice(
     if( ans.cancelled ) {
         return dialogue_choice_status::stop;
     }
-    constexpr std::string_view special_prefix = "special::";
-    if( !ans.selected_index &&
-        ans.selected_id.rfind( special_prefix, 0 ) == 0 ) {
-        const std::string action = ans.selected_id.substr( special_prefix.size() );
-        out_topic = d.select_special_talk(
-                        action, d.response_revision(),
-                        is_computer, is_not_conversation, is_remote );
-        return out_topic ? dialogue_choice_status::advance
-               : dialogue_choice_status::retry;
+    if( !ans.selected_index ) {
+        if( const std::optional<std::string> action =
+                ccb::domains::dialogue_choice::parse_special_choice_id( ans.selected_id ) ) {
+            out_topic = d.select_special_talk(
+                            *action, d.response_revision(),
+                            is_computer, is_not_conversation, is_remote );
+            return out_topic ? dialogue_choice_status::advance
+                   : dialogue_choice_status::retry;
+        }
     }
     if( !ans.selected_index || *ans.selected_index < 0 ||
         static_cast<std::size_t>( *ans.selected_index ) >= d.responses.size() ) {
@@ -328,39 +331,46 @@ avatar_talk_to_result ccb::domains::character::talk_to(
         return started == dialogue_start_result::rejected ?
                avatar_talk_to_result::rejected : avatar_talk_to_result::not_started;
     }
-    int step = 0;
-    while( !d.done && d.prepare_topic() ) {
-        std::vector<ccb::protocol::ChoiceOption> options;
-        options.reserve( d.responses.size() );
-        for( std::size_t idx = 0; idx < d.responses.size(); ++idx ) {
-            const dialogue_option_line line =
-                d.responses[idx].create_option_line( d, std::to_string( idx + 1 ), is_computer );
-            const bool enabled = d.responses[idx].truefalse_condition( d );
-            options.push_back( { std::to_string( idx ), line.text, enabled } );
+    {
+        const ccb::sim::session::ScopedModalUiSession modal_ui_guard;
+        int step = 0;
+        while( !d.done && d.prepare_topic() ) {
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( d.responses.size() );
+            for( std::size_t idx = 0; idx < d.responses.size(); ++idx ) {
+                const dialogue_option_line line =
+                    d.responses[idx].create_option_line( d, std::to_string( idx + 1 ), is_computer );
+                const bool enabled = d.responses[idx].truefalse_condition( d );
+                options.push_back( { std::to_string( idx ), line.text, enabled } );
+            }
+            const std::string speaker = d.speaker_name( is_not_conversation, remote_name );
+            const std::string prompt = speaker.empty()
+                                       ? d.prepared_challenge()
+                                       : string_format( "%s: %s", speaker, d.prepared_challenge() );
+            ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+                                                 "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
+                                                 prompt, std::move( options ) );
+            spec.default_text = ccb::domains::dialogue_choice::encode_ui_flags( {
+                is_computer, is_not_conversation, !remote_name.empty()
+            } );
+            const std::optional<ccb::protocol::ChoiceAnswer> ans =
+                ccb::sim::ChoiceSession::consume_active( who.world(), std::move( spec ) );
+            if( !ans ) {
+                break;
+            }
+            std::optional<talk_topic> next;
+            const dialogue_choice_status status = resolve_dialogue_choice(
+                    d, *ans, is_computer, is_not_conversation, !remote_name.empty(), next );
+            if( status == dialogue_choice_status::retry ) {
+                continue;
+            }
+            if( status == dialogue_choice_status::stop || !next ||
+                !d.advance_conversation( *next ) ) {
+                break;
+            }
         }
-        const std::string speaker = d.speaker_name( is_not_conversation, remote_name );
-        const std::string prompt = speaker.empty()
-                                   ? d.prepared_challenge()
-                                   : string_format( "%s: %s", speaker, d.prepared_challenge() );
-        const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( who.world(), ccb::protocol::ChoiceSpec::select_one(
-                        "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
-                        prompt, std::move( options ) ) );
-        if( !ans ) {
-            break;
-        }
-        std::optional<talk_topic> next;
-        const dialogue_choice_status status = resolve_dialogue_choice(
-                d, *ans, is_computer, is_not_conversation, !remote_name.empty(), next );
-        if( status == dialogue_choice_status::retry ) {
-            continue;
-        }
-        if( status == dialogue_choice_status::stop || !next ||
-            !d.advance_conversation( *next ) ) {
-            break;
-        }
+        d.finish_conversation();
     }
-    d.finish_conversation();
     if( !mission_dialogue::participants_live( d ) ) {
         return avatar_talk_to_result::completed;
     }

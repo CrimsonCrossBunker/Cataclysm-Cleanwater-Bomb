@@ -2,6 +2,7 @@
 
 #include "legacy_frontends/sdl/cata_tiles_distant.h"
 #include "legacy_frontends/sdl/cata_tiles_internal.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 
 #include <array>
 #include <bitset>
@@ -87,7 +88,8 @@ bool should_capture_upper_wall( const map &here, const visibility_variables &cac
 
 } // namespace
 
-void cata_tiles::capture_upper_wall_zlevel( map &here, const visibility_variables &cache,
+void cata_tiles::capture_upper_wall_zlevel( map &here, const sim_viewport_proj &proj,
+        const visibility_variables &cache,
         const int zlevel, const half_open_rectangle<point> &range,
         const point &you_pos_xy, const point &min_visible,
         const point &max_visible )
@@ -95,7 +97,7 @@ void cata_tiles::capture_upper_wall_zlevel( map &here, const visibility_variable
     const level_cache &wall_cache = here.access_cache( zlevel );
     for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
         for( int col = range.p_min.x; col < range.p_max.x; ++col ) {
-            const std::optional<point> temp = tile_to_player( { col, row } );
+            const std::optional<point> temp = proj.tile_to_player( { col, row } );
             if( !temp.has_value() ) {
                 continue;
             }
@@ -111,40 +113,46 @@ void cata_tiles::capture_upper_wall_zlevel( map &here, const visibility_variable
     }
 }
 
-void cata_tiles::capture_upper_wall_points( map &here, const visibility_variables &cache,
+void cata_tiles::capture_upper_wall_points( map &here, const sim_viewport_proj &proj,
+        const visibility_variables &cache,
         const tripoint_bub_ms &center, const int width, const int height,
         const point &you_pos_xy, const point &min_visible,
         const point &max_visible, const half_open_rectangle<point> &top_any_tile_range )
 {
     upper_wall_points_.set_first_z( here.min_z() );
     upper_wall_points_.soft_clear();
-    if( !is_isometric() ) {
+    if( !proj.iso ) {
+        upper_wall_points_shared_.reset();
         return;
     }
-    const half_open_rectangle<point> base_top = get_window_any_tile_range( { width, height }, 0 );
+    const half_open_rectangle<point> base_top = proj.any_tile_range( { width, height }, 0 );
     const point pad_min = base_top.p_min - top_any_tile_range.p_min;
     const point pad_max = top_any_tile_range.p_max - base_top.p_max;
     for( int zlevel = center.z() + 1; zlevel <= here.max_z(); ++zlevel ) {
         const int dz = zlevel - center.z();
-        half_open_rectangle<point> range = get_window_any_tile_range( { width, height }, dz );
+        half_open_rectangle<point> range = proj.any_tile_range( { width, height }, dz );
         range.p_min -= pad_min;
         range.p_max += pad_max;
-        capture_upper_wall_zlevel( here, cache, zlevel, range, you_pos_xy, min_visible, max_visible );
+        capture_upper_wall_zlevel( here, proj, cache, zlevel, range, you_pos_xy, min_visible, max_visible );
     }
+    auto shared = std::make_shared<draw_points_cache_t>();
+    shared->copy_from( upper_wall_points_ );
+    upper_wall_points_shared_ = std::move( shared );
 }
 
-void cata_tiles::draw_upper_wall_points_pass( map &here, int &cur_zlevel,
+void cata_tiles::draw_upper_wall_points_pass( const render_world_snapshot &snap, int &cur_zlevel,
         const tripoint_bub_ms &center, const int width, const int height,
         const half_open_rectangle<point> &top_any_tile_range,
         sprite_command_frame &command_frame, bool &draw_aborted )
 {
     m_zlev_tint_bound = false;
-    const half_open_rectangle<point> base_top = is_isometric()
-        ? get_window_any_tile_range( { width, height }, 0 )
-        : top_any_tile_range;
+    if( !is_isometric() || !snap.upper_wall_points ) {
+        return;
+    }
+    const half_open_rectangle<point> base_top = get_window_any_tile_range( { width, height }, 0 );
     const point pad_min = base_top.p_min - top_any_tile_range.p_min;
     const point pad_max = top_any_tile_range.p_max - base_top.p_max;
-    for( ; is_isometric() && cur_zlevel <= here.max_z() && !draw_aborted; ++cur_zlevel ) {
+    for( ; cur_zlevel <= snap.header.max_z && !draw_aborted; ++cur_zlevel ) {
         const int dz = cur_zlevel - center.z();
         half_open_rectangle<point> range = get_window_any_tile_range( { width, height }, dz );
         range.p_min -= pad_min;
@@ -157,19 +165,20 @@ void cata_tiles::draw_upper_wall_points_pass( map &here, int &cur_zlevel,
                 draw_aborted = true;
                 break;
             }
-            draw_points_cache_t::row_vec *points = upper_wall_points_[cur_zlevel].find( row );
+            const draw_points_cache_t::row_vec *points =
+                ( *snap.upper_wall_points )[cur_zlevel].find( row );
             if( !points ) {
                 continue;
             }
             for( const std::size_t index : points->sprite_indices() ) {
-                tile_render_info &p = ( *points )[index];
+                const tile_render_info &p = ( *points )[index];
                 const tile_render_info::sprite &var = std::get<tile_render_info::sprite>( p.var );
-                p.scratch.height_3d = dz * zlevel_height;
+                int h3d = dz * zlevel_height;
                 m_cur_tile = &p;
                 m_cur_bounds = nullptr;
                 m_cur_tint_sprites = nullptr;
                 m_cur_tint = nullptr;
-                draw_terrain( p.view.pos, var.ll, p.scratch.height_3d, var.invisible );
+                draw_terrain( p.view.pos, var.ll, h3d, var.invisible );
             }
         }
     }

@@ -37,8 +37,8 @@ end)
 
 ccb.content.add(ccb.content.Spell {
     id = "mom_aea_artifact_calorie_hit",
-    name = "Artifact Calorie hit",
-    description = "Spends calories, the way psionic powers do, when using the artifact.",
+    name = ccb.content.text("Artifact Calorie hit"),
+    description = ccb.content.text("Spends calories, the way psionic powers do, when using the artifact."),
     message = "",
     shape = "blast",
     valid_targets = { "self" },

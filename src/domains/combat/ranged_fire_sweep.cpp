@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -79,6 +78,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );
@@ -492,9 +495,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         return false;
     }
     if( curshot == 0 && !ammo &&
-        ( ccb::domains::items::has_spent_chamber_casing( gun ) ||
-          !ccb::domains::items::is_open_bolt_in_current_mode( gun ) ) &&
-        ccb::internal::combat_split::handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
+        ccb::internal::combat_split::prepare_manual_action_before_shot( char_self, here, gun ) ) {
         cycled_bolt = true;
         return false;
     }
@@ -573,11 +574,13 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
                                          burst_recoil, delay );
     const itype_id current_ammo = gun.ammo_current();
     if( !consume_gun_shot_resources( char_self, here, gun ) ) {
+        ccb::internal::combat_split::update_hammer_after_shot( gun );
         return false;
     }
     if( !current_ammo.is_null() && !ccb::domains::items::is_manual_bolt_action( gun ) ) {
         cycle_action( gun, current_ammo, &here, char_self.pos_bub( here ) );
     }
+    ccb::internal::combat_split::update_hammer_after_shot( gun );
     return true;
 }
 
@@ -685,7 +688,8 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
         return 0;
     }
 
-    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() &&
+        ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         char_self.practice( skill_swimming, config.ranged_practice );
         const time_duration practice_time = time_duration::from_seconds(

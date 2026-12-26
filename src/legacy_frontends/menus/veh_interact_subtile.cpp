@@ -293,7 +293,7 @@ void veh_interact::draw_service_area_background( const point &h_size ) const
 }
 
 void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cursor,
-        int &sym_at_cursor )
+                                        int &sym_at_cursor )
 {
     std::optional<std::pair<point_rel_ms, point_rel_ms>> area;
     if( service_area_start ) {
@@ -307,7 +307,7 @@ void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cu
             continue;
         }
         stamp_subtile_part_cells( *veh, w_disp, h_size, cursor_vp_mount, area, idx, vp,
-                                 coarse_preview ? veh->grid_scale : 1, grid );
+                                  coarse_preview ? veh->grid_scale : 1, grid );
         if( ( vp.mount + cursor_vp_mount ).rotate( 3 ) == point_rel_ms::zero ) {
             cpart = idx;
         }

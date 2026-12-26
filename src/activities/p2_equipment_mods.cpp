@@ -1,6 +1,10 @@
 #include "activities/activity_actor.h"
 #include "sim/prompts/inventory_prompt_port.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/activity_item_handling.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include "domains/systems/cata_scope_helpers.h"
 #include <cstddef>
@@ -38,6 +42,7 @@
 #include "domains/game/sim_world.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -62,8 +67,10 @@ void outfit_swap_actor::start( player_activity &act, Character &who )
     }
     item fake_storage( outfit_item->typeId() );
     for( const item_location &worn_item : ccb::domains::character::get_visible_worn_items( who ) ) {
-        act.moves_total += ccb::domains::character::item_handling_cost( who,  *worn_item ); // Cost of taking it off
-        act.moves_total += ccb::domains::character::item_store_cost( who,  *worn_item, fake_storage ); // And putting it away
+        act.moves_total += ccb::domains::character::item_handling_cost( who,
+                           *worn_item ); // Cost of taking it off
+        act.moves_total += ccb::domains::character::item_store_cost( who,  *worn_item,
+                           fake_storage ); // And putting it away
     }
     for( const item *clothing : outfit_item->all_items_top() ) {
         auto ret = who.can_wear( *clothing );
@@ -105,7 +112,7 @@ void outfit_swap_actor::finish( player_activity &act, Character &who )
         item outfit_component( *worn_item );
         std::size_t old_it_list_size = it_list.size();
         if( who.takeoff( worn_item, &it_list ) && it_list.size() > old_it_list_size ) {
-            ccb::domains::items::force_insert_item( *(ground),  outfit_component, pocket_type::CONTAINER );
+            ccb::domains::items::force_insert_item( *( ground ),  outfit_component, pocket_type::CONTAINER );
         }
     }
 
@@ -323,6 +330,13 @@ std::unique_ptr<activity_actor> wield_activity_actor::deserialize( JsonValue &js
     return actor.clone();
 }
 
+void wear_activity_actor::start( player_activity &, Character &who )
+{
+    if( owned_selection_json && !operator_id.is_valid() ) {
+        operator_id = who.getID();
+    }
+}
+
 void wear_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( owned_selection_json ) {
@@ -403,9 +417,7 @@ void wear_activity_actor::serialize( JsonOut &jsout ) const
     if( owned_selection_json ) {
         jsout.member( "operator_id", operator_id );
         jsout.member( "owned_selection" );
-        jsout.write_separator();
-        *jsout.get_stream() << *owned_selection_json;
-        jsout.set_need_separator();
+        jsout.write_raw_value( *owned_selection_json );
     }
 
     jsout.end_object();
@@ -428,9 +440,7 @@ std::unique_ptr<activity_actor> wear_activity_actor::deserialize( JsonValue &jsi
         for( const JsonValue &elem : data.get_array( "owned_selection" ) ) {
             JsonObject eo = elem.get_object();
             eo.allow_omitted_members();
-            jsout.write_separator();
-            *jsout.get_stream() << eo.str();
-            jsout.set_need_separator();
+            jsout.write_raw_value( eo.str() );
         }
         jsout.end_array();
         actor.owned_selection_json = os.str();
@@ -578,7 +588,7 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         if( ccb::domains::items::inc_damage( gun ) ) {
             // Remove irremovable mods prior to destroying the gun
             for( item *mod : ccb::domains::items::gunmods( gun ) ) {
-                if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+                if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
                     who.remove_item( *mod );
                 }
             }
@@ -762,13 +772,10 @@ void wash_activity_actor::finish( player_activity &act, Character &p )
     }
 
     p.add_msg_if_player( m_good, _( "You washed your items." ) );
-
     // Make sure newly washed components show up as available if player attempts to craft immediately
     p.invalidate_crafting_inventory();
-
     act.set_to_null();
 }
-
 void wash_activity_actor::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();

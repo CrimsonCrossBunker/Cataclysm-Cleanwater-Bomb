@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_PLAYER_HARDCODED_EFFECTS_INTERNAL_H
 #define CATA_SRC_PLAYER_HARDCODED_EFFECTS_INTERNAL_H
 
-#include "domains/character/character.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class Character;
 class effect;

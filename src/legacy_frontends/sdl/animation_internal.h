@@ -10,9 +10,9 @@
 
 #include "activities/player_activity.h"
 #include "avatar.h"
+#include "legacy_frontends/sdl/animation.h"
 #include "domains/combat/explosion.h"
 #include "domains/game/viewer.h"
-#include "domains/map/map.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/game_constants.h"
@@ -25,6 +25,8 @@
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "core/map_fwd.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 namespace sdl_anim_detail
 {
@@ -39,6 +41,10 @@ class basic_animation
         }
 
         void draw() const {
+            if( ccb::sim::session::on_sim_thread() ) {
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                return;
+            }
             static_popup popup;
             popup
             .wait_message( "%s", _( "Hang on a bit…" ) )
@@ -50,6 +56,10 @@ class basic_animation
         }
 
         void progress() const {
+            if( ccb::sim::session::on_sim_thread() ) {
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                return;
+            }
             draw();
 
             const auto sleep_till = std::chrono::steady_clock::now() + std::chrono::nanoseconds( delay );
@@ -90,6 +100,10 @@ class bullet_animation : public basic_animation
         }
 
         void progress() const {
+            if( ccb::sim::session::on_sim_thread() ) {
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                return;
+            }
             draw();
 
             // Skip artificial animation delay to greatly reduce the realtime

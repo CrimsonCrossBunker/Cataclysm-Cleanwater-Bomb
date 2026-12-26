@@ -151,7 +151,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.has_trait("speaker", "VAMPIRE"),
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.has_trait("speaker", "VAMPIRE")),
         },
@@ -182,7 +182,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_quest_completed"),
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -223,7 +223,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS_REWARDS",
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -239,7 +239,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET"), actions.handler("dlg_act_vampire_hunter_leader_mission_cure_or_kill_vampire_hunter_quest") },
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },

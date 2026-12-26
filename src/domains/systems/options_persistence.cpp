@@ -318,6 +318,7 @@ void options_manager::update_options_cache() const
     prevent_occlusion_min_dist = get_option<float>( "PREVENT_OCCLUSION_MIN_DIST" );
     prevent_occlusion_max_dist = get_option<float>( "PREVENT_OCCLUSION_MAX_DIST" );
     show_creature_overlay_icons = get_option<bool>( "CREATURE_OVERLAY_ICONS" );
+    use_state_modifiers = get_option<bool>( "STATE_MODIFIERS" );
 
     use_far_tiles = get_option<bool>( "USE_DISTANT_TILES" ) ||
                     get_option<std::string>( "TILES" ) == get_option<std::string>( "DISTANT_TILES" );
@@ -340,6 +341,9 @@ void options_manager::update_options_cache() const
                                 ? get_option<std::string>( opt_name )
                                 : "<color_pink>\?\?</color>";
         cata::options::damage_indicators.emplace_back( val );
+    }
+    if( on_cache_update_fn_ != nullptr ) {
+        on_cache_update_fn_( *this );
     }
 }
 

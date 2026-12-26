@@ -89,7 +89,8 @@ bool ccb::domains::character::can_continue_craft( Character &char_self,  item &c
         return false;
     }
 
-    return ccb::domains::character::can_continue_craft( char_self,  craft, ccb::domains::items::get_continue_reqs( craft ) );
+    return ccb::domains::character::can_continue_craft( char_self,  craft,
+            ccb::domains::items::get_continue_reqs( craft ) );
 }
 
 struct ccb::domains::character::craft_resume_access {
@@ -108,7 +109,8 @@ struct ccb::domains::character::craft_resume_access {
         bool use_favorite_filter = true;
         const int batch_size = 1;
 
-        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), std_filter, batch_size ) ) {
+        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), std_filter,
+                batch_size ) ) {
             if( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
                 char_self.world()->controls()->controlled( char_self ) :
                 char_self.has_native_player_control() ) {
@@ -116,7 +118,8 @@ struct ccb::domains::character::craft_resume_access {
                 buffer += "\n" + continue_reqs.list_missing();
                 char_self.add_msg_if_player( m_info, "%s", buffer );
             } else {
-                char_self.add_msg_if_npc( _( "<npcname> don't have the required components to continue crafting!" ) );
+                char_self.add_msg_if_npc(
+                    _( "<npcname> don't have the required components to continue crafting!" ) );
             }
             return false;
         }
@@ -124,8 +127,8 @@ struct ccb::domains::character::craft_resume_access {
             const std::string buffer = _( "Consume the missing components and continue crafting?" ) +
                                        std::string( "\n" ) + continue_reqs.list_all();
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::confirm( "crafting::continue_consume_components", buffer ) );
+                        char_self.world(),
+                        ccb::protocol::ChoiceSpec::confirm( "crafting::continue_consume_components", buffer ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
@@ -133,9 +136,9 @@ struct ccb::domains::character::craft_resume_access {
         if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(),
                 no_rotten_filter, batch_size ) ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::confirm( "crafting::continue_rotten_components",
-                                                    _( "Some components required to continue are rotten.\nContinue crafting anyway?" ) ) );
+                        char_self.world(),
+                        ccb::protocol::ChoiceSpec::confirm( "crafting::continue_rotten_components",
+                                _( "Some components required to continue are rotten.\nContinue crafting anyway?" ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
@@ -144,9 +147,9 @@ struct ccb::domains::character::craft_resume_access {
         if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(),
                 no_favorite_filter, batch_size ) ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::confirm( "crafting::continue_favorite_components",
-                                                    _( "Some components required to continue are favorite.\nContinue crafting anyway?" ) ) );
+                        char_self.world(),
+                        ccb::protocol::ChoiceSpec::confirm( "crafting::continue_favorite_components",
+                                _( "Some components required to continue are favorite.\nContinue crafting anyway?" ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
@@ -197,6 +200,12 @@ struct ccb::domains::character::craft_resume_access {
     static bool select_continue_tools(
         Character &char_self, item &craft, const recipe &rec,
         craft_resume_selection &selection ) {
+        if( char_self.has_trait( trait_DEBUG_HS ) ) {
+            selection.tools.clear();
+            selection.allocations.clear();
+            selection.replaces_tools = true;
+            return true;
+        }
         const int batch_size = ccb::domains::items::get_making_batch_size( craft );
         std::vector<std::vector<tool_comp>> tool_reqs;
         if( rec.has_steps() ) {
@@ -222,7 +231,8 @@ struct ccb::domains::character::craft_resume_access {
             adjusted_tool_reqs.push_back( adjusted_alternatives );
         }
         const requirement_data tool_continue_reqs( adjusted_tool_reqs, {}, {} );
-        if( !tool_continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), return_true<item> ) ) {
+        if( !tool_continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(),
+                return_true<item> ) ) {
             if( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
                 char_self.world()->controls()->controlled( char_self ) :
                 char_self.has_native_player_control() ) {
@@ -237,14 +247,15 @@ struct ccb::domains::character::craft_resume_access {
         temp_crafting_inventory map_inv;
         map_inv.form_from_map( char_self.pos_bub(), pickup_range, &char_self );
         if( rec.has_steps() ) {
-            const std::vector<std::vector<step_tool_alloc>> &prior = ccb::domains::items::get_step_tool_allocs( craft );
+            const std::vector<std::vector<step_tool_alloc>> &prior = ccb::domains::items::get_step_tool_allocs(
+                        craft );
             const int cur = std::clamp( ccb::domains::items::get_current_step( craft ), 0,
                                         static_cast<int>( rec.steps().size() ) - 1 );
             const bool prior_full = prior.size() == rec.steps().size();
             bool cancelled = false;
             std::vector<std::vector<step_tool_alloc>> fresh =
-                select_step_tool_allocs( char_self, rec, batch_size, map_inv, cancelled,
-                                         prior_full ? cur : -1, &selection.tools );
+                    select_step_tool_allocs( char_self, rec, batch_size, map_inv, cancelled,
+                                             prior_full ? cur : -1, &selection.tools );
             if( cancelled ) {
                 return false;
             }
@@ -284,7 +295,7 @@ struct ccb::domains::character::craft_resume_access {
             return false;
         }
         craft_resume_selection selection( craft );
-        if( !continue_reqs.is_empty() &&
+        if( !continue_reqs.is_empty() && !char_self.has_trait( trait_DEBUG_HS ) &&
             !select_continue_components( char_self, rec, continue_reqs, prepared, selection ) ) {
             return false;
         }
@@ -300,15 +311,16 @@ struct ccb::domains::character::craft_resume_access {
     }
 };
 
-bool ccb::domains::character::can_continue_craft( Character &char_self,  item &craft, const requirement_data &continue_reqs,
-                                    craft_resume_selection *prepared )
+bool ccb::domains::character::can_continue_craft( Character &char_self,  item &craft,
+        const requirement_data &continue_reqs,
+        craft_resume_selection *prepared )
 {
     return craft_resume_access::run( char_self, craft, continue_reqs, prepared );
 }
-const requirement_data *ccb::domains::character::select_requirements( const Character &char_self, 
-    const std::vector < const requirement_data * > &alternatives, int batch,
-    const temp_crafting_inventory &inv,
-    const std::function < bool( const item & ) > &filter )
+const requirement_data *ccb::domains::character::select_requirements( const Character &char_self,
+        const std::vector < const requirement_data * > &alternatives, int batch,
+        const temp_crafting_inventory &inv,
+        const std::function < bool( const item & ) > &filter )
 {
     cata_assert( !alternatives.empty() );
     if( alternatives.size() == 1 ||
@@ -322,16 +334,16 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
     for( size_t i = 0; i < alternatives.size(); ++i ) {
         const requirement_data *req = alternatives[i];
         std::vector < std::string > component_lines =
-            req->get_folded_components_list( (&char_self), 76, c_light_gray, inv, filter, batch, "",
+            req->get_folded_components_list( ( &char_self ), 76, c_light_gray, inv, filter, batch, "",
                                              requirement_display_flags::no_unavailable );
         options.push_back( {
             std::to_string( i ), string_join( component_lines, "\n" ), true
         } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        char_self.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "crafting::select_requirements", title, std::move( options ) ) );
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::select_requirements", title, std::move( options ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast < size_t>( *ans->selected_index ) >= alternatives.size() ) {
@@ -443,7 +455,7 @@ component_source_buckets classify_item_component_sources(
             std::optional<nc_color> colr = std::nullopt;
             if( !map_inv.has_components( type, count, [&filter]( const item & it ) {
             return filter( it ) && ( ccb::domains::items::is_container_empty( it ) ||
-                                     !ccb::domains::items::is_watertight_container( it ) );
+                                         !ccb::domains::items::is_watertight_container( it ) );
             } ) ) {
                 colr = c_magenta;
             }
@@ -481,7 +493,8 @@ std::string format_ingredient_choice_label(
             break;
         case ingredient_inventory_source::SELF:
             text = _( "%s (%d/%d on person)" );
-            kcal_values = ccb::domains::character::kcal_range( player_character, ingredient_type, filter, player_character );
+            kcal_values = ccb::domains::character::kcal_range( player_character, ingredient_type, filter,
+                          player_character );
             available = item::count_by_charges( ingredient_type )
                         ? player_character.charges_of( ingredient_type, INT_MAX, filter )
                         : player_character.amount_of( ingredient_type, false, INT_MAX, filter );
@@ -495,9 +508,9 @@ std::string format_ingredient_choice_label(
             kcal_values.second = std::max( kcal_values.second, kcal_tmp.second );
             available = item::count_by_charges( ingredient_type )
                         ? map_inv.charges_of( ingredient_type, INT_MAX, filter ) +
-                          player_character.charges_of( ingredient_type, INT_MAX, filter )
+                        player_character.charges_of( ingredient_type, INT_MAX, filter )
                         : map_inv.amount_of( ingredient_type, false, INT_MAX, filter ) +
-                          player_character.amount_of( ingredient_type, false, INT_MAX, filter );
+                        player_character.amount_of( ingredient_type, false, INT_MAX, filter );
             break;
         }
     }
@@ -532,7 +545,8 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
     comp_selection<item_comp> selected;
     const size_t total = buckets.player_has.size() + buckets.map_has.size() + buckets.mixed.size();
     if( total == 1 || automatic ||
-        ( !npc_query && !( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) ) ) {
+        ( !npc_query && !( char_self.world() != nullptr &&
+                           &char_self == &char_self.world()->player() ) ) ) {
         if( !buckets.player_has.empty() ) {
             selected.use_from = usage_from::player;
             selected.comp = buckets.player_has[0].first;
@@ -567,7 +581,7 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( total );
     const auto append_entries = [&]( const std::vector<comp_color_entry> &source_list,
-                                     const ingredient_inventory_source inv_src ) {
+    const ingredient_inventory_source inv_src ) {
         for( const comp_color_entry &elem : source_list ) {
             options.push_back( {
                 elem.first.type.str(),
@@ -583,10 +597,10 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
     append_entries( buckets.mixed, ingredient_inventory_source::BOTH );
 
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        char_self.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "crafting::select_item_component", _( "Use which component?" ),
-            std::move( options ), can_cancel ) );
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::select_item_component", _( "Use which component?" ),
+                    std::move( options ), can_cancel ) );
     const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                            ? *ans->selected_index : -1;
     if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= total ) {
@@ -603,7 +617,8 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
         selected.comp = buckets.player_has[uselection - buckets.map_has.size()].first;
     } else {
         selected.use_from = usage_from::both;
-        selected.comp = buckets.mixed[uselection - buckets.map_has.size() - buckets.player_has.size()].first;
+        selected.comp = buckets.mixed[uselection - buckets.map_has.size() -
+                                                 buckets.player_has.size()].first;
     }
     return selected;
 }

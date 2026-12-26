@@ -16,12 +16,56 @@
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 namespace
 {
 int rotation_for( FacingDirection facing )
 {
     return facing == FacingDirection::RIGHT ? 0 : facing == FacingDirection::LEFT ? -1 : -2;
+}
+
+std::string body_size_to_modifier_state( const creature_size size )
+{
+    switch( size ) {
+        case creature_size::tiny:
+            return "tiny";
+        case creature_size::small:
+            return "small";
+        case creature_size::medium:
+            return "medium";
+        case creature_size::large:
+            return "large";
+        case creature_size::huge:
+            return "huge";
+        default:
+            return "medium";
+    }
+}
+
+character_state_snapshot capture_character_state_snapshot( const Character &ch )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), CC-BY-SA-3.0.
+    character_state_snapshot snap;
+    const move_mode_id mode = ch.current_movement_mode();
+    if( mode.is_valid() && !mode.str().empty() ) {
+        snap.movement_mode = mode.str();
+    }
+    if( const npc *guy = dynamic_cast<const npc *>( &ch ) ) {
+        if( guy->current_activity_id ) {
+            snap.activity = guy->current_activity_id.str();
+        }
+    } else if( ch.mind().activity ) {
+        snap.activity = ch.mind().activity.id().str();
+    }
+    snap.downed = ch.has_effect( efftype_id( "downed" ) );
+    // Separate sleeping / trying to sleep from active prone crawling: both set move_mode_prone
+    // mechanically, so treat them as lying_down so slot 4/5 overrides slot 16.
+    snap.lying_down = ch.has_effect( efftype_id( "lying_down" ) ) ||
+                      ch.has_effect( efftype_id( "sleep" ) ) ||
+                      snap.activity == "ACT_TRY_SLEEP";
+    snap.body_size = body_size_to_modifier_state( ch.get_size() );
+    return snap;
 }
 } // namespace
 
@@ -36,9 +80,11 @@ entity_render_view capture_character_render_view( const Character &ch,
     entity_render_view view;
     view.male = ch.get_gender();
     view.color_grading = ch.get_color_grading_mask();
+    view.state_modifiers = capture_character_state_snapshot( ch );
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
-    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,  true,
+    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,
+                                            true,
     false, []( const mutation_branch & mut ) {
         return mut.override_look.has_value();
     } );
@@ -48,12 +94,12 @@ entity_render_view capture_character_render_view( const Character &ch,
         view.body = !controlled ? ( ch.get_gender() ? "npc_male" : "npc_female" ) :
                     ( ch.get_gender() ? "player_male" : "player_female" );
         view.category = "none";
-        view.overlays = ch.get_overlay_ids( &view.overlay_masks );
+        view.overlays = ccb::domains::character::get_overlay_ids( ch,  &view.overlay_masks );
     } else {
         const mutation_branch::OverrideLook &look = *mutations.front().obj().override_look;
         view.body = look.id;
         view.category = look.tile_category;
-        view.overlays = ch.get_overlay_ids_when_override_look();
+        view.overlays = ccb::domains::character::get_overlay_ids_when_override_look( ch );
     }
     return view;
 }
@@ -84,7 +130,7 @@ void monster::populate_render_view( creature_render_view &view,
         return;
     }
     view.body = type->id.str();
-    if( is_weather_frozen() ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ) {
         view.variant = "frozen";
     }
     view.color_grading = get_color_grading_mask();
@@ -124,7 +170,8 @@ void monster::populate_render_view( creature_render_view &view,
 std::optional<creature_render_view> capture_creature_render_view( const map &here,
         Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
 {
-    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world( here ) : you.world();
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world(
+                                           here ) : you.world();
     if( critter && critter->is_underwater() &&
         ccb::domains::maps::has_flag( here, ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
         critter = you.pos_bub() == p ? &you :

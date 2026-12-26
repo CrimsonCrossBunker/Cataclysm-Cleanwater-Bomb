@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
 #include "domains/map/clzones.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/color.h"
@@ -53,7 +53,6 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
@@ -92,6 +91,9 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -99,14 +101,16 @@ static const itype_id itype_fungal_seeds( "fungal_seeds" );
 static const itype_id itype_marloss_seed( "marloss_seed" );
 static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
 
-void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  map *here,
+        const tripoint_bub_ms &pos )
 {
     if( here == nullptr || here->world() == nullptr ) {
         return;
     }
     Character &player_character = here->world()->player();
-    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
-        &item::is_seed );
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with(
+            player_character,  "is_seed",
+            &item::is_seed );
 
     auto seed_entries = iexamine::get_seed_entries( seed_inv );
     seed_entries.emplace( seed_entries.begin(), itype_id::NULL_ID(), _( "No seed" ), 0 );
@@ -253,7 +257,8 @@ void ccb::domains::vehicles::interaction::transform_terrain( vehicle &veh_self, 
         } else {
             const int speed = std::abs( veh_self.velocity );
             int v_damage = ccb::sim::random::range( here.world(),  3, speed );
-            ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash, false );
+            ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash,
+                    false );
             if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                 sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
                                start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ),
@@ -390,7 +395,8 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         const tripoint_bub_ms position = here.get_bub( tool.position );
         const vpart_info &info = veh_self.part( index ).info();
         // Retain the native mechanical yield draws, including empty tiles.
-        const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+        const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                here.world();
         int plant_count = std::max( 1, static_cast<int>( ccb::sim::random::range( here.world(),  1,
                                     info.bonus ) *
                                     options_manager::get_option<float>( wr != nullptr ? wr->options() :
@@ -449,7 +455,7 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
                 { "plant_count", static_cast<double>( plant_count ) },
                 { "seed_count", static_cast<double>( seed_count ) },
                 {
-                    "actor_is_npc", !( ( who->world() != nullptr && who->world()->controls() != nullptr ) ?
+                    "actor_is_npc", !( ( who->world() != nullptr &&who->world()->controls() != nullptr ) ?
                                        who->world()->controls()->controlled( *who ) :
                                        who->has_native_player_control() ) ? 1.0 : 0.0
                 }
@@ -513,7 +519,7 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             continue;
         }
         const bool damage_planter = !plant && !here.has_flag( ter_furn_flag::TFLAG_PLOWABLE,
-            position );
+                                    position );
         item planted = *seed;
         if( planted.count_by_charges() ) {
             planted.charges = 1;
@@ -560,7 +566,8 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             continue;
         }
         const itype_id seed_type = planted_seed->typeId();
-        if( const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+        if( const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                here.world();
             wr != nullptr && wr->events() != nullptr ) {
             wr->events()->send<event_type::character_plants_seed>(
                 who->getID(), tool.position.raw(), seed_type, furn_f_plant_seed );
@@ -577,7 +584,7 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
         iexamine::run_plant_lifecycle_event(
         "plant", *who, here, position, *planted_seed, "GROWTH_SEED", "GROWTH_SEED", {}, {
             {
-                "actor_is_npc", !( ( who->world() != nullptr && who->world()->controls() != nullptr ) ?
+                "actor_is_npc", !( ( who->world() != nullptr &&who->world()->controls() != nullptr ) ?
                                    who->world()->controls()->controlled( *who ) :
                                    who->has_native_player_control() ) ? 1.0 : 0.0
             }
@@ -631,7 +638,7 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
             if( ccb::sim::random::chance( here.world(),  chance_to_damage_item ) &&
                 that_item_there->damage() < that_item_there->max_damage() ) {
                 //The scoop will not destroy the item, but it may damage it a bit.
-                ccb::domains::items::inc_damage( *(that_item_there) );
+                ccb::domains::items::inc_damage( *( that_item_there ) );
                 //The scoop gets a lot louder when breaking an item.
                 if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                     sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),

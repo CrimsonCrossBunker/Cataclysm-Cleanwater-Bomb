@@ -4,6 +4,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -69,7 +71,8 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const bool creature_outside = !creature_veh.has_value() ||
                                       &creature_veh->vehicle() != &veh_at( p )->vehicle();
 
-        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),  vp->part_index(), creature_outside, false );
+        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),
+                             vp->part_index(), creature_outside, false );
         if( openable >= 0 ) {
             if( !check_only ) {
                 if( !u.allow_vehicle_door_open_theft( vp->vehicle() ) ) {
@@ -200,7 +203,8 @@ void ccb::domains::maps::set_radiation( map &map_self,  const tripoint_bub_ms &p
 }
 
 
-void ccb::domains::maps::adjust_radiation( map &map_self,  const tripoint_bub_ms &p, const int delta )
+void ccb::domains::maps::adjust_radiation( map &map_self,  const tripoint_bub_ms &p,
+        const int delta )
 {
     if( !map_self.inbounds( p ) ) {
         return;
@@ -218,7 +222,8 @@ void ccb::domains::maps::adjust_radiation( map &map_self,  const tripoint_bub_ms
 }
 
 
-units::temperature_delta ccb::domains::maps::get_temperature_mod( const map &map_self,  const tripoint_bub_ms &p )
+units::temperature_delta ccb::domains::maps::get_temperature_mod( const map &map_self,
+        const tripoint_bub_ms &p )
 {
     if( !map_self.inbounds( p ) ) {
         return units::from_kelvin_delta( 0 );
@@ -236,7 +241,7 @@ units::temperature_delta ccb::domains::maps::get_temperature_mod( const map &map
 
 
 void ccb::domains::maps::set_temperature_mod( map &map_self,  const tripoint_bub_ms &p,
-                               units::temperature_delta new_temperature_mod )
+        units::temperature_delta new_temperature_mod )
 {
     if( !map_self.inbounds( p ) ) {
         return;
@@ -317,8 +322,10 @@ void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bo
 
 void ccb::domains::maps::update_submaps_with_active_items( map &map_self )
 {
-    std::move( map_self.indices().submaps_with_active_items_dirty.begin(), map_self.indices().submaps_with_active_items_dirty.end(),
-               std::inserter( map_self.indices().submaps_with_active_items, map_self.indices().submaps_with_active_items.begin() ) );
+    std::move( map_self.indices().submaps_with_active_items_dirty.begin(),
+               map_self.indices().submaps_with_active_items_dirty.end(),
+               std::inserter( map_self.indices().submaps_with_active_items,
+                              map_self.indices().submaps_with_active_items.begin() ) );
     map_self.indices().submaps_with_active_items_dirty.clear();
 }
 

@@ -84,6 +84,10 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -223,7 +227,7 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
                 mon->has_effect( effect_harnessed ) ) {
                 factor += mon->get_size() - 1;
                 factor *= mon->get_speed();
-                factor *= mon->get_mountable_weight_ratio();
+                factor *= ccb::domains::creatures::get_mountable_weight_ratio( *mon );
             }
             pwr = 15_W * factor;
         } else if( vpi.fuel_type == fuel_type_muscle ) {
@@ -310,7 +314,8 @@ int64_t muscle_fuel_left( const vehicle &veh_self, map &here )
     if( !vp.enabled || vpi.fuel_type != fuel_type_muscle ) {
         return 0;
     }
-    return ( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
+    return ( ( vpi.has_flag( "MUSCLE_LEGS" ) &&
+               ccb::domains::character::get_working_leg_count( *driver ) >= 2 ) ||
              ( vpi.has_flag( "MUSCLE_ARMS" ) &&
                ccb::domains::character::has_two_arms_lifting( *driver ) ) ) ? 10 : 0;
 }
@@ -712,27 +717,6 @@ void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, 
     if( !idling ) {
         consume_fuel_driver_exercise( veh_self, here, load, strain_now );
     }
-}
-
-bool vehicle::start_engine( map &here, vehicle_part &vp, bool turn_on )
-{
-    if( vp.enabled == turn_on ) {
-        return false;
-    }
-    bool res = false;
-    if( turn_on ) {
-        vp.enabled = true;
-        // prevent starting of the faulty engines
-        if( !start_engine( here, vp ) ) {
-            vp.enabled = false;
-        } else {
-            res = true;
-        }
-    } else {
-        vp.enabled = false;
-        res = true;
-    }
-    return res;
 }
 
 bool ccb::domains::vehicles::power_grid::has_available_electric_engine( vehicle &veh_self )

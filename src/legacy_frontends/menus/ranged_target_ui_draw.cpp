@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/ranged_target_ui_internal.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "activities/actor_defs_combat_tech.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 
@@ -52,7 +55,7 @@ void target_ui::draw_ui_window()
         if( mode == TargetMode::Fire ) {
             item_location load_loc = activity->reload_loc;
             text_y = print_aim( *this, *you, curses_state->w_target, text_y, ctxt,
-                                *ccb::domains::items::gun_current_mode( *(relevant) ), dst,
+                                *ccb::domains::items::gun_current_mode( *( relevant ) ), dst,
                                 load_loc );
         } else if( mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ) {
             bool blind = mode == TargetMode::ThrowBlind;
@@ -217,7 +220,7 @@ void target_ui::panel_spell_info( int &text_y )
                 text_y += fold_and_print( curses_state->w_target, point( 1, text_y ),
                                           getmaxx( curses_state->w_target ) - 2, color,
                                           _( "Effective Spell Radius: %s%s" ), aoes, casting->in_aoe( src, dst,
-                                              get_player_character() ) ? colorize( _( " WARNING!  IN RANGE" ), c_red ) : "" );
+                                                  get_player_character() ) ? colorize( _( " WARNING!  IN RANGE" ), c_red ) : "" );
             }
         }
     }
@@ -326,7 +329,8 @@ static recoil_prediction predict_recoil( const Character &you, const item &weapo
     const aim_mods_cache &aim_cache = ccb::domains::character::gen_aim_mods_cache( you,  weapon );
     // next loop simulates aiming until either aim mode threshold or sight_dispersion is reached
     do {
-        const double aim_amount = ccb::domains::character::aim_per_move( you,  weapon, predicted_recoil, target, aim_cache );
+        const double aim_amount = ccb::domains::character::aim_per_move( you,  weapon, predicted_recoil,
+                                  target, aim_cache );
         if( aim_amount <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }
@@ -364,16 +368,17 @@ static std::vector < aim_type_prediction > calculate_ranged_chances(
     double target_mobility_multiplier = 1.0;
     if( mode == target_ui::TargetMode::Fire ) {
         const Creature *target_critter = get_creature_tracker().creature_at( pos, true );
-        if( target_critter != nullptr && !ccb::domains::items::ammo_effects( weapon ).count( ammo_effect_MAGIC ) ) {
+        if( target_critter != nullptr &&
+            !ccb::domains::items::ammo_effects( weapon ).count( ammo_effect_MAGIC ) ) {
             target_mobility_multiplier = projectile_target_mobility_weight( *target_critter,
-                get_map(), &you );
+                                         get_map(), &you );
         }
     }
 
     // predict how long it'll take to reach from current recoil
     // to the ui's selected default aim mode threshold.
     const recoil_prediction aim_to_selected = predict_recoil( you, weapon, target,
-        ui.get_sight_dispersion(), ui.get_selected_aim_type(), start_recoil );
+            ui.get_sight_dispersion(), ui.get_selected_aim_type(), start_recoil );
 
     const double selected_steadiness = calc_steadiness( you, weapon, pos, aim_to_selected.recoil );
 
@@ -381,7 +386,7 @@ static std::vector < aim_type_prediction > calculate_ranged_chances(
 
     for( const aim_type &aim_type : aim_types ) {
         const std::vector < input_event > keys = ctxt.keys_bound_to( aim_type.action.empty() ? "FIRE" :
-            aim_type.action, /*maximum_modifier_count=*/1 );
+                aim_type.action, /*maximum_modifier_count=*/1 );
 
         aim_type_prediction prediction = {};
         prediction.name = aim_type.has_threshold ? aim_type.name : _( "Current" );
@@ -411,7 +416,7 @@ static std::vector < aim_type_prediction > calculate_ranged_chances(
             // to the current aim mode's threshold.
             const recoil_prediction aim_to_type = ( aim_type == ui.get_selected_aim_type() ) ? aim_to_selected :
                                                   predict_recoil( you, weapon, target, ui.get_sight_dispersion(), aim_type,
-                                                      start_recoil );
+                                                          start_recoil );
             prediction.steadiness = calc_steadiness( you, weapon, pos, aim_to_type.recoil );
         }
 
@@ -469,7 +474,8 @@ std::vector<aim_type_prediction> calculate_throw_aim_chances(
         target = nullptr;
     }
 
-    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( you,  weapon, target, is_blind_throw ) );
+    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( you,  weapon,
+                                         target, is_blind_throw ) );
     const double range = rl_dist( you.pos_bub(), target_pos );
     const double target_size = target != nullptr ? target->ranged_target_size() : 1.0f;
 
@@ -487,8 +493,8 @@ std::vector<aim_type_prediction> calculate_throw_aim_chances(
                                     confidence_config_critter : confidence_config_object;
 
     const target_ui::TargetMode throwing_target_mode = is_blind_throw ?
-        target_ui::TargetMode::ThrowBlind :
-        target_ui::TargetMode::Throw;
+            target_ui::TargetMode::ThrowBlind :
+            target_ui::TargetMode::Throw;
     Target_attributes attributes( range, target_size,
                                   here.ambient_light_at( target_pos ),
                                   you.sees( here, target_pos ) );
@@ -531,13 +537,13 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
     }
     {
         const std::string cycle = string_format( _( "[%s] Cycle targets;" ),
-            ui.get_ctxt().get_desc( "NEXT_TARGET", 1 ) );
+                                  ui.get_ctxt().get_desc( "NEXT_TARGET", 1 ) );
         const std::string fire = string_format( _( "[%s] %s." ), bound_key( "FIRE" ).short_description(),
                                                 ui.mode == target_ui::TargetMode::Throw ||
                                                 ui.mode == target_ui::TargetMode::ThrowBlind
                                                 ? ( ui.sling_moves > 0
-                                                    ? to_translation( "[Hotkey] to launch", "to launch" ).translated()
-                                                    : to_translation( "[Hotkey] to throw", "to throw" ).translated() )
+                                                        ? to_translation( "[Hotkey] to launch", "to launch" ).translated()
+                                                        : to_translation( "[Hotkey] to throw", "to throw" ).translated() )
                                                 : ui.mode == target_ui::TargetMode::Reach
                                                 ? to_translation( "[Hotkey] to attack", "to attack" ).translated()
                                                 : ui.mode == target_ui::TargetMode::Spell
@@ -563,7 +569,7 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
         const std::string aim = string_format( _( "[%s] to steady your aim.  (10 moves)" ),
                                                bound_key( "AIM" ).short_description() );
         const std::string dropaim = string_format( _( "[%s] to stop aiming." ),
-            bound_key( "STOPAIM" ).short_description() );
+                                    bound_key( "STOPAIM" ).short_description() );
         lines.push_back( { 2, colored( col_fire, aim ) } );
         lines.push_back( { 2, colored( col_fire, dropaim ) } );
         lines.push_back( { 4, colored( col_fire, aim_and_fire ) } );
@@ -571,24 +577,24 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
     if( ui.mode == target_ui::TargetMode::Fire || ui.mode == target_ui::TargetMode::TurretManual ||
         ( ui.mode == target_ui::TargetMode::Reach &&
           ( ui.relevant && ui.relevant->is_gun() ) &&
-          ccb::domains::character::get_aim_types( *(ui.you),  *ui.relevant ).size() > 1 ) ) {
+          ccb::domains::character::get_aim_types( *( ui.you ),  *ui.relevant ).size() > 1 ) ) {
         lines.push_back( { 5, colored( col_enabled, string_format( _( "[%s] to switch firing modes." ),
-                bound_key( "SWITCH_MODE" ).short_description() ) ) } );
+                                       bound_key( "SWITCH_MODE" ).short_description() ) ) } );
         if( ( ui.mode == target_ui::TargetMode::Fire ||
               ui.mode == target_ui::TargetMode::TurretManual ) &&
             ( !ui.relevant->ammo_remaining() || !ui.relevant->has_flag( flag_RELOAD_AND_SHOOT ) ) ) {
             lines.push_back( { 6, colored( col_enabled, string_format( _( "[%s] to reload/switch ammo." ),
-                    bound_key( "SWITCH_AMMO" ).short_description() ) ) } );
+                                           bound_key( "SWITCH_AMMO" ).short_description() ) ) } );
         } else {
             if( !ui.is_unload_RAS_weapon() ) {
                 const std::string unload = string_format( _( "[%s] to unload the %s after quitting." ),
-                    bound_key( "TOGGLE_UNLOAD_RAS_WEAPON" ).short_description(),
-                    ui.relevant->tname() );
+                                           bound_key( "TOGGLE_UNLOAD_RAS_WEAPON" ).short_description(),
+                                           ui.relevant->tname() );
                 lines.push_back( { 3, colored( col_enabled, unload ) } );
             } else {
                 const std::string unload = string_format( _( "[%s] to keep the %s loaded after quitting." ),
-                    bound_key( "TOGGLE_UNLOAD_RAS_WEAPON" ).short_description(),
-                    ui.relevant->tname() );
+                                           bound_key( "TOGGLE_UNLOAD_RAS_WEAPON" ).short_description(),
+                                           ui.relevant->tname() );
                 lines.push_back( { 3, colored( col_enabled, unload ) } );
             }
         }
@@ -598,7 +604,7 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
                                   ? _( "[%s] Hide lines of fire" )
                                   : _( "[%s] Show lines of fire" );
         lines.push_back( { 1, colored( col_enabled, string_format( label,
-                bound_key( "TOGGLE_TURRET_LINES" ).short_description() ) ) } );
+                                       bound_key( "TOGGLE_TURRET_LINES" ).short_description() ) ) } );
     }
     return lines;
 }
@@ -606,7 +612,7 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
 std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
 {
     std::vector<gun_info_line> out;
-    gun_mode m = ccb::domains::items::gun_current_mode( *(ui.relevant) );
+    gun_mode m = ccb::domains::items::gun_current_mode( *( ui.relevant ) );
     const std::string mode_name = m.tname();
     std::string gunmod_name;
     if( m.target != ui.relevant ) {
@@ -617,7 +623,7 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
                                          m.firing_label( gunmod_name + mode_name ) ) } );
 
     if( ui.mode == target_ui::TargetMode::TurretManual && ui.turret &&
-        ccb::domains::items::uses_firing_requirements( *(ui.relevant) ) ) {
+        ccb::domains::items::uses_firing_requirements( *( ui.relevant ) ) ) {
         if( ui.get_status() == target_ui::Status::OutOfAmmo ) {
             out.push_back( { c_red, _( "OUT OF AMMO" ) } );
         }
@@ -644,13 +650,14 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
     } else if( ui.get_status() == target_ui::Status::OutOfAmmo ) {
         out.push_back( { c_red, _( "OUT OF AMMO" ) } );
     } else if( ui.ammo ) {
-        const bool is_favorite = ccb::domains::items::is_ammo_container( *(ui.relevant) ) && ccb::domains::items::first_ammo( *(ui.relevant) ).is_favorite;
+        const bool is_favorite = ccb::domains::items::is_ammo_container( *( ui.relevant ) ) &&
+                                 ccb::domains::items::first_ammo( *( ui.relevant ) ).is_favorite;
         const int rounds_left = m->ammo_remaining();
         const std::string ammo_str = string_format(
                                          rounds_left ? _( "Ammo: %s%s (%d/%d)" ) : _( "Ammo: %s%s" ),
                                          colorize( ui.ammo->nname( std::max( rounds_left, 1 ) ), ui.ammo->color ),
                                          colorize( is_favorite ? " *" : "", ui.ammo->color ), rounds_left,
-                                         ccb::domains::items::ammo_capacity( *(m), ui.ammo->ammo->type, false,
+                                         ccb::domains::items::ammo_capacity( *( m ), ui.ammo->ammo->type, false,
                                                  ui.you != nullptr ? ui.you->world() : nullptr ) );
         out.push_back( { clr, ammo_str } );
     }
@@ -659,8 +666,8 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
 
 std::string build_target_ui_recoil_line( const target_ui &ui )
 {
-    const int val = ccb::domains::character::recoil_total( *(ui.you) );
-    const int min_recoil = ccb::domains::items::sight_dispersion( *(ui.relevant),  *ui.you ).second;
+    const int val = ccb::domains::character::recoil_total( *( ui.you ) );
+    const int min_recoil = ccb::domains::items::sight_dispersion( *( ui.relevant ),  *ui.you ).second;
     const int recoil_range = MAX_RECOIL - min_recoil;
     std::string str;
     if( val >= min_recoil + ( recoil_range * 2 / 3 ) ) {

@@ -6,6 +6,10 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -159,7 +163,7 @@ static bool blobify( monster &blob, monster &target )
             return false;
     }
 
-    target.make_ally( blob );
+    ccb::domains::creatures::make_ally( target,  blob );
     return true;
 }
 
@@ -189,7 +193,7 @@ bool mattack::formblob( monster *z )
                     didit = true;
                     z->set_speed_base( z->get_speed_base() - mon_blob_small->speed );
                     if( monster *const blob = ccb::domains::game::place_critter_around( *rt, mon, dest, 0 ) ) {
-                        blob->make_ally( *z );
+                        ccb::domains::creatures::make_ally( *blob,  *z );
                     }
                     break;
                 }

@@ -28,7 +28,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/systems/overmapbuffer_internal.h"
 #include "domains/worldgen/omdata.h"
@@ -44,6 +43,8 @@
 #include "domains/systems/translations.h"
 #include "domains/game/worldfactory.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 enum class ot_match_type : int;
 
@@ -171,6 +172,9 @@ std::vector<mongroup *> overmapbuffer::groups_at( const tripoint_abs_sm &p )
         }
         result.push_back( &mg );
     }
+    if( !result.empty() ) {
+        om.mark_mongroups_dirty();
+    }
     return result;
 }
 
@@ -185,6 +189,7 @@ mongroup *overmapbuffer::add_mongroup_existing( const mongroup &group )
         return nullptr;
     }
     const auto inserted = existing->zg.emplace( local_position, group );
+    existing->mark_mongroups_dirty();
     return &inserted->second;
 }
 
@@ -206,6 +211,7 @@ bool overmapbuffer::remove_mongroup_existing( const tripoint_abs_sm &p,
     for( auto entry = range.first; entry != range.second; ++entry ) {
         if( &entry->second == expected ) {
             existing->zg.erase( entry );
+            existing->mark_mongroups_dirty();
             return true;
         }
     }
@@ -619,7 +625,7 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
 
     constexpr int radius = 4 * OMAPX; // radius of search in OMTs = 4 overmaps
     const pf::simple_path<tripoint_abs_omt> &path = pf::find_overmap_path( src, dest, radius, estimate,
-        ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
+            ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
     return path;
 }
 

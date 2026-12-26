@@ -54,7 +54,7 @@ T _convert( diag_value::legacy_value const &val )
 
     if constexpr( at_runtime ) {
         throw std::runtime_error( string_format( R"(Could not convert legacy value "%s" to a %s)",
-                                                 val.val, _str_type_of( T{} ) ) );
+                                  val.val, _str_type_of( T{} ) ) );
     }
 
     debugmsg( R"(Could not convert legacy value "%s" to a %s)", val.val, _str_type_of( T{} ) );
@@ -86,7 +86,7 @@ constexpr R _diag_value_helper( diag_value::impl_t const &data, const_dialogue c
             } else if constexpr( at_runtime )
             {
                 throw std::runtime_error( string_format( "Type mismatch in diag_value: requested %s, got %s",
-                                                         _str_type_of( C{} ), _str_type_of( v ) ) );
+                                          _str_type_of( C{} ), _str_type_of( v ) ) );
             } else
             {
 
@@ -293,16 +293,8 @@ void _serialize( diag_value::impl_t const &data, JsonOut &jsout )
         [&jsout]( double v )
         {
             if( std::isfinite( v ) ) {
-                std::ostream *const out = jsout.get_stream();
-                if( out != nullptr && v != 0.0 &&
-                    ( std::abs( v ) < 1e-4 || std::trunc( v * 1e6 ) != v * 1e6 ) ) {
-                    const std::ios_base::fmtflags prev_flags = out->flags();
-                    const std::streamsize prev_precision = out->precision();
-                    out->unsetf( std::ios_base::floatfield );
-                    out->precision( 17 );
-                    jsout.write( v );
-                    out->flags( prev_flags );
-                    out->precision( prev_precision );
+                if( v != 0.0 && ( std::abs( v ) < 1e-4 || std::trunc( v * 1e6 ) != v * 1e6 ) ) {
+                    jsout.write_general_double( v );
                 } else {
                     jsout.write( v );
                 }

@@ -340,6 +340,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "p08",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Luger P08 pistol"),
     description = ccb.content.text("A semi-automatic 9x19mm military issued pistol with an unusual toggle-lock action.  Well-known for its use by the Germans during both World Wars, it's a notably accurate handgun even by modern standards, and this example of a P08 was more than likely either brought back state-side as a war trophy by a veteran, or imported."),
@@ -387,7 +388,7 @@ ccb.content.define_item {
     length = "312 mm",
     price = "1 kUSD 300 USD",
     materials = { "steel" },
-    flags = { "RELOAD_ONE" },
+    flags = { "RELOAD_ONE", "SINGLE_ACTION" },
     pockets = {
         {
             kind = "MAGAZINE",
@@ -535,6 +536,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "m9",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("M9 combat pistol"),
     description = ccb.content.text("A rugged, iconic, and long-serving 9mm handgun, the M9 is a sleek pistol that has enjoyed fame in military, law enforcement, and civilian circles ever since its inception.  Adopted as the primary service sidearm across all United States armed branches from the early eighties until the late two thousand and tens, the weapon has seen a great deal of popular media coverage in both video games and television alike."),
@@ -589,6 +591,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "px4",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Beretta Px4 Storm pistol"),
     description = ccb.content.text("Lighter than Beretta's iconic 92 series of guns, the Px4 Storm was built by utilizing light-weight polymer construction with steel inserts.  Its shape was also optimized for concealed carry, while maintaining the reliability that the 92 series is known for."),
@@ -686,6 +689,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "usp_9mm",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("USP 9x19mm pistol"),
     description = ccb.content.text("A popular pistol, widely used among law enforcement.  Extensively tested for durability, it has been found to stay accurate even after being subjected to extreme abuse."),
@@ -835,6 +839,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "m11",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("M11 pistol"),
     description = ccb.content.text("Made by SIG Sauer, the M11 is a compact semi-automatic, short recoil operated pistol, also known as the P228."),
     mass = "825 g",
@@ -923,6 +928,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "p226_9mm",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("SIG P226 MK25 pistol"),
     description = ccb.content.text("The P226 MK25 is a full-size semi-automatic DA/SA, short-recoil operated pistol with corrosion-resistant internal coating and an engraved anchor on the side of the slide."),
     mass = "804 g",
@@ -953,6 +959,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sp2022",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("SIG Pro SP2022 9mm pistol"),
     description = ccb.content.text("A polymer-frame, semi-automatic, DA/SA operated pistol, featuring a Picatinny rail and a Nitron stainless steel slide."),
     mass = "822 g",
@@ -982,6 +989,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "hi_power_9mm",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Browning Hi-Power 9x19mm handgun"),
     description = ccb.content.text("The Browning Hi-Power is a semi-automatic handgun developed shortly before the Second World War.  Widely issued since then, it remains in use by India, Canada, and Australia.  This is a commercial variant produced by Browning Arms in 9x19mm Parabellum."),
@@ -1013,6 +1021,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "walther_p38",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("Walther P38 handgun"),
     description = ccb.content.text("The Walther P38 is a semi-automatic handgun adopted shortly before the Second World War.  Developed due to the high production costs of its predecessor, the Luger P08, the P38 is also chambered in 9mm Parabellum.  This early DA/SA locked-breech design would introduce features later seen on more modern firearms such as the Beretta 92 series, and served Germany until 2004."),
@@ -1101,6 +1110,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "cz75",
     copy_from = "gun_base_9mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "glock_17",
     name = ccb.content.text("CZ 75 B pistol"),
     description = ccb.content.text("The CZ 75 B is a semi-automatic pistol developed in Czechoslovakia, and is one of the original wonder nines.  Though designed for export to western countries, it was declared a state secret; lack of international patent protection meant that many clones and variants were produced and distributed around the world, with Česká zbrojovka only joining in the 90's.  This pistol remains wildly popular among competition shooters."),

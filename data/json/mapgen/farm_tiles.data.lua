@@ -90,6 +90,7 @@ ccb.content.define_mapgen {
         },
         palettes = { "farm_lots" },
         fill_terrain = "t_region_soil",
+        furniture_placements = { { id = "f_industrial_grain_dryer", x = 11, y = 11 } },
         nested = {
             {
                 choices = { { id = "2x2_haybale", weight = 5 }, { id = "null", weight = 0 } },
@@ -149,6 +150,7 @@ ccb.content.define_mapgen {
         },
         palettes = { "farm_lots" },
         fill_terrain = "t_region_soil",
+        furniture_placements = { { id = "f_grain_dryer", x = 11, y = 11 } },
         nested = {
             {
                 choices = { { id = "2x2_haybale", weight = 5 }, { id = "null", weight = 0 } },

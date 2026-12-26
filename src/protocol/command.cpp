@@ -8,7 +8,8 @@ namespace ccb::protocol
 
 bool ChoiceOption::operator==( const ChoiceOption &other ) const noexcept
 {
-    return id == other.id && label == other.label && enabled == other.enabled;
+    return id == other.id && label == other.label && enabled == other.enabled &&
+           description == other.description && location == other.location;
 }
 
 bool ChoiceOption::operator!=( const ChoiceOption &other ) const noexcept
@@ -63,7 +64,7 @@ ChoiceSpec ChoiceSpec::target_coord( std::string id, std::string prompt,
 }
 
 ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const bool cancelable,
-                                    const std::optional<int> default_val )
+                                      const std::optional<int> default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );
@@ -75,7 +76,7 @@ ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const 
 }
 
 ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const bool cancelable,
-                                 std::string default_val )
+                                   std::string default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );
@@ -83,6 +84,21 @@ ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const boo
     spec.prompt_fallback = std::move( prompt );
     spec.default_text = std::move( default_val );
     spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::notice( std::string choice_id, std::string prompt_key,
+                               std::string prompt_fallback, const int popup_flags )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( choice_id );
+    spec.kind = ChoiceKind::notice;
+    spec.prompt_key = std::move( prompt_key );
+    spec.prompt_fallback = std::move( prompt_fallback );
+    if( popup_flags != 0 ) {
+        spec.default_int = popup_flags;
+    }
+    spec.allow_cancel = false;
     return spec;
 }
 

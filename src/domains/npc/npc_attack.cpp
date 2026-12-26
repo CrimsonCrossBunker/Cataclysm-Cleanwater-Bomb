@@ -24,7 +24,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc_autonomy.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
@@ -40,6 +39,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_hydraulics( "bio_hydraulics" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -48,8 +49,8 @@ static const json_character_flag json_flag_SUBTLE_SPELL( "SUBTLE_SPELL" );
 // TODO: make a better, more generic "check if this projectile is blocked" function
 // TODO: put this in a namespace for reuse
 bool npc_attack_detail::has_obstruction( const map &here, const creature_tracker &creatures,
-                             const tripoint_bub_ms &from, const tripoint_bub_ms &to,
-                             bool check_ally )
+        const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+        bool check_ally )
 {
     std::vector<tripoint_bub_ms> line = line_to( from, to );
     // @to is what we want to hit. we don't need to check for obstruction there.
@@ -63,7 +64,8 @@ bool npc_attack_detail::has_obstruction( const map &here, const creature_tracker
 }
 
 // Planning estimate only; the actual attack retains native armor/weakpoint resolution.
-double npc_attack_detail::damage_after_armor( const damage_instance &damage, const Creature &target )
+double npc_attack_detail::damage_after_armor( const damage_instance &damage,
+        const Creature &target )
 {
     const bodypart_id torso = body_part_torso.id();
     double result = 0.0;
@@ -83,7 +85,8 @@ bool npc_attack_detail::can_move( const npc &source )
 
 static bool can_move_melee( const npc &source )
 {
-    return npc_attack_detail::can_move( source ) && source.rules.engagement != combat_engagement::FREE_FIRE &&
+    return npc_attack_detail::can_move( source ) &&
+           source.rules.engagement != combat_engagement::FREE_FIRE &&
            source.rules.engagement != combat_engagement::NO_MOVE && !source.has_flag( json_flag_CANNOT_MOVE );
 }
 
@@ -278,7 +281,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
             ccb::sim::random::range( source.world(),  NPC_PERSONALITY_MIN,
                                      NPC_PERSONALITY_MAX ) > source.personality.aggression ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.identity().name );
+                           "<color_light_gray>%s decided to fall back to formation with allies.</color>",
+                           source.identity().name );
             cata_assert( rt->primary_character() != nullptr );
             source.look_for_player( rt->player() );
         } else {
@@ -323,7 +327,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
         if( clear_path && source.mem_combat.formation_distance == -1 ) {
             source.move_to_next();
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>", source.identity().name );
+                           "<color_light_gray>%s has no nearby ranged allies.  Going for attack.</color>",
+                           source.identity().name );
         } else if( clear_path && source.mem_combat.formation_distance > target_distance ) {
             source.move_to_next();
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
@@ -449,7 +454,8 @@ npc_attack_rating npc_attack_melee::evaluate_critter( const npc &source,
         }
     }
 
-    const double damage = npc_attack_detail::damage_after_armor( ccb::domains::items::base_damage_melee( weapon ), *critter );
+    const double damage = npc_attack_detail::damage_after_armor( ccb::domains::items::base_damage_melee(
+                              weapon ), *critter );
     const int reach_range = ccb::domains::items::reach_range( weapon,  source ).first;
     const int approach = std::max( 0, rl_dist( source.pos_bub(), critter->pos_bub() ) - reach_range );
     const int attack_moves = std::max( 25, ccb::domains::items::attack_time( weapon,  source ) );

@@ -115,16 +115,6 @@ enum class hint_rating {
     cant
 };
 
-struct disp_mod_by_barrel {
-    units::length barrel_length;
-    int dispersion_modifier;
-
-    disp_mod_by_barrel();
-    disp_mod_by_barrel( units::length bl, int disp ) : barrel_length( bl ),
-        dispersion_modifier( disp ) {}
-    void deserialize( const JsonObject &jo );
-};
-
 namespace ccb::domains::items
 {
 
@@ -343,87 +333,12 @@ struct ItemRuntimeState {
     item_uid uid_;
     const ccb::sim::WorldRuntime *world = nullptr;
 
-    ItemRuntimeState() = default;
-    ItemRuntimeState( const ItemRuntimeState &other )
-        : _itype_variant( other._itype_variant ),
-          color_grading_override( other.color_grading_override ),
-          craft_data_( other.craft_data_ ),
-          corpse_data_( other.corpse_data_ ),
-          link_( other.link_ ),
-          rot( other.rot ),
-          last_temp_check( other.last_temp_check ),
-          bday( other.bday ),
-          current_phase( other.current_phase ),
-          owner( other.owner ),
-          old_owner( other.old_owner ),
-          damage_( other.damage_ ),
-          degradation_( other.degradation_ ),
-          light( other.light ),
-          cached_relative_encumbrance( other.cached_relative_encumbrance ),
-          cached_category( other.cached_category ),
-          browsed( other.browsed ),
-          additional_encumbrance( other.additional_encumbrance ),
-          uid_( generate_next_item_uid( other.world ) ),
-          world( other.world ) {}
-
-    ItemRuntimeState &operator=( const ItemRuntimeState &other ) {
-        if( this == &other ) {
-            return *this;
-        }
-        _itype_variant = other._itype_variant;
-        color_grading_override = other.color_grading_override;
-        craft_data_ = other.craft_data_;
-        corpse_data_ = other.corpse_data_;
-        link_ = other.link_;
-        rot = other.rot;
-        last_temp_check = other.last_temp_check;
-        bday = other.bday;
-        current_phase = other.current_phase;
-        owner = other.owner;
-        old_owner = other.old_owner;
-        damage_ = other.damage_;
-        degradation_ = other.degradation_;
-        light = other.light;
-        cached_relative_encumbrance = other.cached_relative_encumbrance;
-        cached_category = other.cached_category;
-        browsed = other.browsed;
-        additional_encumbrance = other.additional_encumbrance;
-        if( other.world != nullptr ) {
-            world = other.world;
-        }
-        uid_.deserialize( generate_next_item_uid( world ) );
-        return *this;
-    }
-
-    ItemRuntimeState( ItemRuntimeState &&other ) noexcept = default;
-    ItemRuntimeState &operator=( ItemRuntimeState &&other ) noexcept {
-        if( this == &other ) {
-            return *this;
-        }
-        _itype_variant = other._itype_variant;
-        color_grading_override = std::move( other.color_grading_override );
-        craft_data_ = std::move( other.craft_data_ );
-        corpse_data_ = std::move( other.corpse_data_ );
-        link_ = std::move( other.link_ );
-        rot = other.rot;
-        last_temp_check = other.last_temp_check;
-        bday = other.bday;
-        current_phase = other.current_phase;
-        owner = other.owner;
-        old_owner = other.old_owner;
-        damage_ = other.damage_;
-        degradation_ = other.degradation_;
-        light = other.light;
-        cached_relative_encumbrance = std::move( other.cached_relative_encumbrance );
-        cached_category = std::move( other.cached_category );
-        browsed = other.browsed;
-        additional_encumbrance = other.additional_encumbrance;
-        uid_ = std::move( other.uid_ );
-        if( other.world != nullptr ) {
-            world = other.world;
-        }
-        return *this;
-    }
+    ItemRuntimeState();
+    ~ItemRuntimeState();
+    ItemRuntimeState( const ItemRuntimeState &other );
+    ItemRuntimeState &operator=( const ItemRuntimeState &other );
+    ItemRuntimeState( ItemRuntimeState &&other ) noexcept;
+    ItemRuntimeState &operator=( ItemRuntimeState &&other ) noexcept;
 
     const mtype *corpse_ptr() const noexcept {
         return corpse_data_ ? corpse_data_->corpse : nullptr;

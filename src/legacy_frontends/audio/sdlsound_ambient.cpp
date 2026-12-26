@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,7 @@ size_t current_playlist_at = 0;
 size_t absolute_playlist_at = 0;
 std::vector<std::size_t> playlist_indexes;
 sfx::sound_effect_queue sound_queue;
+std::atomic<bool> g_time_slowed_hint{ false };
 
 void music_finished_cb();
 
@@ -143,9 +145,12 @@ void play_positional_variant_sound( std::string_view id, std::string_view varian
     opts.positional = true;
     opts.pitch = 1.0f;
     if( is_pitched ) {
-        opts.pitch = static_cast<float>( presentation_rng ?
-                                         std::uniform_real_distribution<double>( pitch_min, pitch_max )( *presentation_rng ) :
-                                         rng_float( pitch_min, pitch_max ) );
+        // Presentation-only pitch jitter: never mutate gameplay WorldRuntime RNG.
+        // NOLINTNEXTLINE(cata-determinism)
+        static std::minstd_rand0 fallback_pitch_rng( 0x517C4EEDu );
+        std::minstd_rand0 &eng = presentation_rng != nullptr ? *presentation_rng : fallback_pitch_rng;
+        opts.pitch = static_cast<float>(
+                         std::uniform_real_distribution<double>( pitch_min, pitch_max )( eng ) );
     }
     sound_backend::play_oneshot( effect_to_play, opts );
     if( cata_mp::is_hosting() ) {
@@ -187,17 +192,17 @@ void clear_ambient_and_music_on_shutdown()
 {
     sfx::clear_queued_sounds();
     temporary_music_playlist.reset();
+    g_time_slowed_hint.store( false, std::memory_order_release );
+}
+
+void set_time_slowed_hint( const bool slowed ) noexcept
+{
+    g_time_slowed_hint.store( slowed, std::memory_order_release );
 }
 
 bool is_time_slowed()
 {
-    if( g == nullptr || g->sim_world().uquit != QUIT_NO ) {
-        return false;
-    }
-    // if the player have significantly more moves than their speed, they probably used an artifact/CBM to slow time.
-    // I checked; the only things that increase a player's # of moves is spells/cbms that slow down time (and also unit tests) so this should work.
-    // Would get_speed_base() be better?
-    return std::max( get_avatar().get_speed(), 100 ) * 2 < get_avatar().get_moves();
+    return g_time_slowed_hint.load( std::memory_order_acquire );
 }
 
 } // namespace ccb::legacy_frontends::audio_internal
@@ -273,7 +278,7 @@ void update_music_volume()
                                      100 );
 
     bool sound_enabled_old = sounds::sound_enabled;
-    sounds::sound_enabled = ::get_option<bool>( "SOUND_ENABLED" );
+    sync_sound_enabled_state( ::get_option<bool>( "SOUND_ENABLED" ) );
 
     if( !sounds::sound_enabled ) {
         stop_music();
@@ -288,11 +293,8 @@ bool sfx::has_variant_sound( std::string_view id, std::string_view variant,
                              std::string_view season, const std::optional<bool> &is_indoors,
                              const std::optional<bool> &is_night )
 {
-    int unused_vol = 0;
-    int unused_id = 0;
-    return audio_internal::find_random_effect( std::string( id ), std::string( variant ),
-            std::string( season ), is_indoors, is_night, nullptr, false,
-            unused_vol, unused_id );
+    return audio_internal::has_effect( std::string( id ), std::string( variant ),
+                                       std::string( season ), is_indoors, is_night, false );
 }
 
 // Returns a sound effect matching given id and variant.
@@ -301,11 +303,8 @@ bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant
                                    std::string_view season, const std::optional<bool> &is_indoors,
                                    const std::optional<bool> &is_night )
 {
-    int unused_vol = 0;
-    int unused_id = 0;
-    return audio_internal::find_random_effect( std::string( id ), std::string( variant ),
-            std::string( season ), is_indoors, is_night, nullptr, true,
-            unused_vol, unused_id );
+    return audio_internal::has_effect( std::string( id ), std::string( variant ),
+                                       std::string( season ), is_indoors, is_night, true );
 }
 
 void sfx::play_variant_sound( std::string_view id, std::string_view variant,

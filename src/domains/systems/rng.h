@@ -32,6 +32,20 @@ void rng_set_worker_seed( unsigned int seed );
 
 namespace ccb::sim::random
 {
+class ScopedEngineOverride
+{
+    public:
+        explicit ScopedEngineOverride( cata_default_random_engine &engine );
+        ~ScopedEngineOverride();
+        ScopedEngineOverride( const ScopedEngineOverride & ) = delete;
+        ScopedEngineOverride &operator=( const ScopedEngineOverride & ) = delete;
+        ScopedEngineOverride( ScopedEngineOverride && ) = delete;
+        ScopedEngineOverride &operator=( ScopedEngineOverride && ) = delete;
+
+    private:
+        cata_default_random_engine *previous_ = nullptr;
+};
+
 cata_default_random_engine &engine( const WorldRuntime *world );
 void seed( const WorldRuntime *world, unsigned int s );
 unsigned int bits( const WorldRuntime *world );

@@ -29,6 +29,9 @@ using namespace zzip_detail;
 
 bool zzip::add_file( std::filesystem::path const &zzip_relative_path, std::string_view content )
 {
+    if( !file_ || !ctx_ || !ctx_->cctx ) {
+        return false;
+    }
     size_t estimated_size = ZSTD_compressBound( content.length() );
 
     JsonObject footer_copy = copy_footer();
@@ -79,6 +82,9 @@ bool zzip::copy_files( std::vector<std::filesystem::path> const &zzip_relative_p
     if( zzip_relative_paths.empty() ) {
         return true;
     }
+    if( !file_ || !from.active_file() ) {
+        return false;
+    }
 
     zzip_footer other_footer{ from.footer_ };
     JsonObject original_footer = copy_footer();
@@ -103,7 +109,7 @@ bool zzip::copy_files( std::vector<std::filesystem::path> const &zzip_relative_p
     }
     ensure_capacity_for( new_content_end + required_size + kDefaultFooterSize );
     for( compressed_entry &entry_to_copy : entries_to_copy ) {
-        memcpy( file_base_plus( new_content_end ), from.file_base_plus( entry_to_copy.offset ),
+        memcpy( file_base_plus( new_content_end ), from.ro_file_base_plus( entry_to_copy.offset ),
                 entry_to_copy.len );
         entry_to_copy.offset = new_content_end;
         new_content_end += entry_to_copy.len;
@@ -127,6 +133,9 @@ size_t round_up_file_size( size_t bytes )
 // Returns the guaranteed size of the file, which is at least bytes large.
 size_t zzip::ensure_capacity_for( size_t bytes )
 {
+    if( !file_ ) {
+        return 0;
+    }
     // Round up to a whole page. Drives nowadays are all 4k pages.
     size_t new_size = round_up_file_size( bytes );
 
@@ -287,6 +296,9 @@ bool zzip::update_footer( JsonObject const &original_footer,
 // Scans the zzip to read what data we can validate and write a fresh footer.
 bool zzip::rewrite_footer( bool shrink_to_fit )
 {
+    if( !file_ ) {
+        return false;
+    }
     const size_t zzip_len = file_->len();
     size_t scan_offset = 0;
 
@@ -340,7 +352,7 @@ bool zzip::rewrite_footer( bool shrink_to_fit )
         size_t zzip_remaining = zzip_len - scan_offset;
 
         // For each entry we expect at least a filename and checksum header.
-        void *file_ptr = nullptr;
+        const void *file_ptr = nullptr;
         std::tie( file_ptr, zzip_remaining ) = read_and_skip_entry_metadata(
                 file_base_plus( scan_offset ),
                 zzip_remaining,
@@ -392,6 +404,9 @@ bool zzip::rewrite_footer( bool shrink_to_fit )
 bool zzip::delete_files( std::unordered_set<std::filesystem::path, std_fs_path_hash> const
                          &zzip_relative_paths )
 {
+    if( !file_ ) {
+        return false;
+    }
     size_t empty_estimated_size = ZSTD_compressBound( 0 );
 
     JsonObject footer_copy = copy_footer();

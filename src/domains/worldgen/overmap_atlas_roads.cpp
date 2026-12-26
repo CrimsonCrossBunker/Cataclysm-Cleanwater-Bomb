@@ -105,8 +105,8 @@ om_direction::type best_shelter_rotation_at(
                 return false;
             }
             if( check_road_overlap && tile.p.z() == 0 &&
-                north_america::building_blocked_road_at(
-                    om.world(), base + tp.xy().raw(), mapped_roads, city_streets ) ) {
+                om.cached_building_blocked_road(
+                    base + tp.xy().raw(), mapped_roads, city_streets ) ) {
                 return false;
             }
         }
@@ -133,7 +133,7 @@ std::size_t collect_mapped_tile_links( const atlas_road_context &ctx,
 {
     const bool highway = ctx.on_highway( p );
     const bool controlled_corridor = highway && ( tile.lanes >= 4 ||
-        tile.mapped_wide_connections != 0 );
+                                     tile.mapped_wide_connections != 0 );
     const bool underpass = ctx.viaduct_underpass( p );
     const std::size_t masked_diagonal = ( !ctx.halo_bridges.empty() &&
                                           !ctx.has_grade_separation( p ) ) ?
@@ -357,8 +357,7 @@ bool stub_shoreline_blocked( const overmap &om, const atlas_road_context &ctx,
             return true;
         }
         if( north_america::elevation_active( om.world() ) &&
-            north_america::road_edge_grade( om.world(), ctx.origin + p_cur.xy().raw(),
-                                            ctx.origin + ahead.xy().raw() ) > 0.12 ) {
+            om.cached_cardinal_edge_grade( p_cur.xy(), ahead.xy() ) > 0.12 ) {
             return true;
         }
     }
@@ -474,8 +473,8 @@ void stamp_atlas_highway_cell( overmap &om, const atlas_road_context &ctx,
         return;
     }
     for( const om_direction::type direction : {
-        axis, om_direction::opposite( axis )
-    } ) {
+             axis, om_direction::opposite( axis )
+         } ) {
         const tripoint_om_omt next = position + om_direction::displace( direction );
         const tripoint_om_omt behind = position - om_direction::displace( direction );
         const bool next_wide_span = overmap::inbounds( next ) &&
@@ -657,7 +656,7 @@ void overmap::place_atlas_campuses( const std::vector<north_america::road_cell> 
                 continue;
             }
             const bool occupied = std::any_of( footprint.begin(), footprint.end(),
-                                               [&]( const overmap_special_locations & place ) {
+            [&]( const overmap_special_locations & place ) {
                 const tripoint_om_omt tile = start + place.p;
                 if( overmap_special_placements.count( tile ) ) {
                     return true;
@@ -684,7 +683,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
     if( atlas_road_reservations.empty() ) {
         atlas_road_reservations = settings->place_roads || settings->overmap_highway ?
                                   north_america::mapped_road_footprint( global_base_point(), OMAPX, OMAPY,
-                                      settings->place_roads ? 0 : 4 ) :
+                                          settings->place_roads ? 0 : 4 ) :
                                   std::vector<bool>( OMAPX * OMAPY, false );
     }
     const overmap_connection_id &connection_id =
@@ -724,7 +723,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             const bool mapped = settings->place_roads ||
                                 ( settings->overmap_highway && tile.lanes >= 4 );
             atlas_road_reservations[y * OMAPX + x] = atlas_road_reservations[y * OMAPX + x] ||
-                ( mapped && tile.mapped_connections != 0 ) || ctx.on_highway( p );
+                    ( mapped && tile.mapped_connections != 0 ) || ctx.on_highway( p );
             std::size_t links = collect_mapped_tile_links( ctx, tile, p, mapped );
             if( place_atlas_bridge_or_head( *this, ctx, tile, p, mapped, links, blocked_stub ) ) {
                 for( const om_direction::type direction : om_direction::all ) {

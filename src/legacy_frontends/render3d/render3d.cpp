@@ -116,6 +116,7 @@
 #include "legacy_frontends/sdl/smooth_lighting.h"
 #include "legacy_frontends/sdl/tile_category.h"
 #include "session/multiplayer/mp_gamestate.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const ter_str_id ter_t_soil( "t_soil" );
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
@@ -3032,7 +3033,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 size_scale = creature_size_scale( creature_size::small );
             }
             overlays = m->get_overlay_ids( &overlay_masks );
-            if( m->is_weather_frozen() ) {
+            if( ccb::domains::creatures::is_weather_frozen( *m ) ) {
                 variant = "frozen";
             }
         } else if( const Character *ch = critter.as_character() ) {
@@ -3046,7 +3047,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             if( look_muts.empty() ) {
                 sprite_id = ch->is_npc() ? ( male ? "npc_male" : "npc_female" )
                             : ( male ? "player_male" : "player_female" );
-                overlays = ch->get_overlay_ids( &overlay_masks );
+                overlays = ccb::domains::character::get_overlay_ids( *ch,  &overlay_masks );
             } else {
                 // 2D draws the mutation's override tile instead of a body and
                 // keeps only effect/move-mode overlays
@@ -3055,7 +3056,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 sprite_id = look.id;
                 const auto cat_it = to_TILE_CATEGORY.find( look.tile_category );
                 cat = cat_it != to_TILE_CATEGORY.end() ? cat_it->second : TILE_CATEGORY::NONE;
-                overlays = ch->get_overlay_ids_when_override_look();
+                overlays = ccb::domains::character::get_overlay_ids_when_override_look( *ch );
             }
         } else {
             return;
@@ -3239,8 +3240,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
 
     if( distant_terrain_enabled() ) {
+        using bucket_ref = std::vector<float> &;
         const far_gather_callbacks far_cb{
-            [&]( const int mode, SDL_Texture * atlas ) -> std::vector<float>& {
+            [&]( const int mode, SDL_Texture * atlas ) -> bucket_ref {
                 return bucket_for( mode, atlas );
             },
             gray_los_visible,
@@ -4192,7 +4194,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     frag_ub.shadow_params = { 0.0f, 1.0f / SHADOW_MAP_SIZE, 0.00035f, 0.0f };
     frag_ub.shadow_pcss = { 2.0f * shadow_extent, shadow_depth - 0.5f, 0.0093f, 8.0f };
     frag_ub.light_params = { 0.0f, static_cast<float>( MAPSIZE_Y ),
-                             static_cast<float>( center.z() + OVERMAP_DEPTH ), LEVEL_HEIGHT
+                             static_cast<float>( here.layer_for_z( center.z() ) ), LEVEL_HEIGHT
                            };
     frag_ub.light_origin = { static_cast<float>( center.x() ), static_cast<float>( center.y() ), 0.0f, 0.0f };
     frag_ub.atmosphere_sun = { sun_dir.x, sun_dir.y, sun_dir.z, center.z() < 0 ? 0.0f : daylight };

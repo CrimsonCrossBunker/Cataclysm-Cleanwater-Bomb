@@ -13,7 +13,9 @@ bool confirm_dialogue_yn( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->confirm_dialogue_yn( source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_dialogue_yn( source, msg );
+        } );
     }
     return false;
 }
@@ -24,7 +26,9 @@ void notify_dialogue_popup( const char *const source, const std::string &msg, co
         return;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        port->notify_dialogue_popup( source, msg, flags );
+        detail::ui_call( [&]() {
+            port->notify_dialogue_popup( source, msg, flags );
+        } );
     }
 }
 
@@ -46,7 +50,9 @@ int choose_dialogue_menu(
         return *chosen;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->choose_dialogue_menu( source, config, options, out_selected, out_fselected );
+        return detail::ui_call( [&]() {
+            return port->choose_dialogue_menu( source, config, options, out_selected, out_fselected );
+        } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -62,7 +68,9 @@ std::optional<std::string> prompt_dialogue_text(
         return scripted;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->prompt_dialogue_text( source, config );
+        return detail::ui_call( [&]() {
+            return port->prompt_dialogue_text( source, config );
+        } );
     }
     return std::nullopt;
 }
@@ -89,7 +97,9 @@ void show_dialogue_static_popup( const std::string &message, const bool on_top )
         return;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        port->show_dialogue_static_popup( message, on_top );
+        detail::ui_call( [&]() {
+            port->show_dialogue_static_popup( message, on_top );
+        } );
     }
 }
 
@@ -100,7 +110,9 @@ std::optional<ccb::protocol::world_coord> prompt_dialogue_look_around(
         return std::nullopt;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->prompt_dialogue_look_around( center_on_player, center, allow_z );
+        return detail::ui_call( [&]() {
+            return port->prompt_dialogue_look_around( center_on_player, center, allow_z );
+        } );
     }
     return std::nullopt;
 }
@@ -112,7 +124,9 @@ std::optional<ccb::protocol::world_coord> prompt_dialogue_target_los(
         return std::nullopt;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->prompt_dialogue_target_los( origin_abs, range );
+        return detail::ui_call( [&]() {
+            return port->prompt_dialogue_target_los( origin_abs, range );
+        } );
     }
     return std::nullopt;
 }
@@ -124,7 +138,9 @@ std::optional<ccb::protocol::world_coord> prompt_dialogue_omt_point(
         return std::nullopt;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->prompt_dialogue_omt_point( message, target_pos, distance );
+        return detail::ui_call( [&]() {
+            return port->prompt_dialogue_omt_point( message, target_pos, distance );
+        } );
     }
     return std::nullopt;
 }
@@ -133,7 +149,9 @@ void show_dialogue_npc_om_path( npc &p )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-            port->show_dialogue_npc_om_path( p );
+            detail::ui_call( [&]() {
+                port->show_dialogue_npc_om_path( p );
+            } );
         }
     }
 }
@@ -144,7 +162,9 @@ bool confirm_mp_yn( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->confirm_mp_yn( source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_mp_yn( source, msg );
+        } );
     }
     return false;
 }
@@ -155,7 +175,9 @@ void notify_mp_popup( const char *const source, const std::string &msg )
         return;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        port->notify_mp_popup( source, msg );
+        detail::ui_call( [&]() {
+            port->notify_mp_popup( source, msg );
+        } );
     }
 }
 
@@ -171,7 +193,9 @@ int choose_mp_menu(
         return *chosen;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->choose_mp_menu( source, config, options, out_selected );
+        return detail::ui_call( [&]() {
+            return port->choose_mp_menu( source, config, options, out_selected );
+        } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -187,7 +211,9 @@ std::optional<std::string> prompt_mp_text(
         return scripted;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->prompt_mp_text( source, config );
+        return detail::ui_call( [&]() {
+            return port->prompt_mp_text( source, config );
+        } );
     }
     return std::nullopt;
 }
@@ -241,9 +267,11 @@ MpDialoguePromptResult prompt_mp_dialogue_choice(
         res.selected_index = static_cast<std::size_t>( chosen );
         return res;
     }
-    return port->prompt_mp_dialogue_choice(
-               is_computer, is_not_conversation, remote_name, speaker_name,
-               options, is_actor_dead, confirm_option_risk );
+    return detail::ui_call( [&]() {
+        return port->prompt_mp_dialogue_choice(
+                   is_computer, is_not_conversation, remote_name, speaker_name,
+                   options, is_actor_dead, confirm_option_risk );
+    } );
 }
 
 void pick_dialogue_map_item_into(
@@ -260,8 +288,10 @@ void pick_dialogue_map_item_into(
         return;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        port->pick_dialogue_map_item_into(
-            guy, title, center, min_radius, max_radius, accessible, filter, out_selected );
+        detail::ui_call( [&]() {
+            port->pick_dialogue_map_item_into(
+                guy, title, center, min_radius, max_radius, accessible, filter, out_selected );
+        } );
     }
 }
 
@@ -279,8 +309,10 @@ void multipick_dialogue_map_items_into(
         return;
     }
     if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        port->multipick_dialogue_map_items_into(
-            guy, title, center, min_radius, max_radius, accessible, filter, emit_selected );
+        detail::ui_call( [&]() {
+            port->multipick_dialogue_map_items_into(
+                guy, title, center, min_radius, max_radius, accessible, filter, emit_selected );
+        } );
     }
 }
 

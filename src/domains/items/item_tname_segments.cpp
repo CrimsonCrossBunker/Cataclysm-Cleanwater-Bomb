@@ -36,6 +36,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const flag_id json_flag_HINT_THE_LOCATION( "HINT_THE_LOCATION" );
 static const flag_id json_flag_LOCATION_PRECISE_CLOSEST_CITY( "LOCATION_PRECISE_CLOSEST_CITY" );
@@ -170,8 +171,8 @@ std::string label( item const &it, unsigned int quantity, segment_bitset const &
 {
     if( !it.is_craft() ) {
         return ccb::domains::items::label( it,  quantity, segments[tname::segments::VARIANT],
-                         ( segments & tname::tname_conditional ) == tname::tname_conditional,
-                         segments[tname::segments::CORPSE] );
+                                           ( segments & tname::tname_conditional ) == tname::tname_conditional,
+                                           segments[tname::segments::CORPSE] );
     }
     return {};
 }
@@ -183,10 +184,12 @@ std::string mods( item const &it, unsigned int /* quantity */,
     if( it.is_armor() && ccb::domains::items::has_clothing_mod( it ) ) {
         amt++;
     }
-    if( ( ( it.is_gun() || it.is_tool() || it.is_magazine() ) && !ccb::domains::items::is_power_armor( it ) ) ||
+    if( ( ( it.is_gun() || it.is_tool() || it.is_magazine() ) &&
+          !ccb::domains::items::is_power_armor( it ) ) ||
         it.get_contents().has_additional_pockets() ) {
 
-        for( const item *mod : it.is_gun() ? ccb::domains::items::gunmods( it ) : ccb::domains::items::toolmods( it ) ) {
+        for( const item *mod : it.is_gun() ? ccb::domains::items::gunmods( it ) :
+             ccb::domains::items::toolmods( it ) ) {
             if( !it.type->gun || !it.type->gun->built_in_mods.count( mod->typeId() ) ||
                 !it.type->gun->default_mods.count( mod->typeId() ) ) {
                 amt++;
@@ -209,7 +212,8 @@ std::string craft( item const &it, unsigned int /* quantity */,
             maintext = string_format( _( "in progress disassembly of %s" ),
                                       ccb::domains::items::get_making( it ).result_name() );
         } else {
-            maintext = string_format( _( "in progress %s" ), ccb::domains::items::get_making( it ).result_name() );
+            maintext = string_format( _( "in progress %s" ),
+                                      ccb::domains::items::get_making( it ).result_name() );
         }
         if( it.charges > 1 ) {
             maintext += string_format( " (%d)", it.charges );
@@ -239,10 +243,10 @@ std::string craft( item const &it, unsigned int /* quantity */,
                 elapsed = step_dur;
             }
             const int64_t step_dur_moves = std::max( static_cast<int64_t>( 1 ),
-                to_moves<int64_t>( step_dur ) );
+                                           to_moves<int64_t>( step_dur ) );
             const double fraction = static_cast<double>( to_moves<int64_t>( elapsed ) ) / step_dur_moves;
             const int projected = static_cast<int>( std::round( start_counter +
-                fraction * ( end_counter - start_counter ) ) );
+                                                    fraction * ( end_counter - start_counter ) ) );
             effective_counter = std::max( effective_counter, projected );
         }
         const int percent_progress = effective_counter / 100000;

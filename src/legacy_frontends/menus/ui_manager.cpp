@@ -18,6 +18,7 @@
 #endif
 
 #if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "legacy_frontends/sdl/sdltiles.h"
 #endif
@@ -379,6 +380,93 @@ void ui_adaptor::redraw()
     redraw_invalidated();
 }
 
+void ui_adaptor::apply_deferred_resizes(
+    ui_stack_t *&ui_stack_orig,
+    std::unique_ptr<ui_stack_t> &ui_stack_copy,
+    ui_stack_t::iterator &first_enabled )
+{
+    bool needs_resize = false;
+    for( auto it = first_enabled; !needs_resize && it != ui_stack_orig->end(); ++it ) {
+        ui_adaptor &ui = *it;
+        if( ui.deferred_resize && ui.screen_resized_cb ) {
+            needs_resize = true;
+        }
+    }
+    if( !needs_resize ) {
+        return;
+    }
+    if( !ui_stack_copy ) {
+        // Callbacks may modify the UI stack; make a copy of the original one.
+        ui_stack_copy = std::make_unique<ui_stack_t>( *ui_stack_orig );
+        first_enabled = ui_stack_copy->begin() + ( first_enabled - ui_stack_orig->begin() );
+        ui_stack_orig = &*ui_stack_copy;
+    }
+    for( auto it = first_enabled; !restart_redrawing && it != ui_stack_orig->end(); ++it ) {
+        ui_adaptor &ui = *it;
+        if( !ui.deferred_resize ) {
+            continue;
+        }
+        if( ui.screen_resized_cb ) {
+            ui.screen_resized_cb( ui );
+        }
+        if( !restart_redrawing ) {
+            ui.deferred_resize = false;
+        }
+    }
+}
+
+bool ui_adaptor::redraw_enabled_uis(
+    ui_stack_t *&ui_stack_orig,
+    std::unique_ptr<ui_stack_t> &ui_stack_copy,
+    ui_stack_t::iterator &first_enabled )
+{
+    bool needs_redraw = false;
+    for( auto it = first_enabled; !needs_redraw && it != ui_stack_orig->end(); ++it ) {
+        const ui_adaptor &ui = *it;
+        if( ( ui.invalidated || ui.is_imgui ) && ui.redraw_cb ) {
+            needs_redraw = true;
+        }
+    }
+    if( !needs_redraw ) {
+        return false;
+    }
+    if( !ui_stack_copy ) {
+        // Callbacks may change the UI stack; make a copy of the original one.
+        ui_stack_copy = std::make_unique<ui_stack_t>( *ui_stack_orig );
+        first_enabled = ui_stack_copy->begin() + ( first_enabled - ui_stack_orig->begin() );
+        ui_stack_orig = &*ui_stack_copy;
+    }
+    bool did_redraw = false;
+    std::optional<point> cursor_pos;
+    auto top_ui = std::prev( ui_stack_orig->end() );
+    for( auto it = first_enabled; !restart_redrawing && it != ui_stack_orig->end(); ++it ) {
+        ui_adaptor &ui = *it;
+        ui.is_on_top = it == top_ui;
+        if( !( ui.invalidated || ui.is_imgui ) ) {
+            continue;
+        }
+        if( ui.redraw_cb ) {
+            ui.default_cursor();
+            ui.redraw_cb( ui );
+            did_redraw = true;
+            if( ui.cursor_type == cursor::last ) {
+                ui.record_term_cursor();
+                cata_assert( ui.cursor_type != cursor::last );
+            }
+            if( ui.cursor_type == cursor::custom ) {
+                cursor_pos = ui.cursor_pos;
+            }
+        }
+        if( !restart_redrawing ) {
+            ui.invalidated = false;
+        }
+    }
+    if( !restart_redrawing && cursor_pos.has_value() ) {
+        restore_cursor( cursor_pos.value() );
+    }
+    return did_redraw;
+}
+
 void ui_adaptor::redraw_invalidated( )
 {
     if( test_mode || ui_stack.empty() ) {
@@ -405,6 +493,7 @@ void ui_adaptor::redraw_invalidated( )
     int buf_w = 0;
     int buf_h = 0;
     get_display_buffer_dims( &buf_w, &buf_h );
+    ccb::frame_clock::scoped_frame_tick frame_tick;
 #endif
     // This boolean is needed when a debug error is thrown inside redraw_invalidated
     if( !imgui_frame_started ) {
@@ -421,8 +510,8 @@ void ui_adaptor::redraw_invalidated( )
     // normal path: end_frame()/abort_frame() clear imgui_frame_started first.
     on_out_of_scope imgui_frame_balance( [] {
         if( imgui_frame_started )
-    {
-        imclient->abort_frame();
+        {
+            imclient->abort_frame();
             imgui_frame_started = false;
         }
     } );
@@ -458,79 +547,14 @@ void ui_adaptor::redraw_invalidated( )
         auto first_enabled = first == ui_stack.rend() ? ui_stack.begin() : std::prev( first.base() );
         ui_stack_t *ui_stack_orig = &ui_stack;
 
-        // Apply deferred resizing.
-        bool needs_resize = false;
-        for( auto it = first_enabled; !needs_resize && it != ui_stack_orig->end(); ++it ) {
-            ui_adaptor &ui = *it;
-            if( ui.deferred_resize && ui.screen_resized_cb ) {
-                needs_resize = true;
-            }
-        }
-        if( needs_resize ) {
-            if( !ui_stack_copy ) {
-                // Callbacks may modify the UI stack; make a copy of the original one.
-                ui_stack_copy = std::make_unique<ui_stack_t>( *ui_stack_orig );
-                first_enabled = ui_stack_copy->begin() + ( first_enabled - ui_stack_orig->begin() );
-                ui_stack_orig = &*ui_stack_copy;
-            }
-            for( auto it = first_enabled; !restart_redrawing && it != ui_stack_orig->end(); ++it ) {
-                ui_adaptor &ui = *it;
-                if( ui.deferred_resize ) {
-                    if( ui.screen_resized_cb ) {
-                        ui.screen_resized_cb( ui );
-                    }
-                    if( !restart_redrawing ) {
-                        ui.deferred_resize = false;
-                    }
-                }
-            }
-        }
-
-        // Redraw invalidated UIs.
-        bool needs_redraw = false;
+        apply_deferred_resizes( ui_stack_orig, ui_stack_copy, first_enabled );
         if( !restart_redrawing ) {
-            for( auto it = first_enabled; !needs_redraw && it != ui_stack_orig->end(); ++it ) {
-                const ui_adaptor &ui = *it;
-                if( ( ui.invalidated || ui.is_imgui ) && ui.redraw_cb ) {
-                    needs_redraw = true;
-                }
-            }
-        }
-        if( !restart_redrawing && needs_redraw ) {
-            if( !ui_stack_copy ) {
-                // Callbacks may change the UI stack; make a copy of the original one.
-                ui_stack_copy = std::make_unique<ui_stack_t>( *ui_stack_orig );
-                first_enabled = ui_stack_copy->begin() + ( first_enabled - ui_stack_orig->begin() );
-                ui_stack_orig = &*ui_stack_copy;
-            }
-            std::optional<point> cursor_pos;
-            auto top_ui = std::prev( ui_stack_orig->end() );
-            for( auto it = first_enabled; !restart_redrawing && it != ui_stack_orig->end(); ++it ) {
-                ui_adaptor &ui = *it;
-                ui.is_on_top = it == top_ui;
-                if( ui.invalidated || ui.is_imgui ) {
-                    if( ui.redraw_cb ) {
-                        ui.default_cursor();
-                        ui.redraw_cb( ui );
+            const bool drew = redraw_enabled_uis( ui_stack_orig, ui_stack_copy, first_enabled );
 #if defined(TILES)
-                        redrew_ui = true;
+            redrew_ui |= drew;
+#else
+            static_cast<void>( drew );
 #endif
-                        if( ui.cursor_type == cursor::last ) {
-                            ui.record_term_cursor();
-                            cata_assert( ui.cursor_type != cursor::last );
-                        }
-                        if( ui.cursor_type == cursor::custom ) {
-                            cursor_pos = ui.cursor_pos;
-                        }
-                    }
-                    if( !restart_redrawing ) {
-                        ui.invalidated = false;
-                    }
-                }
-            }
-            if( !restart_redrawing && cursor_pos.has_value() ) {
-                restore_cursor( cursor_pos.value() );
-            }
         }
     } while( restart_redrawing );
 #if defined(EMSCRIPTEN)

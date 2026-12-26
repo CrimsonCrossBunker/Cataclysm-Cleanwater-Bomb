@@ -7,6 +7,14 @@ local function checked(result)
     return result.value
 end
 
+local function add_effect_allow_rejected(target, effect_id, duration)
+    if not target or not target:is_valid() then return end
+    local result = services.effects.add(target, effect_id, duration)
+    if not result.ok and result.error.code ~= "rejected" then
+        error(result.error.message)
+    end
+end
+
 local function position(creature)
     return checked(services.creatures.snapshot(creature)).position
 end
@@ -59,9 +67,9 @@ ccb.runtime.handler("perk_execution_applied", function(combat)
     local stunned = id("effect", "stunned")
     local duration = services.time.duration_from_turns(2)
     for _, monster in ipairs(observers) do
-        if checked(services.creatures.has_flag_text(monster, "HAS_MIND"))
-            or checked(services.creatures.has_flag_text(monster, "HUMAN")) then
-            checked(services.effects.add(monster, stunned, duration))
+        if monster and monster:is_valid() and (checked(services.creatures.has_flag_text(monster, "HAS_MIND"))
+            or checked(services.creatures.has_flag_text(monster, "HUMAN"))) then
+            add_effect_allow_rejected(monster, stunned, duration)
         end
     end
 end)
@@ -77,5 +85,5 @@ ccb.runtime.handler("perk_make_way_applied", function(combat)
 end)
 
 ccb.runtime.handler("perk_stagger_attacker", function(combat)
-    checked(services.effects.add(combat.target, id("effect", "staggered"), services.time.duration_from_turns(2)))
+    add_effect_allow_rejected(combat.target, id("effect", "staggered"), services.time.duration_from_turns(2))
 end)

@@ -3,6 +3,7 @@
 #define CATA_SRC_MESSAGES_H
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,6 +93,7 @@ inline void push( const WorldRuntime &world, Args &&... args )
 void clear( const WorldRuntime *world );
 void deactivate( const WorldRuntime *world );
 size_t size( const WorldRuntime *world );
+std::uint64_t revision( const WorldRuntime *world );
 bool has_undisplayed( const WorldRuntime *world );
 void display( const WorldRuntime *world );
 std::vector<display_message_snapshot> snapshot(

@@ -65,13 +65,15 @@ add_compile_definitions(
 add_link_options(
     /OPT:REF # remove unreferenced COMDATs
     /OPT:NOICF
-    /LTCG:OFF
     /INCREMENTAL:NO
     /DYNAMICBASE # does this app realy need ASLR ?
     /NXCOMPAT    # same as above
     "$<$<CONFIG:Debug>:/NODEFAULTLIB:LIBCMT>"
     "$<$<CONFIG:RelWithDebInfo>:/NODEFAULTLIB:LIBCMTD>"
 )
+if (NOT LTO AND (NOT DEFINED CATA_PGO OR CATA_PGO STREQUAL "OFF"))
+    add_link_options(/LTCG:OFF)
+endif ()
 # Note: no need to force /TLBID:1 because is default
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

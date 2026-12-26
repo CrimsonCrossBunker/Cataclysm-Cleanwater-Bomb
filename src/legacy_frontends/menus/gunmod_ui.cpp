@@ -13,7 +13,8 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "avatar.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"
@@ -57,6 +58,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -229,7 +231,7 @@ std::vector<row> available_rows( Character &who, const item_location &gun, const
         if( state.slot_filter && !( location->type->gunmod->location == *state.slot_filter ) ) {
             continue;
         }
-        const bool compatible = ccb::domains::items::is_gunmod_compatible( *(gun),  *location ).success();
+        const bool compatible = ccb::domains::items::is_gunmod_compatible( *( gun ),  *location ).success();
         const std::string denial = installation_denial( who, gun, *location );
         if( ( state.availability_filter == 1 && !denial.empty() ) ||
             ( state.availability_filter == 2 && denial.empty() ) ) {
@@ -261,7 +263,7 @@ std::vector<row> slot_rows( item_location gun, const item &preview,
         rows.push_back( { title, item_location::nowhere, slot.location,
                           slot.preview_used > slot.preview_capacity ? c_light_red :
                           ( changed ? c_light_blue : c_white ), {} } );
-        for( const item *mod : ccb::domains::items::gunmods( *(gun) ) ) {
+        for( const item *mod : ccb::domains::items::gunmods( *( gun ) ) ) {
             const auto supplied = mod->type->gunmod->add_mod.find( slot.location );
             if( supplied != mod->type->gunmod->add_mod.end() && supplied->second > 0 ) {
                 rows.push_back( { string_format( _( "    Capacity from %1$s: +%2$d" ),
@@ -269,13 +271,13 @@ std::vector<row> slot_rows( item_location gun, const item &preview,
                                   slot.location, c_dark_gray, {} } );
             }
         }
-        for( item *mod : ccb::domains::items::gunmods( *(gun) ) ) {
+        for( item *mod : ccb::domains::items::gunmods( *( gun ) ) ) {
             if( !( mod->type->gunmod->location == slot.location ) ) {
                 continue;
             }
             const bool removing = !installing && selected == mod;
             rows.push_back( { std::string( removing ? "  - " : "    " ) + mod->tname() +
-                              ( ccb::domains::items::is_irremovable( *(mod) ) ? _( " [permanent]" ) : "" ),
+                              ( ccb::domains::items::is_irremovable( *( mod ) ) ? _( " [permanent]" ) : "" ),
                               item_location( gun, mod ), slot.location, removing ? c_light_red : c_light_gray, {} } );
         }
         if( selected && installing && selected->type->gunmod->location == slot.location ) {
@@ -315,13 +317,16 @@ std::vector<std::string> statistics( const Character &who, const item &gun,
     add( _( "Length" ), convert_length_cm_in( gun.length() ),
          convert_length_cm_in( preview.length() ),
          get_option<std::string>( "DISTANCE_UNITS" ) == "metric" ? _( " cm" ) : _( " in." ) );
-    add( _( "Dispersion (without ammunition)" ), ccb::domains::items::gun_dispersion( gun, who.world(), false,
+    add( _( "Dispersion (without ammunition)" ), ccb::domains::items::gun_dispersion( gun, who.world(),
+            false,
             true ) / 100.0,
          ccb::domains::items::gun_dispersion( preview, who.world(), false, true ) / 100.0, _( " MOA" ) );
     add( _( "Sight dispersion" ), ccb::domains::items::sight_dispersion( gun,  who ).second / 100.0,
          ccb::domains::items::sight_dispersion( preview,  who ).second / 100.0, _( " MOA" ) );
-    add( _( "Firing noise" ), ccb::domains::items::gun_noise( gun ).volume, ccb::domains::items::gun_noise( preview ).volume, "" );
-    add( _( "Range (without ammunition)" ), ccb::domains::items::gun_range( gun,  false ), ccb::domains::items::gun_range( preview,  false ), "" );
+    add( _( "Firing noise" ), ccb::domains::items::gun_noise( gun ).volume,
+         ccb::domains::items::gun_noise( preview ).volume, "" );
+    add( _( "Range (without ammunition)" ), ccb::domains::items::gun_range( gun,  false ),
+         ccb::domains::items::gun_range( preview,  false ), "" );
     if( gun.ammo_current() == preview.ammo_current() && gun.ammo_remaining() > 0 &&
         gun.ammo_types() == preview.ammo_types() ) {
         add( _( "Damage (loaded ammunition)" ), ccb::domains::items::gun_damage( gun ).total_damage(),
@@ -370,19 +375,21 @@ std::vector<std::string> requirements( const Character &who, const item_location
     if( installing ) {
         const auto options = installation_options( who, gun, *mod );
         const installation_option &option = options[std::min( state.tool,
-            static_cast<int>( options.size() ) - 1 )];
+                                                      static_cast<int>( options.size() ) - 1 )];
         lines.push_back( string_format( _( "Tool: %1$s; charges: %2$d [%3$s]" ), option.name(),
                                         option.charges, option.available ? _( "available" ) : _( "unavailable" ) ) );
         lines.push_back( string_format( _( "Success: %1$d%%; damage on failure: %2$d%%" ),
                                         option.success, option.damage ) );
-        if( who.has_trait( trait_DEBUG_HS ) || who.meets_requirements( *mod, *gun ) ) {
+        if( who.has_trait( trait_DEBUG_HS ) ||
+            ccb::domains::character::meets_requirements( who,  *mod, *gun ) ) {
             lines.emplace_back( _( "Character requirements: met." ) );
         } else {
             lines.push_back( string_format( _( "Missing requirements: %s" ),
-                                            who.enumerate_unmet_requirements( *mod, *gun ) ) );
+                                            ccb::domains::character::enumerate_unmet_requirements( who,  *mod, *gun ) ) );
         }
         for( const auto &required : mod->type->min_skills ) {
-            const skill_id skill = required.first.str() == "weapon" ? ccb::domains::items::gun_skill( *(gun) ) : required.first;
+            const skill_id skill = required.first.str() == "weapon" ? ccb::domains::items::gun_skill( *
+                                   ( gun ) ) : required.first;
             lines.push_back( string_format( _( "%1$s: %2$.1f / %3$d required" ), skill->name(),
                                             ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill ), required.second ) );
         }
@@ -390,7 +397,7 @@ std::vector<std::string> requirements( const Character &who, const item_location
         if( !who.is_wielding( *gun ) ) {
             lines.emplace_back( _( "The gun must be wielded; handling time is additional." ) );
         }
-        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+        if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
             lines.emplace_back( _( "Warning: this installation is permanent." ) );
         }
     }
@@ -466,14 +473,14 @@ void show( Character &who, item_location gun, bool resume )
         trim_and_print( display.root, point::south_east, std::max( 1, TERMX - 2 ), c_light_gray,
                         string_format( _( "Filter: %1$s [%2$s]" ), filter, availability ) );
         const std::string controls = string_format( _( "%1$s Switch  %2$s Install/remove  %3$s Filter  "
-                                                       "%4$s Tool  %5$s Details  %6$s Help  %7$s Back" ),
-            context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
-            context.get_desc( "FILTER" ), context.get_desc( "CHANGE_TOOL" ),
-            context.get_desc( "EXAMINE" ), context.get_desc( "HELP_KEYBINDINGS" ),
-            context.get_desc( "QUIT" ) );
+                                     "%4$s Tool  %5$s Details  %6$s Help  %7$s Back" ),
+                                     context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
+                                     context.get_desc( "FILTER" ), context.get_desc( "CHANGE_TOOL" ),
+                                     context.get_desc( "EXAMINE" ), context.get_desc( "HELP_KEYBINDINGS" ),
+                                     context.get_desc( "QUIT" ) );
         const std::string compact = string_format( _( "%1$s Switch  %2$s Confirm  %3$s Help  %4$s Back" ),
-            context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
-            context.get_desc( "HELP_KEYBINDINGS" ), context.get_desc( "QUIT" ) );
+                                    context.get_desc( "NEXT_TAB" ), context.get_desc( "CONFIRM" ),
+                                    context.get_desc( "HELP_KEYBINDINGS" ), context.get_desc( "QUIT" ) );
         trim_and_print( display.root, point( 1, TERMY - 2 ), std::max( 1, TERMX - 2 ), c_light_gray,
                         utf8_width( controls, true ) > TERMX - 2 ? compact : controls );
         wnoutrefresh( display.root );
@@ -536,7 +543,7 @@ void show( Character &who, item_location gun, bool resume )
             denial.clear();
             preview.emplace( *gun );
             const bool compatible = display_mod && ( !installing ||
-                ccb::domains::items::is_gunmod_compatible( *(gun),  *display_mod ).success() );
+                                    ccb::domains::items::is_gunmod_compatible( *( gun ),  *display_mod ).success() );
             if( display_mod ) {
                 denial = installing ? installation_denial( who, gun, *display_mod ) :
                          removal_denial( *gun, *display_mod );
@@ -642,7 +649,7 @@ void show( Character &who, item_location gun, bool resume )
                 text += line + "\n";
             }
             if( selected ) {
-                text += "\n" + ccb::domains::items::info( *(selected), true, who.world() );
+                text += "\n" + ccb::domains::items::info( *( selected ), true, who.world() );
             }
             scrollable_text( []() {
                 return catacurses::newwin( TERMY, TERMX, point::zero );
@@ -681,7 +688,7 @@ void show( Character &who, item_location gun, bool resume )
             } else {
                 const auto options = installation_options( who, gun, *selected );
                 const installation_option option = options[std::min( state.tool,
-                    static_cast<int>( options.size() ) - 1 )];
+                                                             static_cast<int>( options.size() ) - 1 )];
                 if( !option.available ) {
                     popup( _( "The selected tool does not have enough charges." ) );
                     continue;

@@ -11,7 +11,8 @@
 
 #include "activities/activity_helpers.h"
 #include "activities/fill_liquid_activity.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_id.h"
 #include "domains/crafting/construction.h"

@@ -46,7 +46,6 @@
 #include "domains/systems/json.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
@@ -425,6 +424,25 @@ std::string handle_screen_text()
     js.member( "rows", static_cast<int>( lines.size() ) );
     js.member( "cols", max_cols );
     js.member( "lines", lines );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_screenshot( const JsonObject &params )
+{
+    const std::string path = params.get_string( "path", "" );
+    if( path.empty() ) {
+        throw std::runtime_error( "screenshot requires non-empty 'path'" );
+    }
+    const bool ok = ccb::sim::session::take_screenshot_to_path( path );
+    if( !ok ) {
+        throw std::runtime_error( "take_screenshot_to_path failed for: " + path );
+    }
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "path", path );
     js.end_object();
     return os.str();
 }

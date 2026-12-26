@@ -3,6 +3,7 @@
 
 
 #include "sim/world/world_runtime.h"
+#include "domains/vehicles/vehicle.h"
 bool ccb::domains::maps::is_water_shallow_current( const map &map_self,  const tripoint_bub_ms &p )
 {
     return map_self.has_flag( ter_furn_flag::TFLAG_CURRENT, p ) &&
@@ -29,7 +30,7 @@ bool map::is_outside( const tripoint_bub_ms &p ) const
 
 
 bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms &p,
-        const bool include_vehicles )
+                                    const bool include_vehicles )
 {
     if( !map_self.inbounds( p ) ) {
         return false;
@@ -103,8 +104,9 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
 }
 
 
-bool ccb::domains::maps::is_last_ter_wall( const map &map_self,  const bool no_furn, const point_bub_ms &p,
-                            const point_bub_ms &max, const direction dir )
+bool ccb::domains::maps::is_last_ter_wall( const map &map_self,  const bool no_furn,
+        const point_bub_ms &p,
+        const point_bub_ms &max, const direction dir )
 {
     point mov;
     switch( dir ) {
@@ -157,7 +159,8 @@ bool ccb::domains::maps::tinder_at( map &map_self,  const tripoint_bub_ms &p )
 }
 
 
-bool ccb::domains::maps::flammable_items_at( map &map_self,  const tripoint_bub_ms &p, int threshold )
+bool ccb::domains::maps::flammable_items_at( map &map_self,  const tripoint_bub_ms &p,
+        int threshold )
 {
     if( !map_self.has_items( p ) ||
         ( map_self.has_flag( ter_furn_flag::TFLAG_SEALED, p ) &&
@@ -220,7 +223,8 @@ void ccb::domains::maps::decay_fields_and_scent( map &map_self,  const time_dura
     const auto &outside_cache = map_self.get_cache_ref( smz ).outside_cache;
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
         for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
-            if( regions && !regions->owns( map_self, map_self.abs_sub.xy() + tripoint_rel_sm( smx, smy, smz ) ) ) {
+            if( regions &&
+                !regions->owns( map_self, map_self.abs_sub.xy() + tripoint_rel_sm( smx, smy, smz ) ) ) {
                 continue;
             }
             submap *cur_submap = map_self.get_submap_at_grid( tripoint_rel_sm{ smx, smy, smz } );
@@ -293,8 +297,9 @@ point_bub_ms ccb::domains::maps::random_outdoor_tile( const map &map_self )
 }
 
 
-bool ccb::domains::maps::has_adjacent_furniture_with( const map &map_self,  const tripoint_bub_ms &p,
-                                       const std::function<bool( const furn_t & )> &filter )
+bool ccb::domains::maps::has_adjacent_furniture_with( const map &map_self,
+        const tripoint_bub_ms &p,
+        const std::function<bool( const furn_t & )> &filter )
 {
     for( const tripoint_bub_ms &adj : map_self.points_in_radius( p, 1 ) ) {
         if( map_self.has_furn( adj ) && filter( map_self.furn( adj ).obj() ) ) {
@@ -306,7 +311,8 @@ bool ccb::domains::maps::has_adjacent_furniture_with( const map &map_self,  cons
 }
 
 
-bool ccb::domains::maps::has_nearby_fire( const map &map_self,  const tripoint_bub_ms &p, int radius )
+bool ccb::domains::maps::has_nearby_fire( const map &map_self,  const tripoint_bub_ms &p,
+        int radius )
 {
     for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, radius ) ) {
         if( ccb::domains::maps::has_field_at( map_self,  pt, fd_fire ) ) {
@@ -320,7 +326,8 @@ bool ccb::domains::maps::has_nearby_fire( const map &map_self,  const tripoint_b
 }
 
 
-bool ccb::domains::maps::has_nearby_table( const map &map_self,  const tripoint_bub_ms &p, int radius )
+bool ccb::domains::maps::has_nearby_table( const map &map_self,  const tripoint_bub_ms &p,
+        int radius )
 {
     for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, radius ) ) {
         if( map_self.has_flag( ter_furn_flag::TFLAG_FLAT_SURF, pt ) ) {
@@ -335,7 +342,8 @@ bool ccb::domains::maps::has_nearby_table( const map &map_self,  const tripoint_
 }
 
 
-bool ccb::domains::maps::has_nearby_chair( const map &map_self,  const tripoint_bub_ms &p, int radius )
+bool ccb::domains::maps::has_nearby_chair( const map &map_self,  const tripoint_bub_ms &p,
+        int radius )
 {
     for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, radius ) ) {
         const optional_vpart_position vp = map_self.veh_at( pt );
@@ -350,7 +358,8 @@ bool ccb::domains::maps::has_nearby_chair( const map &map_self,  const tripoint_
 }
 
 
-bool ccb::domains::maps::has_nearby_ter( const map &map_self,  const tripoint_bub_ms &p, const ter_id &type, int radius )
+bool ccb::domains::maps::has_nearby_ter( const map &map_self,  const tripoint_bub_ms &p,
+        const ter_id &type, int radius )
 {
     for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, radius ) ) {
         if( map_self.ter( pt ) == type ) {
@@ -458,13 +467,15 @@ bool ccb::domains::maps::mop_spills( map &map_self,  const tripoint_bub_ms &p )
 }
 
 
-const std::vector<tripoint_bub_ms> &ccb::domains::maps::get_furn_field_locations( const map &map_self )
+const std::vector<tripoint_bub_ms> &ccb::domains::maps::get_furn_field_locations(
+    const map &map_self )
 {
     return map_self.indices().field_furn_locs;
 }
 
 
-const std::vector<tripoint_bub_ms> &ccb::domains::maps::get_ter_field_locations( const map &map_self )
+const std::vector<tripoint_bub_ms> &ccb::domains::maps::get_ter_field_locations(
+    const map &map_self )
 {
     return map_self.indices().field_ter_locs;
 }
@@ -486,9 +497,10 @@ static void function_over( const map &here, const tripoint_bub_ms &start,
                                std::max( std::min( start.y(), end.y() ),
                                          0 ), std::max( std::min( start.z(), end.z() ), here.min_z() ) );
     const tripoint_bub_ms max( std::min( std::max( start.x(), end.x() ), SEEX * here.getmapsize() - 1 ),
-                               std::min( std::max( start.y(), end.y() ), SEEY * here.getmapsize() - 1 ), std::min( std::max( start.z(),
-                                       end.z() ),
-                                       here.max_z() ) );
+                               std::min( std::max( start.y(), end.y() ), SEEY * here.getmapsize() - 1 ),
+                               std::min( std::max( start.z(),
+                                         end.z() ),
+                                         here.max_z() ) );
 
     // Submaps that contain the bounding points
     const point_bub_sm min_sm( min.x() / SEEX, min.y() / SEEY );
@@ -540,9 +552,10 @@ static void function_over( const map &here, const tripoint_bub_ms &start,
 }
 
 
-void ccb::domains::maps::scent_blockers( map &map_self,  std::array<std::array<bool, MAPSIZE_X>, MAPSIZE_Y> &blocks_scent,
-                          std::array<std::array<bool, MAPSIZE_X>, MAPSIZE_Y> &reduces_scent,
-                          const point_bub_ms &min, const point_bub_ms &max )
+void ccb::domains::maps::scent_blockers( map &map_self,
+        std::array<std::array<bool, MAPSIZE_X>, MAPSIZE_Y> &blocks_scent,
+        std::array<std::array<bool, MAPSIZE_X>, MAPSIZE_Y> &reduces_scent,
+        const point_bub_ms &min, const point_bub_ms &max )
 {
     ter_furn_flag reduce = ter_furn_flag::TFLAG_REDUCE_SCENT;
     ter_furn_flag block = ter_furn_flag::TFLAG_NO_SCENT;
@@ -564,24 +577,35 @@ void ccb::domains::maps::scent_blockers( map &map_self,  std::array<std::array<b
         return ITER_CONTINUE;
     };
 
-    function_over( map_self, tripoint_bub_ms( min, map_self.abs_sub.z() ), tripoint_bub_ms( max, map_self.abs_sub.z() ),
+    function_over( map_self, tripoint_bub_ms( min, map_self.abs_sub.z() ), tripoint_bub_ms( max,
+                   map_self.abs_sub.z() ),
                    fill_values );
 
-    const inclusive_rectangle<point_bub_ms> local_bounds( min, max );
+    const int min_x = std::max( 0, std::min( min.x(), max.x() ) );
+    const int min_y = std::max( 0, std::min( min.y(), max.y() ) );
+    const int max_x = std::min( MAPSIZE_X - 1, std::max( min.x(), max.x() ) );
+    const int max_y = std::min( MAPSIZE_Y - 1, std::max( min.y(), max.y() ) );
+    if( min_x > max_x || min_y > max_y ) {
+        return;
+    }
+    const inclusive_rectangle<point_bub_ms> local_bounds(
+        point_bub_ms( min_x, min_y ), point_bub_ms( max_x, max_y ) );
 
-    // Now vehicles
-
-    VehicleList vehs = map_self.get_vehicles();
-    for( wrapped_vehicle &wrapped_veh : vehs ) {
-        vehicle &veh = *( wrapped_veh.v );
-        for( const vpart_reference &vp : veh.get_all_parts_with_fakes() ) {
-            if( !vp.has_feature( VPFLAG_OBSTACLE ) &&
-                ( !vp.has_feature( VPFLAG_OPENABLE ) || !vp.part().open ) ) {
+    // Now vehicles (scan only current Z level via level_cache without building VehicleList)
+    if( const level_cache *const lc = map_self.get_cache_lazy( map_self.abs_sub.z() ) ) {
+        for( vehicle *const veh_ptr : lc->vehicle_list ) {
+            if( veh_ptr == nullptr ) {
                 continue;
             }
-            const tripoint_bub_ms part_pos = vp.pos_bub( map_self );
-            if( local_bounds.contains( part_pos.xy() ) ) {
-                reduces_scent[part_pos.x()][part_pos.y()] = true;
+            for( const vpart_reference &vp : veh_ptr->get_all_parts_with_fakes() ) {
+                if( !vp.has_feature( VPFLAG_OBSTACLE ) &&
+                    ( !vp.has_feature( VPFLAG_OPENABLE ) || !vp.part().open ) ) {
+                    continue;
+                }
+                const tripoint_bub_ms part_pos = vp.pos_bub( map_self );
+                if( local_bounds.contains( part_pos.xy() ) ) {
+                    reduces_scent[part_pos.x()][part_pos.y()] = true;
+                }
             }
         }
     }

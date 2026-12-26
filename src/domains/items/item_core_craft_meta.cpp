@@ -46,7 +46,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/proficiency.h"
@@ -88,7 +87,7 @@ std::vector<item_comp> ccb::domains::items::get_uncraft_components( const item &
     if( item_self.components.empty() ) {
         //If item wasn't crafted with specific components use default recipe
         std::vector<std::vector<item_comp>> recipe = recipe_dictionary::get_uncraft(
-                item_self.typeId() ).disassembly_requirements().get_components();
+                                             item_self.typeId() ).disassembly_requirements().get_components();
         for( std::vector<item_comp> &component : recipe ) {
             ret.push_back( component.front() );
         }
@@ -152,7 +151,8 @@ bool ccb::domains::items::has_tools_to_continue( const item &item_self )
     return item_self.runtime_state().craft_data_->tools_to_continue;
 }
 
-void ccb::domains::items::set_step_tool_allocs( item &item_self,  const std::vector<std::vector<step_tool_alloc>> &allocs )
+void ccb::domains::items::set_step_tool_allocs( item &item_self,
+        const std::vector<std::vector<step_tool_alloc>> &allocs )
 {
     cata_assert( item_self.runtime_state().craft_data_ );
     item_self.runtime_state().craft_data_->step_tool_allocs = allocs;
@@ -168,7 +168,8 @@ const craft_result_state &ccb::domains::items::get_craft_results( const item &it
     return item_self.runtime_state().craft_data_->completion;
 }
 
-const std::vector<std::vector<step_tool_alloc>> &ccb::domains::items::get_step_tool_allocs( const item &item_self )
+const std::vector<std::vector<step_tool_alloc>> &ccb::domains::items::get_step_tool_allocs(
+            const item &item_self )
 {
     cata_assert( item_self.runtime_state().craft_data_ );
     return item_self.runtime_state().craft_data_->step_tool_allocs;
@@ -177,8 +178,10 @@ const std::vector<std::vector<step_tool_alloc>> &ccb::domains::items::get_step_t
 int ccb::domains::items::get_current_step( const item &item_self )
 {
     cata_assert( item_self.runtime_state().craft_data_ );
-    if( item_self.runtime_state().craft_data_->making && item_self.runtime_state().craft_data_->making->has_steps() ) {
-        int max_step = static_cast<int>( item_self.runtime_state().craft_data_->making->steps().size() ) - 1;
+    if( item_self.runtime_state().craft_data_->making &&
+        item_self.runtime_state().craft_data_->making->has_steps() ) {
+        int max_step = static_cast<int>( item_self.runtime_state().craft_data_->making->steps().size() ) -
+                       1;
         return std::clamp( item_self.runtime_state().craft_data_->current_step, 0, max_step );
     }
     return 0;
@@ -366,7 +369,8 @@ void ccb::domains::items::set_passive_end_counter( item &item_self,  int c )
 
 bool ccb::domains::items::is_awaiting_collection( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ && item_self.runtime_state().craft_data_->awaiting_collection;
+    return item_self.runtime_state().craft_data_ &&
+           item_self.runtime_state().craft_data_->awaiting_collection;
 }
 
 void ccb::domains::items::set_awaiting_collection( item &item_self,  bool v )
@@ -375,13 +379,16 @@ void ccb::domains::items::set_awaiting_collection( item &item_self,  bool v )
     item_self.runtime_state().craft_data_->awaiting_collection = v;
 }
 
-const std::vector<craft_reservation::binding> &ccb::domains::items::get_reservations( const item &item_self )
+const std::vector<craft_reservation::binding> &ccb::domains::items::get_reservations(
+    const item &item_self )
 {
     static const std::vector<craft_reservation::binding> none;
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservations : none;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservations :
+           none;
 }
 
-void ccb::domains::items::set_reservations( item &item_self,  std::vector<craft_reservation::binding> b )
+void ccb::domains::items::set_reservations( item &item_self,
+        std::vector<craft_reservation::binding> b )
 {
     cata_assert( item_self.runtime_state().craft_data_ );
     item_self.runtime_state().craft_data_->reservations = std::move( b );
@@ -389,7 +396,8 @@ void ccb::domains::items::set_reservations( item &item_self,  std::vector<craft_
 
 std::optional<tripoint_abs_ms> ccb::domains::items::get_reserved_tile( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reserved_tile : std::nullopt;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reserved_tile : std::nullopt;
 }
 
 void ccb::domains::items::set_reserved_tile( item &item_self,  std::optional<tripoint_abs_ms> tile )
@@ -426,7 +434,9 @@ void ccb::domains::items::bind_item_world( item &item_self,
         world->observe_item_uid( rs.uid_.get_value() );
     }
     for( item *const child : item_self.get_contents().all_items_top(
-             []( const item_pocket & ) { return true; } ) ) {
+    []( const item_pocket & ) {
+    return true;
+} ) ) {
         if( child != nullptr ) {
             bind_item_world( *child, world );
         }
@@ -440,12 +450,14 @@ void ccb::domains::items::bind_item_world( item &item_self,
 
 int64_t ccb::domains::items::peek_reservation_owner_token( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_owner : 0;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reservation_owner : 0;
 }
 
 time_point ccb::domains::items::get_reservation_expiry( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_expires_at : calendar::before_time_starts;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reservation_expires_at : calendar::before_time_starts;
 }
 
 void ccb::domains::items::set_reservation_expiry( item &item_self,  time_point t )
@@ -456,7 +468,8 @@ void ccb::domains::items::set_reservation_expiry( item &item_self,  time_point t
 
 uint8_t ccb::domains::items::get_reservation_search_attempts( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_search_attempts : 0;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reservation_search_attempts : 0;
 }
 
 void ccb::domains::items::set_reservation_search_attempts( item &item_self,  uint8_t n )
@@ -467,7 +480,8 @@ void ccb::domains::items::set_reservation_search_attempts( item &item_self,  uin
 
 uint64_t ccb::domains::items::get_reservation_pool_fingerprint( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_pool_fingerprint : 0;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reservation_pool_fingerprint : 0;
 }
 
 void ccb::domains::items::set_reservation_pool_fingerprint( item &item_self,  uint64_t f )
@@ -478,7 +492,8 @@ void ccb::domains::items::set_reservation_pool_fingerprint( item &item_self,  ui
 
 uint8_t ccb::domains::items::get_reservation_pause_reason( const item &item_self )
 {
-    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_pause_reason : 0;
+    return item_self.runtime_state().craft_data_ ?
+           item_self.runtime_state().craft_data_->reservation_pause_reason : 0;
 }
 
 void ccb::domains::items::set_reservation_pause_reason( item &item_self,  uint8_t r )
@@ -496,11 +511,13 @@ const cata::value_ptr<islot_comestible> &item::get_comestible() const
     }
 }
 
-int ccb::domains::items::get_recursive_disassemble_moves( const item &item_self,  const Character &guy )
+int ccb::domains::items::get_recursive_disassemble_moves( const item &item_self,
+        const Character &guy )
 {
     int moves = recipe_dictionary::get_uncraft( item_self.type->get_id() ).time_to_craft_moves( guy,
-        {}, recipe_time_flag::ignore_proficiencies );
-    std::vector<item_comp> to_be_disassembled = ccb::domains::items::get_uncraft_components( item_self );
+                {}, recipe_time_flag::ignore_proficiencies );
+    std::vector<item_comp> to_be_disassembled = ccb::domains::items::get_uncraft_components(
+                item_self );
     while( !to_be_disassembled.empty() ) {
         item_comp current_comp = to_be_disassembled.back();
         to_be_disassembled.pop_back();
@@ -508,7 +525,8 @@ int ccb::domains::items::get_recursive_disassemble_moves( const item &item_self,
         if( r.ident() != recipe_id::NULL_ID() ) {
             moves += r.time_to_craft_moves( guy,
                                             crafting_cost_context::for_proficiencies( guy ) ) * current_comp.count;
-            std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( item( current_comp.type->get_id() ) );
+            std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( item(
+                                                    current_comp.type->get_id() ) );
             for( item_comp &component : components ) {
                 component.count *= current_comp.count;
                 to_be_disassembled.push_back( component );
@@ -525,7 +543,8 @@ size_t ccb::domains::items::num_item_stacks( const item &item_self )
 
 bool is_preferred_component( const item &component, const Character &crafter )
 {
-    const float survival = ccb::domains::character::get_greater_skill_or_knowledge_level( crafter,  skill_survival );
+    const float survival = ccb::domains::character::get_greater_skill_or_knowledge_level( crafter,
+                           skill_survival );
     return ccb::domains::items::is_container_empty( component ) &&
            ( survival < 3 || !component.has_flag( flag_HIDDEN_POISON ) ) &&
            ( survival < 5 || !component.has_flag( flag_HIDDEN_HALLU ) );

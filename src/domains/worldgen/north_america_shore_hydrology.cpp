@@ -26,6 +26,9 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/north_america_transport_internal.h"
+#include "domains/worldgen/north_america_surface_rock.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/regional_settings.h"
 #include "sim/world/opaque_sync.h"
@@ -76,21 +79,22 @@ struct shore_world_cache {
     ccb::sim::OpaqueMutex mutex;
     lru_cache<point_abs_omt, std::shared_ptr<const shore_plan>> plans;
     lru_cache<point_abs_omt, int> dry_buildings;
+    lru_cache<point_abs_omt, int> dry_roads;
     std::vector<land_bucket> halo_buckets;
     unsigned long long halo_tick = 0;
     shore_world_cache() : halo_buckets( halo_set_count * halo_way_count ) {}
 };
 
-std::shared_ptr<shore_world_cache> get_shore_cache( const ccb::sim::WorldRuntime *world )
+shore_world_cache *get_shore_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<shore_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology,
+    return world->get_or_init_cache_ptr<shore_world_cache>(
+               ccb::sim::WorldDomainSlot::na_shore_hydrology,
     []() -> std::shared_ptr<void> {
         return std::make_shared<shore_world_cache>();
-    } ) );
+    } );
 }
 
 std::array<bool, 4> saved_submaps( const mapgendata &dat )
@@ -149,6 +153,62 @@ void smooth_shore_mask( const std::vector<terrain> &mask, std::vector<terrain> &
     }
 }
 
+// Exact smoothed-water test matching shore_plan_at() for margin in {0, 3}:
+// smooth_shore_mask uses a 5x5 stencil (radius 2), so halo = margin + 2 yields
+// identical smoothed tiles over [-margin .. 2*SEEX - 1 + margin].
+bool site_clear_of_smoothed_water( point_abs_omt position, int min_dist_px )
+{
+    const int margin = min_dist_px > 0 ? min_dist_px - 1 : 0;
+    constexpr int smooth_pad = 2;
+    const int halo = margin + smooth_pad;
+    const int width = SEEX * 2 + halo * 2;
+    const int height = SEEY * 2 + halo * 2;
+    const point origin = project_to<coords::ms>( position ).raw() - point( halo, halo );
+    std::vector<terrain> tiles;
+    detail::paint_water_mask( origin, width, height, 1, tiles );
+    if( std::all_of( tiles.begin(), tiles.end(), []( terrain t ) {
+    return t == terrain::land;
+} ) ) {
+        return true;
+    }
+    const std::vector<terrain> mask = tiles;
+    smooth_shore_mask( mask, tiles, width, height );
+    const int lo_x = halo;
+    const int hi_x = halo + SEEX * 2 - 1;
+    const int lo_y = halo;
+    const int hi_y = halo + SEEY * 2 - 1;
+    if( min_dist_px <= 0 ) {
+        for( int y = lo_y; y <= hi_y; ++y ) {
+            const std::size_t row = static_cast<std::size_t>( y ) * width;
+            for( int x = lo_x; x <= hi_x; ++x ) {
+                if( tiles[row + x] != terrain::land ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    const int dist_sq_limit = min_dist_px * min_dist_px;
+    for( int y = smooth_pad; y < height - smooth_pad; ++y ) {
+        const int dy = y < lo_y ? ( lo_y - y ) : ( y > hi_y ? ( y - hi_y ) : 0 );
+        const int dy2 = dy * dy;
+        if( dy2 >= dist_sq_limit ) {
+            continue;
+        }
+        const std::size_t row = static_cast<std::size_t>( y ) * width;
+        for( int x = smooth_pad; x < width - smooth_pad; ++x ) {
+            if( tiles[row + x] == terrain::land ) {
+                continue;
+            }
+            const int dx = x < lo_x ? ( lo_x - x ) : ( x > hi_x ? ( x - hi_x ) : 0 );
+            if( dx * dx + dy2 < dist_sq_limit ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool is_shallow_cell( const std::vector<terrain> &tiles, int width, point p )
 {
     for( int dy = -3; dy <= 3; ++dy ) {
@@ -188,7 +248,7 @@ void populate_shore_squares( const std::vector<terrain> &tiles, const std::vecto
 std::shared_ptr<const shore_plan> shore_plan_at( const ccb::sim::WorldRuntime *world,
         point_abs_omt position )
 {
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         if( auto found = cache->plans.get( position, nullptr ) ) {
@@ -196,8 +256,11 @@ std::shared_ptr<const shore_plan> shore_plan_at( const ccb::sim::WorldRuntime *w
         }
     }
     constexpr int radius = ( bank_radius + tile_metres - 1 ) / tile_metres + 1;
-    const auto coarse = raster( position - point( radius, radius ), radius * 2 + 1, radius * 2 + 1 );
-    if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) { return t == terrain::land; } ) ) {
+    const auto coarse = cached_terrain_rect( world, position - point( radius, radius ),
+                        radius * 2 + 1, radius * 2 + 1 );
+    if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) {
+    return t == terrain::land;
+} ) ) {
         static const std::shared_ptr<const shore_plan> empty_land_plan = std::make_shared<shore_plan>();
         if( cache ) {
             ccb::sim::OpaqueLock lock( cache->mutex );
@@ -249,13 +312,17 @@ bool natural_shore_furniture( const furn_id &id )
     }
     const std::string &name = id.id().str();
     const bool harvestable = std::any_of( furniture.harvest_by_season.begin(),
-        furniture.harvest_by_season.end(), []( const harvest_id &h ) { return !h.is_null(); } );
+    furniture.harvest_by_season.end(), []( const harvest_id & h ) {
+        return !h.is_null();
+    } );
     return furniture.has_flag( ter_furn_flag::TFLAG_FLOWER ) ||
-           ( furniture.has_flag( ter_furn_flag::TFLAG_ORGANIC ) && furniture.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) ||
+           ( furniture.has_flag( ter_furn_flag::TFLAG_ORGANIC ) &&
+             furniture.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) ||
            ( furniture.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) && harvestable ) ||
            name.compare( 0, 10, "f_boulder_" ) == 0 || name.compare( 0, 7, "f_rock_" ) == 0;
 }
-std::uint32_t shore_plant_seed( const ccb::sim::WorldRuntime *world, point_abs_ms position ) {
+std::uint32_t shore_plant_seed( const ccb::sim::WorldRuntime *world, point_abs_ms position )
+{
     const std::uint32_t world_seed = world != nullptr ? ccb::domains::game::get_seed( *world ) : 0U;
     std::uint32_t seed = static_cast<std::uint32_t>( position.x() ) * 3619419497U ^
                          static_cast<std::uint32_t>( position.y() ) * 19349663U ^ world_seed;
@@ -264,10 +331,12 @@ std::uint32_t shore_plant_seed( const ccb::sim::WorldRuntime *world, point_abs_m
     return seed ^ ( seed >> 15 );
 }
 std::array<unsigned char, halo_bucket_size *halo_bucket_size> build_land_halo_bucket(
-    const point &bucket, int margin ) {
+    const ccb::sim::WorldRuntime *world, const point &bucket, int margin )
+{
     const int grid_side = halo_bucket_size + margin * 2;
-    const std::vector<terrain> grid = raster( point_abs_omt( bucket * halo_bucket_size ) -
-                                      point( margin, margin ), grid_side, grid_side );
+    const std::vector<terrain> grid = cached_terrain_rect(
+                                          world, point_abs_omt( bucket * halo_bucket_size ) - point( margin, margin ),
+                                          grid_side, grid_side );
     std::array<unsigned char, halo_bucket_size *halo_bucket_size> dry{};
     for( int gy = 0; gy < halo_bucket_size; ++gy ) {
         for( int gx = 0; gx < halo_bucket_size; ++gx ) {
@@ -296,7 +365,7 @@ bool all_land_halo( const ccb::sim::WorldRuntime *world, point_abs_omt position 
     const std::size_t base = ( ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
                                  static_cast<unsigned int>( bucket.y ) * 19349663u ) &
                                ( halo_set_count - 1 ) ) * halo_way_count;
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         for( int w = 0; w < halo_way_count; ++w ) {
@@ -309,7 +378,7 @@ bool all_land_halo( const ccb::sim::WorldRuntime *world, point_abs_omt position 
     }
     // Check a 5x5 OMT halo so smoothed river/lake corners inside shore_plan_at never slip between
     // 24 m OMT center samples.
-    const auto dry = build_land_halo_bucket( bucket, margin );
+    const auto dry = build_land_halo_bucket( world, bucket, margin );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         land_bucket *target = &cache->halo_buckets[base];
@@ -401,7 +470,8 @@ void shape_shore_land_tile( mapgendata &dat, const shore_square &square,
     }
 }
 
-void shape_shore_water_tile( mapgendata &dat, const shore_square &square, const point_abs_ms &origin,
+void shape_shore_water_tile( mapgendata &dat, const shore_square &square,
+                             const point_abs_ms &origin,
                              const tripoint_bub_ms &p, const graded_surface *grade,
                              const weighted_int_list<furn_id> *water_plants )
 {
@@ -427,7 +497,8 @@ void shape_shore_water_tile( mapgendata &dat, const shore_square &square, const 
     }
     if( elevation_active( world ) ) {
         const auto level = shore_water_level( world, absolute, target );
-        if( level && ( grade || std::abs( level->metres - surface_elevation( world, absolute ) ) >= 0.005 ) ) {
+        if( level && ( grade ||
+                       std::abs( level->metres - surface_elevation( world, absolute ) ) >= 0.005 ) ) {
             // Store the waterline itself, never the interpolated bank or riverbed.
             dat.m.set_surface_grade( p, { static_cast<int>( std::lround( level->metres * 100 ) ), 0 } );
         }
@@ -441,7 +512,8 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
 {
     const ter_id current = dat.m.ter( p );
     const bool water = current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE );
-    const bool natural = water || current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
+    const bool natural = water || natural_rock_surface( current ) ||
+                         current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
                          current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                          current->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
                          current->has_flag( ter_furn_flag::TFLAG_SHRUB );
@@ -478,8 +550,30 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
 
 } // namespace
 
+detail::rock_surface detail::shore_rock_surface( const ccb::sim::WorldRuntime *world,
+        const point_abs_ms &position, const ter_id rock )
+{
+    const point_abs_omt omt = project_to<coords::omt>( position );
+    const auto plan = shore_plan_at( world, omt );
+    const point local = position.raw() - project_to<coords::ms>( omt ).raw();
+    const shore_square &square = plan->squares[local.y * 2 * SEEX + local.x];
+    if( square.kind != terrain::land ) {
+        if( const auto level = shore_water_level( world, position, square.kind ) ) {
+            const ter_str_id &water = square.kind == terrain::ocean ?
+                                      ( square.shallow ? ter_t_swater_sh : ter_t_swater_dp ) :
+                                      square.kind == terrain::river ?
+                                      ( square.shallow ? ter_t_water_moving_sh : ter_t_water_moving_dp ) :
+                                      ( square.shallow ? ter_t_water_sh : ter_t_water_dp );
+            return { water.id(), static_cast<int>( std::lround( level->metres * 100 ) ) };
+        }
+    }
+    const double height = bank_elevation( world, square, position,
+                                          surface_elevation( world, position ) );
+    return { rock, static_cast<int>( std::lround( height * 100 ) ) };
+}
+
 double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
-                            double natural_height )
+                             double natural_height )
 {
     const point_abs_omt omt = project_to<coords::omt>( position );
     const auto plan = shore_plan_at( world, omt );
@@ -493,7 +587,7 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
     if( all_land_halo( world, position ) ) {
         return true;
     }
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         const int found = cache->dry_buildings.get( position, -1 );
@@ -501,11 +595,7 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
             return found != 0;
         }
     }
-    const auto plan = shore_plan_at( world, position );
-    const bool dry = std::all_of( plan->squares.begin(), plan->squares.end(),
-    []( const shore_square & square ) {
-        return square.kind == terrain::land && square.distance >= 4.0;
-    } );
+    const bool dry = site_clear_of_smoothed_water( position, 4 );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         cache->dry_buildings.insert( 16384, position, dry ? 1 : 0 );
@@ -513,8 +603,33 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
     return dry;
 }
 
-bool dry_building_site( point_abs_omt position ) {
+bool dry_building_site( point_abs_omt position )
+{
     return dry_building_site( nullptr, position );
+}
+
+bool dry_road_site( const ccb::sim::WorldRuntime *const world, point_abs_omt position )
+{
+    if( all_land_halo( world, position ) ) {
+        return true;
+    }
+    if( transport_detail::atlas_terrain_at( world, position ) != terrain::land ) {
+        return false;
+    }
+    shore_world_cache *const cache = get_shore_cache( world );
+    if( cache ) {
+        ccb::sim::OpaqueLock lock( cache->mutex );
+        const int found = cache->dry_roads.get( position, -1 );
+        if( found >= 0 ) {
+            return found != 0;
+        }
+    }
+    const bool dry = site_clear_of_smoothed_water( position, 0 );
+    if( cache ) {
+        ccb::sim::OpaqueLock lock( cache->mutex );
+        cache->dry_roads.insert( 16384, position, dry ? 1 : 0 );
+    }
+    return dry;
 }
 
 bool shoreline_water_tiles( const ccb::sim::WorldRuntime *world, point_abs_omt position,
@@ -536,7 +651,8 @@ bool shoreline_water_tiles( const ccb::sim::WorldRuntime *world, point_abs_omt p
 
 bool shoreline_water_tiles( point_abs_omt position,
                             std::array<terrain, 2 * SEEX * 2 * SEEY> &kinds,
-                            std::array<double, 2 * SEEX * 2 * SEEY> *distances ) {
+                            std::array<double, 2 * SEEX * 2 * SEEY> *distances )
+{
     return shoreline_water_tiles( nullptr, position, kinds, distances );
 }
 
@@ -554,7 +670,8 @@ void shape_shoreline( mapgendata &dat )
     }
     const auto saved = saved_submaps( dat );
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
-    const weighted_int_list<furn_id> *const water_plants = bank_only ? nullptr : find_water_plants( dat );
+    const weighted_int_list<furn_id> *const water_plants = bank_only ? nullptr : find_water_plants(
+                dat );
     if( !bank_only && !bridgehead && dat.terrain_type()->is_road() ) {
         // Road mapgen runs before shoreline smoothing and can spawn cars on tiles
         // whose bank is reclaimed as water; clear non-watercraft wrecks before flooding.

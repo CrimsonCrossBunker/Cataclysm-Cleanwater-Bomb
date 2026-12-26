@@ -162,7 +162,8 @@ bodytemp_context build_bodytemp_context( Character &char_self, bool advance, boo
     const bool has_sleep = char_self.has_effect( effect_sleep );
     ctx.has_sleep_state = has_sleep || char_self.in_sleep_state();
     ctx.has_common_cold = char_self.has_effect( effect_common_cold );
-    const std::pair<int, int> climate_control = char_self.climate_control_strength();
+    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength(
+                char_self );
     ctx.climate_control_heat = climate_control.first;
     ctx.climate_control_chill = climate_control.second;
     const bool use_floor_warmth = ccb::domains::character::can_use_floor_warmth( char_self );
@@ -263,10 +264,10 @@ void apply_part_ambient_and_heat( Character &char_self, const bodypart_id &bp,
     }
     if( ctx.fire_thrill > 0 && ctx.fire_thrill > char_self.get_armor_type( damage_heat, bp ) ) {
         char_self.add_morale( morale_pyromania_nearfire, 10, 10, 1_hours, 30_minutes );
-        char_self.rem_morale( morale_pyromania_nofire );
+        ccb::domains::character::rem_morale( char_self,  morale_pyromania_nofire );
     } else if( ctx.fire_heat.adjacent_flame ) {
         char_self.add_morale( morale_pyromania_nearfire, 5, 5, 30_minutes, 15_minutes );
-        char_self.rem_morale( morale_pyromania_nofire );
+        ccb::domains::character::rem_morale( char_self,  morale_pyromania_nofire );
     }
 
     char_self.mod_part_temp_conv( bp, ctx.sunlight_warmth );

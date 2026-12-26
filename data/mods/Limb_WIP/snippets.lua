@@ -81,8 +81,8 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "<arm_feathers_dream>" }
-    category:text(ccb.content.text("<bird_dream>"))
-    category:text(ccb.content.text("<raptor_dream>"))
+    category:text(ccb.content.text_without_extraction("<bird_dream>"))
+    category:text(ccb.content.text_without_extraction("<raptor_dream>"))
     category:text(ccb.content.text("You are desperate to stop your disgusting ape hands from pulling out handfuls of your beautiful feathers, but they move on their own accord.  You manage to hold one of the useless things between your talons, and bring your beak down on it…Just a dream.  Still, food for thought."))
     ccb.content.add(category)
 end
@@ -95,7 +95,7 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "<wings_bird_dream>" }
-    category:text(ccb.content.text("<bird_dream>"))
+    category:text(ccb.content.text_without_extraction("<bird_dream>"))
     category:text(ccb.content.text("Clouds surround you as you soar through the sky.  You look down and see the wilderness stretching out as far as the eye can see, but you can't stay here.  You need to go somewhere else, to the land of warmth and plenty.  Your eyes wander over your beautiful wings propelling you along, and you're mesmerized by their rhythmic beating.  Much better than your…hands.  You have hands, not wings.  Not yet."))
     ccb.content.add(category)
 end
@@ -129,7 +129,7 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "<insect_eye_dream>" }
-    category:text(ccb.content.text("<insect_dream>"))
+    category:text(ccb.content.text_without_extraction("<insect_dream>"))
     category:text(ccb.content.text("Your try going about your day as usual, but your vision seems to dim every few seconds for no reason.  You reach to your eyes in annoyance and feel a disgusting fleshy membrane periodically covering them with a squeaky, wet motion.  You grasp them tightly and pull hard despite the pain until they tear off with a shower of red ichor coating your eyes.  You lick it away, and finally you can see clearly."))
     ccb.content.add(category)
 end
@@ -142,7 +142,7 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "<insect_eye_2_success>" }
-    category:text(ccb.content.text("<insect_eye_success>"))
+    category:text(ccb.content.text_without_extraction("<insect_eye_success>"))
     category:text(ccb.content.text("You dream of a throbbing headache, and the feeling of an imminent molt.  You find a suitable recess, freeze in place and **push**, trying to rip your old exoskeleton up with you pressure of your new armor but nothing happens.  All the pressure seems to well up into your head, and finally you feel a wet snap and a shower of too-warm mammal ichor on your feelers.\n\nYou wake up in a puddle of your own blood under your head, a puddle you can see despite looking straight up.  It will be some time before your eyes' crystals harden properly, but already the colors are even richer than they were before, and the world seems somehow sluggish."))
     ccb.content.add(category)
 end

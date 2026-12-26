@@ -229,9 +229,9 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
                 const bool native_styles = styles_condition( conversation );
                 const bool native_spells = spells_condition( conversation );
                 const std::vector<matype_id> style_offers =
-                    teacher.styles_offered_to( &student );
+                    ccb::domains::character::styles_offered_to( teacher,  &student );
                 const std::vector<spell_id> spell_offers =
-                    teacher.spells_offered_to( &student );
+                    ccb::domains::character::spells_offered_to( teacher,  &student );
                 const sol::table offers = value_of(
                                               services["characters"]["training_offers"],
                                               teacher_handle, student_handle ).as<sol::table>();
@@ -255,10 +255,10 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
             compare_training_offers();
             CHECK( styles_condition( conversation ) );
             CHECK( spells_condition( conversation ) );
-            for( const matype_id &offered : teacher.styles_offered_to( &student ) ) {
+            for( const matype_id &offered : ccb::domains::character::styles_offered_to( teacher,  &student ) ) {
                 student.progression().martial_arts_data->add_martialart( offered );
             }
-            for( const spell_id &offered : teacher.spells_offered_to( &student ) ) {
+            for( const spell_id &offered : ccb::domains::character::spells_offered_to( teacher,  &student ) ) {
                 student.progression().magic->learn_spell( offered, student, true );
             }
             compare_training_offers();
@@ -281,7 +281,7 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
                 CHECK( native_value == expected );
             }
             const proficiency_id &carving = proficiency_prof_carving;
-            teacher.lose_proficiency( carving );
+            ccb::domains::character::lose_proficiency( teacher,  carving );
             for( const bool known : {
                      false, true
                  } ) {

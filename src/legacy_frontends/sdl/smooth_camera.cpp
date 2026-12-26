@@ -10,6 +10,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 
 namespace
 {
@@ -18,11 +19,11 @@ constexpr std::array<int, 12> kSmoothZoomLevels = {
     4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64
 };
 constexpr int kDefaultZoomScale = 16;
+constexpr int64_t kStaleGlideGapMs = 350;
 
 int64_t now_steady_ms()
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch() ).count();
+    return ccb::frame_clock::now_ms();
 }
 
 int64_t next_capped_dt_ms( std::optional<int64_t> &last_ms, int64_t &out_now_ms )
@@ -59,24 +60,32 @@ struct smooth_pan_channel {
         last_frame = {};
     }
 
-    point advance( const double target_x, const double target_y, const int target_z,
+    point advance( const double center_x, const double center_y, const int target_z,
                    const double snap_dist_tiles, const int tile_w, const int tile_h,
-                   const bool iso ) {
+                   const bool iso, const double subtile_dx = 0.0, const double subtile_dy = 0.0 ) {
         const int64_t now_ms = now_steady_ms();
+        const double target_x = center_x + subtile_dx;
+        const double target_y = center_y + subtile_dy;
+        const auto project_px = [tile_w, tile_h, iso]( const double dx, const double dy ) {
+            const double px = iso ? ( dx + dy ) * tile_w * 0.5 : dx * tile_w;
+            const double py = iso ? ( dy - dx ) * tile_w * 0.25 : dy * tile_h;
+            return std::pair<double, double> { px, py };
+        };
         if( test_mode || !get_option<bool>( "ANIMATIONS" ) ||
             !get_option<bool>( "SMOOTH_CAMERA" ) || tile_w <= 0 || tile_h <= 0 ) {
-            cur_x = target_x;
-            cur_y = target_y;
+            cur_x = center_x;
+            cur_y = center_y;
             last_z = target_z;
             initialized = true;
             active = false;
             last_ms.reset();
-            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero };
+            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero, point::zero };
             return point::zero;
         }
         const double raw_dx = target_x - cur_x;
         const double raw_dy = target_y - cur_y;
-        const bool need_snap = !initialized || target_z != last_z ||
+        const bool stale_glide_gap = last_ms.has_value() && ( now_ms - *last_ms > kStaleGlideGapMs );
+        const bool need_snap = !initialized || target_z != last_z || stale_glide_gap ||
                                std::hypot( raw_dx, raw_dy ) > snap_dist_tiles;
         if( need_snap ) {
             cur_x = target_x;
@@ -85,33 +94,48 @@ struct smooth_pan_channel {
             initialized = true;
             active = false;
             last_ms.reset();
-            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero };
-            return point::zero;
+            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const point steady_pan( static_cast<int>( std::lround( spx ) ),
+                                    static_cast<int>( std::lround( spy ) ) );
+            last_frame = { now_ms, 0, false, 0.0, 0.0, steady_pan, point::zero };
+            return steady_pan;
         }
+        const bool starting_glide = !last_ms.has_value();
         int64_t measured_now = now_ms;
-        const int64_t dt_ms = next_capped_dt_ms( last_ms, measured_now );
+        int64_t dt_ms = next_capped_dt_ms( last_ms, measured_now );
+        if( starting_glide && ( std::abs( raw_dx ) > 1e-6 || std::abs( raw_dy ) > 1e-6 ) ) {
+            const int64_t period_us = ccb::frame_clock::instance().atomic_frame_period_us();
+            dt_ms = period_us > 0
+                    ? std::clamp<int64_t>( ( period_us + 500 ) / 1000, 4, 17 )
+                    : 16;
+        }
         const double tau = std::max( 10.0, static_cast<double>( get_option<int>( "SMOOTH_CAMERA_TIME" ) ) );
         const double alpha = dt_ms > 0 ? ( 1.0 - std::exp( -static_cast<double>( dt_ms ) / tau ) ) : 0.0;
         cur_x += ( target_x - cur_x ) * alpha;
         cur_y += ( target_y - cur_y ) * alpha;
 
-        const double dx = target_x - cur_x;
-        const double dy = target_y - cur_y;
-        const double px = iso ? ( dx + dy ) * tile_w * 0.5 : dx * tile_w;
-        const double py = iso ? ( dy - dx ) * tile_w * 0.25 : dy * tile_h;
-        if( std::abs( px ) < 0.45 && std::abs( py ) < 0.45 ) {
+        const double motion_dx = target_x - cur_x;
+        const double motion_dy = target_y - cur_y;
+        const auto [mpx, mpy] = project_px( motion_dx, motion_dy );
+        if( std::abs( mpx ) < 0.45 && std::abs( mpy ) < 0.45 ) {
             cur_x = target_x;
             cur_y = target_y;
             active = false;
             last_ms.reset();
-            last_frame = { measured_now, dt_ms, false, 0.0, 0.0, point::zero };
-            return point::zero;
+            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const point steady_pan( static_cast<int>( std::lround( spx ) ),
+                                    static_cast<int>( std::lround( spy ) ) );
+            last_frame = { measured_now, dt_ms, false, 0.0, 0.0, steady_pan, point::zero };
+            return steady_pan;
         }
         active = true;
-        const point rounded( static_cast<int>( std::lround( px ) ),
-                             static_cast<int>( std::lround( py ) ) );
-        last_frame = { measured_now, dt_ms, true, dx, dy, rounded };
-        return rounded;
+        const auto [tpx, tpy] = project_px( center_x - cur_x, center_y - cur_y );
+        const point total_pan( static_cast<int>( std::lround( tpx ) ),
+                               static_cast<int>( std::lround( tpy ) ) );
+        const point motion_pan( static_cast<int>( std::lround( mpx ) ),
+                                static_cast<int>( std::lround( mpy ) ) );
+        last_frame = { measured_now, dt_ms, true, motion_dx, motion_dy, total_pan, motion_pan };
+        return total_pan;
     }
 };
 
@@ -174,7 +198,7 @@ struct smooth_zoom_channel {
             cur_scale = static_cast<double>( target_scale );
             start_scale = cur_scale;
             animating = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, false, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, false, 1.0 };
         }
         if( test_mode || !get_option<bool>( "ANIMATIONS" ) ||
             !get_option<bool>( "SMOOTH_ZOOM" ) ) {
@@ -184,13 +208,20 @@ struct smooth_zoom_channel {
             animating = false;
             last_ms.reset();
             anchor_valid = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, was_animating, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, was_animating, 1.0 };
         }
         if( !animating ) {
-            return smooth_zoom_step{ cur_scale, target_scale, false, false, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, false, 1.0 };
         }
 
-        const int64_t dt_ms = next_capped_dt_ms( last_ms );
+        const bool starting_zoom = !last_ms.has_value();
+        int64_t dt_ms = next_capped_dt_ms( last_ms );
+        if( starting_zoom ) {
+            const int64_t period_us = ccb::frame_clock::instance().atomic_frame_period_us();
+            dt_ms = period_us > 0
+                    ? std::clamp<int64_t>( ( period_us + 500 ) / 1000, 4, 17 )
+                    : 16;
+        }
         const double tau = std::max( 10.0, static_cast<double>( get_option<int>( "SMOOTH_ZOOM_TIME" ) ) );
         const double alpha = dt_ms > 0 ? ( 1.0 - std::exp( -static_cast<double>( dt_ms ) / tau ) ) : 0.0;
         cur_scale += ( static_cast<double>( target_scale ) - cur_scale ) * alpha;
@@ -206,25 +237,26 @@ struct smooth_zoom_channel {
             animating = false;
             last_ms.reset();
             anchor_valid = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, true, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, true, 1.0 };
         }
 
         const double denom = static_cast<double>( target_scale ) - start_scale;
         const double progress = std::abs( denom ) > 1e-6
                                 ? std::clamp( ( cur_scale - start_scale ) / denom, 0.0, 1.0 )
                                 : 1.0;
-        return smooth_zoom_step{ cur_scale, target_scale, true, false, progress };
+        return smooth_zoom_step{ cur_scale, start_scale, target_scale, true, false, progress };
     }
 
     point center_offset( const smooth_zoom_step &step, const point &cur_center_px,
-                         const point &final_center_px ) {
+                         const point &final_center_px, const point *const anchor_init_px = nullptr ) {
         if( !step.animating ) {
             anchor_valid = false;
             return point::zero;
         }
         if( !anchor_valid ) {
-            anchor_x = static_cast<double>( cur_center_px.x );
-            anchor_y = static_cast<double>( cur_center_px.y );
+            const point &init = anchor_init_px != nullptr ? *anchor_init_px : cur_center_px;
+            anchor_x = static_cast<double>( init.x );
+            anchor_y = static_cast<double>( init.y );
             anchor_valid = true;
         }
         const double desired_x = anchor_x + ( static_cast<double>( final_center_px.x ) - anchor_x ) *
@@ -287,9 +319,10 @@ smooth_zoom_step advance_smooth_terrain_zoom( const int base_tile_w, const int b
 }
 
 point compute_smooth_terrain_zoom_center_offset(
-    const smooth_zoom_step &step, const point &cur_center_px, const point &final_center_px )
+    const smooth_zoom_step &step, const point &cur_center_px, const point &final_center_px,
+    const point *const anchor_init_px )
 {
-    return g_terrain_zoom.center_offset( step, cur_center_px, final_center_px );
+    return g_terrain_zoom.center_offset( step, cur_center_px, final_center_px, anchor_init_px );
 }
 
 point advance_smooth_terrain_pan(
@@ -298,6 +331,15 @@ point advance_smooth_terrain_pan(
     return g_terrain_pan.advance(
                static_cast<double>( target_abs.x() ), static_cast<double>( target_abs.y() ),
                target_abs.z(), 16.0, tile_w, tile_h, iso );
+}
+
+point advance_smooth_terrain_pan_exact(
+    const tripoint_abs_ms &center_abs, const double subtile_dx, const double subtile_dy,
+    const int tile_w, const int tile_h, const bool iso )
+{
+    return g_terrain_pan.advance(
+               static_cast<double>( center_abs.x() ), static_cast<double>( center_abs.y() ),
+               center_abs.z(), 16.0, tile_w, tile_h, iso, subtile_dx, subtile_dy );
 }
 
 void smooth_overmap_zoom_set_target( const int target_scale, const bool snap )

@@ -34,8 +34,12 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_grass_long( "t_grass_long" );
 static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
-static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
+static const ter_str_id ter_t_atlas_bare_rock( "t_atlas_bare_rock" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
+static const oter_type_str_id oter_type_field( "field" );
+static const oter_type_str_id oter_type_forest( "forest" );
+static const oter_type_str_id oter_type_forest_thick( "forest_thick" );
+static const oter_type_str_id oter_type_forest_water( "forest_water" );
 
 namespace north_america
 {
@@ -152,9 +156,9 @@ habitat read_habitat_entry( const JsonObject &jo )
     entry.rock_percent = jo.get_int( "rock_percent", 0 );
     entry.water_percent = jo.get_int( "water_percent", 0 );
     for( const int percent : {
-        entry.tree_percent, entry.shrub_percent,
-        entry.rock_percent, entry.water_percent
-    } ) {
+             entry.tree_percent, entry.shrub_percent,
+             entry.rock_percent, entry.water_percent
+         } ) {
         if( percent < 0 || percent > 100 ) {
             jo.throw_error( "Habitat cover percentages must be between zero and 100" );
         }
@@ -187,7 +191,7 @@ struct habitat_atlas {
 
     habitat_atlas() {
         read_from_file_json( PATH_INFO::datadir_path() / "raw" / "north_america_habitats.json",
-                             [this]( const JsonValue & value ) {
+        [this]( const JsonValue & value ) {
             const JsonObject root = value.get_object();
             root.allow_omitted_members();
             if( root.get_int( "version" ) != 1 ) {
@@ -254,8 +258,8 @@ double corridor_distance_km( const habitat &entry, regional_climate::coordinates
                                     ( ( location.longitude - a.longitude ) * scale * dx +
                                       ( location.latitude - a.latitude ) * dy ) / length_squared, 0.0, 1.0 ) : 0;
         distance = std::min( distance, horizontal_distance_km( location,
-            a.longitude + fraction * ( b.longitude - a.longitude ),
-            a.latitude + fraction * dy ) );
+                             a.longitude + fraction * ( b.longitude - a.longitude ),
+                             a.latitude + fraction * dy ) );
     }
     return distance;
 }
@@ -266,11 +270,11 @@ double habitat_horizontal_weight( const habitat &entry, regional_climate::coordi
     const double width = ( entry.bounds[2] - entry.bounds[0] ) * east_scale;
     const double height = ( entry.bounds[3] - entry.bounds[1] ) * 111.32;
     const double transition = std::max( 0.01, std::min( { entry.transition_km, width / 4,
-                                      height / 4 } ) );
+                                        height / 4 } ) );
     const double margin = std::min( { ( geo.longitude - entry.bounds[0] ) * east_scale,
-                                     ( entry.bounds[2] - geo.longitude ) * east_scale,
-                                     ( geo.latitude - entry.bounds[1] ) * 111.32,
-                                     ( entry.bounds[3] - geo.latitude ) * 111.32 } );
+                                      ( entry.bounds[2] - geo.longitude ) * east_scale,
+                                      ( geo.latitude - entry.bounds[1] ) * 111.32,
+                                      ( entry.bounds[3] - geo.latitude ) * 111.32 } );
     double weight = std::clamp( margin / transition, 0.0, 1.0 );
     if( !entry.groves.empty() ) {
         double grove_weight = 0;
@@ -283,7 +287,7 @@ double habitat_horizontal_weight( const habitat &entry, regional_climate::coordi
     }
     if( !entry.corridor.empty() ) {
         const double fringe = std::max( 0.01, std::min( entry.transition_km,
-            entry.corridor_width_km / 2 ) );
+                                        entry.corridor_width_km / 2 ) );
         weight *= std::clamp( ( entry.corridor_width_km - corridor_distance_km( entry, geo ) ) /
                               fringe, 0.0, 1.0 );
     }
@@ -428,7 +432,7 @@ void draw_habitat_tile( mapgendata &dat, const habitat &entry, habitat_surface s
         dat.m.ter_set( pos, ter_t_water_sh.id() );
     } else if( percent_chance( world, entry.rock_percent * patch ) ) {
         replacement = nullptr;
-        dat.m.ter_set( pos, ter_t_rock_floor.id() );
+        dat.m.ter_set( pos, ter_t_atlas_bare_rock.id() );
     }
     if( replacement ) {
         dat.m.ter_set( pos, *replacement );
@@ -452,7 +456,7 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
     const double blend = has_mapped_ground( entry ) ? mapped_habitat_weight( entry,
-        mapped_ground_samples_at( origin + point( SEEX, SEEY ) ) ) : 1.0;
+                         mapped_ground_samples_at( origin + point( SEEX, SEEY ) ) ) : 1.0;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             draw_habitat_tile( dat, entry, surface, trees, shrubs, ground, origin,
@@ -513,38 +517,50 @@ void draw_profile_habitat_cover( mapgendata &dat, const ecology_profile &profile
 }
 } // namespace detail
 
+namespace
+{
+oter_id native_habitat_terrain_unchecked( point_abs_omt pos, const oter_id &original,
+        bool is_forest_water )
+{
+    const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
+    const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
+                                       std::string_view(), is_forest_water );
+    return local && local->terrain.is_valid() ? local->terrain.id() : original;
+}
+} // namespace
+
 oter_id native_habitat_terrain( point_abs_omt pos, const oter_id &original )
 {
-    const std::string &type = original->get_type_id().str();
-    if( type != "field" && type != "forest" && type != "forest_thick" && type != "forest_water" ) {
+    const oter_type_str_id &type = original->get_type_id();
+    const bool is_forest_water = type == oter_type_forest_water;
+    if( !is_forest_water && type != oter_type_field && type != oter_type_forest &&
+        type != oter_type_forest_thick ) {
         return original;
     }
     if( in_urban_footprint( pos ) ) {
         return original;
     }
-    const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
-    const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
-                                       std::string_view(),
-                                       type == "forest_water" );
-    return local && local->terrain.is_valid() ? local->terrain.id() : original;
+    return native_habitat_terrain_unchecked( pos, original, is_forest_water );
 }
 
 oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original,
                             const ccb::sim::WorldRuntime *const world )
 {
-    const std::string &type = original->get_type_id().str();
-    if( type != "field" && type != "forest" && type != "forest_thick" && type != "forest_water" ) {
+    const oter_type_str_id &type = original->get_type_id();
+    const bool is_forest_water = type == oter_type_forest_water;
+    if( !is_forest_water && type != oter_type_field && type != oter_type_forest &&
+        type != oter_type_forest_thick ) {
         return original;
     }
     if( in_urban_footprint( pos ) ) {
         return original;
     }
-    if( type != "forest_water" ) {
+    if( !is_forest_water ) {
         if( const std::optional<oter_id> farm = detail::cropland_terrain_at( world, pos, original ) ) {
             return *farm;
         }
     }
-    return native_habitat_terrain( pos, original );
+    return native_habitat_terrain_unchecked( pos, original, is_forest_water );
 }
 
 oter_id canonical_wilderness_terrain( const oter_id &oter )

@@ -67,6 +67,7 @@ content.replace(content.Recipe {
         })
     :component_any({
             { id = "corn", count = 3 },
+            { id = "dry_corn_cob", count = 3 },
             { id = "popcorn_cob", count = 3 },
             { id = "cornmeal", count = 3 },
             { id = "barley", count = 3 },
@@ -124,6 +125,7 @@ content.replace(content.Recipe {
     :component_any({
             { id = "cornmeal", count = 12 },
             { id = "corn", count = 2 },
+            { id = "dry_corn_cob", count = 2 },
             { id = "popcorn_cob", count = 2 }
         })
     :component("sugar", 100)
@@ -380,6 +382,7 @@ content.add(content.Recipe {
         })
     :component_any({
             { id = "corn", count = 1 },
+            { id = "dry_corn_cob", count = 1 },
             { id = "popcorn_cob", count = 1 },
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 },

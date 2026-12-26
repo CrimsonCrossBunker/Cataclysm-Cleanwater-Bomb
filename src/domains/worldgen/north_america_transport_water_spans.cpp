@@ -333,7 +333,7 @@ std::vector<point> build_path_samples( const crossing_path &path, const highway_
 void build_span_for_wet_interval( const ccb::sim::WorldRuntime *const world,
                                   const crossing_path &path, const highway_stroke &/*stroke*/,
                                   double half_width, double dir_east, double dir_south,
-                                  point a, point b, const std::set<std::size_t> &path_junctions,
+                                  point a, point b, const std::vector<std::size_t> &path_junctions,
                                   const highway_route_index &junctions,
                                   const std::vector<wide_route> &junction_roads,
                                   const std::vector<bool> &junction_is_local,
@@ -440,7 +440,7 @@ void process_crossing_path_spans( const ccb::sim::WorldRuntime *const world,
     if( stroke.length < 1.0 ) {
         return;
     }
-    const std::set<std::size_t> path_junctions = junctions.crossing_candidates( path.route, stroke );
+    const std::vector<std::size_t> path_junctions = junctions.crossing_candidates( path.route, stroke );
     const double half_width = stroke.half_width + highway_shoulder;
     const std::vector<point> samples = build_path_samples( path, stroke );
     double dir_east = stroke.east;
@@ -486,7 +486,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans(
     constexpr int reach = 64;
     constexpr int side = 3 * reach;
     const point_abs_omt origin = bucket - point( reach, reach );
-    const auto water = raster( origin, side, side );
+    const auto water = cached_terrain_rect( world, origin, side, side );
     if( std::all_of( water.begin(), water.end(), []( terrain t ) {
     return t == terrain::land;
 } ) ) {

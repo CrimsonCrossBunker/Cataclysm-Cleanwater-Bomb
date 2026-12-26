@@ -23,7 +23,6 @@
 #include "domains/map/map_visibility.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
@@ -45,6 +44,9 @@
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const half_open_rectangle<point_bub_ms> lightmap_boundaries(
     lightmap_boundary_min, lightmap_boundary_max );
@@ -60,7 +62,8 @@ struct light_observer {
     const int unimpaired_range;
 
     light_observer( const map &here, const Character &u ) :
-        character( u ), position( ccb::domains::maps::observer_position( here,  u ) ), unimpaired_range( u.unimpaired_range() ) {}
+        character( u ), position( ccb::domains::maps::observer_position( here,  u ) ),
+        unimpaired_range( ccb::domains::character::unimpaired_range( u ) ) {}
 };
 
 ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache &map_cache,
@@ -113,11 +116,17 @@ ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache
         };
 
         four_quadrants seen_from( 0 );
+        unsigned qmask = 0;
         // Hoist loop-invariant player position and vision range out of the
         // 8-neighbour loop (player does not move within a single helper call).
         const point_bub_ms u_xy = observer.position.xy();
         const int u_range = observer.unimpaired_range;
         for( const offset_and_quadrants &oq : adjacent_offsets ) {
+            const unsigned bit0 = 1U << static_cast<int>( oq.quadrants[0] );
+            const unsigned bit1 = 1U << static_cast<int>( oq.quadrants[1] );
+            if( ( qmask & ( bit0 | bit1 ) ) == ( bit0 | bit1 ) ) {
+                continue;
+            }
             const point_bub_ms neighbour = p.xy() + oq.offset;
 
             if( !lightmap_boundaries.contains( neighbour ) ) {
@@ -141,6 +150,10 @@ ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache
             // quadrants
             seen_from[oq.quadrants[0]] = vis;
             seen_from[oq.quadrants[1]] = vis;
+            qmask |= bit0 | bit1;
+            if( qmask == 0xFU ) {
+                break;
+            }
         }
 
         apparent_light = ( seen_from * map_cache.lm[p.x()][p.y()] ).max();
@@ -175,8 +188,9 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
         }
         return lit_level::BLANK;
     }
-    const ccb::domains::maps::apparent_light_info a = apparent_light_helper( map_cache, p, observer, dist,
-                                       include_wall_surfaces );
+    const ccb::domains::maps::apparent_light_info a = apparent_light_helper( map_cache, p, observer,
+            dist,
+            include_wall_surfaces );
 
     // Unimpaired range is an override to strictly limit vision range based on various conditions,
     // but the player can still see light sources
@@ -216,8 +230,11 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const map &here,
         const level_cache &map_cache, const tripoint_bub_ms &p, const bool include_wall_surfaces )
 {
-    const Character *const observer_char = here.world() != nullptr ? here.world()->primary_character() : nullptr;
-    if( observer_char == nullptr ) { return { true, true, 0.0f }; }
+    const Character *const observer_char = here.world() != nullptr ? here.world()->primary_character() :
+                                           nullptr;
+    if( observer_char == nullptr ) {
+        return { true, true, 0.0f };
+    }
     const light_observer observer( here, *observer_char );
     return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ),
                                     include_wall_surfaces );
@@ -225,7 +242,7 @@ ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helpe
 
 
 lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tripoint_bub_ms &p,
-                                  const visibility_variables &cache )
+        const visibility_variables &cache )
 {
     if( map_self.world() == nullptr ) {
         return lit_level::DARK;
@@ -240,7 +257,8 @@ lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tri
     return ::apparent_light_at( map_self.get_cache_ref( p.z() ), p, cache, observer, dist );
 }
 
-lit_level ccb::domains::maps::apparent_light_on_wall_at( const map &map_self, const tripoint_bub_ms &p,
+lit_level ccb::domains::maps::apparent_light_on_wall_at( const map &map_self,
+        const tripoint_bub_ms &p,
         const visibility_variables &cache )
 {
     if( map_self.world() == nullptr ) {
@@ -270,6 +288,10 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
         return;
     }
     const light_observer observer( here, here.world()->player() );
+    const bool is_aiming = observer.character.body_state().recoil < MAX_RECOIL;
+    const bool has_clairvoyance = variables.u_clairvoyance > 0;
+    const bool has_clairvoyance_field = variables.clairvoyance_field.has_value();
+    const bool simple_unseen_skip = !is_aiming && !has_clairvoyance && !has_clairvoyance_field;
     const auto has_clairvoyant_field = [&]( const tripoint_bub_ms & p ) {
         const submap *const sm = field_submaps[p.x() / SEEX][p.y() / SEEY];
         // Preserve the point-query fallback for small maps and unloaded cells,
@@ -279,17 +301,35 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
                               here.field_at( p );
         return fields.find_field( *variables.clairvoyance_field ) != nullptr;
     };
-    for( int x = 0; x < MAPSIZE_X; ++x ) {
-        for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            const tripoint_bub_ms p( x, y, zlev );
-            const int dist = rl_dist( observer.position, p );
-            const bool clairvoyant = ( variables.u_clairvoyance > 0 &&
-                                       dist <= variables.u_clairvoyance ) ||
-                                     ( variables.clairvoyance_field && has_clairvoyant_field( p ) );
-            const lit_level ll = clairvoyant ? lit_level::BRIGHT :
-                                 ::apparent_light_at( map_cache, p, variables, observer, dist );
-            map_cache.visibility_cache[x][y] = ll;
-            sm_squares_seen[x / SEEX][y / SEEY] += ( ll == lit_level::BRIGHT || ll == lit_level::LIT );
+    const auto &seen_cache = map_cache.seen_cache;
+    const auto &camera_cache = map_cache.camera_cache;
+    auto &visibility_cache = map_cache.visibility_cache;
+    for( int smx = 0; smx < MAPSIZE; ++smx ) {
+        const int x0 = smx * SEEX;
+        for( int smy = 0; smy < MAPSIZE; ++smy ) {
+            const int y0 = smy * SEEY;
+            int seen_count = 0;
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                const int x = x0 + sx;
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    const int y = y0 + sy;
+                    if( simple_unseen_skip && seen_cache[x][y] == 0.0f &&
+                        camera_cache[x][y] == 0.0f ) {
+                        visibility_cache[x][y] = lit_level::BLANK;
+                        continue;
+                    }
+                    const tripoint_bub_ms p( x, y, zlev );
+                    const int dist = rl_dist( observer.position, p );
+                    const bool clairvoyant = ( has_clairvoyance &&
+                                               dist <= variables.u_clairvoyance ) ||
+                                             ( has_clairvoyance_field && has_clairvoyant_field( p ) );
+                    const lit_level ll = clairvoyant ? lit_level::BRIGHT :
+                                         ::apparent_light_at( map_cache, p, variables, observer, dist );
+                    visibility_cache[x][y] = ll;
+                    seen_count += ( ll == lit_level::BRIGHT || ll == lit_level::LIT );
+                }
+            }
+            sm_squares_seen[smx][smy] += seen_count;
         }
     }
 }
@@ -302,14 +342,15 @@ bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
 
     const level_cache &map_cache = get_cache_ref( t.z() );
     Character &player_character = world()->player();
-    if( max_range >= 0 && square_dist( t, ccb::domains::maps::observer_position( *this,  player_character ) ) > max_range &&
+    if( max_range >= 0 &&
+        square_dist( t, ccb::domains::maps::observer_position( *this,  player_character ) ) > max_range &&
         map_cache.camera_cache[t.x()][t.y()] == 0 ) {
         return false;    // Out of range!
     }
 
     const light_observer observer( *this, player_character );
     const ccb::domains::maps::apparent_light_info a = ::apparent_light_helper( map_cache, t, observer,
-                                  rl_dist( observer.position, t ) );
+            rl_dist( observer.position, t ) );
     // avatar might not be on *this* map
     const map &player_map = ( player_character.world() != nullptr &&
                               player_character.world()->active_map_context() != nullptr ) ?
@@ -319,7 +360,8 @@ bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
     const float light_at_player = player_map.ambient_light_at(
                                       ccb::domains::maps::observer_position( player_map, player_character ) );
     return !a.obstructed &&
-           ( a.apparent_light >= ccb::domains::character::get_vision_threshold( player_character,  light_at_player ) ||
+           ( a.apparent_light >= ccb::domains::character::get_vision_threshold( player_character,
+                   light_at_player ) ||
              map_cache.sm[t.x()][t.y()] > 0.0 );
 }
 
@@ -387,13 +429,15 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                                  const array_of_grids_of<const bool> &floor_caches,
                                  const tripoint_bub_ms &origin, int penalty,
                                  vertical_direction directions_to_cast,
-                                 const array_of_grids_of<float> *floor_blocked_caches )
+                                 const array_of_grids_of<float> *floor_blocked_caches,
+                                 std::uint32_t &touched_out_z_mask,
+                                 std::uint32_t &touched_blocked_z_mask )
 {
     CATA_PROFILE_SCOPE_NAMED( "vision.total" );
     bool prepared = false;
     const int workers = options_manager::get_option<int>( ( map_self.world() != nullptr ?
-        map_self.world()->options() : DynamicDataLoader::get_instance().options() ),
-        "VISION_PREPARATION_WORKERS" );
+                        map_self.world()->options() : DynamicDataLoader::get_instance().options() ),
+                        "VISION_PREPARATION_WORKERS" );
     const ccb::sim::WorldRuntime *const wr = map_self.world();
     const ccb::sim::session::IMpSessionHooks *const mp_hooks =
         wr != nullptr ? wr->mp_hooks() : nullptr;
@@ -417,15 +461,17 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                     values.numerator = 1.0f;
                     values.direction = directions_to_cast;
                     values.trig_distance = trigdist;
+                    values.use_external_ptrs = true;
                     for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-                        values.transparency[z] = *transparency_caches[z];
-                        values.floors[z] = *floor_caches[z];
+                        values.transparency_ptrs[z] = transparency_caches[z];
+                        values.floor_ptrs[z] = floor_caches[z];
                     }
                 }
                 const bool capture_walls = floor_blocked_caches != nullptr;
                 if( map_self.cache_state().vision_preparation_->prepare( capture_walls ) &&
                     map_self.cache_state().vision_preparation_->apply( seen_caches, request,
-                            floor_blocked_caches ) ) {
+                            floor_blocked_caches, &touched_out_z_mask,
+                            capture_walls ? &touched_blocked_z_mask : nullptr ) ) {
                     prepared = true;
                     map_self.cache_state().vision_horizontal_cost_ms_ =
                         map_self.cache_state().vision_preparation_->horizontal_cost_ms();
@@ -440,12 +486,14 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
         // semantics are not hidden by the parallel allocation fallback.
         vision_preparation::cast_vertical( seen_caches, transparency_caches, floor_caches,
                                            origin, penalty, 1.0f, directions_to_cast, trigdist,
-                                           floor_blocked_caches );
+                                           floor_blocked_caches, &touched_out_z_mask,
+                                           floor_blocked_caches != nullptr ? &touched_blocked_z_mask : nullptr );
     } else {
         cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
             seen_caches, transparency_caches, floor_caches, origin, penalty, 1.0,
             directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr,
-            floor_blocked_caches );
+            floor_blocked_caches, &touched_out_z_mask,
+            floor_blocked_caches != nullptr ? &touched_blocked_z_mask : nullptr );
     }
 }
 
@@ -527,10 +575,6 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
 
     constexpr float light_transparency_solid = LIGHT_TRANSPARENCY_SOLID;
     constexpr int map_dimensions = MAPSIZE_X * MAPSIZE_Y;
-    if( !cumulative ) {
-        std::uninitialized_fill_n(
-            &camera_cache[0][0], map_dimensions, light_transparency_solid );
-    }
 
     // Cache the caches (pointers to them)
     array_of_grids_of<const float> transparency_caches;
@@ -545,15 +589,25 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         floor_caches[layer] = &cur_cache.floor_cache;
         if( capture_floor_blocked ) {
             floor_blocked_caches[layer] = &cur_cache.floor_blocked_seen_cache;
-            if( !cumulative ) {
+            if( !cumulative && !cur_cache.floor_blocked_seen_empty ) {
                 std::uninitialized_fill_n(
                     &cur_cache.floor_blocked_seen_cache[0][0], map_dimensions,
                     light_transparency_solid );
+                cur_cache.floor_blocked_seen_empty = true;
             }
         }
         if( !cumulative ) {
-            std::uninitialized_fill_n(
-                &( *seen_caches[layer] )[0][0], map_dimensions, light_transparency_solid );
+            bool &empty_flag = camera ? cur_cache.camera_cache_empty : cur_cache.seen_cache_empty;
+            if( !empty_flag ) {
+                std::uninitialized_fill_n(
+                    &( *seen_caches[layer] )[0][0], map_dimensions, light_transparency_solid );
+                empty_flag = true;
+            }
+            if( !camera && !cur_cache.camera_cache_empty ) {
+                std::uninitialized_fill_n(
+                    &cur_cache.camera_cache[0][0], map_dimensions, light_transparency_solid );
+                cur_cache.camera_cache_empty = true;
+            }
         }
         cur_cache.seen_cache_dirty = false;
         if( origin.z() == z && cur_cache.no_floor_gaps ) {
@@ -562,55 +616,108 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     }
     if( origin.z() == target_z ) {
         ( *seen_caches[ map_self.layer_for_z( target_z ) ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
+        if( camera ) {
+            map_cache.camera_cache_empty = false;
+        } else {
+            map_cache.seen_cache_empty = false;
+        }
     }
 
     const tripoint_bub_ms window_origin( origin.xy(), origin.z() - map_self.z_origin() );
+    std::uint32_t touched_out_z_mask = 0U;
+    std::uint32_t touched_blocked_z_mask = 0U;
+    if( origin.z() == target_z ) {
+        touched_out_z_mask |= ( std::uint32_t{ 1 } << map_self.layer_for_z( target_z ) );
+    }
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
                                 window_origin, penalty, directions_to_cast,
-                                capture_floor_blocked ? &floor_blocked_caches : nullptr );
-    ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches, std::nullopt );
+                                capture_floor_blocked ? &floor_blocked_caches : nullptr,
+                                touched_out_z_mask, touched_blocked_z_mask );
+    const int min_cast_z = directions_to_cast == vertical_direction::UP
+                           ? std::max( origin.z(), map_self.min_z() )
+                           : map_self.min_z();
+    const int max_cast_z = directions_to_cast == vertical_direction::DOWN
+                           ? std::min( origin.z(), map_self.max_z() )
+                           : map_self.max_z();
+    for( int z = min_cast_z; z <= max_cast_z; z++ ) {
+        const std::uint32_t z_bit = std::uint32_t{ 1 } << ( map_self.layer_for_z( z ) );
+        level_cache &zc = map_self.get_cache( z );
+        if( ( touched_out_z_mask & z_bit ) != 0U ) {
+            if( camera ) {
+                zc.camera_cache_empty = false;
+            } else {
+                zc.seen_cache_empty = false;
+            }
+        }
+        if( !camera && capture_floor_blocked && ( touched_blocked_z_mask & z_bit ) != 0U ) {
+            zc.floor_blocked_seen_empty = false;
+        }
+    }
+    if( cumulative || directions_to_cast != vertical_direction::UP ) {
+        ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches,
+                std::nullopt );
+    }
     // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 
+    if( map_self.veh_at( origin ) ) {
+        map_cache.seen_cache_empty = false;
+        map_cache.camera_cache_empty = false;
+    }
     apply_vehicle_mirrors_to_seen_cache( map_self, origin, extension_range, penalty,
                                          out_cache, camera_cache, transparency_cache );
 }
 
-void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,  array_of_grids_of<float> &seen_caches,
-                                     const array_of_grids_of<const bool> &floor_caches,
-                                     const std::optional<tripoint_bub_ms> &override_p )
+void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,
+        array_of_grids_of<float> &seen_caches,
+        const array_of_grids_of<const bool> &floor_caches,
+        const std::optional<tripoint_bub_ms> &override_p )
 {
     if( map_self.world() == nullptr ) {
         return;
     }
     Character &player_character = map_self.world()->player();
     // If override is not given, use player character for calculations
-    const tripoint_bub_ms origin = override_p.value_or( ccb::domains::maps::observer_position( map_self,  player_character ) );
-    const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,  player_character ),
+    const tripoint_bub_ms origin = override_p.value_or( ccb::domains::maps::observer_position( map_self,
+                                   player_character ) );
+    const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,
+                                player_character ),
                                 map_self.min_z() );
-    // For each tile
-    for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
-        for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
-            for( int sx = 0; sx < SEEX; ++sx ) {
-                for( int sy = 0; sy < SEEY; ++sy ) {
-                    // Iterate down z-levels starting from 1 level below origin
-                    for( int sz = origin.z() - 1; sz >= min_z; --sz ) {
-                        const tripoint_bub_ms p( sx + smx * SEEX, sy + smy * SEEY, sz );
-                        const int cache_z = map_self.layer_for_z( sz );
-                        // Until invisible tile reached
-                        if( ( *seen_caches[cache_z] )[p.x()][p.y()] == 0.0f ) {
-                            break;
-                        }
-                        // Or floor reached
-                        if( ( *floor_caches[cache_z] ) [p.x()][p.y()] ) {
-                            // In which case check if it should be obscured by a ledge
-                            if( override_p ? ccb::domains::maps::ledge_coverage( map_self,  origin, p ) > 100 : ccb::domains::maps::ledge_coverage( map_self,  player_character,
+    // Skip entirely when no lower level received any visibility; otherwise scan only
+    // within the observer's horizontal sight radius down to the lowest non-empty layer.
+    int lowest_non_empty_z = origin.z();
+    for( int sz = min_z; sz < origin.z(); ++sz ) {
+        if( !map_self.get_cache_ref( sz ).seen_cache_empty ) {
+            lowest_non_empty_z = sz;
+            break;
+        }
+    }
+    if( lowest_non_empty_z >= origin.z() ) {
+        return;
+    }
+    const int x_lo = std::max( 0, origin.x() - MAX_VIEW_DISTANCE );
+    const int x_hi = std::min( map_self.getmapsize() * SEEX - 1, origin.x() + MAX_VIEW_DISTANCE );
+    const int y_lo = std::max( 0, origin.y() - MAX_VIEW_DISTANCE );
+    const int y_hi = std::min( map_self.getmapsize() * SEEY - 1, origin.y() + MAX_VIEW_DISTANCE );
+    for( int x = x_lo; x <= x_hi; ++x ) {
+        for( int y = y_lo; y <= y_hi; ++y ) {
+            // Iterate down z-levels starting from 1 level below origin
+            for( int sz = origin.z() - 1; sz >= lowest_non_empty_z; --sz ) {
+                const tripoint_bub_ms p( x, y, sz );
+                const int cache_z = map_self.layer_for_z( sz );
+                // Until invisible tile reached
+                if( ( *seen_caches[cache_z] )[p.x()][p.y()] == 0.0f ) {
+                    break;
+                }
+                // Or floor reached
+                if( ( *floor_caches[cache_z] )[p.x()][p.y()] ) {
+                    // In which case check if it should be obscured by a ledge
+                    if( override_p ? ccb::domains::maps::ledge_coverage( map_self, origin,
+                            p ) > 100 : ccb::domains::maps::ledge_coverage( map_self, player_character,
                                     p ) > 100 ) {
-                                ( *seen_caches[cache_z] )[p.x()][p.y()] = 0.0f;
-                            }
-                            break;
-                        }
+                        ( *seen_caches[cache_z] )[p.x()][p.y()] = 0.0f;
                     }
+                    break;
                 }
             }
         }

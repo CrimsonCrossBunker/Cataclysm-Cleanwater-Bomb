@@ -31,6 +31,8 @@ enum debug_filter : int;
 namespace debug_menu
 {
 
+class lua_error_log;
+
 struct debug_log_entry {
     int turn_num;
     debugmode::debug_filter category;
@@ -44,9 +46,8 @@ struct event_log_entry {
 };
 
 struct hook_trace_entry {
-    // Field order packs the 8/4/4/1-byte members after the string to minimize
-    // padding.
     std::string hook_id;
+    std::string error;
     int64_t us;
     int turn_num;
     int depth;
@@ -116,6 +117,7 @@ class debug_capture
 
         capture_settings &settings();
         const capture_settings &settings() const;
+        lua_error_log &error_log();
 
         void on_game_load( ::event_bus &bus );
         void on_game_shutdown();
@@ -131,11 +133,15 @@ class debug_capture
         void push_debug_log( debugmode::debug_filter type, const std::string &msg );
         void push_event( const cata::event &e );
         void push_hook_trace( const std::string &hook_id, bool success,
-                              std::chrono::microseconds us, int depth );
+                              std::chrono::microseconds us, int depth,
+                              const std::string &error = {} );
 
         const std::deque<debug_log_entry> &logs() const;
         const std::deque<event_log_entry> &events() const;
         const std::deque<hook_trace_entry> &hook_traces() const;
+        std::vector<debug_log_entry> logs_snapshot() const;
+        std::vector<event_log_entry> events_snapshot() const;
+        std::vector<hook_trace_entry> hook_traces_snapshot() const;
 
         void clear_logs();
         void clear_events();

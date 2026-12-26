@@ -3,7 +3,7 @@
 # CDDA places dylibs under Contents/Resources/ which codesign --deep skips;
 # without per-file signing macOS rejects the bundle on launch.
 #
-# Usage: codesign-macos.sh <path/to/Cataclysm.app>
+# Usage: codesign-macos.sh <path/to/Cataclysm-Cleanwater-Bomb.app>
 
 set -euo pipefail
 

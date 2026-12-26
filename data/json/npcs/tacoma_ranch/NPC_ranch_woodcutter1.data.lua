@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_ranch_woodcutter_hire_2"), actions.update_map("tacoma_commune_woodcutter_100_logs", "ranch_camp_67"), actions.handler("dlg_act_ranch_woodcutter_hire"), actions.add_effect("interlocutor", "currently_busy", { turns = 604800 }) },
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_RANCH_WOODCUTTER",
             when = predicates.actor_state("interlocutor", "available"),
         },

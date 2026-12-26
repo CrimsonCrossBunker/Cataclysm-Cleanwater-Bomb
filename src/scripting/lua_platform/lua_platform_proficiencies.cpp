@@ -22,6 +22,7 @@
 #include "domains/character/proficiency.h"
 
 #include "scripting/lua_platform/proficiencies/proficiencies_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -37,7 +38,7 @@ bool is_learning(
     const Character &character, const proficiency_id &id )
 {
     const std::vector<proficiency_id> learning =
-        character.learning_proficiencies();
+        ccb::domains::character::learning_proficiencies( character );
     return std::find( learning.begin(), learning.end(), id ) !=
            learning.end();
 }
@@ -50,9 +51,9 @@ sol::table snapshot_state(
     const bool known = character.has_proficiency( id );
     const bool learning = !known && is_learning( character, id );
     const bool prerequisites_met =
-        character.has_prof_prereqs( id );
+        ccb::domains::character::has_prof_prereqs( character,  id );
     const time_duration practiced =
-        character.get_proficiency_practiced_time( id );
+        ccb::domains::character::get_proficiency_practiced_time( character,  id );
     sol::table result = lua.create_table();
     result["id"] = script_game_id(
                        "proficiency", id.str() );
@@ -66,7 +67,7 @@ sol::table snapshot_state(
     result["remaining"] =
         script_time_duration::from_native(
             known ? 0_seconds :
-            character.proficiency_training_needed( id ) );
+            ccb::domains::character::proficiency_training_needed( character,  id ) );
     result["prerequisites_met"] = prerequisites_met;
     result["can_practice"] =
         !known && definition.can_learn() && prerequisites_met;
@@ -299,8 +300,8 @@ sol::table grant_state(
         character->add_proficiency(
             id, options.ignore_requirements, options.recursive );
         if( character->has_proficiency( id ) ) {
-            character->set_proficiency_practiced_time(
-                id, to_turns<int>( definition.time_to_learn() ) );
+            ccb::domains::character::set_proficiency_practiced_time( *character,
+                    id, to_turns<int>( definition.time_to_learn() ) );
         }
     }
     const bool known_after = character->has_proficiency( id );
@@ -337,7 +338,7 @@ sol::table remove_state(
         snapshot_state( state, *character, definition );
     const bool known_before = character->has_proficiency( id );
     const bool learning_before = is_learning( *character, id );
-    character->lose_proficiency( id );
+    ccb::domains::character::lose_proficiency( *character,  id );
     const bool known_after = character->has_proficiency( id );
     const bool learning_after = is_learning( *character, id );
     sol::table value = state.create_table();
@@ -427,7 +428,7 @@ sol::table set_progress_state(
             "cannot exceed time_to_learn" );
     }
     if( validate_progress && progress == total &&
-        !character->has_prof_prereqs( id ) ) {
+        !ccb::domains::character::has_prof_prereqs( *character,  id ) ) {
         throw std::invalid_argument(
             "services.proficiencies.set_progress cannot complete "
             "a proficiency with unmet prerequisites" );
@@ -435,8 +436,8 @@ sol::table set_progress_state(
 
     sol::table before =
         snapshot_state( state, *character, definition );
-    character->set_proficiency_practiced_time(
-        id, to_turns<int>( progress ) );
+    ccb::domains::character::set_proficiency_practiced_time( *character,
+            id, to_turns<int>( progress ) );
     sol::table value = state.create_table();
     value["before"] = std::move( before );
     value["after"] =

@@ -1,4 +1,8 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -318,7 +322,7 @@ static std::optional<game_handle_error> avatar_relocation_state_error( const Cha
         };
     }
     if( value.is_auto_moving() || value.has_destination() ||
-        value.has_destination_activity() ) {
+        ccb::domains::character::has_destination_activity( value ) ) {
         return game_handle_error{
             "unsupported_state",
             "services.relocation.move does not support an auto-moving Avatar or an Avatar with a destination"
@@ -511,7 +515,7 @@ sol::table travel_avatar_to_omt(
 
     std::optional<game_handle_error> error;
     Character *value = resolve_exact_avatar(
-                        handle, runtime_generation, world_generation, error );
+                           handle, runtime_generation, world_generation, error );
     if( value == nullptr ) {
         if( error && ( error->code == "wrong_subtype" ||
                        error->code == "wrong_kind" ) ) {
@@ -572,7 +576,7 @@ sol::table travel_avatar_to_omt(
         } );
     }
     if( value->is_auto_moving() || value->has_destination() ||
-        value->has_destination_activity() ) {
+        ccb::domains::character::has_destination_activity( *value ) ) {
         return make_game_error_result( state, {
             "unsupported_state",
             "services.relocation.move does not support an auto-moving Avatar or an Avatar with a destination"

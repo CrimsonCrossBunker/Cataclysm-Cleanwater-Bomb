@@ -85,6 +85,7 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name );
 void load_map( ccb::sim::WorldRuntime &wr, const tripoint_abs_sm &pos_sm,
                bool pump_events = false );
 bool save( ccb::sim::WorldRuntime &wr );
+bool save_async_background( ccb::sim::WorldRuntime &wr );
 void quicksave( ccb::sim::WorldRuntime &wr, bool automatic = false );
 bool save_factions_missions_npcs( ccb::sim::WorldRuntime &wr );
 bool save_maps( ccb::sim::WorldRuntime &wr );
@@ -125,7 +126,7 @@ special_game_type gametype( const ccb::sim::WorldRuntime &wr );
 overmap &get_cur_om( const ccb::sim::WorldRuntime &wr );
 bool overmap_only_auto_travel( const ccb::sim::WorldRuntime &wr );
 bool overmap_distance_limit_line( const ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &omp );
-void update_overmap_seen( ccb::sim::WorldRuntime &wr );
+void update_overmap_seen( ccb::sim::WorldRuntime &wr, bool force = true );
 
 point_rel_sm update_map( ccb::sim::WorldRuntime &wr, Character &p, bool z_level_changed = false );
 point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y,

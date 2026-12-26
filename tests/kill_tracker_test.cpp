@@ -30,7 +30,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 
+static const mtype_id mon_lieutenant_shadow( "mon_lieutenant_shadow" );
 static const mtype_id mon_zombie( "mon_zombie" );
+static const mtype_id mon_zombie_child( "mon_zombie_child" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 static const mission_type_id test_mission( "TEST_MISSION_GENERIC_REWARD" );
 
 TEST_CASE( "kill_credit_separates_remote_players_from_native_followers", "[mission][multiplayer]" )
@@ -175,4 +178,21 @@ TEST_CASE( "kill_history_load_replaces_records_without_replaying_rewards", "[sav
             R"({ "kills": { "mon_zombie": 100 }, "npc_kills": 3 })" ).get_object() ), JsonError );
     CHECK( old_save.kill_count( mon_zombie ) == 9 );
     CHECK( old_save.revision() == revision );
+}
+
+TEST_CASE( "kill_statistics_ignores_invalid_monster_ids_in_queries", "[save][kill_tracker]" )
+{
+    REQUIRE_FALSE( mon_lieutenant_shadow.is_valid() );
+    REQUIRE( mon_zombie_child.is_valid() );
+    kill_statistics stats;
+    stats.reset( { { mon_zombie, 3 }, { mon_zombie_child, 2 } }, {} );
+    stats.record_monster( mon_lieutenant_shadow );
+    const std::string diagnostic = capture_debugmsg_during( [&]() {
+        CHECK( stats.guilt_kill_count( mon_zombie_child ) == 2 );
+        CHECK( stats.guilt_kill_count( mon_zombie ) == 3 );
+        CHECK( stats.guilt_kill_count( mon_lieutenant_shadow ) == 1 );
+        CHECK( stats.kill_count( species_ZOMBIE ) == 5 );
+        CHECK( stats.monster_kill_count() == 6 );
+    } );
+    CHECK( diagnostic.empty() );
 }

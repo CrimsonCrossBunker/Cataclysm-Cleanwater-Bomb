@@ -41,7 +41,6 @@
 #include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
@@ -546,6 +545,9 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
                     state().injected_keys.push_back( std::move( ev ) );
                 }
                 state().settle_waiters.push_back( waiter );
+                state().has_ready_settle_waiters.store(
+                    state().injected_keys.empty() && !state().settle_waiters.empty(),
+                    std::memory_order_release );
             }
             return;
         }
@@ -565,6 +567,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_drain_errors();
         } else if( cmd->method == "screen_text" ) {
             result_json = handle_screen_text();
+        } else if( cmd->method == "screenshot" ) {
+            result_json = handle_screenshot( params );
         } else if( cmd->method == "debug_action" ) {
             ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_debug_action( params );
@@ -603,7 +607,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
     }
 }
 
-static std::string serialize_json_value_or_null( const JsonObject &jo, const std::string &member_name )
+static std::string serialize_json_value_or_null( const JsonObject &jo,
+        const std::string &member_name )
 {
     if( !jo.has_member( member_name ) ) {
         return "null";
@@ -659,6 +664,7 @@ std::string process_rpc_line( const std::string &line )
                 return json_rpc_error( id_json, -32002, "dev_bridge shutting down" );
             }
             state().command_queue.push_back( cmd );
+            state().has_pending_commands.store( true, std::memory_order_release );
             state().queue_cv.notify_all();
         }
 

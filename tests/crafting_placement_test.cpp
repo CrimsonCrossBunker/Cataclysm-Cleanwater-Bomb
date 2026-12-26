@@ -13,6 +13,7 @@
 #include "game.h"
 #include "item.h"
 #include "domains/items/item_components.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_reload.h"
 #include "domains/items/item_types.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -29,6 +30,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 class recipe;
 
@@ -178,8 +180,10 @@ TEST_CASE( "craft_placement_checks_ground_and_vehicle_destinations", "[crafting]
         here.ter_set( origin, ter_t_pavement );
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, origin, 0_degrees, 0 );
         REQUIRE( veh != nullptr );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        const int cargo = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_cargo_space );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_frame ) >= 0 );
+        const int cargo = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
+                          point_rel_ms::zero, vpart_cargo_space );
         REQUIRE( cargo >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         here.ter_set( origin, ter_t_rock );
@@ -244,7 +248,7 @@ TEST_CASE( "perishable_craft_on_workbench_uses_current_world_time",
     you.i_add( item( itype_test_rot_b, day61, 1 ) );
     you.learn_recipe( &recipe_test_rot_result_short_rot_auto_gate.obj() );
 
-    you.make_craft( recipe_test_rot_result_short_rot_auto_gate, 1 );
+    ccb::domains::character::make_craft( you,  recipe_test_rot_result_short_rot_auto_gate, 1 );
     REQUIRE( you.mind().activity.id() == ACT_CRAFT );
     REQUIRE( here.i_at( bench ).size() == 1 );
     const item &placed_craft = here.i_at( bench ).only_item();
@@ -274,4 +278,75 @@ TEST_CASE( "perishable_craft_on_workbench_uses_current_world_time",
     CHECK_FALSE( you.mind().activity );
     REQUIRE( here.i_at( bench ).size() == 1 );
     CHECK( here.i_at( bench ).only_item().typeId() == itype_test_rot_result_short );
+}
+
+TEST_CASE( "debug_hammerspace_and_master_crafter_complete_and_resume_tool_craft",
+           "[crafting][debug_hs]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+
+    const time_point old_calendar = calendar::turn;
+    const time_point old_runtime_now = calendar::now( g->runtime() );
+    const on_out_of_scope restore_time( [&]() {
+        calendar::set_now( g->runtime(), old_runtime_now );
+        set_time( old_calendar );
+    } );
+    const time_point noon = calendar::turn_zero + 12_hours;
+    calendar::set_now( g->runtime(), noon );
+    set_time( noon );
+
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_bub_ms origin( 60, 60, 0 );
+    here.ter_set( origin, ter_t_pavement );
+    you.setpos( here, origin );
+    you.toggle_trait( trait_DEBUG_HS );
+    you.toggle_trait( trait_DEBUG_CNF );
+    you.learn_recipe( &recipe_cudgel_test_charged_fast_stepless.obj() );
+
+    REQUIRE_FALSE( you.has_amount( itype_soldering_iron_portable, 1 ) );
+    REQUIRE_FALSE( you.has_amount( itype_2x4, 1 ) );
+
+    SECTION( "fresh_start_completes_without_physical_tools" ) {
+        ccb::domains::character::make_craft( you, recipe_cudgel_test_charged_fast_stepless, 1 );
+        REQUIRE( you.mind().activity.id() == ACT_CRAFT );
+        REQUIRE( you.get_wielded_item() );
+        REQUIRE( you.get_wielded_item()->is_craft() );
+        CHECK( ccb::domains::items::has_tools_to_continue( *you.get_wielded_item() ) );
+
+        int turns = 0;
+        while( you.mind().activity.id() == ACT_CRAFT && turns < 2000 ) {
+            ++turns;
+            you.set_moves( 100 );
+            you.mind().activity.do_turn( you );
+        }
+        CHECK_FALSE( you.mind().activity );
+        REQUIRE( you.get_wielded_item() );
+        CHECK( you.get_wielded_item()->typeId() == itype_id( "cudgel" ) );
+    }
+
+    SECTION( "legacy_in_progress_craft_without_tools_to_continue_resumes_and_completes" ) {
+        item legacy_craft( &recipe_cudgel_test_charged_fast_stepless.obj(), 1,
+                           item_components{}, std::vector<item_comp> {}, false );
+        ccb::domains::items::set_tools_to_continue( legacy_craft, false );
+        REQUIRE( you.wield( legacy_craft ) );
+        item_location craft_loc = you.get_wielded_item();
+        REQUIRE( craft_loc );
+        REQUIRE_FALSE( ccb::domains::items::has_tools_to_continue( *craft_loc ) );
+
+        you.use( craft_loc );
+        REQUIRE( you.mind().activity.id() == ACT_CRAFT );
+        CHECK( ccb::domains::items::has_tools_to_continue( *craft_loc ) );
+
+        int turns = 0;
+        while( you.mind().activity.id() == ACT_CRAFT && turns < 2000 ) {
+            ++turns;
+            you.set_moves( 100 );
+            you.mind().activity.do_turn( you );
+        }
+        CHECK_FALSE( you.mind().activity );
+        REQUIRE( you.get_wielded_item() );
+        CHECK( you.get_wielded_item()->typeId() == itype_id( "cudgel" ) );
+    }
 }

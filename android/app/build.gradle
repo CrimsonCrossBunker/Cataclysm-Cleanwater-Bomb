@@ -345,7 +345,7 @@ android {
     }
 
     base {
-        archivesName = "cataclysmdda-" + new File("$version_header_path").text.split('\"')[1]
+        archivesName = "Cataclysm-Cleanwater-Bomb-" + new File("$version_header_path").text.split('\"')[1]
     }
 
     packaging {
@@ -500,9 +500,14 @@ android {
             }
             externalNativeBuild {
                 cmake {
-                    arguments "-DCMAKE_BUILD_TYPE=Release"
-                    cFlags "-DNDEBUG", "-DRELEASE", "-Os"
-                    cppFlags "-DNDEBUG", "-DRELEASE", "-Os"
+                    def enableThinLto = (project.findProperty('thinlto')?.toString()?.toBoolean()) ?: false
+                    if (enableThinLto) {
+                        arguments "-DCMAKE_BUILD_TYPE=Release", "-DCATA_ANDROID_THINLTO=ON"
+                    } else {
+                        arguments "-DCMAKE_BUILD_TYPE=Release"
+                    }
+                    cFlags "-DNDEBUG", "-DRELEASE", "-O2"
+                    cppFlags "-DNDEBUG", "-DRELEASE", "-O2"
                 }
             }
             ndk {

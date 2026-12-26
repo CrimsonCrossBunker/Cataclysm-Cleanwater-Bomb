@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -141,6 +142,7 @@ public class CataclysmDDA extends SDLActivity {
             }
             mLayout.setVisibility(View.INVISIBLE);
         }
+        applyDarkWindowChrome();
         setImeInsetListener();
         applySystemUiMode();
         if (AndroidUiMode.isNewUiBuild()) {
@@ -221,15 +223,48 @@ public class CataclysmDDA extends SDLActivity {
         applySystemUiMode(getStoredSystemUiMode());
     }
 
+    private void applyDarkWindowChrome() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        View decor = getWindow().getDecorView();
+        if (decor != null) {
+            decor.setBackgroundColor(Color.BLACK);
+        }
+        if (mLayout != null) {
+            mLayout.setBackgroundColor(Color.BLACK);
+        }
+    }
+
     private void applySystemUiMode(String rawMode) {
+        applyDarkWindowChrome();
         String mode = normalizeSystemUiMode(rawMode);
         boolean hideSystemBars = !SYSTEM_UI_MODE_SYSTEM_BARS.equals(mode);
         boolean edgeToEdge = SYSTEM_UI_MODE_EDGE_TO_EDGE.equals(mode);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            int desiredCutout = edgeToEdge
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+            if (lp.layoutInDisplayCutoutMode != desiredCutout) {
+                lp.layoutInDisplayCutoutMode = desiredCutout;
+                getWindow().setAttributes(lp);
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(!edgeToEdge);
+            getWindow().setDecorFitsSystemWindows(!hideSystemBars);
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
+                controller.setSystemBarsAppearance(
+                    0,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
                 if (hideSystemBars) {
                     controller.hide(WindowInsets.Type.systemBars());
                     controller.setSystemBarsBehavior(
@@ -237,6 +272,10 @@ public class CataclysmDDA extends SDLActivity {
                 } else {
                     controller.show(WindowInsets.Type.systemBars());
                 }
+            }
+            View decor = getWindow().getDecorView();
+            if (decor != null) {
+                decor.requestApplyInsets();
             }
         } else {
             View decor = getWindow().getDecorView();
@@ -277,7 +316,7 @@ public class CataclysmDDA extends SDLActivity {
                         Math.max(0, view.getWidth() - imeInsets.right),
                         Math.max(0, view.getHeight() - imeInsets.bottom),
                         imeVisible);
-                    return insets;
+                    return view.onApplyWindowInsets(insets);
                 }
             });
             decor.requestApplyInsets();

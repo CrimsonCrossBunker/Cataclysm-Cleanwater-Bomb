@@ -30,6 +30,8 @@
 #include "domains/map/submap.h"  // IWYU pragma: keep
 #include "domains/systems/type_id.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 class Character;
 
@@ -201,6 +203,7 @@ bool creature_tracker::add( const shared_ptr_fast<monster> &critter_ptr )
     target_candidates_.reset();
     monsters_list.emplace_back( critter_ptr );
     cache_location( critter.pos_abs(), critter_ptr );
+    ++monster_revision_;
     return true;
 }
 
@@ -256,6 +259,7 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
         // find ignores dead critters anyway, changing their position in the
         // monsters_by_location map is useless.
         remove_from_location_map( critter );
+        ++monster_revision_;
         return true;
     }
 
@@ -292,6 +296,7 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
         const shared_ptr_fast<monster> tracked = old->second;
         monsters_by_location.erase( old );
         cache_location( new_pos, tracked );
+        ++monster_revision_;
         return true;
     }
 
@@ -304,6 +309,7 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
     if( iter != monsters_list.end() ) {
         monsters_by_location.erase( old_pos );
         cache_location( new_pos, *iter );
+        ++monster_revision_;
         return true;
     } else {
         // We're changing the x/y/z coordinates of a zombie that hasn't been added
@@ -352,6 +358,7 @@ void creature_tracker::remove( const monster &critter )
     removed_this_turn_.emplace( *iter );
     target_candidates_.reset();
     monsters_list.erase( iter );
+    ++monster_revision_;
 }
 
 void creature_tracker::clear()
@@ -372,6 +379,8 @@ void creature_tracker::clear()
     reachability_bitmap_cost_ms_ = 0.0;
     reachability_state_.reset();
     creatures_by_zone_and_faction_.clear();
+    ++monster_revision_;
+    ++npc_revision_;
     invalidate_reachability_cache();
 }
 
@@ -449,6 +458,7 @@ void creature_tracker::swap_positions( monster &first, monster &second )
     if( second_ptr ) {
         cache_location( second.pos_abs(), second_ptr );
     }
+    ++monster_revision_;
 }
 
 bool creature_tracker::kill_marked_for_death()
@@ -497,6 +507,7 @@ void creature_tracker::remove_dead()
             remove_from_location_map( *critter );
             target_candidates_.reset();
             iter = monsters_list.erase( iter );
+            ++monster_revision_;
         } else {
             ++iter;
         }

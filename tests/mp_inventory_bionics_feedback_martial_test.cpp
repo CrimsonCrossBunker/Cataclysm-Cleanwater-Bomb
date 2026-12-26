@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_bionics_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -325,7 +326,7 @@ TEST_CASE( "bionic_switches_preserve_exclusion_and_native_periodic_effects", "[m
         fixture.run( remote, bionic_switch_request( fixture, remote, uid, id, true ) );
         REQUIRE( ccb::domains::character::has_active_bionic( remote,  id ) );
         const auto before_tick = remote.get_power_level();
-        remote.process_bionic( **remote.find_bionic_by_uid( uid ) );
+        ccb::domains::character::process_bionic( remote,  **remote.find_bionic_by_uid( uid ) );
         CHECK( remote.get_painkiller() == 1 );
         CHECK( remote.get_power_level() == before_tick - id->power_trigger );
         CHECK( host.get_painkiller() == 0 );

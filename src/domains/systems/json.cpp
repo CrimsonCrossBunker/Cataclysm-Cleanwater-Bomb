@@ -4,12 +4,16 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <istream>
 #include <iterator>
 #include <locale>
 #include <ostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -129,15 +133,32 @@ bool read_escaped_char( std::istream &stream, std::string &s, std::string &err )
         return false;
     }
     switch( ch ) {
-        case '\\': s += '\\'; return true;
-        case '"': s += '"'; return true;
-        case '/': s += '/'; return true;
-        case 'b': s += '\b'; return true;
-        case 'f': s += '\f'; return true;
-        case 'n': s += '\n'; return true;
-        case 'r': s += '\r'; return true;
-        case 't': s += '\t'; return true;
-        case 'u': return read_unicode_escape( stream, s, err );
+        case '\\':
+            s += '\\';
+            return true;
+        case '"':
+            s += '"';
+            return true;
+        case '/':
+            s += '/';
+            return true;
+        case 'b':
+            s += '\b';
+            return true;
+        case 'f':
+            s += '\f';
+            return true;
+        case 'n':
+            s += '\n';
+            return true;
+        case 'r':
+            s += '\r';
+            return true;
+        case 't':
+            s += '\t';
+            return true;
+        case 'u':
+            return read_unicode_escape( stream, s, err );
         default:
             err = "invalid escape sequence";
             return false;
@@ -227,214 +248,6 @@ bool get_escaped_or_unicode( std::istream &stream, std::string &s, std::string &
 }
 } // namespace json_detail
 
-JsonOut::JsonOut( std::ostream &s, bool pretty, int depth ) :
-    stream( &s ), pretty_print( pretty ), indent_level( depth )
-{
-    // ensure consistent and locale-independent formatting of numerals
-    stream->imbue( std::locale::classic() );
-    stream->setf( std::ios_base::showpoint );
-    stream->setf( std::ios_base::dec, std::ostream::basefield );
-    stream->setf( std::ios_base::fixed, std::ostream::floatfield );
-
-    // automatically stringify bool to "true" or "false"
-    stream->setf( std::ios_base::boolalpha );
-}
-
-int JsonOut::tell()
-{
-    return stream->tellp();
-}
-
-void JsonOut::seek( int pos )
-{
-    stream->clear();
-    stream->seekp( pos );
-    need_separator = false;
-}
-
-void JsonOut::write_indent()
-{
-    std::fill_n( std::ostream_iterator<char>( *stream ), indent_level * 2, ' ' );
-}
-
-void JsonOut::write_separator()
-{
-    if( !need_separator ) {
-        return;
-    }
-    stream->put( ',' );
-    if( pretty_print ) {
-        // Wrap after separator between objects and between members of top-level objects.
-        if( indent_level < 2 || need_wrap.back() ) {
-            stream->put( '\n' );
-            write_indent();
-        } else {
-            // Otherwise pad after commas.
-            stream->put( ' ' );
-        }
-    }
-    need_separator = false;
-}
-
-void JsonOut::write_member_separator()
-{
-    if( pretty_print ) {
-        stream->write( ": ", 2 );
-    } else {
-        stream->put( ':' );
-    }
-    need_separator = false;
-}
-
-void JsonOut::start_pretty()
-{
-    if( pretty_print ) {
-        indent_level += 1;
-        // Wrap after top level object and array opening.
-        if( indent_level < 2 || need_wrap.back() ) {
-            stream->put( '\n' );
-            write_indent();
-        } else {
-            // Otherwise pad after opening.
-            stream->put( ' ' );
-        }
-    }
-}
-
-void JsonOut::end_pretty()
-{
-    if( pretty_print ) {
-        indent_level -= 1;
-        // Wrap after ending top level array and object.
-        // Also wrap in the special case of exiting an array containing an object.
-        if( indent_level < 1 || need_wrap.back() ) {
-            stream->put( '\n' );
-            write_indent();
-        } else {
-            // Otherwise pad after ending.
-            stream->put( ' ' );
-        }
-    }
-}
-
-void JsonOut::start_object( bool wrap )
-{
-    if( need_separator ) {
-        write_separator();
-    }
-    stream->put( '{' );
-    need_wrap.push_back( wrap );
-    start_pretty();
-    need_separator = false;
-}
-
-void JsonOut::end_object()
-{
-    end_pretty();
-    need_wrap.pop_back();
-    stream->put( '}' );
-    need_separator = true;
-}
-
-void JsonOut::start_array( bool wrap )
-{
-    if( need_separator ) {
-        write_separator();
-    }
-    stream->put( '[' );
-    need_wrap.push_back( wrap );
-    start_pretty();
-    need_separator = false;
-}
-
-void JsonOut::end_array()
-{
-    end_pretty();
-    need_wrap.pop_back();
-    stream->put( ']' );
-    need_separator = true;
-}
-
-void JsonOut::write_null()
-{
-    if( need_separator ) {
-        write_separator();
-    }
-    stream->write( "null", 4 );
-    need_separator = true;
-}
-
-void JsonOut::write( std::string_view val )
-{
-    if( need_separator ) {
-        write_separator();
-    }
-    stream->put( '"' );
-    for( const char &i : val ) {
-        unsigned char ch = i;
-        if( ch == '"' ) {
-            stream->write( "\\\"", 2 );
-        } else if( ch == '\\' ) {
-            stream->write( "\\\\", 2 );
-        } else if( ch == '/' ) {
-            // don't technically need to escape this
-            stream->put( '/' );
-        } else if( ch == '\b' ) {
-            stream->write( "\\b", 2 );
-        } else if( ch == '\f' ) {
-            stream->write( "\\f", 2 );
-        } else if( ch == '\n' ) {
-            stream->write( "\\n", 2 );
-        } else if( ch == '\r' ) {
-            stream->write( "\\r", 2 );
-        } else if( ch == '\t' ) {
-            stream->write( "\\t", 2 );
-        } else if( ch < 0x20 ) {
-            // convert to "\uxxxx" unicode escape
-            stream->write( "\\u00", 4 );
-            stream->put( ( ch < 0x10 ) ? '0' : '1' );
-            char remainder = ch & 0x0F;
-            if( remainder < 0x0A ) {
-                stream->put( '0' + remainder );
-            } else {
-                stream->put( 'A' + ( remainder - 0x0A ) );
-            }
-        } else {
-            stream->put( ch );
-        }
-    }
-    stream->put( '"' );
-    need_separator = true;
-}
-
-template<size_t N>
-void JsonOut::write( const std::bitset<N> &b )
-{
-    if( need_separator ) {
-        write_separator();
-    }
-    std::string converted = b.to_string();
-    stream->put( '"' );
-    for( char &i : converted ) {
-        unsigned char ch = i;
-        stream->put( ch );
-    }
-    stream->put( '"' );
-    need_separator = true;
-}
-
-void JsonOut::member( std::string_view name )
-{
-    write( name );
-    write_member_separator();
-}
-
-void JsonOut::null_member( std::string_view name )
-{
-    member( name );
-    write_null();
-}
-
 JsonError::JsonError( const std::string &msg )
     : std::runtime_error( msg )
 {
@@ -444,11 +257,6 @@ std::ostream &operator<<( std::ostream &stream, const JsonError &err )
 {
     return stream << err.what();
 }
-
-// Need to instantiate those template to make them available for other compilation units.
-// Currently only bitsets of size 12 are loaded / stored, if you need other sizes, either explicitly
-// instantiate them here, or move the templated read/write functions into the header.
-template void JsonOut::write<12>( const std::bitset<12> & );
 
 TextJsonIn &TextJsonValue::seek() const
 {

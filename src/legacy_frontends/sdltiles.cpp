@@ -17,12 +17,14 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "domains/systems/options.h"
 #include "game.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
@@ -41,22 +43,34 @@ int fontheight;
 renderer_resource_coordinator renderer_coordinator;
 
 #if defined(__ANDROID__)
-uint32_t finger_repeat_delay = 500;
-input_context touch_input_context;
-std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
+    uint32_t finger_repeat_delay = 500;
+    input_context touch_input_context;
+    std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
 #endif
 
 namespace
 {
 bool render3d_camera_redraw_pending = false;
+std::mutex tilecontext_mutex;
 } // namespace
+
+std::shared_ptr<cata_tiles> load_tilecontext_safe()
+{
+    std::lock_guard<std::mutex> lock( tilecontext_mutex );
+    return tilecontext;
+}
+
+void store_tilecontext_safe( std::shared_ptr<cata_tiles> next )
+{
+    std::lock_guard<std::mutex> lock( tilecontext_mutex );
+    tilecontext = std::move( next );
+}
 
 namespace sdltiles_shared
 {
 
 tileset_cache ts_cache;
 uint32_t lastupdate = 0;
-uint32_t interval = 25;
 bool needupdate = false;
 bool recovery_redraw_pending = false;
 bool last_input_has_explicit_mouse_pos = false;
@@ -182,8 +196,7 @@ void request_camera_redraw()
 
 void redraw_camera_if_due()
 {
-    if( !render3d_camera_redraw_pending ||
-        GetTicks() - sdltiles_shared::lastupdate < sdltiles_shared::interval ) {
+    if( !render3d_camera_redraw_pending || !ccb::frame_clock::present_due() ) {
         return;
     }
     render3d_camera_redraw_pending = false;

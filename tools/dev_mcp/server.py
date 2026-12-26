@@ -390,6 +390,8 @@ class DevBridgeManager:
             return self._rpc("drain_errors")
         if name == "ccb_screen_text":
             return self._rpc("screen_text")
+        if name == "ccb_screenshot":
+            return self._rpc("screenshot", arguments)
         if name == "ccb_debug_action":
             return self._rpc("debug_action", arguments)
         if name == "ccb_controller":

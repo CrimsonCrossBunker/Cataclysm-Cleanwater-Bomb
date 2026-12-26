@@ -23,7 +23,6 @@
 #include "domains/character/effect_source.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/point.h"
 #include "domains/crafting/recipe.h"

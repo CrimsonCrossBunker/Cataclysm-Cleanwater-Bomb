@@ -34,6 +34,9 @@
 #include "sim/world/world_runtime.h"
 
 #include "session/multiplayer/mp_queue.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -73,7 +76,7 @@ void send_inventory_activity_observers( const ccb::sim::WorldRuntime &rt,
             if( &observer != &initiator && observer.connected && !observer.detach_pending &&
                 ( initiator.inventory_activity.refresh_observers || &observer == patient ) ) {
                 server->post_send( observer.admission, serialize_remote_player_state( rt, observer,
-                        initiator.inventory_activity.changed_tiles ) + "\n" );
+                                   initiator.inventory_activity.changed_tiles ) + "\n" );
             }
         }
     }

@@ -21,7 +21,9 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_study_loot.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,18 +91,15 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -176,14 +175,14 @@ class read_inventory_preset: public pickup_inventory_preset
 
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( loc->type->can_use( "MA_MANUAL" ) ) {
-                return _( "martial arts" );
+                    return _( "martial arts" );
                 }
                 if( !is_known( loc ) ) {
-                return unknown;
-            }
-            const islot_book &book = get_book( loc );
-            if( book.skill ) {
-                const SkillLevel &skill = you.get_skill_level_object( book.skill );
+                    return unknown;
+                }
+                const islot_book &book = get_book( loc );
+                if( book.skill ) {
+                    const SkillLevel &skill = you.get_skill_level_object( book.skill );
                     if( skill.can_train() ) {
                         //~ %1$s: book skill name, %2$d: book skill level, %3$d: player skill level
                         return string_format( pgettext( "skill", "%1$s to %2$d (%3$d)" ), book.skill->name(), book.level,
@@ -195,29 +194,29 @@ class read_inventory_preset: public pickup_inventory_preset
 
             append_cell( [ this, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                return unknown;
-            }
-            const islot_book &book = get_book( loc );
-            const int unlearned = book.recipes.size() - get_known_recipes( book );
+                    return unknown;
+                }
+                const islot_book &book = get_book( loc );
+                const int unlearned = book.recipes.size() - get_known_recipes( book );
 
-            return unlearned > 0 ? std::to_string( unlearned ) : std::string();
-        }, _( "RECIPES" ), unknown );
+                return unlearned > 0 ? std::to_string( unlearned ) : std::string();
+            }, _( "RECIPES" ), unknown );
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                return unknown;
-            }
-            return good_bad_none( ccb::domains::character::book_fun_for( you,  *loc, you ) );
-        }, _( "FUN" ), unknown );
+                    return unknown;
+                }
+                return good_bad_none( ccb::domains::character::book_fun_for( you,  *loc, you ) );
+            }, _( "FUN" ), unknown );
 
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                return unknown;
-            }
-            std::vector<std::string> dummy;
+                    return unknown;
+                }
+                std::vector<std::string> dummy;
 
-            const Character *reader = ccb::domains::character::get_book_reader( you,  *loc, dummy );
-            if( reader == nullptr ) {
-                return std::string();  // Just to make sure
+                const Character *reader = ccb::domains::character::get_book_reader( you,  *loc, dummy );
+                if( reader == nullptr ) {
+                    return std::string();  // Just to make sure
                 }
                 return game_menus::inv::read_chapter_time( you, *loc, *reader );
             }, _( "CHAPTER IN" ), unknown );
@@ -226,7 +225,8 @@ class read_inventory_preset: public pickup_inventory_preset
         bool is_shown( const item_location &loc ) const override {
             const item_location p_loc = loc.parent_item();
             return ( loc->is_book() || loc->type->can_use( "learn_spell" ) ) &&
-                   ( !p_loc || ( !ccb::domains::items::is_estorage( *(p_loc) ) || ccb::domains::items::is_estorage_usable( *(p_loc),  you ) ) );
+                   ( !p_loc || ( !ccb::domains::items::is_estorage( *( p_loc ) ) ||
+                                 ccb::domains::items::is_estorage_usable( *( p_loc ),  you ) ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -291,7 +291,8 @@ class read_inventory_preset: public pickup_inventory_preset
         }
 
         nc_color get_color( const inventory_entry &entry ) const override {
-            return entry.is_item() ? ccb::domains::items::color_in_inventory( *(entry.any_item()),  &you ) : c_magenta;
+            return entry.is_item() ? ccb::domains::items::color_in_inventory( *( entry.any_item() ),
+                    &you ) : c_magenta;
         }
 
     private:
@@ -326,7 +327,8 @@ class ebookread_inventory_preset : public read_inventory_preset
         }
         std::string get_denial( const item_location &loc ) const override {
             std::vector<std::string> denials;
-            if( ccb::domains::character::get_book_reader( you,  *loc, denials ) == nullptr && !denials.empty() &&
+            if( ccb::domains::character::get_book_reader( you,  *loc, denials ) == nullptr &&
+                !denials.empty() &&
                 !loc->type->can_use( "learn_spell" ) ) {
                 return denials.front();
             }
@@ -373,10 +375,10 @@ item_location game_menus::inv::ebookread( Character &you, item_location &ereader
 drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereader )
 {
     std::set<itype_id> already_saved;
-    for( const item *efile : ccb::domains::items::efiles( *(ereader) ) ) {
+    for( const item *efile : ccb::domains::items::efiles( *( ereader ) ) ) {
         if(
-            ccb::domains::items::is_estorable( *(efile) ) &&
-            ccb::domains::items::is_ecopiable( *(efile) )
+            ccb::domains::items::is_estorable( *( efile ) ) &&
+            ccb::domains::items::is_ecopiable( *( efile ) )
             //already_saved.find(ebook->typeId()) == already_saved.end()
         ) {
             already_saved.insert( efile->typeId() );
@@ -386,8 +388,8 @@ drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereade
     const inventory_filter_preset preset( [&who, &already_saved]( const item_location & loc ) {
 
         return ( loc->is_owned_by( who, true ) &&
-                 ccb::domains::items::is_estorable( *(loc) ) &&
-                 ccb::domains::items::is_ecopiable( *(loc) ) &&
+                 ccb::domains::items::is_estorable( *( loc ) ) &&
+                 ccb::domains::items::is_ecopiable( *( loc ) ) &&
                  !already_saved.count( loc->typeId() ) );
     } );
 
@@ -406,8 +408,8 @@ drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereade
             return string_format( "%d", val );
         };
         const std::string charges = string_join( display_stat( "", required_charges,
-            available_charges,
-            int_to_str ), "" );
+                                    available_charges,
+                                    int_to_str ), "" );
         const std::string time = colorize( to_string( required_time, true ),
                                            c_light_gray );
         using stats = inventory_selector::stats;
@@ -437,16 +439,19 @@ drop_locations game_menus::inv::edevice_select( Character &who, item_location &u
 
     const inventory_filter_preset preset( [&]( const item_location & loc ) {
         //make sure this is an edevice before we make edevice calls
-        if( ccb::domains::items::is_estorage( *(loc) ) && loc->is_owned_by( who, true ) && who.sees( here, loc.pos_bub( here ) ) ) {
+        if( ccb::domains::items::is_estorage( *( loc ) ) && loc->is_owned_by( who, true ) &&
+            who.sees( here, loc.pos_bub( here ) ) ) {
             efile_activity_actor::edevice_compatible compat =
                 efile_activity_actor::edevices_compatible( used_edevice, loc );
-            bool is_tool_has_charge = !loc->is_tool() || ccb::domains::items::ammo_sufficient( *(loc),  &who );
+            bool is_tool_has_charge = !loc->is_tool() ||
+                                      ccb::domains::items::ammo_sufficient( *( loc ),  &who );
             bool used_edevice_check = auto_include_used_edevice || loc != used_edevice;
             bool has_use_check = !unusable_only || !efile_activity_actor::edevice_has_use( loc.get_item() );
-            bool browsed_equal_check = browse_equals == ccb::domains::items::is_browsed( *(loc) );
+            bool browsed_equal_check = browse_equals == ccb::domains::items::is_browsed( *( loc ) );
             bool fast_transfer = compat == efile_activity_actor::edevice_compatible::ECOMPAT_FAST;
             bool no_files_check = !( action == EF_MOVE_ONTO_THIS || action == EF_COPY_ONTO_THIS )
-                                  || ( ccb::domains::items::is_browsed( *(loc) ) && !ccb::domains::items::efiles( *(loc) ).empty() );
+                                  || ( ccb::domains::items::is_browsed( *( loc ) ) &&
+                                       !ccb::domains::items::efiles( *( loc ) ).empty() );
             bool compatible_check = ( action == EF_BROWSE && browse_equals ) ||
                                     //if browsing, no compatibility check
                                     ( action == EF_READ && fast_transfer ) || //if reading, only fast-compatible edevices
@@ -496,7 +501,7 @@ drop_locations game_menus::inv::edevice_select( Character &who, item_location &u
         return returned_device;
     } else {
         inventory_multiselector inv_s( who, preset, string_format( _( "Select devices to %s" ),
-                action_name ) );
+                                       action_name ) );
         inv_s.add_character_items( who );
         inv_s.add_nearby_items( pickup_range );
         inv_s.set_title( inv_title );
@@ -525,7 +530,7 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
     bool wiping = action == EF_WIPE;
 
     const inventory_filter_preset preset( [&copying]( const item_location & loc ) {
-        return loc.is_efile() && ( !copying || ccb::domains::items::is_ecopiable( *(loc) ) );
+        return loc.is_efile() && ( !copying || ccb::domains::items::is_ecopiable( *( loc ) ) );
     } );
 
     const int available_charges = to_edevice->ammo_remaining( );
@@ -538,8 +543,8 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
             }
         }
         time_duration required_time = efile_activity_actor::total_processing_time( used_edevice,
-            target_edevices, efiles,
-            action, who, who.get_skill_level( skill_computer ) < 1 );
+                                      target_edevices, efiles,
+                                      action, who, who.get_skill_level( skill_computer ) < 1 );
         units::ememory total_memory;
         bool edevice_slow_transfer = false;
         for( const item_location &efile : efiles ) {
@@ -555,23 +560,23 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
             }
             efile_transfer transfer( to_edevice, efile_parent_device );
             required_time += efile_activity_actor::efile_processing_time( efile, transfer, action,
-                who, who.get_skill_level( skill_computer ) < 1 );
-            total_memory += ccb::domains::items::ememory_size( *(efile) );
+                             who, who.get_skill_level( skill_computer ) < 1 );
+            total_memory += ccb::domains::items::ememory_size( *( efile ) );
         }
         const int required_charges = required_time / efile_activity_actor::charge_per_transfer_time;
 
         auto int_to_str = []( int val ) -> std::string {
             return string_format( "%d", val );
         };
-        const units::ememory memory_max = wiping ? ccb::domains::items::total_ememory( *(to_edevice) ) :
-                                          ccb::domains::items::remaining_ememory( *(to_edevice) );
+        const units::ememory memory_max = wiping ? ccb::domains::items::total_ememory( *( to_edevice ) ) :
+                                          ccb::domains::items::remaining_ememory( *( to_edevice ) );
         const bool over_memory_limit = total_memory > memory_max;
         std::string total_memory_str = units::display( total_memory );
         const std::string ememory = string_format( "%s / %s", over_memory_limit ?
-            colorize( total_memory_str, c_red ) : total_memory_str, units::display( memory_max ) );
+                                    colorize( total_memory_str, c_red ) : total_memory_str, units::display( memory_max ) );
         const std::string charges = string_join( display_stat( "", required_charges,
-            available_charges,
-            int_to_str ), "" );
+                                    available_charges,
+                                    int_to_str ), "" );
         const std::string time_label = !edevice_slow_transfer ?
                                        _( "Estimated time:" ) :
                                        colorize( _( "Estimated time (slow!):" ), c_yellow );
@@ -615,9 +620,10 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
         selected_efiles = select_multiple_efiles.execute();
         units::ememory total_ememory = 0_KB;
         for( drop_location &d : selected_efiles ) {
-            total_ememory += ccb::domains::items::ememory_size( *(d.first) );
+            total_ememory += ccb::domains::items::ememory_size( *( d.first ) );
         }
-        if( wiping || ( total_ememory < ccb::domains::items::remaining_ememory( *(to_edevice) ) || selected_efiles.empty() ) ) {
+        if( wiping || ( total_ememory < ccb::domains::items::remaining_ememory( *( to_edevice ) ) ||
+                        selected_efiles.empty() ) ) {
             done = true;
         } else {
             popup( std::string( _( "Selected file size exceeds available storage size." ) ), PF_GET_KEY );

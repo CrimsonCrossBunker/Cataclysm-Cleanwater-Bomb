@@ -278,6 +278,18 @@ ccb.content.define_construction {
 }
 
 ccb.content.define_construction {
+    id = "app_food_dryer_cabinet",
+    group = "place_food_dryer_cabinet",
+    category = "APPLIANCE",
+    required_skills = { { "electronics", 1 } },
+    duration = "8 m",
+    components = { { { "food_dryer_cabinet", 1 } } },
+    pre_checks = "check_empty",
+    completion_actions = "done_appliance",
+    activity_level = "LIGHT_EXERCISE",
+}
+
+ccb.content.define_construction {
     id = "app_display_freezer",
     group = "place_display_freezer",
     category = "APPLIANCE",

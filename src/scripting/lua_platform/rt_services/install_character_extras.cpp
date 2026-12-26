@@ -23,6 +23,9 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/character/wound.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform::rt_services_detail
 {
@@ -97,7 +100,7 @@ void install_bionics_extras( sol::table &services, const service_install_context
         value["installed_count"] = character->num_bionics();
         value["power"] = energy_value( character->get_power_level() );
         value["maximum_power"] = energy_value( character->get_max_power_level() );
-        value["has_capacity"] = character->has_max_power();
+        value["has_capacity"] = ccb::domains::character::has_max_power( *character );
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
@@ -243,7 +246,7 @@ void install_wounds_strict_extras( sol::table &wounds, const service_install_con
             return existing.type == native_wound_id;
         } );
         if( limit == 0 || existing_count < static_cast<std::size_t>( limit ) ) {
-            character->apply_wound( native_part_id, native_wound_id );
+            ccb::domains::character::apply_wound( *character,  native_part_id, native_wound_id );
         }
         sol::table after = make_wound_snapshot( lua_state, *part );
         sol::table value = lua_state.create_table();
@@ -496,7 +499,7 @@ void install_morale_extras( sol::state &lua, sol::table &services,
         }
         const morale_type native_id( id.value() );
         const int before = character->has_morale( native_id );
-        character->rem_morale( native_id );
+        ccb::domains::character::rem_morale( *character,  native_id );
         const int after = character->has_morale( native_id );
         sol::table result = lua_state.create_table();
         result["changed"] = after != before;

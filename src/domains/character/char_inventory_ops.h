@@ -284,8 +284,25 @@ struct ActiveSelectAmmoContext {
     ccb::domains::items::ItemReloadOption result;
 };
 
-item_location try_add_impl( Character &char_self, item it, const item *avoid, const item *original_inventory_item, bool allow_wield, bool ignore_pkt_settings, item_location *source );
-bool wield_impl( Character &char_self, item &it, std::optional < int > obtain_cost, bool combat, item_location *source, item_location *result, int source_charges = 0 );
+item_location try_add_impl( Character &char_self, item it, const item *avoid,
+                            const item *original_inventory_item, bool allow_wield, bool ignore_pkt_settings,
+                            item_location *source );
+bool wield_impl( Character &char_self, item &it, std::optional < int > obtain_cost, bool combat,
+                 item_location *source, item_location *result, int source_charges = 0 );
+bool has_alarm_clock( const Character &char_self );
+bool has_watch( const Character &char_self );
+int worn_position_to_index( int position );
+bool has_software( const Character &char_self, const itype_id &software_id, int min_charges = 0,
+                   const itype_id &device_id = itype_id::NULL_ID() );
+units::volume get_total_volume( const Character &char_self );
+units::mass free_weight_capacity( const Character &char_self );
+ret_val<void> can_unwield( const Character &char_self, const item &it );
+void invalidate_inventory_validity_cache( Character &char_self );
+bool meets_requirements( const Character &char_self, const item &it );
+bool meets_requirements( const Character &char_self, const item &it, const item &context );
+std::string enumerate_unmet_requirements( const Character &char_self, const item &it );
+std::string enumerate_unmet_requirements( const Character &char_self, const item &it,
+        const item &context );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_INVENTORY_OPS_H

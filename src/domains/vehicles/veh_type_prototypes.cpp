@@ -10,9 +10,11 @@
 #include <iterator>
 #include <limits>
 #include <list>
+#include <map>
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "domains/items/ammo.h"
 #include "domains/systems/cata_assert.h"
@@ -46,6 +48,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 class emit;
 class proficiency;
@@ -471,8 +475,10 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
     return true;
 }
 
+using fuel_containment_cache = std::map<std::pair<const itype *, itype_id>, bool>;
+
 void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
-        vehicle_prototype::part_def &pt )
+        vehicle_prototype::part_def &pt, fuel_containment_cache &fuel_cache )
 {
     std::vector<itype_id> migrated;
     for( auto it = pt.ammo_types.begin(); it != pt.ammo_types.end(); ) {
@@ -522,16 +528,26 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
             debugmsg( "init_vehicles: engine %s specified invalid fuel %s in %s",
                       pt.part.c_str(), pt.fuel.c_str(), proto.id.str() );
         }
-    } else if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() ||
-               base->magazine ) {
-        if( !item::type_is_defined( pt.fuel ) ) {
-            debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
-                      pt.part.c_str(), proto.id.str() );
-        }
     } else {
-        if( !pt.fuel.is_null() ) {
-            debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
-                      pt.part.c_str(), proto.id.str() );
+        bool can_store_fuel = static_cast<bool>( base->magazine );
+        if( !can_store_fuel ) {
+            const auto cache_key = std::make_pair( base, pt.fuel );
+            const auto [it, inserted] = fuel_cache.emplace( cache_key, false );
+            if( inserted ) {
+                it->second = ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success();
+            }
+            can_store_fuel = it->second;
+        }
+        if( can_store_fuel ) {
+            if( !item::type_is_defined( pt.fuel ) ) {
+                debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
+                          pt.part.c_str(), proto.id.str() );
+            }
+        } else {
+            if( !pt.fuel.is_null() ) {
+                debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
+                          pt.part.c_str(), proto.id.str() );
+            }
         }
     }
 }
@@ -544,6 +560,7 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
 void vehicles::finalize_prototypes()
 {
     map here;
+    fuel_containment_cache fuel_cache;
     vehicle_prototype_factory.finalize();
     for( const vehicle_prototype &const_proto : vehicles::get_all_prototypes() ) {
         vehicle_prototype &proto = const_cast<vehicle_prototype &>( const_proto );
@@ -569,7 +586,7 @@ void vehicles::finalize_prototypes()
             if( !install_prototype_part_on_blueprint( here, proto, blueprint, pt ) ) {
                 continue;
             }
-            validate_prototype_part_ammo_and_fuel( proto, pt );
+            validate_prototype_part_ammo_and_fuel( proto, pt, fuel_cache );
 
             if( pt.part.obj().has_flag( VPFLAG_CARGO ) ) {
                 cargo_spots.insert( tripoint_rel_ms( pt.pos, pt.mount_level ) );

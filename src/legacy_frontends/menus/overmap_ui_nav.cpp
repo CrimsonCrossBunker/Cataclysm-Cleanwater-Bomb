@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
 #include "activities/travel_activity.h"
 #include "avatar.h"
 #include "domains/character/char_movement_ops.h"
@@ -50,6 +50,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "domains/creatures/monster.h"
 
 #ifdef TILES
     #include "domains/systems/cached_options.h"
@@ -107,7 +108,7 @@ void modify_horde_func( tripoint_abs_omt &curs )
 {
     overmap &map_at_cursor = overmap_buffer.get( project_to<coords::om>( curs ).xy() );
     std::vector<std::reference_wrapper<mongroup>> hordes =
-        map_at_cursor.debug_unsafe_get_groups_at( curs );
+                map_at_cursor.debug_unsafe_get_groups_at( curs );
     if( hordes.empty() ) {
         if( query_yn( _( "No hordes there.  Would you like to make a new horde?" ) ) ) {
             debug_menu::wishmonstergroup( curs );

@@ -63,6 +63,20 @@ class power_network_manager
 
         void clear();
 
+        void mark_topology_dirty() noexcept {
+            topology_dirty_ = true;
+        }
+        bool is_topology_dirty() const noexcept {
+            return topology_dirty_;
+        }
+        void set_has_off_map_renewables( bool value ) noexcept {
+            has_off_map_renewables_ = value;
+        }
+        bool has_off_map_renewables() const noexcept {
+            return has_off_map_renewables_;
+        }
+        void touch_last_resolved( const time_point &now );
+
         const std::map<int, power_network> &all_networks() const {
             return networks_;
         }
@@ -70,6 +84,8 @@ class power_network_manager
     private:
         std::map<int, power_network> networks_;
         int next_id_ = 1;
+        bool topology_dirty_ = true; // NOLINT(cata-serialize)
+        bool has_off_map_renewables_ = false; // NOLINT(cata-serialize)
 
         // Temporary state for the begin/add/finish rebuild cycle.
         std::unordered_map<tripoint_abs_ms, int> old_pos_to_id_; // NOLINT(cata-serialize)

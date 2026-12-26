@@ -1,5 +1,7 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -17,7 +19,7 @@ void register_creatures_query_functions(
 {
     creatures.set_function(
         "avatar",
-        [current_runtime_generation, current_world_generation, require_read]() {
+    [current_runtime_generation, current_world_generation, require_read]() {
         require_read();
         const game_handle_runtime runtime = current_runtime_generation();
         ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
@@ -42,7 +44,7 @@ void register_creatures_query_functions(
         require_read();
         sol::state_view state( lua_state );
         const native_handle_result<Creature> resolved = handle.resolve_creature(
-                current_runtime_generation(), current_world_generation() );
+                    current_runtime_generation(), current_world_generation() );
         if( !resolved ) {
             return make_game_error_result( state, *resolved.error );
         }
@@ -271,7 +273,7 @@ void register_monsters_query_and_combat_functions(
                    current_world_generation() );
     } );
     monsters.set_function( "set_hp", [current_runtime_generation, current_world_generation,
-    require_write]( sol::this_state lua, const game_handle & handle, const std::int64_t hp ) {
+                                require_write]( sol::this_state lua, const game_handle & handle, const std::int64_t hp ) {
         require_write();
         if( hp < std::numeric_limits<int>::min() || hp > std::numeric_limits<int>::max() ) {
             throw std::invalid_argument( "services.monsters.set_hp requires a native integer" );
@@ -341,7 +343,7 @@ void register_monsters_control_and_count_functions(
         "count_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & ids, const sol::optional<sol::table> &options ) {
+    const sol::object & ids, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,
@@ -352,7 +354,7 @@ void register_monsters_control_and_count_functions(
         "count_species_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & species, const sol::optional<sol::table> &options ) {
+    const sol::object & species, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,
@@ -363,7 +365,7 @@ void register_monsters_control_and_count_functions(
         "count_groups_nearby",
         [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
-            const sol::object & groups, const sol::optional<sol::table> &options ) {
+    const sol::object & groups, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
                    lua_state, current_runtime_generation().world_runtime(), origin,
@@ -420,6 +422,116 @@ void register_creature_color_grading_services(
     } );
 }
 
+void register_monsters_husbandry_functions(
+    sol::table &monsters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    monsters.set_function(
+        "get_ammo",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle, const script_game_id & item_id ) {
+        require_read();
+        return get_monster_ammo(
+                   lua_state, handle, item_id, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "set_ammo",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & item_id, const std::int64_t amount ) {
+        require_write();
+        return set_monster_ammo(
+                   lua_state, handle, item_id, amount, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "get_all_ammo",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return get_monster_all_ammo(
+                   lua_state, handle, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "make_pet",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const sol::object & actor ) {
+        require_write();
+        return make_monster_pet(
+                   lua_state, handle, actor, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "get_reproduction",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return get_monster_reproduction(
+                   lua_state, handle, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "set_baby_timer",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const sol::object & time ) {
+        require_write();
+        return set_monster_baby_timer(
+                   lua_state, handle, time, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "set_reproduces",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const bool reproduces ) {
+        require_write();
+        return set_monster_reproduces(
+                   lua_state, handle, reproduces, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "get_upgrade_state",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return get_monster_upgrade_state(
+                   lua_state, handle, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "set_upgrade_time",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const std::int64_t day ) {
+        require_write();
+        return set_monster_upgrade_time(
+                   lua_state, handle, day, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "set_upgrade_in_days",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const std::int64_t days ) {
+        require_write();
+        return set_monster_upgrade_in_days(
+                   lua_state, handle, days, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    monsters.set_function(
+        "try_upgrade",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & handle,
+    const sol::optional<bool> &pin_time ) {
+        require_write();
+        return try_monster_upgrade(
+                   lua_state, handle, pin_time, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
 } // namespace
 
 void register_creatures_and_monsters_services(
@@ -446,6 +558,9 @@ void register_creatures_and_monsters_services(
         monsters, current_runtime_generation, current_world_generation,
         require_read, require_write );
     register_monsters_control_and_count_functions(
+        monsters, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_monsters_husbandry_functions(
         monsters, current_runtime_generation, current_world_generation,
         require_read, require_write );
     services["monsters"] = std::move( monsters );

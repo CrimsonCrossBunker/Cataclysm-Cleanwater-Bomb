@@ -50,6 +50,9 @@ class overmap_test_helper
         static void place_specials( overmap &om, overmap_special_batch &specials ) {
             om.place_specials( specials );
         }
+        static void open( overmap &om, overmap_special_batch &specials ) {
+            om.open( specials );
+        }
         static void generate_railroads( overmap &om ) {
             om.place_railroads( std::vector<const overmap *>( 4, nullptr ) );
         }

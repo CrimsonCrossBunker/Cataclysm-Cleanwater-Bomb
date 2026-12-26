@@ -64,7 +64,6 @@ enum class sound_t : int;
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
-#include "item.h"
 #include "domains/items/item_group.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
@@ -297,7 +296,7 @@ struct enchantment_definition_data {
     std::vector<enchantment_fake_spell_definition_data> hit_you_effects;
     std::vector<enchantment_fake_spell_definition_data> hit_me_effects;
     std::vector<std::pair<std::int64_t, enchantment_fake_spell_definition_data>>
-    intermittent_effects;
+            intermittent_effects;
     std::vector<enchantment_vision_definition_data> visions;
     bool registered = false;
 };

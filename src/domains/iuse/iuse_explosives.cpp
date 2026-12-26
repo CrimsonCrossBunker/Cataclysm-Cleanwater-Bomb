@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -101,6 +100,9 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -131,7 +133,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     if( p == nullptr ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
@@ -142,13 +144,13 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
         throw std::logic_error( "iuse::extinguisher requires WorldRuntime creatures and player_view" );
     }
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
-        here.world(),
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
+                here.world(),
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
     tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
-        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
+            dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -209,7 +211,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     if( p == nullptr ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
@@ -220,13 +222,13 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
         throw std::logic_error( "iuse::mace requires WorldRuntime creatures and player_view" );
     }
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
-        here.world(),
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
+                here.world(),
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
     tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
-        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
+            dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -274,10 +276,10 @@ std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms
         // That would be evil
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
     p->mod_moves( -to_moves<int>( 1_seconds ) );
@@ -313,7 +315,8 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     creature_tracker &creatures = *world->creatures();
     if( monster *const mon_ptr = creatures.creature_at<monster>( goop ) ) {
         monster &critter = *mon_ptr;
-        add_msg_if_player_sees( world, goop, _( "Black goo emerges from the canister and envelopes the %s!" ),
+        add_msg_if_player_sees( world, goop,
+                                _( "Black goo emerges from the canister and envelopes the %s!" ),
                                 critter.name() );
         critter.poly( mon_blob );
 
@@ -455,7 +458,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
                     critter.set_hp( critter.get_hp_max() );
                     critter.clear_effects();
                 } else if( npc *const person = creatures.creature_at<npc>( dest ) ) {
-                    ccb::domains::character::environmental_revert_effect( *(person) );
+                    ccb::domains::character::environmental_revert_effect( *( person ) );
                 } else if( player_character.pos_bub() == dest ) {
                     ccb::domains::character::environmental_revert_effect( player_character );
                     do_purify( player_character );
@@ -514,7 +517,8 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *it, const tripoint
 
     Character &player = rt->u();
     if( ccb::domains::character::has_unfulfilled_pyromania( player ) ) {
-        ccb::domains::character::fulfill_pyromania_sees( player, here, pos, _( "Fire…  Good…" ), false );
+        ccb::domains::character::fulfill_pyromania_sees( player, here, pos, _( "Fire…  Good…" ),
+                false );
     }
     return 0;
 }
@@ -564,8 +568,8 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
     const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::integer_input( "iuse::mininuke_timer", prompt_msg ) );
+                world,
+                ccb::protocol::ChoiceSpec::integer_input( "iuse::mininuke_timer", prompt_msg ) );
     if( !timer_ans || timer_ans->cancelled || !timer_ans->int_value || *timer_ans->int_value <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
@@ -592,10 +596,10 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
     const ccb::sim::WorldRuntime *const world = here.world();
     const tripoint_bub_ms pos = p->pos_bub( here );
 
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     tripoint_bub_ms t( pos.x() + ccb::sim::random::range( world, -2, 2 ),
@@ -610,7 +614,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     if( p == nullptr ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
     map &here = target_map( p );
@@ -622,13 +626,13 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     tripoint_bub_ms pnt = pos;
     if( pos == p->pos_bub( here ) ) {
         const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::target_coord( "iuse::tazer_target", _( "Shock where?" ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::target_coord( "iuse::tazer_target", _( "Shock where?" ) ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
         pnt = here.get_bub( tripoint_abs_ms(
-            pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     }
 
     if( pnt == p->pos_bub( here ) ) {
@@ -651,10 +655,10 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     if( target->blocks_player_automove_npc() &&
         target->attitude_perceived_by( *p ) != Creature::Attitude::HOSTILE ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
-            target->disp_name() );
+                                       target->disp_name() );
         const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm( "iuse::tazer_friendly", prompt_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm( "iuse::tazer_friendly", prompt_msg ) );
         if( !shock_ans || shock_ans->cancelled || !shock_ans->confirmed ) {
             return std::nullopt;
         }
@@ -665,7 +669,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
     const bool tazer_was_dodged = target->dodge_check( p->hit_roll() );
     const bool tazer_was_armored = hit_roll < target->get_armor_type( damage_bash,
-        bodypart_id( "torso" ) );
+                                   bodypart_id( "torso" ) );
     if( tazer_was_dodged ) {
         p->add_msg_player_or_npc( _( "You attempt to shock %s, but miss." ),
                                   _( "<npcname> attempts to shock %s, but misses." ),
@@ -717,7 +721,7 @@ std::optional<int> iuse::vortex( Character *p, item *it, const tripoint_bub_ms &
     while( !spawn.empty() ) {
         const tripoint_rel_ms offset( random_entry_removed( world, spawn ), 0 );
         monster *const mon = ccb::domains::game::place_critter_at(
-            *world, mon_vortex, p->pos_bub( here ) + offset );
+                                 *world, mon_vortex, p->pos_bub( here ) + offset );
         if( !mon ) {
             continue;
         }

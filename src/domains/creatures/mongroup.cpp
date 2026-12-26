@@ -97,6 +97,29 @@ std::string enum_to_string<mongroup::horde_behaviour>( mongroup::horde_behaviour
 
 } // namespace io
 
+mongroup::mongroup( const mongroup_id &ptype, const tripoint_abs_sm &ppos,
+                    unsigned int ppop )
+    : type( ptype )
+    , abs_pos( ppos )
+    , population( ppop )
+    , target( abs_pos.xy() )
+{
+}
+
+mongroup::mongroup( const std::string &ptype, const tripoint_abs_sm &ppos,
+                    unsigned int ppop, point_abs_sm ptarget, int pint, bool pdie, bool phorde )
+    : type( ptype ), abs_pos( ppos ), population( ppop ), target( ptarget ),
+      interest( pint ), dying( pdie ), horde( phorde )
+{
+}
+
+mongroup::mongroup() = default;
+mongroup::mongroup( const mongroup & ) = default;
+mongroup::mongroup( mongroup && ) noexcept = default;
+mongroup &mongroup::operator=( const mongroup & ) = default;
+mongroup &mongroup::operator=( mongroup && ) noexcept = default;
+mongroup::~mongroup() = default;
+
 bool mongroup::is_safe() const
 {
     return type.obj().is_safe;
@@ -619,7 +642,8 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
     return group->defaultMonster;
 }
 
-bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRuntime *const world ) const
+bool mongroup::nemesis_targets( const character_id who,
+                                const ccb::sim::WorldRuntime *const world ) const
 {
     if( !who.is_valid() || behaviour != horde_behaviour::nemesis ) {
         return false;
@@ -632,7 +656,7 @@ bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRun
     }
     auto *missions = world->missions();
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
-        true ) : nullptr;
+                          true ) : nullptr;
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&
            task->get_assigned_player_id() == who;
 }
@@ -644,6 +668,6 @@ bool mongroup::nemesis_orphaned( const ccb::sim::WorldRuntime *const world ) con
     }
     auto *missions = world != nullptr ? world->missions() : nullptr;
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
-        true ) : nullptr;
+                          true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
 }

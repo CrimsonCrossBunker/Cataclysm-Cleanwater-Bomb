@@ -43,7 +43,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
@@ -64,6 +63,8 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -90,6 +91,7 @@ std::vector<int> vehicle::parts_at_relative( const tripoint_rel_ms &dp, const bo
     } else {
         const auto &iter = relative_parts.find( dp.xy() );
         if( iter != relative_parts.end() ) {
+            res.reserve( iter->second.size() );
             for( const int vp : iter->second ) {
                 if( parts[vp].mount_level == dp.z() &&
                     ( include_fake || !parts[vp].is_fake ) ) {
@@ -112,20 +114,21 @@ int vehicle::part_with_feature( int part, vpart_bitflags flag, bool unbroken,
     if( vp.info().has_flag( flag ) && !( unbroken && vp.is_broken() ) ) {
         return part;
     }
-    for( const int p : parts_at_relative( vp.mount_pos3(), /* use_cache = */ true, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
-        if( vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
-            return p;
-        }
-    }
-    return -1;
+    return part_with_feature( vp.mount_pos3(), flag, unbroken, include_fake );
 }
 
 int vehicle::part_with_feature( const tripoint_rel_ms &pt, vpart_bitflags f, bool unbroken,
                                 bool include_fake ) const
 {
-    for( const int p : parts_at_relative( pt, /* use_cache = */ true, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
+    const auto iter = relative_parts.find( pt.xy() );
+    if( iter == relative_parts.end() ) {
+        return -1;
+    }
+    for( const int p : iter->second ) {
+        const vehicle_part &vp_here = parts[p];
+        if( vp_here.mount_level != pt.z() || ( !include_fake && vp_here.is_fake ) ) {
+            continue;
+        }
         if( vp_here.info().has_flag( f ) && !( unbroken && vp_here.is_broken() ) ) {
             return p;
         }
@@ -136,10 +139,28 @@ int vehicle::part_with_feature( const tripoint_rel_ms &pt, vpart_bitflags f, boo
 int vehicle::part_with_feature( const tripoint_rel_ms &pt, const std::string &flag, bool unbroken,
                                 bool include_fake ) const
 {
-    for( const int p : parts_at_relative( pt, /* use_cache = */ false, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
-        if( vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
-            return p;
+    const auto check_part = [&]( const vpart_reference & vpr ) -> int {
+        const vehicle_part &vp_here = vpr.part();
+        if( vpr.mount_pos3() == pt && !vp_here.removed &&
+            vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) )
+        {
+            return static_cast<int>( vpr.part_index() );
+        }
+        return -1;
+    };
+    if( include_fake ) {
+        for( const vpart_reference &vpr : get_all_parts_with_fakes() ) {
+            const int found = check_part( vpr );
+            if( found >= 0 ) {
+                return found;
+            }
+        }
+    } else {
+        for( const vpart_reference &vpr : get_all_parts() ) {
+            const int found = check_part( vpr );
+            if( found >= 0 ) {
+                return found;
+            }
         }
     }
     return -1;
@@ -446,7 +467,8 @@ std::vector<int> vehicle::all_parts_at_location( const vpart_location_id &locati
 // as the part index was first "chosen" before the NPC started traveling here.
 // therefore the part index is now invalid shifted by one or two ( depending on how many other NPCs working on this vehicle )
 // so loop over the part indexes in reverse order to get the next one down that matches the part type we wanted to remove
-int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh_self,  int original_index, Character &you )
+int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh_self,
+        int original_index, Character &you )
 {
     int ret_index = original_index;
     bool found_shifted_index = false;
@@ -500,10 +522,12 @@ static std::vector<int> find_subtile_hood_cluster( const vehicle &veh_self, int 
     return panels;
 }
 
-std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts( const vehicle &veh_self,
-    int part, const std::string &flag, bool only_healthy )
+std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts(
+                               const vehicle &veh_self,
+                               int part, const std::string &flag, bool only_healthy )
 {
-    const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :  veh_self.get_any_parts( flag );
+    const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :
+                                veh_self.get_any_parts( flag );
     std::vector<std::vector<int>> ret_parts;
     if( empty( possible_parts ) ) {
         return ret_parts;

@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cached_options.h"
@@ -80,6 +79,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 static const zone_type_id zone_type_LOOT_CUSTOM( "LOOT_CUSTOM" );
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
@@ -111,7 +111,7 @@ bool sort_skip_item( Character &you, const item *it,
     // skip nonempty spillable containers -- picking them up triggers the
     // interactive liquid dialog, which is inappropriate during automated
     // sorting.  Normal pickup also refuses these (pickup.cpp, ACT_INSERT_ITEM).
-    if( ccb::domains::items::is_bucket_nonempty( *(it) ) ) {
+    if( ccb::domains::items::is_bucket_nonempty( *( it ) ) ) {
         if( spillable_skipped ) {
             *spillable_skipped = true;
         }
@@ -148,7 +148,7 @@ bool sort_skip_item( Character &you, const item *it,
 
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
     const zone_type_id zt_id = mgr.get_near_zone_type_for_item( *it, you.pos_abs(),
-        MAX_VIEW_DISTANCE, fac_id, base_spoil_multiplier, query );
+                               MAX_VIEW_DISTANCE, fac_id, base_spoil_multiplier, query );
     // Skip items already at their destination regardless of whether the zone
     // is bound to terrain or vehicle cargo. Delivery tries cargo first, so
     // items often land in vehicle storage even at terrain-bound zones (e.g.,
@@ -176,7 +176,7 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
     unload_sort_options zone_sort_options;
 
     std::vector<zone_data const *> const zones = mgr.get_zones_at( src, zone_type_UNLOAD_ALL,
-        ccb::internal::crafting_split::act_item_fac_id( you ), query );
+            ccb::internal::crafting_split::act_item_fac_id( you ), query );
 
     // set rules from all zones in stack
     for( zone_data const *zone : zones ) {
@@ -231,7 +231,8 @@ bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_que
 bool ignore_zone_position( Character &you, const tripoint_abs_ms &src,
                            bool ignore_contents, const zone_query_context *query )
 {
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return true;
     }
     const zone_manager &mgr = *you.world()->zones();
@@ -285,7 +286,8 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                         const zone_items &items, bool *pickup_failure,
                         bool *spillable_skipped, const zone_query_context *query )
 {
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return false;
     }
     const zone_manager &mgr = *you.world()->zones();
@@ -299,7 +301,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
     // at the destination (where items get placed), not at the source.
     const bool src_has_unsorted = mgr.has( zone_type_LOOT_UNSORTED, src, fac_id, query );
     const bool src_has_vehicle_unsorted = mgr.has_vehicle( zone_type_LOOT_UNSORTED, src, fac_id,
-        query );
+                                          query );
 
     // When grabbed cart sits on the source tile, items stay in cart cargo
     // (virtual pickup) so the player carry capacity check doesn't apply.
@@ -337,7 +339,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
             }
         }
         const zone_type_id dest_zone_type_id = mgr.get_near_zone_type_for_item( *it, abspos,
-            MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, query );
+                                               MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, query );
 
         if( dest_zone_type_id == zone_type_id::NULL_ID() ) {
             continue;
@@ -373,7 +375,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         if( zone_unload_options.unload_all || ( zone_unload_options.unload_corpses && it->is_corpse() ) ) {
             if( dest_set.empty() || zone_unload_options.unload_always ) {
                 if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
-                    !ccb::domains::items::any_pockets_sealed( *(it) ) ) {
+                    !ccb::domains::items::any_pockets_sealed( *( it ) ) ) {
                     //we can unload this item, so stop here
                     return true;
                 }
@@ -381,8 +383,8 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                 // if unloading mods
                 if( zone_unload_options.unload_mods ) {
                     // remove each mod, skip irremovable
-                    for( const item *mod : ccb::domains::items::gunmods( *(it) ) ) {
-                        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+                    for( const item *mod : ccb::domains::items::gunmods( *( it ) ) ) {
+                        if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
                             continue;
                         }
                         // we can remove a mod, so stop here
@@ -520,7 +522,8 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                  item *it, const std::unordered_set<tripoint_abs_ms> &dest_set,
                                  int &num_processed, const zone_query_context *query )
 {
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return std::nullopt;
     }
     const zone_manager &mgr = *you.world()->zones();

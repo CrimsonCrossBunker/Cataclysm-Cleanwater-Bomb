@@ -484,6 +484,6 @@ void finalize_martial_arts();
 std::string martialart_difficulty( const matype_id &mstyle );
 
 std::vector<matype_id> all_martialart_types();
-std::vector<matype_id> autolearn_martialart_types();
+const std::vector<matype_id> &autolearn_martialart_types();
 
 #endif // CATA_SRC_MARTIALARTS_H

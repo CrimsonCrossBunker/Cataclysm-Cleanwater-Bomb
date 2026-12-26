@@ -1,5 +1,8 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/items/item_disposition.h"
@@ -37,6 +40,9 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -695,7 +701,7 @@ longsalvage_activity_actor::longsalvage_activity_actor( Character &who, const it
 item_location longsalvage_activity_actor::resolve_tool( Character &who ) const
 {
     if( !operator_id.is_valid() || operator_id != who.getID() || who.pos_abs() != origin ||
-        !who.has_morale_to_craft() ) {
+        !ccb::domains::character::has_morale_to_craft( who ) ) {
         return {};
     }
     item_location source = resolve_item_source( who, target_map( who ), tool );

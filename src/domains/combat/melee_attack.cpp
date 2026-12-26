@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -27,7 +26,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "sim/combat/combat_pipeline.h"
 #include "sim/world/choice_session.h"
@@ -62,6 +60,7 @@
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/safe_reference.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation.h"
@@ -74,10 +73,12 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -267,6 +268,20 @@ void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  i
 namespace
 {
 
+void perform_mech_strike( Character &rider, monster &mech, Creature &target )
+{
+    if( mech.type->has_special_attack( "SMASH" ) &&
+        ccb::sim::random::chance( rider.world(), 3 ) ) {
+        ccb::sim::messages::push( rider.world(), m_info,
+                                  _( "The %s hisses as its hydraulic arm pumps forward!" ),
+                                  mech.get_name() );
+        mattack::smash_specific( &mech, &target );
+    } else {
+        ccb::domains::creatures::use_mech_power( mech, 2_kJ );
+        mech.melee_attack( target );
+    }
+}
+
 bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int forced_movecost,
                                 bool &handled_out )
 {
@@ -279,23 +294,24 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
         return false;
     }
     handled_out = true;
-    if( !mons->check_mech_powered() ) {
+    if( !ccb::domains::creatures::check_mech_powered( *mons ) ) {
         ccb::sim::messages::push( char_self.world(),  m_bad,
                                   _( "The %s has dead batteries and will not move its arms." ),
                                   mons->get_name() );
         return false;
     }
-    if( mons->type->has_special_attack( "SMASH" ) &&
-        ccb::sim::random::chance( char_self.world(),  3 ) ) {
-        ccb::sim::messages::push( char_self.world(),  m_info,
-                                  _( "The %s hisses as its hydraulic arm pumps forward!" ),
-                                  mons->get_name() );
-        mattack::smash_specific( mons, &t );
-    } else {
-        mons->use_mech_power( 2_kJ );
-        mons->melee_attack( t );
+    const character_action_guard rider( char_self );
+    const safe_reference<Creature> target = t.get_safe_reference();
+    const int cost = forced_movecost >= 0 ? forced_movecost : mons->type->attack_cost;
+    perform_mech_strike( char_self, *mons, t );
+    if( !rider ) {
+        return false;
     }
-    char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -mons->type->attack_cost );
+    char_self.mod_moves( -cost );
+    // The mech delivers the blow, but its rider ordered the attack.
+    if( target && !target->is_dead_state() ) {
+        target->on_attacked( char_self );
+    }
     return true;
 }
 
@@ -380,8 +396,11 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
     move_cost = ccb::sim::combat::DamagePlan::melee_miss_move_cost(
                     move_cost, stumble_pen, miss_recovery.id != tec_none );
     char_self.progression().martial_arts_data->ma_onmiss_effects( char_self );
+    // Hits notify from Character::on_hit. Notify a missed target only once, too.
     if( has_validated_technique ) {
         t.on_missed_technique_attack( char_self );
+    } else {
+        t.on_attacked( char_self );
     }
 }
 
@@ -484,7 +503,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         attack = std::make_tuple( force_technique, attack_vector_id::NULL_ID(),
                                   sub_bodypart_str_id::NULL_ID() );
     } else if( allow_special ) {
-        attack = char_self.pick_technique( t, cur_weapon, hit_roll.critical, false, false );
+        attack = ccb::domains::character::pick_technique( char_self,  t, cur_weapon, hit_roll.critical,
+                 false, false );
     } else {
         attack = std::make_tuple( tec_none, attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID() );
     }
@@ -511,7 +531,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
 
     const ma_technique &technique = attack_id.obj();
     if( technique.id != tec_none ) {
-        char_self.perform_technique( technique, t, d, move_cost, cur_weapon );
+        ccb::domains::character::perform_technique( char_self,  technique, t, d, move_cost, cur_weapon );
     }
 
     maybe_learn_melee_style( char_self, player_character );
@@ -532,7 +552,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
                           &target_bp );
         apply_melee_venom_traits( char_self, t, cur_weapon, dealt_special_dam );
 
-        commit.quiet = char_self.is_quiet();
+        commit.quiet = ccb::domains::character::is_quiet( char_self );
         if( !commit.quiet ) {
             commit.noise_volume = char_self.enchantment_cache->modify_value(
                                       enchant_vals::mod::ATTACK_NOISE, 8 );
@@ -610,6 +630,17 @@ void finalize_melee_attack_costs_and_events(
     } );
 }
 
+bool ensure_melee_stance( Character &attacker )
+{
+    if( attacker.is_prone() || attacker.is_mounted() ||
+        ccb::domains::character::has_leg_support( attacker ) ) {
+        return true;
+    }
+    attacker.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
+    attacker.set_movement_mode( move_mode_prone );
+    return false;
+}
+
 } // namespace
 
 bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creature &t,
@@ -624,10 +655,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
         char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
         return false;
     }
-    if( !ccb::domains::character::enough_working_legs( char_self ) &&
-        !ccb::domains::character::movement_mode_is( char_self, move_mode_prone ) ) {
-        char_self.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
-        char_self.set_movement_mode( move_mode_prone );
+    if( !ensure_melee_stance( char_self ) ) {
         return false;
     }
 

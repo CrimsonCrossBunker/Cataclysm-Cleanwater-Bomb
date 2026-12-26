@@ -303,15 +303,15 @@ ccb.runtime.handler("dlg_act_ranch_barkeep_none_5", function(ctx)
 end)
 
 local TRADER_GROUP_7 = {
-    { "dlg_act_ranch_barkeep_tap_5", "<npc_name> sets a glass of water on the counter." },
-    { "dlg_act_ranch_barkeep_tap_3", "<npc_name> sets a shot and a token on the counter…" },
-    { "dlg_act_ranch_crop_overseer_purchase_field", "<npc_name> jots your name down on a ledger and yells out to nearby laborers to begin plowing your new field." },
-    { "dlg_act_ranch_crop_overseer_upgrade_fence", "After counting your money, <npc_name> directs a nearby laborer to begin constructing a fence around your plot…" },
-    { "dlg_act_ranch_woodcutter_hire", "<npc_name> drops the logs off in the garage…" },
+    { "dlg_act_ranch_barkeep_tap_5", function() return services.translate("<npc_name> sets a glass of water on the counter.") end },
+    { "dlg_act_ranch_barkeep_tap_3", function() return services.translate("<npc_name> sets a shot and a token on the counter…") end },
+    { "dlg_act_ranch_crop_overseer_purchase_field", function() return services.translate("<npc_name> jots your name down on a ledger and yells out to nearby laborers to begin plowing your new field.") end },
+    { "dlg_act_ranch_crop_overseer_upgrade_fence", function() return services.translate("After counting your money, <npc_name> directs a nearby laborer to begin constructing a fence around your plot…") end },
+    { "dlg_act_ranch_woodcutter_hire", function() return services.translate("<npc_name> drops the logs off in the garage…") end },
 }
 for _, entry in ipairs(TRADER_GROUP_7) do
     ccb.runtime.handler(entry[1], function(ctx)
-        ccb.presentation.notice(ctx:expand_text(services.translate(entry[2])))
+        ccb.presentation.notice(ctx:expand_text(entry[2]()))
     end)
 end
 

@@ -40,6 +40,7 @@
 #include "domains/character/player_session_state.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/npc/npc.h"
 
 
 static const efftype_id effect_bite( "bite" );

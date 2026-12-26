@@ -82,7 +82,7 @@ namespace ccb::legacy_frontends::menus::crafting_detail
 {
 
 bool clickable_text( const char *label, nc_color col,
-                            int nav_idx, int nav_cursor, int nav_activated )
+                     int nav_idx, int nav_cursor, int nav_activated )
 {
     bool focused = nav_idx >= 0 && nav_idx == nav_cursor;
     if( focused ) {
@@ -116,7 +116,7 @@ std::string get_cat_unprefixed( std::string_view prefixed_name )
 }
 
 std::string get_subcat_unprefixed( std::string_view cat,
-        const std::string &prefixed_name )
+                                   const std::string &prefixed_name )
 {
     std::string prefix = "CSC_" + get_cat_unprefixed( cat ) + "_";
 
@@ -193,7 +193,7 @@ void nested_toggle( recipe_id rec, bool &recalc, bool &keepline, const Character
 }
 
 bool selection_ok( const std::vector<const recipe *> &list, const int current_line,
-                          const bool nested_acceptable )
+                   const bool nested_acceptable )
 {
     if( list.empty() || current_line < 0
         || current_line >= static_cast<int>( list.size() ) ) {
@@ -285,7 +285,7 @@ int choose_crafter( const std::vector<Character *> &crafting_group, int crafter_
             if( !avail.has_proficiencies ) {  // this is required proficiency
                 reasons.emplace_back( _( "proficiency" ) );
             }
-            if( ccb::domains::character::lighting_craft_speed_multiplier( *(chara),  *rec ) <= 0.0f ) {
+            if( ccb::domains::character::lighting_craft_speed_multiplier( *( chara ),  *rec ) <= 0.0f ) {
                 reasons.emplace_back( _( "light" ) );
             }
             std::string dummy;
@@ -338,7 +338,7 @@ std::string peek_related_recipe( const recipe *current, const recipe_subset &ava
     // use this item
     const itype_id tid = tmp.typeId();
     const std::set<const recipe *> &known_recipes =
-        crafter.get_learned_recipes().of_component( tid );
+        ccb::domains::character::get_learned_recipes( crafter ).of_component( tid );
     for( const recipe * const &b : known_recipes ) {
         if( available.contains( b ) ) {
             related_results.emplace_back( b->result(), b->result_name( /*decorated=*/true, crafter.world() ) );
@@ -547,6 +547,27 @@ void deprioritize_components( const recipe &recipe )
         popup( string_format( _( "Did not find anything to remove from the priority filter.\nFilter: %s" ),
                               uistate.list_item_priority ) );
     }
+}
+
+void crafting_ui_impl::reset_quality_cache()
+{
+    quality_cache.reset();
+    inventory_cache.reset();
+    inventory_cache = std::make_unique<scoped_crafting_inventory_cache>(
+                          inventory_override ? *inventory_override : crafter->crafting_inventory() );
+    quality_cache = std::make_unique<scoped_provider_quality_cache>(
+                        inventory_override ? *inventory_override : crafter->crafting_inventory() );
+}
+
+int64_t crafting_ui_impl::expected_time( const recipe &rec, int batch_size )
+{
+    const auto key = std::make_pair( &rec, batch_size );
+    auto found = expected_time_cache.find( key );
+    if( found == expected_time_cache.end() ) {
+        found = expected_time_cache.emplace( key,
+                                             ccb::domains::character::expected_time_to_craft( *( crafter ), rec, batch_size ) ).first;
+    }
+    return found->second;
 }
 
 } // namespace ccb::legacy_frontends::menus::crafting_detail

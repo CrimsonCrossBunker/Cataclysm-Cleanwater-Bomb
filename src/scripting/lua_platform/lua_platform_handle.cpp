@@ -20,6 +20,8 @@
 
 #include "scripting/lua_platform/handle/handle_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform
 {

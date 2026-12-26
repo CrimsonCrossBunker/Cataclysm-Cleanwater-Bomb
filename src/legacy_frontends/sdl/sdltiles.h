@@ -39,6 +39,8 @@ class window;
 } // namespace catacurses
 
 extern std::shared_ptr<cata_tiles> tilecontext;
+std::shared_ptr<cata_tiles> load_tilecontext_safe();
+void store_tilecontext_safe( std::shared_ptr<cata_tiles> next );
 extern std::shared_ptr<cata_tiles> closetilecontext;
 extern std::shared_ptr<cata_tiles> fartilecontext;
 extern std::unique_ptr<cata_tiles> overmap_tilecontext;
@@ -209,6 +211,43 @@ class display_buffer_draw_scope
         bool outermost_ = false;
         bool active_ = false;
 };
+
+namespace ccb::session
+{
+struct RenderSidebarSnapshot;
+} // namespace ccb::session
+
+/**
+ * Thread-local capture guard for building an immutable RenderSidebarSnapshot
+ * from catacurses panel draws on the simulation thread with zero SDL calls.
+ */
+class ScopedSidebarCapture
+{
+    public:
+        explicit ScopedSidebarCapture( ccb::session::RenderSidebarSnapshot &target ) noexcept;
+        ~ScopedSidebarCapture() noexcept;
+
+        ScopedSidebarCapture( const ScopedSidebarCapture & ) = delete;
+        ScopedSidebarCapture &operator=( const ScopedSidebarCapture & ) = delete;
+
+    private:
+        ccb::session::RenderSidebarSnapshot *prev_target_ = nullptr;
+        bool prev_flag_ = false;
+};
+
+/**
+ * Render the latest published terrain, overlay, sidebar, and minimap snapshots
+ * on the UI/render thread with zero live world reads and zero simulation mutex waits.
+ */
+struct input_event;
+enum class keyboard_mode;
+
+void init_gameplay_viewport_geometry_for_sim_thread();
+bool render_published_gameplay_frame( bool force_present = true );
+bool present_published_gameplay_frame_from_ui_loop();
+bool translate_top_level_sdl_key_event(
+    const SDL_Event &ev, keyboard_mode mode, bool text_input_active, input_event &out );
+void pump_top_level_gameplay_input_from_ui_loop();
 
 #endif // TILES
 

@@ -60,7 +60,7 @@ TEST_CASE( "Bionic_power_capacity", "[bionics] [power]" )
 
     GIVEN( "character starts without bionics and no bionic power" ) {
         clear_avatar();
-        REQUIRE( !dummy.has_max_power() );
+        REQUIRE( !ccb::domains::character::has_max_power( dummy ) );
 
         WHEN( "a Power Storage CBM is installed" ) {
             dummy.add_bionic( bio_power_storage );
@@ -76,7 +76,7 @@ TEST_CASE( "Bionic_power_capacity", "[bionics] [power]" )
         dummy.add_bionic( bio_power_storage );
         dummy.add_bionic( bio_power_storage );
         dummy.add_bionic( bio_power_storage );
-        REQUIRE( dummy.has_max_power() );
+        REQUIRE( ccb::domains::character::has_max_power( dummy ) );
         units::energy current_max_power = dummy.get_max_power_level();
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
@@ -173,7 +173,7 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
 
             THEN( "current CBM UID is stored and fake weapon is wielded by the character" ) {
                 REQUIRE( ccb::domains::character::is_using_bionic_weapon( dummy ) );
-                CHECK( dummy.get_weapon_bionic_uid() == bio.get_uid() );
+                CHECK( ccb::domains::character::get_weapon_bionic_uid( dummy ) == bio.get_uid() );
                 CHECK( dummy.get_wielded_item()->typeId() == bio.id->fake_weapon );
             }
 
@@ -192,7 +192,7 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
 
                 THEN( "current weapon bionic UID is stored and wielded weapon is replaced" ) {
                     REQUIRE( ccb::domains::character::is_using_bionic_weapon( dummy ) );
-                    CHECK( dummy.get_weapon_bionic_uid() == bio2.get_uid() );
+                    CHECK( ccb::domains::character::get_weapon_bionic_uid( dummy ) == bio2.get_uid() );
                     CHECK( dummy.get_wielded_item()->typeId() == bio2.id->fake_weapon );
                 }
             }
@@ -333,7 +333,7 @@ TEST_CASE( "bionic_weapons", "[bionics] [weapon] [item]" )
         REQUIRE_FALSE( dummy.has_weapon() );
         REQUIRE( dummy.activate_bionic( bio ) );
         REQUIRE( ccb::domains::character::is_using_bionic_weapon( dummy ) );
-        REQUIRE( dummy.get_weapon_bionic_uid() == bio.get_uid() );
+        REQUIRE( ccb::domains::character::get_weapon_bionic_uid( dummy ) == bio.get_uid() );
         REQUIRE( dummy.get_wielded_item()->typeId() == itype_test_backpack );
 
         WHEN( "weapon breaks" ) {
@@ -398,7 +398,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
     dummy.add_bionic( bio_power_storage );
 
     REQUIRE( !ccb::domains::character::has_power( dummy ) );
-    REQUIRE( dummy.has_max_power() );
+    REQUIRE( ccb::domains::character::has_max_power( dummy ) );
 
     SECTION( "bio_fuel_cell_gasoline" ) {
         bionic &bio = *dummy.find_bionic_by_uid( dummy.add_bionic( bio_fuel_cell_gasoline ) ).value();

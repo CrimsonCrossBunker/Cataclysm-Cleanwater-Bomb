@@ -23,7 +23,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
@@ -188,6 +187,7 @@ void overmap::unserialize_omap( const JsonValue &jsin, const cata_path &json_pat
         layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_ocean_surface;
     } );
     apply_omap_forest_biome( *this, forest_points );
+    invalidate_save_caches();
 }
 
 template<typename MdArray>
@@ -221,8 +221,53 @@ void overmap::unserialize_view( const cata_path &file_name, std::istream &fin )
     unserialize_view( jsin.get_object() );
 }
 
+void overmap::unserialize_view( std::istream &fin )
+{
+    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
+    savegame_detail::chkversion( fin );
+    std::string s{ std::istreambuf_iterator<char>( fin ),
+                   std::istreambuf_iterator<char>() };
+    JsonValue jsin = json_loader::from_string( std::move( s ) );
+    unserialize_view( jsin.get_object() );
+}
+
+namespace
+{
+
+void unserialize_view_extras(
+    JsonArray extras_json,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    bool &view_had_migrations )
+{
+    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+        JsonArray extras_by_z = extras_json.next_array();
+        for( JsonArray extra_json : extras_by_z ) {
+            om_map_extra tmp;
+            extra_json.read_next( tmp.p.x() );
+            extra_json.read_next( tmp.p.y() );
+            extra_json.read_next( tmp.id );
+            if( extra_json.has_more() ) {
+                extra_json.throw_error( "Too many values for extra" );
+            }
+
+            // obsoleted extras can still appear here, so skip them
+            if( tmp.id.is_valid() ) {
+                layer[z].extras.push_back( tmp );
+            } else {
+                view_had_migrations = true;
+            }
+        }
+    }
+    if( extras_json.has_more() ) {
+        extras_json.throw_error( "Too many extras by z count" );
+    }
+}
+
+} // namespace
+
 void overmap::unserialize_view( const JsonObject &jsobj )
 {
+    bool view_had_migrations = ( savegame_loading_version != savegame_version );
     for( JsonMember view_member : jsobj ) {
         const std::string name = view_member.name();
         if( name == "visible" ) {
@@ -284,28 +329,15 @@ void overmap::unserialize_view( const JsonObject &jsobj )
             }
         } else if( name == "extras" ) {
             JsonArray extras_json = view_member;
-            for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-                JsonArray extras_by_z = extras_json.next_array();
-                for( JsonArray extra_json : extras_by_z ) {
-                    om_map_extra tmp;
-                    extra_json.read_next( tmp.p.x() );
-                    extra_json.read_next( tmp.p.y() );
-                    extra_json.read_next( tmp.id );
-                    if( extra_json.has_more() ) {
-                        extra_json.throw_error( "Too many values for extra" );
-                    }
-
-                    // obsoleted extras can still appear here, so skip them
-                    if( tmp.id.is_valid() ) {
-                        layer[z].extras.push_back( tmp );
-                    }
-                }
-            }
-            if( extras_json.has_more() ) {
-                extras_json.throw_error( "Too many extras by z count" );
-            }
+            unserialize_view_extras( extras_json, layer, view_had_migrations );
         }
     }
+    save_cache_.view_dirty = true;
+    save_cache_.has_saved_view_hash = false;
+    save_cache_.cached_view_payload.clear();
+    save_cache_.last_loaded_view_version = savegame_loading_version;
+    save_cache_.loaded_view_had_migrations = view_had_migrations;
+    save_cache_.clean_loaded_view_on_disk = false;
 }
 template<typename MdArray>
 static void serialize_enum_array_to_compacted_sequence( JsonOut &json, const MdArray &array )
@@ -363,11 +395,8 @@ static void serialize_array_to_compacted_sequence( JsonOut &json, const MdArray 
     json.end_array();
 }
 
-void overmap::serialize_view( std::ostream &fout ) const
+void overmap::serialize_view_body( JsonOut &json ) const
 {
-    fout << "# version " << savegame_version << std::endl;
-
-    JsonOut json( fout, false );
     json.start_object();
 
     json.member( "visible" );
@@ -376,7 +405,7 @@ void overmap::serialize_view( std::ostream &fout ) const
         json.start_array();
         serialize_enum_array_to_compacted_sequence( json, layer[z].visible );
         json.end_array();
-        fout << std::endl;
+        json.write_raw_newline();
     }
     json.end_array();
 
@@ -386,7 +415,7 @@ void overmap::serialize_view( std::ostream &fout ) const
         json.start_array();
         serialize_array_to_compacted_sequence( json, layer[z].explored );
         json.end_array();
-        fout << std::endl;
+        json.write_raw_newline();
     }
     json.end_array();
 
@@ -402,7 +431,7 @@ void overmap::serialize_view( std::ostream &fout ) const
             json.write( i.dangerous );
             json.write( i.danger_radius );
             json.end_array();
-            fout << std::endl;
+            json.write_raw_newline();
         }
         json.end_array();
     }
@@ -418,11 +447,39 @@ void overmap::serialize_view( std::ostream &fout ) const
             json.write( i.p.y() );
             json.write( i.id );
             json.end_array();
-            fout << std::endl;
+            json.write_raw_newline();
         }
         json.end_array();
     }
     json.end_array();
 
     json.end_object();
+}
+
+void overmap::serialize_view( std::ostream &fout ) const
+{
+    if( save_cache_.view_dirty || save_cache_.cached_view_payload.empty() ) {
+        std::string refreshed;
+        serialize_view_to_string( refreshed );
+        fout.write( refreshed.data(), static_cast<std::streamsize>( refreshed.size() ) );
+        return;
+    }
+    fout.write( save_cache_.cached_view_payload.data(),
+                static_cast<std::streamsize>( save_cache_.cached_view_payload.size() ) );
+}
+
+void overmap::serialize_view_to_string( std::string &out ) const
+{
+    if( save_cache_.view_dirty || save_cache_.cached_view_payload.empty() ) {
+        save_cache_.cached_view_payload.clear();
+        save_cache_.cached_view_payload.reserve( 8192U );
+        save_cache_.cached_view_payload.append( "# version " );
+        save_cache_.cached_view_payload.append( std::to_string( savegame_version ) );
+        save_cache_.cached_view_payload.push_back( '\n' );
+
+        JsonOut json( save_cache_.cached_view_payload, false );
+        serialize_view_body( json );
+        save_cache_.view_dirty = false;
+    }
+    out = save_cache_.cached_view_payload;
 }

@@ -132,7 +132,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     }
     std::uint64_t state = fnv1a( content_fingerprint );
     const auto hash_variations = [&state](
-                                     const std::vector<mod_tileset_sprite_variation> &variations ) {
+    const std::vector<mod_tileset_sprite_variation> &variations ) {
         hash_part( state, std::to_string( variations.size() ) );
         for( const mod_tileset_sprite_variation &variation : variations ) {
             hash_part( state, std::to_string( variation.weight ) );
@@ -144,7 +144,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     };
     std::function<void( const mod_tileset_tile_definition & )> hash_tile;
     hash_tile = [&state, &hash_variations, &hash_tile](
-                    const mod_tileset_tile_definition & tile ) {
+    const mod_tileset_tile_definition & tile ) {
         hash_part( state, std::to_string( tile.ids.size() ) );
         for( const std::string &id : tile.ids ) {
             hash_part( state, id );
@@ -191,6 +191,35 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
                 hash_part( state, std::to_string( entry.offset ) );
                 hash_part( state, std::to_string( static_cast<int>( entry.color ) ) );
                 hash_part( state, entry.bold ? "bold" : "normal" );
+            }
+            hash_part( state, std::to_string( atlas.global_warp_whitelist.size() ) );
+            for( const std::string &prefix : atlas.global_warp_whitelist ) {
+                hash_part( state, prefix );
+            }
+            hash_part( state, std::to_string( atlas.global_warp_blacklist.size() ) );
+            for( const std::string &prefix : atlas.global_warp_blacklist ) {
+                hash_part( state, prefix );
+            }
+            hash_part( state, std::to_string( atlas.state_modifiers.size() ) );
+            for( const mod_tileset_state_modifier_group &group : atlas.state_modifiers ) {
+                hash_part( state, group.id );
+                hash_part( state, group.override_lower ? "override" : "chain" );
+                hash_part( state, group.use_offset ? "offset" : "normalized" );
+                hash_part( state, std::to_string( group.whitelist.size() ) );
+                for( const std::string &prefix : group.whitelist ) {
+                    hash_part( state, prefix );
+                }
+                hash_part( state, std::to_string( group.blacklist.size() ) );
+                for( const std::string &prefix : group.blacklist ) {
+                    hash_part( state, prefix );
+                }
+                hash_part( state, std::to_string( group.tiles.size() ) );
+                for( const mod_tileset_state_modifier_tile &tile : group.tiles ) {
+                    hash_part( state, tile.state_id );
+                    hash_part( state, tile.fg ? std::to_string( *tile.fg ) : "nil" );
+                    hash_part( state, tile.offset_x ? std::to_string( *tile.offset_x ) : "default" );
+                    hash_part( state, tile.offset_y ? std::to_string( *tile.offset_y ) : "default" );
+                }
             }
         }
         hash_part( state, std::to_string( definition.overlay_ordering.size() ) );
@@ -384,6 +413,7 @@ void clear_active_runtimes()
         const std::shared_ptr<runtime> &value = *owner;
         if( detail::is_protected_test_baseline_runtime( value ) ) {
             if( value ) {
+                value->char_recurring_schedule_cache.clear();
                 value->world_is_ready = false;
             }
             continue;
@@ -393,6 +423,7 @@ void clear_active_runtimes()
             value->world_is_ready = false;
         }
         if( value ) {
+            value->char_recurring_schedule_cache.clear();
             value->game_handle_owner->retire();
         }
         if( value && value->tileset_registry_generation ) {

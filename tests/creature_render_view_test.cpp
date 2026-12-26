@@ -19,6 +19,7 @@
 #include "player_helpers.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 TEST_CASE( "character_render_view_owns_appearance_after_character_changes",
            "[tiles][semantic_view]" )
@@ -28,7 +29,7 @@ TEST_CASE( "character_render_view_owns_appearance_after_character_changes",
     ch.set_gender( false, false );
     ch.facing = FacingDirection::LEFT;
     ch.add_effect( efftype_id( "stunned" ), 1_minutes );
-    const auto expected = ch.get_overlay_ids();
+    const auto expected = ccb::domains::character::get_overlay_ids( ch );
     const auto engine = rng_get_engine();
     const entity_render_view view = capture_character_render_view( ch, FacingDirection::NONE );
     CHECK( view.body == "player_female" );

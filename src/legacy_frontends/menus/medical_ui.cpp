@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "avatar.h"
 #include "domains/character/avatar_action.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
@@ -475,14 +476,15 @@ static std::string draw_speed_summary( Character &you )
         desc += "\n";
     }
     if( you.get_thirst() > 40 ) {
-        pen = std::abs( Character::thirst_speed_penalty( you.get_thirst() ) );
+        pen = std::abs( ccb::domains::character::thirst_speed_penalty( you.get_thirst() ) );
         pge_str = pgettext( "speed penalty", "Thirst" );
         desc += colorize( string_format( _( "%s: -%2d%%" ), pge_str, pen ), c_red );
         desc += "\n";
     }
-    if( you.kcal_speed_penalty() < 0 ) {
-        pen = std::abs( you.kcal_speed_penalty() );
-        pge_str = pgettext( "speed penalty", you.get_bmi() < character_weight_category::underweight ?
+    if( ccb::domains::character::kcal_speed_penalty( you ) < 0 ) {
+        pen = std::abs( ccb::domains::character::kcal_speed_penalty( you ) );
+        pge_str = pgettext( "speed penalty",
+                            ccb::domains::character::get_bmi( you ) < character_weight_category::underweight ?
                             "Starving" : "Underfed" );
         desc += colorize( string_format( _( "%s: -%2d%%" ), pge_str, pen ), c_red );
         desc += "\n";
@@ -771,7 +773,7 @@ void run_debug_wound_toggle_menu( Character &char_self, const bodypart_id &bp_id
                     thermal_storage->remove_all_wounds_of_type( id );
                     char_self.on_stat_change( "perceived_pain", char_self.get_perceived_pain() );
                 } else {
-                    char_self.apply_wound( bp->get_id(), id );
+                    ccb::domains::character::apply_wound( char_self,  bp->get_id(), id );
                 }
             } else if( present ) {
                 bp->remove_wound( id );

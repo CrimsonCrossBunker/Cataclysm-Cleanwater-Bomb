@@ -25,6 +25,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/needs/needs_internal.h"
+#include "domains/character/char_health_ops.h"
 
 namespace cata::lua_platform::needs_detail
 {
@@ -316,7 +317,7 @@ sol::table set_vitamin(
     }
     const vitamin_id vitamin( id.value() );
     const int before = character->vitamin_get( vitamin );
-    character->vitamin_set( vitamin, requested_amount );
+    ccb::domains::character::vitamin_set( *character,  vitamin, requested_amount );
     sol::table value = state.create_table();
     value["id"] = id;
     value["before"] = before;

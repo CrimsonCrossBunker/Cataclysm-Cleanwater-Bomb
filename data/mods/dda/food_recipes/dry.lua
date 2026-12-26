@@ -601,6 +601,41 @@ content.add(content.Recipe {
 )
 
 content.add(content.Recipe {
+    id = "dry_corn_cob",
+    result = "dry_corn_cob",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_DRY",
+    duration_moves = 108000,
+    activity_level = NO_EXERCISE,
+    autolearn = true,
+    skill = "cooking",
+    difficulty = 2,
+}
+    :tool_charges("dehydrating_heat", 12, true)
+    :component("corn", 1)
+    :batch_discount(67, 5)
+    :result_charges(1)
+)
+
+content.add(content.Recipe {
+    id = "dry_corn_cob_frozen_ingredients",
+    result = "dry_corn_cob",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_DRY",
+    duration_moves = 120000,
+    activity_level = NO_EXERCISE,
+    autolearn = true,
+    skill = "cooking",
+    difficulty = 2,
+}
+    :tool_charges("dehydrating_heat", 12, true)
+    :tool_charges("surface_heat", 2, true)
+    :component("corn", 1)
+    :batch_discount(67, 5)
+    :result_charges(1)
+)
+
+content.add(content.Recipe {
     id = "dry_wheat_stalks",
     result = "dry_wheat_stalks",
     category = "CC_FOOD",

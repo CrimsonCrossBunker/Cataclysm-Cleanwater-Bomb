@@ -4,8 +4,10 @@
 #include "domains/systems/cata_path.h"
 #include "domains/systems/memory_fast.h"
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -142,6 +144,7 @@
 
 
 #include "domains/game/init_internal.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -239,9 +242,29 @@ using named_entry = std::pair<std::string, std::function<void()>>;
 
 void run_named_entries( const std::string &phase, const std::vector<named_entry> &entries )
 {
+    static const bool profile_startup = std::getenv( "CCB_STARTUP_PROFILE" ) != nullptr;
+    using clock = std::chrono::steady_clock;
+    const clock::time_point phase_t0 = profile_startup ? clock::now() : clock::time_point{};
     for( const named_entry &e : entries ) {
         ccb::sim::session::loading_ui_show( phase, e.first );
+        if( !profile_startup ) {
+            e.second();
+            continue;
+        }
+        const clock::time_point t0 = clock::now();
         e.second();
+        const double elapsed_ms = std::chrono::duration<double, std::milli>( clock::now() - t0 ).count();
+        if( elapsed_ms >= 10.0 ) {
+            DebugLog( D_INFO, D_MAIN )
+                    << "[startup_profile] " << phase << "/" << e.first
+                    << ": " << elapsed_ms << " ms";
+        }
+    }
+    if( profile_startup ) {
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    clock::now() - phase_t0 ).count();
+        DebugLog( D_INFO, D_MAIN )
+                << "[startup_profile] " << phase << " total: " << total_ms << " ms";
     }
 }
 
@@ -253,9 +276,9 @@ void run_finalization_batch_2( ccb::sim::WorldRuntime *const rt )
             { _( "Furniture" ), &set_furn_ids },
             { _( "Overmap land use codes" ), &overmap_land_use_codes::finalize },
             { _( "Overmap terrain" ), &overmap_terrains::finalize },
+            { _( "Overmap locations" ), &overmap_locations::finalize },
             { _( "Overmap connections" ), &overmap_connections::finalize },
             { _( "Overmap specials" ), &overmap_specials::finalize },
-            { _( "Overmap locations" ), &overmap_locations::finalize },
             { _( "Cities" ), &city::finalize_all },
             { _( "Start locations" ), &start_locations::finalize_all },
             { _( "Vehicle part locations" ), &vpart_location::finalize_all },
@@ -280,7 +303,14 @@ void run_finalization_batch_2( ccb::sim::WorldRuntime *const rt )
             },
             { _( "Monster groups" ), &MonsterGroupManager::FinalizeMonsterGroups },
             { _( "Monster factions" ), &monfactions::finalize },
-            { _( "Factions" ), [rt]() { if( rt != nullptr ) { npc_factions::finalize( *rt ); } } },
+            {
+                _( "Factions" ), [rt]()
+                {
+                    if( rt != nullptr ) {
+                        npc_factions::finalize( *rt );
+                    }
+                }
+            },
             { _( "Move modes" ), &move_mode::finalize_all },
             { _( "Constructions" ), &finalize_constructions },
             { _( "Crafting recipes" ), &recipe_dictionary::finalize },
@@ -461,7 +491,12 @@ void DynamicDataLoader::run_consistency_batch_1( ccb::sim::WorldRuntime *const r
             { _( "Vehicle part locations" ), &vpart_location::check_all },
             { _( "Vehicle part migrations" ), &vpart_migration::check },
             { _( "Vehicle color palettes" ), &VehiclePalette::check },
-            { _( "Mapgen definitions" ), [rt]() { check_mapgen_definitions( rt ); } },
+            {
+                _( "Mapgen definitions" ), [rt]()
+                {
+                    check_mapgen_definitions( rt );
+                }
+            },
             { _( "Mapgen palettes" ), &mapgen_palette::check_definitions },
             {
                 _( "Monster types" ), []()
@@ -484,7 +519,7 @@ void DynamicDataLoader::run_consistency_batch_1( ccb::sim::WorldRuntime *const r
                 _( "Mod migrations" ), [rt]()
                 {
                     const mod_manager *const mman = rt != nullptr && rt->worlds() != nullptr ?
-                                                    &rt->worlds()->get_mod_manager() : nullptr;
+                    &rt->worlds()->get_mod_manager() : nullptr;
                     mod_migrations::check( mman );
                 }
             },
@@ -607,7 +642,8 @@ void DynamicDataLoader::finalize_loaded_data( const WORLD *const world )
         const WORLD *const cur = world != nullptr ? world :
                                  ( bound_world_ != nullptr ? bound_world_ :
                                    ( bound_runtime_ != nullptr ? bound_runtime_->current_world() : nullptr ) );
-        const std::string content_sig = build_content_signature( opts, cur, fingerprint_h1, fingerprint_h2 );
+        const std::string content_sig = build_content_signature( opts, cur, fingerprint_h1,
+                                        fingerprint_h2 );
         const bool can_skip = !test_mode && !force_verification &&
                               debugmsg_count() == errors_at_load_start &&
                               is_verified_signature_cached( content_sig );

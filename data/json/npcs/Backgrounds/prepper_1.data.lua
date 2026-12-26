@@ -85,11 +85,11 @@ ccb.content.define_dialogue_topic {
             actions = { actions.set_actor_value("speaker", "mission_BGSS_prepper_1_asked_about_shelter", "yes") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_FRIEND_CONVERSATION",
         },
         {
-            text = ccb.content.text("<end_talking>"),
+            text = ccb.content.text_without_extraction("<end_talking>"),
             next_topic = "TALK_DONE",
         },
     },

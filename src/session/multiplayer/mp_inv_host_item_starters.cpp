@@ -44,6 +44,9 @@
 #include "domains/systems/spell_casting_choice.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -141,7 +144,8 @@ bool start_spell( Character &who, const JsonObject &request )
     who.mind().activity.set_execution( activity_execution::authoritative );
     const on_out_of_scope restore_execution( [&]() {
         if( lifetime ) {
-            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+            who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                               previous );
         }
     } );
     const map *here = ( target && who.world() != nullptr &&
@@ -213,8 +217,8 @@ bool start_item_use( Character &who, map &here, const JsonObject &request,
     }
     const character_action_guard lifetime( who );
     const bool used = execute_owned_item_activation( who, source, method, target,
-        request.get_bool( "allow_theft", false ),
-        request.get_bool( "allow_wet", false ), choices );
+                      request.get_bool( "allow_theft", false ),
+                      request.get_bool( "allow_wet", false ), choices );
     if( used && choices.cable_link ) {
         state.refresh_observers = true;
         const auto &link = *choices.cable_link;

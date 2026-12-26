@@ -10,11 +10,9 @@
 #include "domains/creatures/ai_reachability.h" // IWYU pragma: export
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
 #include "domains/map/flood_fill.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/creatures/monster_target_candidates.h" // IWYU pragma: export
 #include "domains/systems/safe_reference.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 
 struct creature_tracker::reachability_zones {
     safe_reference<map> window;

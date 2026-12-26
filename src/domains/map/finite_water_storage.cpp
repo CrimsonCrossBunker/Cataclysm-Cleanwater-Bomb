@@ -12,6 +12,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"
+#include "domains/map/map.h"
 
 namespace finite_water::split
 {
@@ -374,7 +375,7 @@ ter_id migrate_legacy_water( map &here, const tripoint_abs_ms &p, const ter_id &
 }
 
 tile_water_kind classify_uncached_impl( map *mutable_here, const map &here,
-        const tripoint_abs_ms &p )
+                                        const tripoint_abs_ms &p )
 {
     ter_id tid = terrain_at( here, p );
     if( tid == ter_id() ) {

@@ -1,6 +1,8 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
 #include "domains/missions/mission.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/npc/npc.h"
 
 namespace mission_dialogue
 {
@@ -551,7 +553,7 @@ void remove_active_mission_by_type_for_dialogue( dialogue &d, const mission_type
             miss->mission_id() != mission_id ) {
             continue;
         }
-        u->remove_active_mission( *miss );
+        ccb::domains::character::remove_active_mission( *u,  *miss );
         break;
     }
     if( u_guard && participants_live( d ) ) {

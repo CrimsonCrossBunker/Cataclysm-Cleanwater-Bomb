@@ -47,7 +47,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_MISSION_LIST",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -147,12 +147,12 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_inventory("speaker", "FMCNote", 350)),
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
             when = predicates.has_inventory("speaker", "FMCNote", 350),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -199,12 +199,12 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_inventory("speaker", "FMCNote", 200)),
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
             when = predicates.has_inventory("speaker", "FMCNote", 200),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -226,12 +226,12 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_inventory("speaker", "FMCNote", 300)),
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
             when = predicates.has_inventory("speaker", "FMCNote", 300),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -258,11 +258,11 @@ ccb.content.define_dialogue_topic {
             actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_act_ranch_crop_overseer_field_ask_convert_field_none_2"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63") },
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -278,11 +278,11 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_ranch_crop_overseer_field_plant_seeds") },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -298,11 +298,11 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_ranch_crop_overseer_field_harvest_plants") },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

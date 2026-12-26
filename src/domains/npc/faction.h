@@ -180,13 +180,14 @@ class faction_template
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
-        bool consumes_food = false; //Whether this faction actually draws down the food_supply when eating from it
+        bool consumes_food =
+            false; //Whether this faction actually draws down the food_supply when eating from it
         int wealth;  //Total trade currency
         bool lone_wolf_faction; // is this a faction for just one person?
         bool limited_area_claim;
         itype_id currency; // id of the faction currency
         std::vector<faction_price_rule> price_rules; // additional pricing rules
-        std::map<std::string, std::bitset<static_cast<size_t>( npc_factions::relationship::rel_types )>>
+        std::map<std::string, std::bitset<static_cast<size_t>( npc_factions::relationship::rel_types )>, std::less<>>
                 relations;
         mfaction_str_id mon_faction; // mon_faction_id of the monster faction; defaults to human
         std::vector<faction_epilogue_data> epilogue_data;

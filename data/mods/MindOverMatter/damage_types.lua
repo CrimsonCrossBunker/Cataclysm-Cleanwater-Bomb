@@ -87,7 +87,7 @@ ccb.runtime.handler("mom_telepathic_on_damage", function(payload)
         if services.random.native_probability(1, 2) then
             if target_kind == "avatar" then
                 services.messages.add(
-                    "Your head prickles.  It feels like spiders crawling across the surface of your brain.",
+                    services.translate("Your head prickles.  It feels like spiders crawling across the surface of your brain."),
                     "bad"
                 )
             end
@@ -100,7 +100,7 @@ ccb.runtime.handler("mom_telepathic_on_damage", function(payload)
                 { hit_self = true }
             ))
             if target_kind == "avatar" then
-                services.messages.add("Your mind reels!", "bad")
+                services.messages.add(services.translate("Your mind reels!"), "bad")
             end
         end
     elseif payload.damage_taken > 0 and not blocked then
@@ -172,7 +172,7 @@ ccb.runtime.handler("mom_enervation_on_damage", function(payload)
         if mana >= 150 then
             value(services.spells.set_mana_raw(target, mana - services.random.native_int(100, 200)))
             if target_kind == "avatar" then
-                services.messages.add("You feel a sudden sense of loss.", "bad")
+                services.messages.add(services.translate("You feel a sudden sense of loss."), "bad")
             end
             return
         end
@@ -182,13 +182,13 @@ ccb.runtime.handler("mom_enervation_on_damage", function(payload)
                 stamina = stamina - services.random.native_int(100, 300),
             }))
             if target_kind == "avatar" then
-                services.messages.add("For a moment, you feel exhausted.", "bad")
+                services.messages.add(services.translate("For a moment, you feel exhausted."), "bad")
             end
             return
         end
         value(services.characters.cast_spell(target, drain_spell))
         if target_kind == "avatar" then
-            services.messages.add("You feel your life draining away!", "bad")
+            services.messages.add(services.translate("You feel your life draining away!"), "bad")
         end
     else
         value(services.monsters.cast_spell(target, drain_spell))

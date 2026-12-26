@@ -3,8 +3,6 @@
 #define CATA_SRC_NPC_AUTONOMY_INVENTORY_INTERNAL_H
 
 #include "domains/items/item_location.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 
 class item;
 class npc;

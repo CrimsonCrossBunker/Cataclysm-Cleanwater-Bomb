@@ -32,7 +32,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/overmapbuffer.h"
@@ -58,6 +57,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/computer/computer_session_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_black_box( "black_box" );
 static const itype_id itype_black_box_transcript( "black_box_transcript" );
@@ -86,7 +87,8 @@ static const ter_str_id ter_t_radio_tower( "t_radio_tower" );
 static item *pick_estorage( units::ememory can_hold_ememory, Character &you )
 {
     auto filter = [&can_hold_ememory]( const item & it ) {
-        return ccb::domains::items::is_estorage( it ) && ccb::domains::items::remaining_ememory( it ) >= can_hold_ememory;
+        return ccb::domains::items::is_estorage( it ) &&
+               ccb::domains::items::remaining_ememory( it ) >= can_hold_ememory;
     };
 
     item_location loc;
@@ -348,7 +350,7 @@ void computer_session::action_list_mutations( map & /*here*/, Character & /*you*
 
     if( ss_ret >= 0 && ss_ret < static_cast< int >( mutation_categories_list.size() ) ) {
         const mutation_category_trait &category = mutation_category_trait::get_category(
-                mutation_categories_list[ss_ret].second );
+                    mutation_categories_list[ss_ret].second );
         const std::vector<trait_id> category_mutations = mutations_category[category.id];
 
         auto display_mutation_info = [&]( const int idx ) {
@@ -486,8 +488,10 @@ void computer_session::action_repeater_mod( map &here, Character &you )
     static const mission_type_id repeat = mission_MISSION_OLD_GUARD_REPEATER;
     static const mission_type_id repeatb = mission_MISSION_OLD_GUARD_REPEATER_BEGIN;
     if( you.has_amount( itype_radio_repeater_mod, 1 ) ) {
-        if( !( ccb::domains::character::has_mission_id( you,  commo_3 ) || ccb::domains::character::has_mission_id( you,  commo_4 ) ||
-               ccb::domains::character::has_mission_id( you,  repeat ) || ccb::domains::character::has_mission_id( you,  repeatb ) ) ) {
+        if( !( ccb::domains::character::has_mission_id( you,  commo_3 ) ||
+               ccb::domains::character::has_mission_id( you,  commo_4 ) ||
+               ccb::domains::character::has_mission_id( you,  repeat ) ||
+               ccb::domains::character::has_mission_id( you,  repeatb ) ) ) {
             print_error( _( "You wouldn't gain anything from installing this repeater.  "
                             "However, someone else in the wasteland might reward you "
                             "for doing so." ) );

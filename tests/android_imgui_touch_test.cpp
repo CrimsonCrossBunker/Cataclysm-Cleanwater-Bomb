@@ -18,6 +18,22 @@ TEST_CASE( "android_imgui_touch_preserves_direction_prompts", "[android][imgui][
     CHECK_FALSE( android_imgui_touch::should_capture( false, true, "inventory.main" ) );
 }
 
+TEST_CASE( "android_imgui_touch_capture_legacy_scrollable_windows", "[android][imgui][touch]" )
+{
+    CHECK( android_imgui_touch::should_capture_touch( true, true, false, false, "inventory.main" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( true, true, false, true,
+                 "gameplay.choose_direction" ) );
+    CHECK( android_imgui_touch::should_capture_touch( false, true, false, true, "inventory.main" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, true, true,
+                 "inventory.main" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, false, false,
+                 "inventory.main" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, false, true,
+                 "gameplay.choose_direction" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, false, false, true,
+                 "inventory.main" ) );
+}
+
 TEST_CASE( "android_imgui_touch_tap_waits_for_release", "[android][imgui][touch]" )
 {
     gesture input;

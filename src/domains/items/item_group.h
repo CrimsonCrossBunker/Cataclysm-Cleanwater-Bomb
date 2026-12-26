@@ -377,6 +377,8 @@ class Single_item_creator : public Item_spawn_data
          */
         std::string id;
         Type type;
+        itype_id cached_item_id;
+        item_group_id cached_group_id;
         std::optional<Item_modifier> modifier;
 
         void inherit_ammo_mag_chances( int ammo, int mag ) override;

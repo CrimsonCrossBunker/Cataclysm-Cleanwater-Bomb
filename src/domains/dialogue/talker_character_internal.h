@@ -2,9 +2,6 @@
 #ifndef CATA_SRC_TALKER_CHARACTER_INTERNAL_H
 #define CATA_SRC_TALKER_CHARACTER_INTERNAL_H
 
-#include "item.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class Character;
 class map;

@@ -97,7 +97,7 @@ ccb.content.define_dialogue_topic {
             actions = { "follow" },
         },
         {
-            text = ccb.content.text("<end_talking_later>"),
+            text = ccb.content.text_without_extraction("<end_talking_later>"),
             next_topic = "TALK_DONE",
             actions = { actions.set_first_topic("TALK_pizzaiolo_1"), actions.set_actor_value("interlocutor", "dialogue_pizzaiolo_u_helped_pizzaiolo", "yes") },
         },

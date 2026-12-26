@@ -28,7 +28,9 @@ std::string select_camp_option_by_id(
         return std::string();
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        return port->select_camp_option_by_id( id_and_labels, option );
+        return detail::ui_call( [&]() {
+            return port->select_camp_option_by_id( id_and_labels, option );
+        } );
     }
     return std::string();
 }
@@ -52,7 +54,9 @@ int choose_camp_crafter(
                .value_or( PROMPT_CANCEL );
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        return port->choose_camp_crafter( assigned_npcs, making );
+        return detail::ui_call( [&]() {
+            return port->choose_camp_crafter( assigned_npcs, making );
+        } );
     }
     return PROMPT_CANCEL;
 }
@@ -68,7 +72,9 @@ bool negotiate_camp_recruit_offer(
         return *ans;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        return port->negotiate_camp_recruit_offer( camp, recruit, appeal, food_desire );
+        return detail::ui_call( [&]() {
+            return port->negotiate_camp_recruit_offer( camp, recruit, appeal, food_desire );
+        } );
     }
     return false;
 }
@@ -85,8 +91,10 @@ void select_basecamp_equipment_into(
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->select_basecamp_equipment_into(
-            camp, filter, title, column_title, msg_empty, emit_selected );
+        detail::ui_call( [&]() {
+            port->select_basecamp_equipment_into(
+                camp, filter, title, column_title, msg_empty, emit_selected );
+        } );
     }
 }
 
@@ -104,8 +112,10 @@ void select_give_basecamp_equipment_into(
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->select_give_basecamp_equipment_into(
-            camp, pc, filter, msg, title, total_volume_ml, total_mass_gram, emit_selected );
+        detail::ui_call( [&]() {
+            port->select_give_basecamp_equipment_into(
+                camp, pc, filter, msg, title, total_volume_ml, total_mass_gram, emit_selected );
+        } );
     }
 }
 
@@ -125,9 +135,11 @@ void select_get_basecamp_equipment_into(
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->select_get_basecamp_equipment_into(
-            camp, target_bay, target_omt_ms, pc, filter, msg, title,
-            total_volume_ml, total_mass_gram, emit_selected );
+        detail::ui_call( [&]() {
+            port->select_get_basecamp_equipment_into(
+                camp, target_bay, target_omt_ms, pc, filter, msg, title,
+                total_volume_ml, total_mass_gram, emit_selected );
+        } );
     }
 }
 
@@ -137,7 +149,9 @@ void run_basecamp_player_eats_meal( basecamp &camp )
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->run_basecamp_player_eats_meal( camp );
+        detail::ui_call( [&]() {
+            port->run_basecamp_player_eats_meal( camp );
+        } );
     }
 }
 
@@ -147,7 +161,9 @@ void run_basecamp_worker_assignment_ui( basecamp &camp )
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->run_basecamp_worker_assignment_ui( camp );
+        detail::ui_call( [&]() {
+            port->run_basecamp_worker_assignment_ui( camp );
+        } );
     }
 }
 
@@ -157,7 +173,9 @@ void run_basecamp_job_assignment_ui( basecamp &camp )
         return;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        port->run_basecamp_job_assignment_ui( camp );
+        detail::ui_call( [&]() {
+            port->run_basecamp_job_assignment_ui( camp );
+        } );
     }
 }
 
@@ -171,7 +189,9 @@ bool display_and_choose_mission_opts(
         return false;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        return port->display_and_choose_mission_opts( mission_key, omt_pos, role_id, title );
+        return detail::ui_call( [&]() {
+            return port->display_and_choose_mission_opts( mission_key, omt_pos, role_id, title );
+        } );
     }
     return false;
 }
@@ -184,7 +204,9 @@ std::optional<int> companion_choose_by_skills(
         return std::nullopt;
     }
     if( ICampMissionPromptPort *const port = camp_mission_prompt_port() ) {
-        return port->companion_choose_by_skills( required_skill_ids, silent_failure );
+        return detail::ui_call( [&]() {
+            return port->companion_choose_by_skills( required_skill_ids, silent_failure );
+        } );
     }
     return std::nullopt;
 }

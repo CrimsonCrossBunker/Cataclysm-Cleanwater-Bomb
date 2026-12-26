@@ -41,6 +41,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/game/world_identity.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -90,14 +91,14 @@ static void apply_host_mutations( npc &host_npc, const JsonObject &jo )
             + std::to_string( to_unset.size() )
             + " applied " + std::to_string( applied ) );
     std::string ov_log;
-    for( const auto &ov : host_npc.get_overlay_ids() ) {
+    for( const auto &ov : ccb::domains::character::get_overlay_ids( host_npc ) ) {
         ov_log += ov.first + ' ';
     }
     mp_log( "[cdda-mp] host_npc overlays after appearance: [" + ov_log + "]" );
 }
 
 static std::string compute_host_gear_signature( const JsonObject &jo,
-                                                const std::string &incoming_wielded )
+        const std::string &incoming_wielded )
 {
     // Fingerprint: worn list + appearance array + wielded + weight.
     std::string sig;
@@ -149,7 +150,7 @@ static void apply_host_worn_items( ccb::sim::WorldRuntime &rt, npc &host_npc,
         if( !worn_item.typeId().is_empty() && worn_item.typeId().is_valid() ) {
             applied_log += worn_item.typeId().str() + ' ';
             host_npc.inventory_state().worn.wear_item( host_npc, worn_item,
-                                                       false, false, true, true );
+                    false, false, true, true );
         }
     }
     mp_log( "[cdda-mp] host_worn applied: [" + applied_log + "]" );
@@ -386,7 +387,7 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
             client_send_join( session, *session.local_player );
         } catch( const std::exception & ) {
             leave_client_replica( rt,
-                _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
+                                  _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
             return;
         }
     }

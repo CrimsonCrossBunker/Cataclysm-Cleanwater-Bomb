@@ -68,4 +68,15 @@ register_entries {
             { "subtype", "forest_trail", 40, { "swamp" }, false, false },
         },
     },
+    {
+        id = "local_railroad",
+        calls = {
+            { "subtype", "railroad", 1, { "railroad" }, false, false },
+            { "subtype", "railroad", 2, { "generic_loot_locations" }, false, false },
+            { "subtype", "railroad", 2, { "wilderness" }, false, false },
+            { "subtype", "railroad", 2, { "swamp" }, false, false },
+            { "subtype", "railroad_level_crossing", 2, { "railroad_level_crossing_allowed" }, true, false },
+            { "subtype", "railroad_bridge", 2, { "water" }, true, false },
+        },
+    },
 }

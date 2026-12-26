@@ -5,8 +5,6 @@
 #include <array> // IWYU pragma: export
 
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 
 class Character;
 class item;

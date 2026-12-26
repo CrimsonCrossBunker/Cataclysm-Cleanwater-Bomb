@@ -28,6 +28,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -545,7 +546,8 @@ std::optional<double> vehicle::combined_liquid_fuel_consumption( map &here ) con
     const bool flying = !rotors.empty() &&
                         ccb::domains::vehicles::kinematics::is_aircraft( *this, here );
     const bool afloat = !flying && ( is_watercraft() || ( wheelcache.empty() && !floating.empty() ) );
-    const double max_speed = ( flying ? ccb::domains::vehicles::kinematics::safe_rotor_velocity( *this, here, false ) :
+    const double max_speed = ( flying ? ccb::domains::vehicles::kinematics::safe_rotor_velocity( *this,
+                               here, false ) :
                                afloat ? ccb::domains::vehicles::kinematics::safe_water_velocity( *this, here, false ) :
                                ccb::domains::vehicles::kinematics::safe_ground_velocity( *this, here, false ) ) * 0.0044704;
     if( max_speed < 0.5 ) {
@@ -573,7 +575,8 @@ std::optional<double> vehicle::combined_liquid_fuel_consumption( map &here ) con
                 continue;
             }
             has_liquid = true;
-            const double shaft = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( *this, here, part ) ) * duty;
+            const double shaft = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( *this, here,
+                                                 part ) ) * duty;
             const units::power input = units::from_watt(
                                            ccb::domains::vehicles::drivetrain::liquid_fuel_input_w( part, shaft, speed, !flying && !afloat ) );
             const double input_w = units::to_watt( enchantment_cache.modify_value(

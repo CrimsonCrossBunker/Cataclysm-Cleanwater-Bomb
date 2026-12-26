@@ -1,6 +1,9 @@
 #include "scripting/lua_platform/world/world_internal.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

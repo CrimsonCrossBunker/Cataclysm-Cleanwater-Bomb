@@ -63,7 +63,7 @@ struct addict_effect_totals {
         dex_bonus += u.get_dex();
         per_bonus += u.get_per();
         int_bonus += u.get_int();
-        health_mod += u.get_daily_health();
+        health_mod += ccb::domains::character::get_daily_health( u );
         pkiller += u.get_painkiller();
         pain += u.get_pain();
         focus += u.get_focus();
@@ -78,7 +78,7 @@ static void clear_addictions( Character &u )
     u.metabolism().addictions.clear();
     u.clear_effects();
     u.set_moves( u.get_speed() );
-    u.set_daily_health( 0 );
+    ccb::domains::character::set_daily_health( u,  0 );
     u.set_str_base( 8 );
     u.set_dex_base( 8 );
     u.set_int_base( 8 );
@@ -110,7 +110,8 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
         REQUIRE( u.metabolism().addictions.empty() );
         u.metabolism().addictions.emplace_back( aid, intens );
         REQUIRE( ccb::domains::character::addiction_level( u,  aid ) == intens );
-        auto add = std::find_if( u.metabolism().addictions.begin(), u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
+        auto add = std::find_if( u.metabolism().addictions.begin(),
+        u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
             return a.type == aid;
         } );
         REQUIRE( add != u.metabolism().addictions.end() );

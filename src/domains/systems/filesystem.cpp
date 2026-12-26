@@ -239,7 +239,8 @@ std::filesystem::path native_file_path( const std::filesystem::path &path,
         return path;
     }
     const std::wstring native = absolute.lexically_normal().make_preferred().native();
-    if( ( allow_long_children || native.size() >= MAX_PATH ) &&
+    // Win32 CreateDirectoryW rejects non-extended paths at >= MAX_PATH - 12 (248 chars).
+    if( ( allow_long_children || native.size() >= static_cast<std::size_t>( MAX_PATH - 12 ) ) &&
         native.compare( 0, 4, L"\\\\?\\" ) != 0 &&
         native.compare( 0, 4, L"\\\\.\\" ) != 0 ) {
         return std::filesystem::path( native.compare( 0, 2, L"\\\\" ) == 0 ?
@@ -614,7 +615,7 @@ template std::vector<cata_path> get_directories( const cata_path &root_path,
 
 bool copy_file( const std::string &source_path, const std::string &dest_path )
 {
-    std::ifstream source_stream( std::filesystem::u8path( source_path ),
+    std::ifstream source_stream( native_file_path( std::filesystem::u8path( source_path ) ),
                                  std::ifstream::in | std::ifstream::binary );
     if( !source_stream ) {
         return false;
@@ -626,7 +627,7 @@ bool copy_file( const std::string &source_path, const std::string &dest_path )
 
 bool copy_file( const cata_path &source_path, const cata_path &dest_path )
 {
-    std::ifstream source_stream( source_path.get_unrelative_path(),
+    std::ifstream source_stream( native_file_path( source_path.get_unrelative_path() ),
                                  std::ifstream::in | std::ifstream::binary );
     if( !source_stream ) {
         return false;

@@ -3,12 +3,14 @@
 #define CATA_SRC_MAP_MEMORY_H
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "domains/systems/cata_path.h"
@@ -86,6 +88,18 @@ struct mm_submap {
         void mark_clean() {
             dirty = false;
         }
+        void mark_dirty() {
+            dirty = true;
+            ++dirty_rev;
+        }
+        std::uint64_t dirty_revision() const noexcept {
+            return dirty_rev;
+        }
+        void mark_clean_if_revision( const std::uint64_t rev ) noexcept {
+            if( dirty_rev == rev ) {
+                dirty = false;
+            }
+        }
 
         const memorized_tile &get_tile( const point_sm_ms &p ) const;
         void set_tile( const point_sm_ms &p, const memorized_tile &value );
@@ -100,6 +114,8 @@ struct mm_submap {
         bool valid = true;
         // NOLINTNEXTLINE(cata-serialize)
         bool dirty = false;
+        // NOLINTNEXTLINE(cata-serialize)
+        std::uint64_t dirty_rev = 0;
 };
 
 /**
@@ -245,8 +261,16 @@ class map_memory
         mm_submap &get_submap( const tripoint_abs_sm &sm_pos );
         //@}
 
+    public:
+        struct pending_async_mm_batch {
+            std::shared_ptr<std::atomic<bool>> committed;
+            std::vector<std::pair<shared_ptr_fast<mm_submap>, std::uint64_t>> submaps;
+        };
+
+    private:
         void clear_cache();
         void prune_clean_regions();
+        std::vector<pending_async_mm_batch> pending_async_batches_; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_MAP_MEMORY_H

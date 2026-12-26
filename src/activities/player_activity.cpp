@@ -14,7 +14,8 @@
 #include <memory>
 
 #include "activities/activity_helpers.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
 #include "activities/activity_type.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -573,7 +574,7 @@ void player_activity::do_turn( Character &you )
         // arrival. Resuming now would re-trigger the same fetch/route
         // cycle within the same frame.
         if( !you.has_destination() ) {
-            you.resume_backlog_activity();
+            ccb::domains::character::resume_backlog_activity( you );
         }
         // If whatever activity we were doing forced us to pick something up to
         // handle it, drop any overflow that may have caused

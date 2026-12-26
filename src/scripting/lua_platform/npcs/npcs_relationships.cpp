@@ -3,6 +3,7 @@
 #include "domains/systems/messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -102,7 +103,7 @@ sol::table join_npc_to_player(
                    state, { "unavailable", "No active game is available" } );
     }
     const npc_snapshot_data before_snapshot = capture_npc_snapshot(
-            *entry, runtime_generation, world_generation );
+                *entry, runtime_generation, world_generation );
     sol::table before = snapshot_npc(
                             state, before_snapshot, runtime_generation,
                             world_generation );
@@ -168,7 +169,7 @@ sol::table leave_npc_player(
                    state, { "unavailable", "No active game is available" } );
     }
     const npc_snapshot_data before_snapshot = capture_npc_snapshot(
-            *entry, runtime_generation, world_generation );
+                *entry, runtime_generation, world_generation );
     sol::table before = snapshot_npc(
                             state, before_snapshot, runtime_generation,
                             world_generation );
@@ -233,7 +234,7 @@ sol::table set_npc_guarding(
         return make_game_error_result( state, *error );
     }
     const npc_snapshot_data before_snapshot = capture_npc_snapshot(
-            *entry, runtime_generation, world_generation );
+                *entry, runtime_generation, world_generation );
     sol::table before = snapshot_npc(
                             state, before_snapshot, runtime_generation,
                             world_generation );
@@ -385,7 +386,7 @@ void register_npc_relationship_services(
             return make_game_error_result( state, *error );
         }
         Character *const actor = resolve_exact_character( leader, runtime_generation, world_generation,
-            error );
+                                 error );
         if( actor == nullptr ) {
             return make_game_error_result( state, *error );
         }

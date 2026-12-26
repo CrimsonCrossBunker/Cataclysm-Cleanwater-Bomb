@@ -123,13 +123,13 @@ hooks.define({
     end,
 })
 
-local function crystal_warning_action(held, message)
+local function crystal_warning_action(held, spec)
     return function(p)
         local actor = helpers.resolve_actor(p)
         local flag = held and 1 or 0
         if not helpers.has_effect(actor, "effect_in_the_nether_warning_timer") then
             helpers.add_effect(actor, "effect_in_the_nether_warning_timer", 7200)
-            helpers.msg(message, "mixed", actor)
+            helpers.msg(spec.msg, "mixed", actor)
             helpers.set_var(actor, "using_appropriate_matrix_crystal_for_dissipation", flag)
             return true
         end
@@ -142,12 +142,12 @@ hooks.define({
     id = "mom:matrix_awakening.powers_in_nether_holding_matrix_crystal_warning",
     kind = "action",
     params = { actor = "creature?" },
-    run = crystal_warning_action(true, "As you unleash your powers, you feel a strange fluctuation in the energies, but the matrix crystal you're holding seems to dissipate it.  Still, there's something odd about this place."),
+    run = crystal_warning_action(true, { msg = "As you unleash your powers, you feel a strange fluctuation in the energies, but the matrix crystal you're holding seems to dissipate it.  Still, there's something odd about this place." }),
 })
 
 hooks.define({
     id = "mom:matrix_awakening.powers_in_nether_not_holding_matrix_crystal_warning",
     kind = "action",
     params = { actor = "creature?" },
-    run = crystal_warning_action(false, "As you unleash your powers, you feel a strange fluctuation in the energies.  There's something odd about this place."),
+    run = crystal_warning_action(false, { msg = "As you unleash your powers, you feel a strange fluctuation in the energies.  There's something odd about this place." }),
 })

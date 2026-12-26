@@ -89,12 +89,13 @@ step_controller::outcome step_controller::tick( input_context &ctxt )
     if( g->do_turn() ) {
         return outcome::quit;
     }
-    if( ff_stop_on_dbg_msg && debug_capture::is_initialized()
-        && !debug_capture::instance().logs().empty()
-        && debug_capture::instance().logs().back().turn_num
-        == to_turns<int>( calendar::turn - calendar::turn_zero ) ) {
-        pending_steps = 0;
-        playing = false;
+    if( ff_stop_on_dbg_msg && debug_capture::is_initialized() ) {
+        const std::vector<debug_log_entry> logs = debug_capture::instance().logs_snapshot();
+        if( !logs.empty() && logs.back().turn_num
+            == to_turns<int>( calendar::turn - calendar::turn_zero ) ) {
+            pending_steps = 0;
+            playing = false;
+        }
     }
     if( ff_stop_on_dmg && get_avatar().get_hp() < ff_hp_baseline ) {
         pending_steps = 0;
@@ -274,7 +275,7 @@ void omnibox_state::draw( debug_console &host )
             }
         }
         std::sort( cached_hits.begin(), cached_hits.end(),
-                   []( const auto & a, const auto & b ) {
+        []( const auto & a, const auto & b ) {
             return a.first > b.first;
         } );
         cached_query = query;

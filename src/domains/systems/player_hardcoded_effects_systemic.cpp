@@ -48,6 +48,8 @@
 #include "domains/map/map_destruction_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_bleed( "bleed" );
@@ -313,7 +315,8 @@ void eff_fun_hypovolemia( Character &u, effect &it )
     // from your system to replenish blood quantity
     int intense = it.get_intensity();
 
-    if( calendar::once_every( u.world(), -u.vitamin_rate( vitamin_blood ) ) &&
+    if( calendar::once_every( u.world(), -ccb::domains::character::vitamin_rate( u,
+                              vitamin_blood ) ) &&
         ccb::sim::random::chance( u.world(),  5 ) &&
         u.get_thirst() <= 240 ) {
         u.mod_thirst( ccb::sim::random::range( u.world(),  0, intense ) );
@@ -321,10 +324,10 @@ void eff_fun_hypovolemia( Character &u, effect &it )
     // bleed out lambda
     auto bleed_out = [&] {
         if( u.has_effect( effect_bleed ) )
-    {
-        u.add_msg_player_or_npc( m_bad,
-                                 _( "You bleed to death!" ),
-                                 _( "<npcname> bleeds to death!" ) );
+        {
+            u.add_msg_player_or_npc( m_bad,
+                                     _( "You bleed to death!" ),
+                                     _( "<npcname> bleeds to death!" ) );
             if( u.world() != nullptr && u.world()->events() != nullptr ) {
                 u.world()->events()->send<event_type::dies_from_bleeding>( u.getID() );
             }
@@ -612,7 +615,7 @@ static void sleep_try_dream( Character &u, int &current_sleepiness )
             u.add_msg_if_player( dream );
         }
         if( u.has_trait( trait_THRESH_MYCUS ) && ccb::sim::random::chance( u.world(),  8 ) ) {
-            u.mutate_category( mutation_category_MYCUS, false, true );
+            ccb::domains::character::mutate_category( u,  mutation_category_MYCUS, false, true );
             u.mod_stored_kcal( -87 );
             u.mod_thirst( 10 );
             u.mod_sleepiness( 5 );
@@ -644,7 +647,7 @@ static bool sleep_check_light_wake( Character &u, effect &it, map &here,
             return true;
         }
     } else if( Creature *hostile_critter = u.world() != nullptr ?
-                                          ccb::domains::game::is_hostile_very_close( *u.world() ) : nullptr ) {
+                                           ccb::domains::game::is_hostile_very_close( *u.world() ) : nullptr ) {
         u.add_msg_if_player( _( "You see %s approaching!" ), hostile_critter->disp_name() );
         it.set_duration( 0_turns );
         return true;
@@ -743,7 +746,8 @@ void eff_fun_sleep( Character &u, effect &it )
                               200 ) + ccb::sim::random::range( u.world(),  0, std::abs( u.get_sleepiness() * 2 * 5 ) );
     if( !anesthetized ) {
         sleep_try_dream( u, current_sleepiness );
-        woke_up = here != nullptr && sleep_check_light_wake( u, it, *here, current_sleepiness, tiredness_val );
+        woke_up = here != nullptr &&
+                  sleep_check_light_wake( u, it, *here, current_sleepiness, tiredness_val );
         if( !woke_up ) {
             woke_up = sleep_check_temp_and_thirst_wake( u, it, current_sleepiness );
         }

@@ -50,11 +50,11 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_FRIEND",
         },
         {
-            text = ccb.content.text("<end_talking>"),
+            text = ccb.content.text_without_extraction("<end_talking>"),
             next_topic = "TALK_DONE",
         },
     },

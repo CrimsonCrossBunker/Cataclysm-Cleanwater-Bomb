@@ -144,7 +144,7 @@ ccb.content.define_dialogue_topic {
             actions = { "npc_rules_menu" },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -226,7 +226,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "general_robofac_merc_1_has_gold_deal" } }),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

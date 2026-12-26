@@ -157,15 +157,17 @@ TEST_CASE( "martial_art_techniques_do_not_filter_flying_targets", "[martial_arts
     mtype target_type = *target.type;
     restore_on_out_of_scope restore_type( target.type );
     target.type = &target_type;
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(), technique->crit_tec,
-                                      false, false ).has_value() );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
+             technique->crit_tec,
+             false, false ).has_value() );
     target_type.set_flag( mon_flag_FLIES );
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(), technique->crit_tec,
-                                      false, false ).has_value() );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
+             technique->crit_tec,
+             false, false ).has_value() );
     damage_instance damage;
     int move_cost = 100;
     item_location weapon;
-    dude.perform_technique( *technique, target, damage, move_cost, weapon );
+    ccb::domains::character::perform_technique( dude,  *technique, target, damage, move_cost, weapon );
     if( technique->down_dur > 0 ) {
         CHECK_FALSE( target.is_immune_effect( effect_downed ) );
         CHECK( target.has_effect( effect_downed ) );
@@ -191,7 +193,8 @@ TEST_CASE( "brawling_grapple_throw_uses_lua_and_preserves_existing_style",
     const int moves = dude.get_moves();
     const int stamina = dude.get_stamina();
     CHECK_FALSE( tec_brawl_grapple_throw->activation_allowed( dude, "target", &target ) );
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, tec_brawl_grapple_throw ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target,
+                 tec_brawl_grapple_throw ) );
     CHECK( dude.get_moves() == moves );
     CHECK( dude.get_stamina() == stamina );
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, tec_grapple_hold ) );
@@ -268,11 +271,14 @@ TEST_CASE( "critical_only_techniques_are_automatic_not_manually_forced",
     const int moves = dude.get_moves();
     const int stamina = dude.get_stamina();
     CHECK_FALSE( PRECISE->can_activate() );
-    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  PRECISE, target, dude.used_weapon(), false, false,
-                                          false, true ) );
-    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  PRECISE, target, dude.used_weapon(), false, false,
-                                          false, false ) );
-    CHECK( ccb::domains::character::evaluate_technique( dude,  PRECISE, target, dude.used_weapon(), true, false, false, false ) );
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  PRECISE, target,
+                 dude.used_weapon(), false, false,
+                 false, true ) );
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  PRECISE, target,
+                 dude.used_weapon(), false, false,
+                 false, false ) );
+    CHECK( ccb::domains::character::evaluate_technique( dude,  PRECISE, target, dude.used_weapon(),
+            true, false, false, false ) );
     CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, PRECISE ) );
     CHECK( dude.get_moves() == moves );
     CHECK( dude.get_stamina() == stamina );
@@ -305,7 +311,8 @@ TEST_CASE( "active_techniques_include_current_style_and_weapon_attacks",
     CHECK( std::find( weapon_techniques.begin(), weapon_techniques.end(), RAPID ) !=
            weapon_techniques.end() );
     dude.set_skill_level( skill_melee, 3 );
-    const std::vector<matec_id> critical_techniques = ccb::domains::character::active_techniques( dude );
+    const std::vector<matec_id> critical_techniques = ccb::domains::character::active_techniques(
+                dude );
     const matec_id precise( PRECISE );
     REQUIRE_FALSE( precise->manual_activation );
     REQUIRE( precise->crit_tec );
@@ -378,14 +385,16 @@ TEST_CASE( "active_techniques_preserve_target_conditions_and_attack_costs",
     dude.set_moves( 1000 );
     const int stamina_before = dude.get_stamina();
     target.add_effect( effect_stunned, 1_minutes );
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, test_tech_condition_stun ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target,
+                 test_tech_condition_stun ) );
     CHECK( dude.get_moves() == 1000 );
     CHECK( dude.get_stamina() == stamina_before );
 
     target.remove_effect( effect_stunned );
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  test_tech_condition_stun, target, dude.used_weapon(), false,
-                                      false,
-                                      false, true ) );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  test_tech_condition_stun, target,
+             dude.used_weapon(), false,
+             false,
+             false, true ) );
     melee::clear_stats();
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_tech_condition_stun ) );
     CHECK( melee::combat_stats().attack_count == 1 );
@@ -415,11 +424,13 @@ TEST_CASE( "active_techniques_preserve_buffs_and_area_requirements",
 
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     dude.set_moves( 1000 );
-    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  wide, target, dude.used_weapon(), true, false, false ) );
+    CHECK_FALSE( ccb::domains::character::evaluate_technique( dude,  wide, target, dude.used_weapon(),
+                 true, false, false ) );
     CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, wide ) );
     CHECK( dude.get_moves() == 1000 );
     spawn_test_monster( "mon_zombie", dude_pos + tripoint_rel_ms( 1, 1, 0 ) );
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  wide, target, dude.used_weapon(), true, false, false ) );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  wide, target, dude.used_weapon(), true,
+             false, false ) );
     CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, wide ) );
     CHECK( dude.get_moves() == 1000 );
 }

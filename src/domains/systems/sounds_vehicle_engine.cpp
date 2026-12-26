@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "domains/character/character.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/calendar.h"
@@ -303,11 +304,22 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
     unsigned char noise_factor = 0;
     vehicle *veh = nullptr;
     const tripoint_bub_ms listener_pos = player_character.pos_bub( here );
-    for( wrapped_vehicle entry : here.get_vehicles() ) {
-        const int dist = sound_distance( listener_pos, entry.v->pos_bub( here ) );
-        if( entry.v->vehicle_noise > 0 && entry.v->vehicle_noise - dist > noise_factor ) {
-            noise_factor = entry.v->vehicle_noise - dist;
-            veh = entry.v;
+    const int minz = here.supports_zlevels() ? here.min_z() : here.abs_sub.z();
+    const int maxz = here.supports_zlevels() ? here.max_z() : here.abs_sub.z();
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *const lc = here.get_cache_lazy( zlev );
+        if( lc == nullptr || lc->active_vehicle_list.empty() ) {
+            continue;
+        }
+        for( vehicle *const entry : lc->active_vehicle_list ) {
+            if( entry == nullptr || entry->vehicle_noise <= 0 ) {
+                continue;
+            }
+            const int dist = sound_distance( listener_pos, entry->pos_bub( here ) );
+            if( entry->vehicle_noise - dist > noise_factor ) {
+                noise_factor = entry->vehicle_noise - dist;
+                veh = entry;
+            }
         }
     }
     if( !noise_factor || !veh ) {

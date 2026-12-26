@@ -7,10 +7,6 @@
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "core/map_fwd.h" // IWYU pragma: export
 #include "domains/systems/magic.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class Creature;
 class spell;

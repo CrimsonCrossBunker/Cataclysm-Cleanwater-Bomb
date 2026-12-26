@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-    <assemblyIdentity type="win32" name="com.cleverraven.cataclysmdda" version="0.0.0.0"/>
+    <assemblyIdentity type="win32" name="com.crimsoncrossbunker.cataclysmcb" version="0.0.0.0"/>
     <dependency>
         <dependentAssembly>
             <assemblyIdentity
@@ -21,8 +21,9 @@
         </security>
     </trustInfo>
     <asmv3:application>
-        <asmv3:windowsSettings xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">
-            <activeCodePage>UTF-8</activeCodePage>
+        <asmv3:windowsSettings>
+            <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+            <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
         </asmv3:windowsSettings>
     </asmv3:application>
 </assembly>

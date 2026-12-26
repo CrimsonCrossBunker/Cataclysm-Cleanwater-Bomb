@@ -39,6 +39,7 @@ class temp_crafting_inventory;
 
 
 #include "scripting/lua_platform/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace cata::lua_platform::crafting_detail
 {
@@ -93,8 +94,8 @@ sol::table requirement_group_page(
         const auto &group = groups[group_index];
         const std::size_t alternative_count = group.size();
         const std::size_t alternative_returned = std::min(
-                alternative_count,
-                maximum_requirement_alternatives );
+                    alternative_count,
+                    maximum_requirement_alternatives );
         sol::table alternatives = lua.create_table(
                                       static_cast<int>(
                                           alternative_returned ), 0 );
@@ -342,7 +343,7 @@ sol::table requirements_for_recipe(
     result["deduped_too_complex"] =
         value.deduped_requirements().is_too_complex();
     result["has_required_skills"] =
-        player.has_recipe_requirements( value );
+        ccb::domains::character::has_recipe_requirements( player,  value );
     result["has_required_proficiencies"] =
         value.character_has_required_proficiencies(
             player );

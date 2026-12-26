@@ -48,6 +48,9 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_onfire( "onfire" );
@@ -67,7 +70,7 @@ static LightColorCache &get_light_color_cache( const ccb::sim::WorldRuntime &wr 
     std::shared_ptr<LightColorCache> cache =
         std::static_pointer_cast<LightColorCache>(
             wr.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::lightmap_cache,
-                                       []() -> std::shared_ptr<void> {
+    []() -> std::shared_ptr<void> {
         return std::make_shared<LightColorCache>();
     } ) );
     return *cache;
@@ -177,7 +180,7 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
     auto &lm = map_cache.lm;
     auto &outside_cache = map_cache.outside_cache;
     const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, map_self.min_z(),
-        map_self.max_z() ) );
+                                        map_self.max_z() ) );
     const auto &prev_floor_cache = prev_map_cache.floor_cache;
     const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
     const bool top_floor = zlev == map_self.max_z();
@@ -270,7 +273,7 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
     }
 }
 
-void apply_monster_and_mp_lights( map &map_self )
+void apply_monster_and_mp_lights( map &map_self, const int zlev )
 {
     if( map_self.world() == nullptr || map_self.world()->creatures() == nullptr ) {
         return;
@@ -280,99 +283,151 @@ void apply_monster_and_mp_lights( map &map_self )
             continue;
         }
         const tripoint_bub_ms mp = critter.pos_bub();
-        if( map_self.inbounds( mp ) ) {
-            if( critter.has_effect( effect_onfire ) ) {
-                ccb::domains::maps::apply_light_source( map_self, mp, 8 );
-            }
-            float critter_luminance = critter.calculate_by_enchantment( critter.type->luminance,
-                enchant_vals::mod::LUMINATION, true );
-            if( critter_luminance > 0 ) {
-                ccb::domains::maps::apply_light_source( map_self, mp, critter_luminance );
-            }
+        if( mp.z() != zlev || !map_self.inbounds( mp ) ) {
+            continue;
+        }
+        if( critter.has_effect( effect_onfire ) ) {
+            ccb::domains::maps::apply_light_source( map_self, mp, 8 );
+        }
+        float critter_luminance = 0.0f;
+        if( critter.type->luminance > 0.0f || !critter.get_effects().empty() ) {
+            critter_luminance = critter.calculate_by_enchantment( critter.type->luminance,
+                                enchant_vals::mod::LUMINATION, true );
+        }
+        if( critter_luminance > 0 ) {
+            ccb::domains::maps::apply_light_source( map_self, mp, critter_luminance );
         }
     }
 
     if( map_self.world() != nullptr && map_self.world()->mp_hooks() != nullptr ) {
         for( const ccb::sim::session::PlayerLight &light :
              map_self.world()->mp_hooks()->player_lights( *map_self.world() ) ) {
-            ccb::domains::maps::apply_light_source(
-                map_self, tripoint_bub_ms{ light.position.x, light.position.y, light.position.z },
-                light.luminance );
+            if( light.position.z == zlev ) {
+                ccb::domains::maps::apply_light_source(
+                    map_self, tripoint_bub_ms{ light.position.x, light.position.y, light.position.z },
+                    light.luminance );
+            }
         }
     }
 }
 
-void apply_vehicle_light_sources( map &map_self )
+void emit_vehicle_part_lights( map &map_self, vehicle &v, const int zlev )
 {
-    VehicleList vehs = map_self.get_vehicles();
-    for( wrapped_vehicle &vv : vehs ) {
-        vehicle *v = vv.v;
-        auto lights = ccb::domains::vehicles::power_grid::lights( *( v ) );
-        float veh_luminance = 0.0f;
-        float iteration = 1.0f;
+    auto lights = ccb::domains::vehicles::power_grid::lights( v );
+    float veh_luminance = 0.0f;
+    float iteration = 1.0f;
 
-        for( const vehicle_part *pt : lights ) {
-            const vpart_info &vp = pt->info();
-            if( vp.has_flag( VPFLAG_CONE_LIGHT ) || vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
-                veh_luminance += vp.bonus / iteration;
-                iteration = iteration * 1.1f;
-            }
+    for( const vehicle_part *pt : lights ) {
+        const vpart_info &vp = pt->info();
+        if( vp.has_flag( VPFLAG_CONE_LIGHT ) || vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
+            veh_luminance += vp.bonus / iteration;
+            iteration = iteration * 1.1f;
         }
+    }
 
-        for( const vehicle_part *pt : lights ) {
-            const vpart_info &vp = pt->info();
-            tripoint_bub_ms src = v->bub_part_pos( map_self, *pt );
-            if( !map_self.inbounds( src ) ) {
-                continue;
+    for( const vehicle_part *pt : lights ) {
+        const vpart_info &vp = pt->info();
+        const tripoint_bub_ms src = v.bub_part_pos( map_self, *pt );
+        if( src.z() != zlev || !map_self.inbounds( src ) ) {
+            continue;
+        }
+        if( vp.has_flag( VPFLAG_CONE_LIGHT ) ) {
+            if( veh_luminance > lit_level::LIT ) {
+                ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
+                ccb::domains::maps::apply_light_arc( map_self, src, v.face.dir() + pt->direction,
+                                                     veh_luminance, 45_degrees, vp.light_color );
             }
-
-            if( vp.has_flag( VPFLAG_CONE_LIGHT ) ) {
-                if( veh_luminance > lit_level::LIT ) {
-                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
-                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, veh_luminance,
-                                                         45_degrees, vp.light_color );
-                }
-            } else if( vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
-                if( veh_luminance > lit_level::LIT ) {
-                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
-                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, veh_luminance,
-                                                         90_degrees, vp.light_color );
-                }
-            } else if( vp.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-                if( vp.has_flag( VPFLAG_WALL_MOUNTED ) ) {
-                    tileray tdir( v->face.dir() + pt->direction );
-                    tdir.advance();
-                    tripoint_bub_ms offset = src;
-                    offset.x() = src.x() + tdir.dx();
-                    offset.y() = src.y() + tdir.dy();
-                    ccb::domains::maps::add_light_source( map_self, offset, M_SQRT2, vp.light_color );
-                    ccb::domains::maps::apply_light_arc( map_self, offset, v->face.dir() + pt->direction, vp.bonus,
-                                                         180_degrees, vp.light_color );
-                } else {
-                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
-                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, vp.bonus,
-                                                         180_degrees, vp.light_color );
-                }
-            } else if( vp.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
-                const bool odd_turn = calendar::once_every( map_self.world(), 2_turns );
-                if( ( odd_turn && vp.has_flag( VPFLAG_ODDTURN ) ) ||
-                    ( !odd_turn && vp.has_flag( VPFLAG_EVENTURN ) ) ||
-                    ( !( vp.has_flag( VPFLAG_EVENTURN ) || vp.has_flag( VPFLAG_ODDTURN ) ) ) ) {
-                    ccb::domains::maps::add_light_source( map_self, src, vp.bonus, vp.light_color );
-                }
-            } else {
+        } else if( vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
+            if( veh_luminance > lit_level::LIT ) {
+                ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
+                ccb::domains::maps::apply_light_arc( map_self, src, v.face.dir() + pt->direction,
+                                                     veh_luminance, 90_degrees, vp.light_color );
+            }
+        } else if( vp.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+            tripoint_bub_ms origin = src;
+            if( vp.has_flag( VPFLAG_WALL_MOUNTED ) ) {
+                tileray tdir( v.face.dir() + pt->direction );
+                tdir.advance();
+                origin.x() += tdir.dx();
+                origin.y() += tdir.dy();
+            }
+            ccb::domains::maps::add_light_source( map_self, origin, M_SQRT2, vp.light_color );
+            ccb::domains::maps::apply_light_arc( map_self, origin, v.face.dir() + pt->direction,
+                                                 vp.bonus, 180_degrees, vp.light_color );
+        } else if( vp.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
+            const bool odd_turn = calendar::once_every( map_self.world(), 2_turns );
+            const bool timed = vp.has_flag( VPFLAG_EVENTURN ) || vp.has_flag( VPFLAG_ODDTURN );
+            if( !timed || ( odd_turn && vp.has_flag( VPFLAG_ODDTURN ) ) ||
+                ( !odd_turn && vp.has_flag( VPFLAG_EVENTURN ) ) ) {
                 ccb::domains::maps::add_light_source( map_self, src, vp.bonus, vp.light_color );
             }
+        } else {
+            ccb::domains::maps::add_light_source( map_self, src, vp.bonus, vp.light_color );
         }
+    }
+}
 
-        for( const vpart_reference &vpr : v->get_any_parts( VPFLAG_CARGO ) ) {
-            const tripoint_bub_ms pos = vpr.pos_bub( map_self );
-            if( !map_self.inbounds( pos ) || vpr.info().has_flag( "COVERED" ) ) {
-                continue;
-            }
-            const vehicle_stack items = vpr.items();
-            if( !items.empty() ) {
-                ccb::domains::maps::add_light_from_items( map_self, pos, items );
+void apply_vehicle_light_sources_for_vehicle( map &map_self, vehicle *const v, const int zlev )
+{
+    if( v == nullptr ) {
+        return;
+    }
+    if( !v->light_parts.empty() ) {
+        emit_vehicle_part_lights( map_self, *v, zlev );
+    }
+
+    if( v->uncovered_cargo_parts.empty() ) {
+        v->cargo_light_cache_dirty = false;
+        v->has_luminous_cargo = false;
+        return;
+    }
+    if( !v->cargo_light_cache_dirty && !v->has_luminous_cargo && v->active_items.empty() ) {
+        return;
+    }
+    bool any_emitted = false;
+    bool skipped_other_z_or_oob = false;
+    for( const int part_idx : v->uncovered_cargo_parts ) {
+        if( part_idx < 0 || static_cast<std::size_t>( part_idx ) >= v->parts.size() ) {
+            continue;
+        }
+        const vehicle_part &vp = v->parts[part_idx];
+        if( vp.removed || vp.is_fake || vp.is_broken() || vp.items.empty() ) {
+            continue;
+        }
+        const tripoint_bub_ms pos = v->bub_part_pos( map_self, vp );
+        if( pos.z() != zlev || !map_self.inbounds( pos ) ) {
+            skipped_other_z_or_oob = true;
+            continue;
+        }
+        ccb::domains::maps::add_light_from_items( map_self, pos, v->get_items( vp ), &any_emitted );
+    }
+    if( !skipped_other_z_or_oob ) {
+        v->has_luminous_cargo = any_emitted;
+        v->cargo_light_cache_dirty = false;
+    }
+}
+
+void apply_vehicle_light_sources( map &map_self, const int zlev )
+{
+    for( vehicle *const v : map_self.access_cache( zlev ).vehicle_list ) {
+        apply_vehicle_light_sources_for_vehicle( map_self, v, zlev );
+    }
+    if( !map_self.supports_zlevels() ) {
+        return;
+    }
+    const int lo_z = std::max( map_self.min_z(), zlev - 2 );
+    const int hi_z = std::min( map_self.max_z(), zlev + 2 );
+    for( int vz = lo_z; vz <= hi_z; ++vz ) {
+        if( vz == zlev ) {
+            continue;
+        }
+        const level_cache *const ch = map_self.get_cache_lazy( vz );
+        if( ch == nullptr ) {
+            continue;
+        }
+        for( vehicle *const v : ch->vehicle_list ) {
+            if( v != nullptr && v->has_multi_z_parts ) {
+                apply_vehicle_light_sources_for_vehicle( map_self, v, zlev );
             }
         }
     }
@@ -419,7 +474,8 @@ double lightmap_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -481,6 +537,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     // Apparent visibility depends on the rebuilt lighting, even if sight is unchanged.
     map_self.invalidate_visibility_cache();
     map_cache.lightmap_generation = next_cache_generation();
+    ++map_self.cache_state().lightmap_revision_;
 
     auto &lm = map_cache.lm;
     auto &sm = map_cache.sm;
@@ -520,10 +577,15 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     probe.mark( probe.tint_ms );
 
     if( map_self.world() != nullptr ) {
-        ccb::domains::maps::apply_character_light( map_self, map_self.world()->player() );
+        Character &pl = map_self.world()->player();
+        if( pl.posz() == zlev ) {
+            ccb::domains::maps::apply_character_light( map_self, pl );
+        }
         if( map_self.world()->creatures() != nullptr ) {
             for( npc &guy : map_self.world()->creatures()->all_npcs() ) {
-                ccb::domains::maps::apply_character_light( map_self, guy );
+                if( guy.posz() == zlev ) {
+                    ccb::domains::maps::apply_character_light( map_self, guy );
+                }
             }
         }
     }
@@ -532,8 +594,8 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     std::vector<std::pair<tripoint_bub_ms, float>> lm_override;
     collect_submap_light_sources( map_self, map_cache, zlev, natural_light, ddc, lm_override );
     probe.mark( probe.submap_ms );
-    apply_monster_and_mp_lights( map_self );
-    apply_vehicle_light_sources( map_self );
+    apply_monster_and_mp_lights( map_self, zlev );
+    apply_vehicle_light_sources( map_self, zlev );
     probe.mark( probe.actors_veh_ms );
 
     const tripoint_bub_ms cache_start( 0, 0, zlev );

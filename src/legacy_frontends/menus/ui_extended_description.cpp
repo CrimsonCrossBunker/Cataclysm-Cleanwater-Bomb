@@ -110,6 +110,7 @@ extended_description_window::extended_description_window( tripoint_bub_ms &p ) :
                        ImGuiWindowFlags_NoNavInputs ),
     p( p )
 {
+    touch_scrollable = true;
     const map &here = get_map();
 
     ctxt = input_context( "EXTENDED_DESCRIPTION" );

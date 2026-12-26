@@ -9,6 +9,9 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/creatures/monster.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
 static const furn_str_id furn_f_wreckage( "f_wreckage" );
@@ -55,9 +58,10 @@ int map_common_bash_info::hp( bool supported, bool blocked ) const
 
 // Bashable - common function
 
-int ccb::domains::maps::bash_rating_internal( const map &/*map_self*/, const std::map<damage_type_id, int> &str,
-                               const furn_t &furniture, const ter_t &terrain,
-                               const bool allow_floor, const vehicle *veh, const int part )
+int ccb::domains::maps::bash_rating_internal( const map &/*map_self*/,
+        const std::map<damage_type_id, int> &str,
+        const furn_t &furniture, const ter_t &terrain,
+        const bool allow_floor, const vehicle *veh, const int part )
 {
     bool furn_smash = false;
     bool ter_smash = false;
@@ -101,7 +105,8 @@ int ccb::domains::maps::bash_rating_internal( const map &/*map_self*/, const std
 
 // 3D bashable
 
-bool ccb::domains::maps::is_bashable( const map &map_self,  const tripoint_bub_ms &p, const bool allow_floor )
+bool ccb::domains::maps::is_bashable( const map &map_self,  const tripoint_bub_ms &p,
+                                      const bool allow_floor )
 {
     if( !map_self.inbounds( p ) ) {
         DebugLog( D_WARNING, D_MAP ) << "Looking for out-of-bounds is_bashable at "
@@ -117,7 +122,8 @@ bool ccb::domains::maps::is_bashable( const map &map_self,  const tripoint_bub_m
 }
 
 
-bool ccb::domains::maps::is_bashable_ter( const map &map_self,  const tripoint_bub_ms &p, const bool allow_floor )
+bool ccb::domains::maps::is_bashable_ter( const map &map_self,  const tripoint_bub_ms &p,
+        const bool allow_floor )
 {
     const std::optional<map_ter_bash_info> &ter_bash = map_self.ter( p ).obj().bash;
     return ter_bash && ( !ter_bash->bash_below || allow_floor );
@@ -132,7 +138,8 @@ bool ccb::domains::maps::is_bashable_furn( const map &map_self,  const tripoint_
 
 bool map::is_bashable_ter_furn( const tripoint_bub_ms &p, const bool allow_floor ) const
 {
-    return ccb::domains::maps::is_bashable_furn( *this,  p ) || ccb::domains::maps::is_bashable_ter( *this,  p, allow_floor );
+    return ccb::domains::maps::is_bashable_furn( *this,  p ) ||
+           ccb::domains::maps::is_bashable_ter( *this,  p, allow_floor );
 }
 
 
@@ -164,8 +171,9 @@ int map::bash_resistance( const tripoint_bub_ms &p, const bool allow_floor ) con
 }
 
 
-int ccb::domains::maps::bash_rating( const map &map_self,  const std::map<damage_type_id, int> &str, const tripoint_bub_ms &p,
-                      const bool allow_floor )
+int ccb::domains::maps::bash_rating( const map &map_self,  const std::map<damage_type_id, int> &str,
+                                     const tripoint_bub_ms &p,
+                                     const bool allow_floor )
 {
     if( !map_self.inbounds( p ) ) {
         DebugLog( D_WARNING, D_MAP ) << "Looking for out-of-bounds is_bashable at "
@@ -182,7 +190,8 @@ int ccb::domains::maps::bash_rating( const map &map_self,  const std::map<damage
     const optional_vpart_position vp = map_self.veh_at( p );
     vehicle *const veh = vp ? &vp->vehicle() : nullptr;
     const int part = vp ? vp->part_index() : -1;
-    return ccb::domains::maps::bash_rating_internal( map_self,  str, furniture, terrain, allow_floor, veh, part );
+    return ccb::domains::maps::bash_rating_internal( map_self,  str, furniture, terrain, allow_floor,
+            veh, part );
 }
 
 
@@ -304,8 +313,9 @@ int ccb::domains::maps::collapse_check( const map &map_self,  const tripoint_bub
 
 // there is still some odd behavior here and there and you can get floating chunks of
 // unsupported floor, but this is much better than it used to be
-void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, const bool silent, const bool was_supporting,
-                       const bool destroy_pos )
+void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, const bool silent,
+                                      const bool was_supporting,
+                                      const bool destroy_pos )
 {
     const bool supports = was_supporting || map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p );
     const bool wall_tree = was_supporting || map_self.has_flag( ter_furn_flag::TFLAG_WALL, p ) ||
@@ -333,7 +343,8 @@ void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, 
                 // open air above us
                 map_self.furn_set( tz, furn_str_id::NULL_ID() );
                 map_self.ter_set( tz, ter_t_open_air );
-                creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+                creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                                    nullptr;
                 Creature *critter = creatures != nullptr ? creatures->creature_at( tz ) : nullptr;
                 if( critter != nullptr ) {
                     ccb::domains::maps::creature_on_trap( map_self,  *critter );
@@ -415,7 +426,8 @@ void smash_item_non_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::i
             item_was_damaged = true;
         }
     } else {
-        const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *i )->bloodType() :
+        const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype(
+                                             *i )->bloodType() :
                                          fd_null;
         while( damage_chance > material_factor ||
                ccb::sim::random::ratio( map_self.world(),  damage_chance, material_factor ) ) {
@@ -485,7 +497,8 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
     const Character *const player_character = rt != nullptr ? rt->primary_character() : nullptr;
     const bool player_is_driver = veh != nullptr && player_character != nullptr &&
                                   player_character == veh->get_driver( map_self );
-    const bool player_sees_damage = player_character != nullptr && player_character->sees( map_self, p );
+    const bool player_sees_damage = player_character != nullptr &&
+                                    player_character->sees( map_self, p );
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
             ccb::sim::messages::push( rt,  m_bad, msg );
@@ -495,8 +508,9 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
 
 } // namespace
 
-void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, int power, const std::string &cause_message,
-                       vehicle_part *vp_wheel, vehicle *veh )
+void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, int power,
+                                      const std::string &cause_message,
+                                      vehicle_part *vp_wheel, vehicle *veh )
 {
     if( !map_self.has_items( p ) || map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
         return;
@@ -522,7 +536,8 @@ void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, 
         }
 
         if( vp_wheel != nullptr ) {
-            ccb::domains::vehicles::collision::damage_wheel_on_item( *veh, vp_wheel, *i, &wheel_damage_messages );
+            ccb::domains::vehicles::collision::damage_wheel_on_item( *veh, vp_wheel, *i,
+                    &wheel_damage_messages );
         }
 
         if( i->active ) {
@@ -560,7 +575,8 @@ void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, 
 }
 
 
-ter_str_id ccb::domains::maps::get_roof( const map &map_self,  const tripoint_bub_ms &p, const bool allow_air )
+ter_str_id ccb::domains::maps::get_roof( const map &map_self,  const tripoint_bub_ms &p,
+        const bool allow_air )
 {
     // This function should not be called from the 2D mode
     // Just use t_dirt instead

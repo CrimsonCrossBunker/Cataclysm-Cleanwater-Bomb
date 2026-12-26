@@ -8,7 +8,10 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -103,6 +106,10 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -425,7 +432,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    if( you.get_working_arm_count() < 1 ) {
+    if( ccb::domains::character::get_working_arm_count( you ) < 1 ) {
         ccb::sim::messages::push( you.world(),  m_info,
                                   _( "You can't climb because your arms are too damaged or encumbered." ) );
         return;

@@ -666,7 +666,8 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
         WHEN( "when player cuts npc" ) {
 
             npc &test_npc = *spawn_npc( player.pos_bub().xy() + point::south_west, "thug" );
-            ccb::domains::character::clear_worn( test_npc ); // Ensure the victim doesn't generate with too much protection.
+            ccb::domains::character::clear_worn(
+                test_npc ); // Ensure the victim doesn't generate with too much protection.
             REQUIRE( test_npc.get_hp() == test_npc.get_hp_max() );
             THEN( "bleed effect gets attributed to player" ) {
                 test_npc.deal_damage( player.as_character(), body_part_torso, cut_damage );
@@ -681,7 +682,8 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
     GIVEN( "two npcs" ) {
         npc &npc_src = *spawn_npc( player.pos_bub().xy() + point::south, "bandit" );
         npc &npc_dst = *spawn_npc( player.pos_bub().xy() + point::south_east, "thug" );
-        ccb::domains::character::clear_worn( npc_dst ); // Ensure the victim doesn't generate with too much protection.
+        ccb::domains::character::clear_worn(
+            npc_dst ); // Ensure the victim doesn't generate with too much protection.
         WHEN( "when npc_src cuts npc_dst" ) {
             REQUIRE( npc_dst.get_hp() == npc_dst.get_hp_max() );
             THEN( "bleed effect gets attributed to npc_src" ) {
@@ -721,7 +723,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
 
     // Make sure they have none of these vitamins at the start
     // Except vitv, because the vitamin tick applies immediately when the effect is added
-    subject.vitamin_set( vitv, 0 );
+    ccb::domains::character::vitamin_set( subject,  vitv, 0 );
     REQUIRE( subject.vitamin_get( vitv ) == 0 );
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
 

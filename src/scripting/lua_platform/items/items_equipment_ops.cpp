@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -255,7 +256,8 @@ bool equipment_worn_item_conflicts(
         !existing.has_flag( flag_AURA ) ) {
         return true;
     }
-    if( !ccb::domains::items::is_power_armor( incoming ) && ccb::domains::items::is_power_armor( existing ) &&
+    if( !ccb::domains::items::is_power_armor( incoming ) &&
+        ccb::domains::items::is_power_armor( existing ) &&
         !incoming.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
         !incoming.has_flag( flag_AURA ) ) {
         return true;

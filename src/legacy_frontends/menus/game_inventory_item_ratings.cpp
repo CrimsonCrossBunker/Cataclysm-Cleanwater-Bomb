@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,18 +88,15 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -239,7 +235,7 @@ void view_recipe_crafting_menu( const item &it )
                 const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, id, &you );
                 ( void )crafter;
                 if( rec != nullptr && crafting_allowed( you, *rec ) ) {
-                    you.make_craft( rec->ident(), std::max( 1, batch_size ), std::nullopt );
+                    ccb::domains::character::make_craft( you,  rec->ident(), std::max( 1, batch_size ), std::nullopt );
                 }
             } else {
                 ccb::domains::character::craft( you, std::nullopt, id );
@@ -272,7 +268,8 @@ void view_recipe_crafting_menu( const item &it )
     }
 
     std::string filterstring = string_format( "r:%s", itname );
-    ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() : g->runtime(), [&]() {
+    ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() :
+    g->runtime(), [&]() {
         ccb::domains::character::craft( you, std::nullopt, recipe_id(), filterstring );
     } );
 }
@@ -346,7 +343,8 @@ hint_rating rate_action_read( const avatar &you, const item &it )
     }
 
     std::vector<std::string> dummy;
-    return ccb::domains::character::get_book_reader( you,  it, dummy ) ? hint_rating::good : hint_rating::iffy;
+    return ccb::domains::character::get_book_reader( you,  it,
+            dummy ) ? hint_rating::good : hint_rating::iffy;
 }
 
 hint_rating rate_action_take_off( const avatar &you, const item &it )

@@ -19,15 +19,16 @@
 #include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_mapgen.h" // IWYU pragma: export
 
 class mapgendata;
 
 namespace cata::lua_platform
 {
 class mapgen_update_token;
+class overmap_tile_token;
 class script_game_id;
 class script_tripoint_coord;
 class script_mapgen_context;

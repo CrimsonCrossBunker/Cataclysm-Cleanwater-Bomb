@@ -361,7 +361,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_told_u_about_warehouse_autodoc"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -1571,7 +1571,7 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<fcl_hub_has_interface>"),
+            text = ccb.content.text_without_extraction("<fcl_hub_has_interface>"),
             false_text = ccb.content.text("Actually, I'm familiar with these cybernetics.  I already have one."),
             text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_B_EXODII_INTERFACE",
@@ -1585,7 +1585,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_act_exodi_intercom_autodoc_b_hub01_promised_cbm_reward") },
         },
         {
-            text = ccb.content.text("<fcl_hub_new_cybernetics>"),
+            text = ccb.content.text_without_extraction("<fcl_hub_new_cybernetics>"),
             false_text = ccb.content.text("Cybernetics?  What do you mean by that?"),
             text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_B_CYBERNETICS_INFO",

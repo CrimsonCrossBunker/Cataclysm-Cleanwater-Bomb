@@ -77,6 +77,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "taurus_judge",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.text(".45/.410 shotshell revolver"),
     description = ccb.content.text("A stainless steel 5 shot revolver, capable of firing .410 shells or 45 Colt cartridges."),

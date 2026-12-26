@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/addiction.h"
 #include "domains/items/auto_pickup.h"
@@ -64,6 +63,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/character/vitamin.h"
+#include "domains/npc/npc.h"
 
 void npc_personality::deserialize( const JsonObject &data )
 {

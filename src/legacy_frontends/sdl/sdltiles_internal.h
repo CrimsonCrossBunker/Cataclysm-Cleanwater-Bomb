@@ -48,10 +48,10 @@ extern input_event last_input;
 extern renderer_resource_coordinator renderer_coordinator;
 
 #if defined(__ANDROID__)
-using quick_shortcuts_t = std::list<input_event>;
-extern std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
-extern input_context touch_input_context;
-extern uint32_t finger_repeat_delay;
+    using quick_shortcuts_t = std::list<input_event>;
+    extern std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
+    extern input_context touch_input_context;
+    extern uint32_t finger_repeat_delay;
 #endif
 
 namespace sdltiles_3d
@@ -76,7 +76,6 @@ namespace sdltiles_shared
 {
 extern tileset_cache ts_cache;
 extern uint32_t lastupdate;
-extern uint32_t interval;
 extern bool needupdate;
 extern bool recovery_redraw_pending;
 extern bool last_input_has_explicit_mouse_pos;
@@ -134,6 +133,7 @@ struct android_imgui_touch_runtime {
     bool frame_pending = false;
     bool wake_owner_after_frame = false;
     bool completed_tap_after_frame = false;
+    bool last_tap_was_imgui = false;
 };
 
 constexpr std::uint32_t android_imgui_frame_interval = 16;
@@ -239,8 +239,8 @@ point compute_display_buffer_dims();
 point compute_drawable_dims();
 void refresh_drawable_dims();
 #if !defined(__ANDROID__)
-SDL_Rect get_display_buffer_render_rect();
-point desktop_terminal_size();
+    SDL_Rect get_display_buffer_render_rect();
+    point desktop_terminal_size();
 #endif
 point window_size_for_pixels( const point &pixels );
 bool SetupRenderTarget();
@@ -248,6 +248,7 @@ bool SetupInitialRenderTarget( const std::optional<point> &requested_pixel_size 
 SDL_Renderer_Ptr create_game_renderer( const std::string &renderer_name, bool software );
 void detect_renderer_backend();
 void rebuild_geometry_strategy( bool software_renderer );
+void prewarm_renderer_resources();
 bool SDLCALL renderer_event_watch( void *userdata, SDL_Event *event );
 void select_applied_memory_preset();
 void WinCreate();
@@ -274,8 +275,12 @@ bool add_alt_code( char c );
 int end_alt_code();
 int sdl_keysym_to_curses( const CataKeysym &keysym );
 input_event sdl_keysym_to_keycode_evt( const CataKeysym &keysym );
+input_event sdl_mouse_button_to_input_event( Uint8 button, bool down );
+void handle_imgui_owned_text_event( const SDL_Event &ev, bool &text_refresh );
 void focus_aware_start_text_input();
 void focus_aware_stop_text_input();
+bool enqueue_top_level_event_from_ui_bridge( const input_event &evt, bool is_repeat = false );
+void push_ui_sentinel_to_sim_bridge( const char *sentinel_action );
 void CheckMessages();
 
 #if defined(__ANDROID__)
@@ -313,6 +318,8 @@ bool check_messages_android_keyup_back( const SDL_Event &ev, std::uint32_t ticks
 void check_messages_android_textinput( unsigned lc );
 bool handle_android_finger_event_in_check_messages( const SDL_Event &ev, std::uint32_t ticks );
 void handle_android_touch_hold_repeat( std::uint32_t ticks, bool allow_touch_repeat, bool quit );
+void get_quick_shortcut_dimensions_for_count(
+    std::size_t count, float &border, float &width, float &height );
 #endif
 } // namespace sdltiles_shared
 

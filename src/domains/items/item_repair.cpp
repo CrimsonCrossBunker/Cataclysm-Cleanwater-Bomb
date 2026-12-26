@@ -5,7 +5,8 @@
 #include <set>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
@@ -30,6 +31,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace item_repair
 {
@@ -43,7 +45,8 @@ bool mending_choice_available( Character &who, const item &target, const mending
         return false;
     }
     if( choice.debug_toggle ) {
-        return who.has_trait( trait_DEBUG_HS ) && ccb::domains::items::faults_potential( target ).count( choice.fault ) &&
+        return who.has_trait( trait_DEBUG_HS ) &&
+               ccb::domains::items::faults_potential( target ).count( choice.fault ) &&
                ccb::domains::items::has_fault( target,  choice.fault ) == choice.expected_fault;
     }
     return ccb::domains::items::has_fault( target,  choice.fault ) && choice.fix.is_valid() &&
@@ -99,7 +102,8 @@ void mending_selection::deserialize( const JsonObject &data )
 bool can_mend_fault( Character &who, const fault_fix &fix )
 {
     return std::all_of( fix.skills.begin(), fix.skills.end(), [&]( const auto & skill ) {
-        return ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill.first ) >= skill.second;
+        return ccb::domains::character::get_greater_skill_or_knowledge_level( who,
+                skill.first ) >= skill.second;
     } ) &&fix.get_requirements().can_make_with_inventory( &who, who.crafting_inventory(),
             is_crafting_component );
 }
@@ -164,9 +168,11 @@ item_location resolve_target( Character &who, map &here, const repair_target &se
 
     vehicle *veh = source.vehicle > 0 ? vehicle::find_vehicle_by_uid( here, source.vehicle ) : nullptr;
     if( !veh || source.path.size() != 1 || source.path.front() <= 0 ||
-        !ccb::domains::maps::inbounds( here, source.position ) || source.position.z() != selection.origin.z() ||
+        !ccb::domains::maps::inbounds( here, source.position ) ||
+        source.position.z() != selection.origin.z() ||
         veh->magic || std::abs( veh->velocity ) > 100 || who.body_state().controlling_vehicle ||
-        !who.has_morale_to_craft() || veh->get_owner() != selection.vehicle_owner ||
+        !ccb::domains::character::has_morale_to_craft( who ) ||
+        veh->get_owner() != selection.vehicle_owner ||
         ( veh->has_owner() && !veh->is_owned_by( who ) && !selection.allow_theft ) ||
         !vehicle_work_in_reach( who, here, *veh ) ) {
         return {};
@@ -272,9 +278,9 @@ bool start_owned_mending( Character &who, map &here, mending_selection selection
 
     if( selection.debug_toggle ) {
         if( selection.expected_fault ) {
-            ccb::domains::items::remove_fault( *(target),  selection.fault );
+            ccb::domains::items::remove_fault( *( target ),  selection.fault );
         } else {
-            ccb::domains::items::set_fault( *(target),  selection.fault, true, nullptr, true );
+            ccb::domains::items::set_fault( *( target ),  selection.fault, true, nullptr, true );
         }
         target.on_contents_changed();
         who.set_moves( 0 );
@@ -293,8 +299,9 @@ std::vector<tool_option> tools_for( Character &you, const item_location &target 
     if( !target || target->damage() <= target->degradation() ) {
         return result;
     }
-    const std::set<itype_id> &supported = ccb::domains::items::repaired_with( *(target) );
-    const std::vector<item_location> tools = ccb::domains::character::nearby( you,  [&supported, &target]( const item * it,
+    const std::set<itype_id> &supported = ccb::domains::items::repaired_with( *( target ) );
+    const std::vector<item_location> tools = ccb::domains::character::nearby( you,  [&supported,
+            &target]( const item * it,
     const item * ) {
         return it != target.get_item() && supported.count( it->typeId() ) > 0;
     } );

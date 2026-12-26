@@ -10,6 +10,8 @@ content.add(content.RegionSettings {
     forest_composition = "default",
     forest_trails = "default",
     highways = "default",
+    place_railroads = true,
+    place_railroads_before_roads = true,
     cities = "default",
     map_extras = "default",
     terrain_furniture = "default",
@@ -296,6 +298,7 @@ content.add(content.RegionSettingsCity {
         { "cs_public_space", 100 },
         { "cs_city_dump_small", 100 },
         { "cs_open_sewer", 33 },
+        { "railroad_station_city", 5 },
     },
     shops = {
         { "deserter_city", 100 },

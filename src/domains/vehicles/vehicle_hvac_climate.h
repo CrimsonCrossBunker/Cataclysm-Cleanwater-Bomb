@@ -26,6 +26,7 @@ bool is_hvac_indoors( const map &here, const tripoint_bub_ms &position );
 void set_hvac_link( item &unit, const tripoint_abs_ms &destination, const itype_id &material,
                     int quantity );
 void update_vehicle_climate( map &here, vehicle &target );
+bool has_active_vehicle_climate( const vehicle &target );
 bool is_room_heat_source( const vpart_reference &part );
 double room_appliance_watts( map &here, const vpart_reference &part, double outside_c,
                              double room_c );

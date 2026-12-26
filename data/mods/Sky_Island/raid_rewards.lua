@@ -40,12 +40,12 @@ local statue_flags = { "NOCOLLIDE", "NO_PICKUP_ON_EXAMINE", "TRANSPARENT" }
 for _, spec in ipairs({
     {
         id = "f_warpshardrewardstatue",
-        description = "A strange statue with an arm raised, holding some warp shards in it's palm.",
+        description = ccb.content.text("A strange statue with an arm raised, holding some warp shards in it's palm."),
         on_examine = "sky_warp_shard_reward",
     },
     {
         id = "f_warpshardrewardstatue_empty",
-        description = "A strange statue with an arm raised, it's palm empty.",
+        description = ccb.content.text("A strange statue with an arm raised, it's palm empty."),
     },
 }) do
     local obelisk = content.Furniture {

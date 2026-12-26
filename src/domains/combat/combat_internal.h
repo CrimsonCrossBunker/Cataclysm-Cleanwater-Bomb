@@ -15,7 +15,6 @@
 #include <vector> // IWYU pragma: export
 
 #include "domains/game/action.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/color.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
@@ -23,6 +22,8 @@
 #include "domains/combat/ranged.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "domains/character/character_types.h" // IWYU pragma: export
 
 class Creature;
 class creature_tracker;
@@ -76,6 +77,9 @@ void make_gun_sound_effect( const Character &p, bool burst, item *weapon );
 projectile make_gun_projectile( const item &gun, Character &guy );
 void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_bub_ms &pos );
 bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun );
+bool handle_manual_hammer_cock( Character &char_self, map &here, item &gun );
+bool prepare_manual_action_before_shot( Character &char_self, map &here, item &gun );
+void update_hammer_after_shot( item &gun );
 bool manual_release_or_cycle_bolt( Character &char_self, map &here, item &gun );
 void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, item &gun );
 

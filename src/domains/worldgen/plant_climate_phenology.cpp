@@ -19,7 +19,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
@@ -38,7 +37,6 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/worldgen/weather_type.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -105,7 +103,7 @@ std::pair<double, double> seasonal_temperature_range( const regional_climate::no
 }
 
 const std::unordered_map<itype_id, std::vector<photoperiod_reference_point>> &
-photoperiod_references()
+        photoperiod_references()
 {
     static const auto references = [] {
         std::unordered_map<itype_id, std::vector<photoperiod_reference_point>> result;
@@ -137,7 +135,8 @@ photoperiod_references()
 
 ccb::internal::plant_climate_split::crop_day build_crop_day(
     const ccb::sim::WorldRuntime *world, const weather_manager &weather,
-    const weather_generator &generator, const ccb::internal::plant_climate_split::crop_weather_cell &cell,
+    const weather_generator &generator,
+    const ccb::internal::plant_climate_split::crop_weather_cell &cell,
     const tripoint_abs_ms &location, time_point start, bool field_history )
 {
     const std::string eternal = options_manager::get_option<std::string>(
@@ -237,7 +236,7 @@ crop_climate_world_state *try_slot_state( const ccb::sim::WorldRuntime *world )
 std::size_t field_hash( const ccb::sim::WorldRuntime *world, point_abs_omt field )
 {
     const unsigned int seed = world != nullptr ? ccb::domains::game::get_seed( *world ) : 0;
-    return std::hash<point_abs_omt>{}( field ) ^ seed;
+    return std::hash<point_abs_omt> {}( field ) ^ seed;
 }
 
 bool is_crop_field( const ccb::sim::WorldRuntime *world, point_abs_omt field )
@@ -343,7 +342,8 @@ const crop_day *sample_day( const ccb::sim::WorldRuntime *world, const tripoint_
         days.clear();
     }
     const tripoint_abs_ms location = project_to<coords::ms>( cell ) + point( 384, 384 );
-    crop_day built = build_crop_day( world, weather, generator, *cached, location, start, field_history );
+    crop_day built = build_crop_day( world, weather, generator, *cached, location, start,
+                                     field_history );
     return &days.emplace( day, std::move( built ) ).first->second;
 }
 
@@ -529,7 +529,8 @@ std::optional<int> local_fruit_ripe_day( const ccb::sim::WorldRuntime *world,
     if( cached == nullptr ) {
         return std::nullopt;
     }
-    if( const auto previous = cached->ripening.find( fruit.harvest ); previous != cached->ripening.end() ) {
+    if( const auto previous = cached->ripening.find( fruit.harvest );
+        previous != cached->ripening.end() ) {
         return previous->second;
     }
     auto result = cached->ripening.emplace( fruit.harvest, std::nullopt ).first;

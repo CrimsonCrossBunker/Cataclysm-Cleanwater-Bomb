@@ -4,6 +4,7 @@ local ccb = require("ccb")
 ccb.content.define_item {
     id = "raging_bull",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.plural_text("Taurus Raging Bull", "Taurus Raging Bull"),
     description = ccb.content.text("The Taurus Raging Bull is a 5-shot revolver chambered in .454 Casull.  It has impressive stopping power."),

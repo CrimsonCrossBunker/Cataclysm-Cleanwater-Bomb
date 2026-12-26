@@ -16,7 +16,7 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -63,7 +63,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -197,7 +196,7 @@ bool inscribe_actor::item_inscription( item &tool, item &cut,
     std::string messageprefix = ( hasnote ? _( "(To delete, clear the text and confirm)\n" ) : "" ) +
                                 //~ %1$s: gerund (e.g. carved), %2$s: item name
                                 string_format( pgettext( "carving", "%1$s on the %2$s is: " ),
-                                    gerund, cut.type_name() );
+                                        gerund, cut.type_name() );
 
     const std::string default_text = hasnote ? cut.get_var( carving ) : std::string();
     const std::string prompt_label = string_format( _( "%s what?" ), verb );
@@ -388,7 +387,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         p->add_msg_if_player( m_bad, _( "Sorcerers cannot learn spells from books or scrolls." ) );
         return std::nullopt;
     }
-    if( !ccb::domains::character::has_morale_to_read( *(p) ) ) {
+    if( !ccb::domains::character::has_morale_to_read( *( p ) ) ) {
         p->add_msg_if_player( m_bad, _( "What's the point of studying?  (Your morale is too low!)" ) );
         return std::nullopt;
     }
@@ -473,14 +472,14 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         const int ui_index = *dur_ans->selected_index;
         if( ui_index == 5 ) {
             p->assign_activity( study_spell_activity_actor( selected_spell,
-                    p->progression().magic->get_spell( selected_spell ).get_level( p->world() ) + 1 ) );
+                                p->progression().magic->get_spell( selected_spell ).get_level( p->world() ) + 1 ) );
             return 0;
         }
         time_duration study_time = ui_times[ui_index];
         spell &studying = p->progression().magic->get_spell( selected_spell );
         if( studying.get_difficulty( *p ) < static_cast<int>( p->get_skill_level( studying.skill() ) ) ) {
-            ccb::domains::character::handle_skill_warning( *(p),  studying.skill(),
-                                     true ); // show the skill warning on start reading, since we don't show it during
+            ccb::domains::character::handle_skill_warning( *( p ),  studying.skill(),
+                    true ); // show the skill warning on start reading, since we don't show it during
         }
         p->assign_activity( study_spell_activity_actor( selected_spell, study_time ) );
         return 0;

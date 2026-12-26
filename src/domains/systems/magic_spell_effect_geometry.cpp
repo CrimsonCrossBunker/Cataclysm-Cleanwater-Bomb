@@ -30,7 +30,6 @@
 #include "domains/systems/magic_ter_furn_transform.h"
 #include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/monstergenerator.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/pickup.h"
@@ -58,6 +57,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
+#include "domains/map/map.h"
 
 namespace spell_detail
 {
@@ -285,7 +285,7 @@ static std::set<tripoint_bub_ms> spell_effect_line_on_map( const map *here,
     const point_rel_ms abs_delta = delta.abs();
     // Primary axis of delta vector
     const point_rel_ms axis_delta = abs_delta.x() > abs_delta.y() ? point_rel_ms( delta.x(),
-        0 ) : point_rel_ms( 0, delta.y() );
+                                    0 ) : point_rel_ms( 0, delta.y() );
     // Clockwise Perpendicular of axis vector
     const point_rel_ms cw_perp_axis( -axis_delta.y(), axis_delta.x() );
     const point_rel_ms unit_cw_perp_axis( sgn( cw_perp_axis.x() ), sgn( cw_perp_axis.y() ) );

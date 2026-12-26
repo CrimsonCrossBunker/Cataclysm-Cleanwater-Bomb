@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_GENERIC_FACTORY_METHODS_H
 #define CATA_SRC_GENERIC_FACTORY_METHODS_H
 
+#include "domains/systems/string_id_utils.h"
+
 template<typename T>
 inline bool generic_factory<T>::find_id( const string_id<T> &id, int_id<T> &result ) const
 {
@@ -10,14 +12,19 @@ inline bool generic_factory<T>::find_id( const string_id<T> &id, int_id<T> &resu
         return is_valid( result );
     }
     const auto iter = map.find( id );
+    const bool can_cache = !ccb::systems::is_parallel_string_id_lookup_active();
     // map lookup happens at most once per string_id instance per generic_factory::version
     // id was not found, explicitly marking it as "invalid"
     if( iter == map.end() ) {
-        id.set_cid_version( INVALID_CID, version );
+        if( can_cache ) {
+            id.set_cid_version( INVALID_CID, version );
+        }
         return false;
     }
     result = iter->second;
-    id.set_cid_version( result.to_i(), version );
+    if( can_cache ) {
+        id.set_cid_version( result.to_i(), version );
+    }
     return true;
 }
 

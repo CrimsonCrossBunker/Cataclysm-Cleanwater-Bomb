@@ -41,7 +41,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"

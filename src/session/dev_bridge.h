@@ -33,6 +33,12 @@ void stop();
 /** Fast lock-free check whether the dev bridge is running. */
 bool is_active();
 
+/** Fast lock-free check whether any RPC command is waiting to run on the main thread. */
+bool has_pending_commands();
+
+/** Fast check whether send_keys settle waiters are ready to resolve (all injected keys consumed). */
+bool has_ready_settle_waiters();
+
 /** Whether interactive debugmsg error popups should be suppressed while active. */
 bool suppress_error_popups();
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -110,11 +111,13 @@ TEST_CASE( "atlas_extended_map_window_loads_original_rock_and_air", "[north_amer
 
     window.load( tripoint_abs_sm( site, 30 ), false, false );
     REQUIRE( window.inbounds_z( 30 ) );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
     CHECK( window.ter( tripoint_bub_ms( middle, 30 ) ) == ter_t_open_air.id() );
     CHECK( !window.inbounds_z( -30 ) );
     REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, 41 ) ) );
     CHECK( window.get_abs_sub().z() == 30 );
     CHECK( window.ter( tripoint_bub_ms( middle, 41 ) ) == ter_t_open_air.id() );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
 }
 
 TEST_CASE( "atlas_diagonal_slopes_have_visible_relief", "[north_america]" )
@@ -369,4 +372,41 @@ TEST_CASE( "atlas_overmap_overlay_queries_handle_layers_without_stored_metadata"
         CHECK( om->find_extras( z, "" ).empty() );
         CHECK_FALSE( om->get_omt_summary( outside ) );
     }
+}
+
+TEST_CASE( "atlas_shifted_z_window_guards_caches_and_invalidates_draw_revision",
+           "[north_america][worldgen]" )
+{
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
+    smallmap sample( &g->runtime() );
+    map &window = *sample.cast_to_map();
+    const point_abs_sm site( 9876, 23456 );
+    const point_bub_ms middle( SEEX, SEEY );
+
+    window.load( tripoint_abs_sm( site, 0 ), false, false );
+    REQUIRE( window.z_origin() == 0 );
+    const uint64_t rev_initial = window.draw_cache_revision();
+
+    REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, OVERMAP_HEIGHT + 1 ) ) );
+    CHECK( window.z_origin() > 0 );
+    CHECK( window.inbounds_z( OVERMAP_HEIGHT + 1 ) );
+    CHECK_FALSE( window.inbounds_z( -OVERMAP_DEPTH ) );
+    CHECK( window.draw_cache_revision() != rev_initial );
+    CHECK( window.get_cache_lazy( -OVERMAP_DEPTH ) == nullptr );
+    CHECK( window.get_cache_lazy( window.max_z() + 1 ) == nullptr );
+    CHECK( &window.get_cache_ref( -OVERMAP_DEPTH ) ==
+           &window.get_cache_ref( window.max_z() + 1 ) );
+    window.update_visibility_cache( -OVERMAP_DEPTH );
+
+    const uint64_t rev_upper = window.draw_cache_revision();
+    REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, -OVERMAP_DEPTH - 1 ) ) );
+    CHECK( window.z_origin() < 0 );
+    CHECK( window.inbounds_z( -OVERMAP_DEPTH - 1 ) );
+    CHECK_FALSE( window.inbounds_z( OVERMAP_HEIGHT ) );
+    CHECK( window.draw_cache_revision() != rev_upper );
+    CHECK( window.get_cache_lazy( OVERMAP_HEIGHT ) == nullptr );
+    CHECK( &window.get_cache_ref( OVERMAP_HEIGHT ) ==
+           &window.get_cache_ref( window.min_z() - 1 ) );
+    window.update_visibility_cache( OVERMAP_HEIGHT );
 }

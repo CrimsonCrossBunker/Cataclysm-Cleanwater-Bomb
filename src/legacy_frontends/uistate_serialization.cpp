@@ -8,7 +8,6 @@
 #include "domains/items/advanced_inv_area.h"
 #include "domains/character/avatar_action.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
 #include "domains/character/world_ui_session.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/systems/json.h"

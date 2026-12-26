@@ -10,7 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cached_options.h"
@@ -73,6 +74,10 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );
@@ -93,26 +98,26 @@ static activity_reason_info vehicle_work_can_do( map &here, const activity_id &,
     }
     const auto check_character = [&]( const Character & other ) -> std::optional<do_activity_reason> {
         if( veh->player_in_control( here, other ) )
-    {
-        return do_activity_reason::NO_VEHICLE;
-    }
-    if( &other == &you )
-    {
-        return std::nullopt;
-    }
-    if( other.pos_bub() == src_loc )
-    {
-        return do_activity_reason::ALREADY_WORKING;
-    }
-    if( other.mind().activity.actor )
+        {
+            return do_activity_reason::NO_VEHICLE;
+        }
+        if( &other == &you )
+        {
+            return std::nullopt;
+        }
+        if( other.pos_bub() == src_loc )
+        {
+            return do_activity_reason::ALREADY_WORKING;
+        }
+        if( other.mind().activity.actor )
         {
             if( const auto index = other.mind().activity.actor->target_vehicle_part_index( *veh ) ) {
                 already_working_indexes.push_back( *index );
             }
         }
         if( other.mind().activity && other.mind().activity.placement != player_activity::invalid_place )
-    {
-        const auto work_spot = here.get_bub( other.mind().activity.placement );
+        {
+            const auto work_spot = here.get_bub( other.mind().activity.placement );
             if( work_spot == src_loc ) {
                 return do_activity_reason::ALREADY_WORKING;
             }
@@ -152,7 +157,7 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
 
     activity_reason_info common_vehicle_work = vehicle_work_can_do( here, act, you, src_loc,
-        already_working_indexes, veh );
+            already_working_indexes, veh );
     if( !common_vehicle_work.can_do ) {
         return common_vehicle_work;
     }
@@ -166,7 +171,8 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     for( vehicle_part *part_elem : parts ) {
         const int vpindex = veh->index_of_part( part_elem, true );
         // if part is not on this vehicle, or if its attached to another part that needs to be removed first.
-        if( vpindex < 0 || !ccb::domains::vehicles::topology::can_unmount( *(veh),  *part_elem ).success() ) {
+        if( vpindex < 0 ||
+            !ccb::domains::vehicles::topology::can_unmount( *( veh ),  *part_elem ).success() ) {
             continue;
         }
         if( res_idx != nullptr &&
@@ -175,7 +181,8 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
         }
         const vpart_info &vpinfo = part_elem->info();
         // If removing this part would make the vehicle non-flyable, avoid it
-        if( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *(veh),  *part_elem, you ) ) {
+        if( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( *( veh ),  *part_elem,
+                you ) ) {
             return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
         }
         // this is the same part that somebody else wants to work on, or already is.
@@ -228,7 +235,7 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
 
     activity_reason_info common_vehicle_work = vehicle_work_can_do( here, act, you, src_loc,
-        already_working_indexes, veh );
+            already_working_indexes, veh );
     if( !common_vehicle_work.can_do ) {
         return common_vehicle_work;
     }
@@ -244,7 +251,8 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
             continue;
         }
         // If repairing this part would make the vehicle non-flyable, avoid it
-        if( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *(veh),  *part_elem, you ) ) {
+        if( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( *( veh ),  *part_elem,
+                you ) ) {
             return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
         }
         if( std::find( already_working_indexes.begin(), already_working_indexes.end(),

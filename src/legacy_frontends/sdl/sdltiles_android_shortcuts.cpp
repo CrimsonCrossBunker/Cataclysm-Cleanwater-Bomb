@@ -1,3 +1,4 @@
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
 #if defined(TILES) && defined(__ANDROID__)
@@ -29,12 +30,14 @@
 #include "domains/systems/output_text.h"
 #include "domains/systems/wcwidth.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/game.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/imgui/android_hud.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 using namespace sdltiles_shared;
 
@@ -83,10 +86,12 @@ void populate_quick_shortcuts( quick_shortcuts_t &qsl, const std::string &catego
     }
 }
 
-std::string resolve_quick_shortcut_hint( const int key, const input_event &event )
+std::string resolve_quick_shortcut_hint( const int key, const input_event &event,
+        const input_context &hint_ctxt, const bool allow_inventory_lookup )
 {
     std::string hint_text;
-    if( touch_input_context.get_category() == "INVENTORY" && inv_chars.valid( key ) ) {
+    if( allow_inventory_lookup && touch_input_context.get_category() == "INVENTORY" &&
+        inv_chars.valid( key ) ) {
         Character &player_character = get_player_character();
         hint_text = player_character.inventory_state().inv->find_item(
                         player_character.inventory_state().inv->invlet_to_position(
@@ -104,8 +109,8 @@ std::string resolve_quick_shortcut_hint( const int key, const input_event &event
             }
         }
     } else {
-        hint_text = touch_input_context.get_action_name( touch_input_context.input_to_action( event ) );
-        if( hint_text == "ERROR" ) {
+        hint_text = hint_ctxt.get_action_name( hint_ctxt.input_to_action( event ) );
+        if( allow_inventory_lookup && hint_text == "ERROR" ) {
             hint_text = touch_input_context.get_action_name_for_manual_key( key );
         }
     }
@@ -117,7 +122,8 @@ std::string resolve_quick_shortcut_hint( const int key, const input_event &event
 
 void draw_quick_shortcut_item( const int i, const input_event &event, const bool hovered,
                                const bool shortcut_right, const float border,
-                               const float width, const float height )
+                               const float width, const float height,
+                               const input_context &hint_ctxt, const bool allow_inventory_lookup )
 {
     std::string text = event.text;
     const int key = event.get_first_input();
@@ -130,7 +136,9 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
     const bool check_hint = hovered &&
                             GetTicks() - finger_down_time > static_cast<uint32_t>(
                                 get_option<int>( "ANDROID_INITIAL_DELAY" ) );
-    std::string hint_text = check_hint ? resolve_quick_shortcut_hint( key, event ) : std::string();
+    std::string hint_text = check_hint
+                            ? resolve_quick_shortcut_hint( key, event, hint_ctxt, allow_inventory_lookup )
+                            : std::string();
     const bool show_hint = !hint_text.empty();
 
     const int base_x = shortcut_right
@@ -140,7 +148,8 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
     const int box_h = static_cast<int>( height );
     SDL_Rect rect{ base_x, static_cast<int>( WindowHeight - height ), box_w, box_h };
     SetRenderDrawColor( renderer, 0, 0, 0,
-                        hovered ? 255 : static_cast<Uint8>( get_option<int>( "ANDROID_SHORTCUT_OPACITY_BG" ) * 0.01f * 255.0f ) );
+                        hovered ? 255 : static_cast<Uint8>( get_option<int>( "ANDROID_SHORTCUT_OPACITY_BG" ) * 0.01f *
+                                255.0f ) );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
     RenderFillRect( renderer, &rect );
     if( hovered ) {
@@ -161,7 +170,8 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
     const int text_x = static_cast<int>( ( shortcut_right
                                            ? ( WindowWidth - ( i + 0.5f ) * width - label_px )
                                            : ( ( i + 0.5f ) * width - label_px ) ) / text_scale );
-    const int text_y = static_cast<int>( ( WindowHeight - ( height + font->height * text_scale ) * 0.5f ) /
+    const int text_y = static_cast<int>( ( WindowHeight - ( height + font->height * text_scale ) *
+                                           0.5f ) /
                                          text_scale );
     font->OutputChar( renderer, text, point( text_x + 1, text_y + 1 ), 0,
                       get_option<int>( "ANDROID_SHORTCUT_OPACITY_SHADOW" ) * 0.01f );
@@ -179,7 +189,8 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
                 h_scale *= ( WindowWidth * 0.9f ) / ( font->width * h_scale * hint_length );
             }
             RenderSetScale( renderer, h_scale, h_scale );
-            const int hx = static_cast<int>( ( WindowWidth - ( font->width * hint_length * h_scale ) ) * 0.5f / h_scale );
+            const int hx = static_cast<int>( ( WindowWidth - ( font->width * hint_length * h_scale ) ) * 0.5f /
+                                             h_scale );
             const int hy = static_cast<int>( ( WindowHeight - font->height * h_scale ) * 0.5f / h_scale );
             font->OutputChar( renderer, hint_text, point( hx + 1, hy + 1 ), 0,
                               get_option<int>( "ANDROID_SHORTCUT_OPACITY_SHADOW" ) * 0.01f );
@@ -271,8 +282,8 @@ float android_get_display_density()
     return ans;
 }
 
-void get_quick_shortcut_dimensions( quick_shortcuts_t &qsl, float &border, float &width,
-                                    float &height )
+void sdltiles_shared::get_quick_shortcut_dimensions_for_count(
+    const std::size_t count, float &border, float &width, float &height )
 {
     const float shortcut_dimensions_authored_density = 3.0f;
     float screen_density_scale = android_get_display_density() / shortcut_dimensions_authored_density;
@@ -283,14 +294,20 @@ void get_quick_shortcut_dimensions( quick_shortcuts_t &qsl, float &border, float
                                       get_option<int>( "ANDROID_SHORTCUT_WIDTH_MAX" ) ) );
     float usable_window_width = WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) *
                                 0.01f;
-    if( width * qsl.size() > usable_window_width ) {
-        width *= usable_window_width / ( width * qsl.size() );
+    if( count > 0 && width * count > usable_window_width ) {
+        width *= usable_window_width / ( width * count );
         if( width < min_width ) {
             width = min_width;
         }
     }
     width = std::floor( width );
     height = std::floor( screen_density_scale * get_option<int>( "ANDROID_SHORTCUT_HEIGHT" ) );
+}
+
+void get_quick_shortcut_dimensions( quick_shortcuts_t &qsl, float &border, float &width,
+                                    float &height )
+{
+    sdltiles_shared::get_quick_shortcut_dimensions_for_count( qsl.size(), border, width, height );
 }
 
 input_event *get_quick_shortcut_under_finger( bool down )
@@ -300,7 +317,7 @@ input_event *get_quick_shortcut_under_finger( bool down )
         return NULL;
     }
     quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
-            touch_input_context.get_category() )];
+                                 touch_input_context.get_category() )];
     float border = 0.0f;
     float width = 0.0f;
     float height = 0.0f;
@@ -313,7 +330,8 @@ input_event *get_quick_shortcut_under_finger( bool down )
     const bool shortcut_right = get_option<std::string>( "ANDROID_SHORTCUT_POSITION" ) == "right";
     const float finger_x = down ? finger_down_x : finger_curr_x;
     for( std::list<input_event>::iterator it = qsl.begin(); it != qsl.end(); ++it ) {
-        if( ( i + 1 ) * width > WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) * 0.01f ) {
+        if( ( i + 1 ) * width > WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) *
+            0.01f ) {
             continue;
         }
         i++;
@@ -351,7 +369,7 @@ void reorder_quick_shortcut( quick_shortcuts_t &qsl, int key, bool back )
     for( const auto &event : qsl ) {
         if( event.get_first_input() == key ) {
             input_event event_copy = event;
-            qsl.remove( event );
+            qsl.remove( event_copy );
             add_quick_shortcut( qsl, event_copy, back, false );
             break;
         }
@@ -477,7 +495,8 @@ void remove_stale_inventory_quick_shortcuts()
 
 void draw_terminal_size_preview()
 {
-    const bool preview_terminal_dirty = preview_terminal_width != get_option<int>( "TERMINAL_X" ) * fontwidth
+    const bool preview_terminal_dirty = preview_terminal_width != get_option<int>( "TERMINAL_X" ) *
+                                        fontwidth
                                         || preview_terminal_height != get_option<int>( "TERMINAL_Y" ) * fontheight;
     if( preview_terminal_dirty ||
         ( preview_terminal_change_time > 0 && GetTicks() - preview_terminal_change_time < 1000 ) ) {
@@ -515,7 +534,8 @@ void android_service_display_refresh_requests()
     static unsigned serviced_render_epoch = 0;
     const uint32_t requested_sequence =
         android_display_refresh_sequence.load( std::memory_order_acquire );
-    const unsigned render_epoch = cata_cursesport::curses_render_epoch;
+    const unsigned render_epoch =
+        cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
     if( requested_sequence == serviced_request_sequence &&
         render_epoch == serviced_render_epoch ) {
         return;
@@ -523,7 +543,7 @@ void android_service_display_refresh_requests()
     serviced_request_sequence = requested_sequence;
     serviced_render_epoch = render_epoch;
     android_force_full_redraw();
-    serviced_render_epoch = cata_cursesport::curses_render_epoch;
+    serviced_render_epoch = cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
 }
 
 bool android_keyboard_occludes_shortcuts()
@@ -546,6 +566,10 @@ bool android_wants_text_input( input_context &ctx )
 
 void android_sync_touch_input_context()
 {
+    if( ccb::sim::session::has_active_sim_thread() &&
+        !ccb::sim::session::is_in_sim_ui_sync_call() ) {
+        return;
+    }
     input_context *new_input_context = input_context::input_context_stack.back();
     if( !new_input_context ) {
         return;
@@ -553,7 +577,16 @@ void android_sync_touch_input_context()
     const bool owner_changed = new_input_context != touch_input_context_owner;
     const bool category_changed = new_input_context->get_category() !=
                                   touch_input_context.get_category();
-    if( ( owner_changed || category_changed ) && touch_input_context.allow_text_entry &&
+    const bool scene_changed = new_input_context->get_hud_scene_id() !=
+                               touch_input_context.get_hud_scene_id();
+    const bool same_default_gameplay_context =
+        !category_changed && !scene_changed &&
+        new_input_context->get_category() == "DEFAULTMODE" &&
+        new_input_context->get_registered_manual_keys().empty() &&
+        touch_input_context.get_registered_manual_keys().empty();
+    const bool screen_changed =
+        ( owner_changed || category_changed || scene_changed ) && !same_default_gameplay_context;
+    if( screen_changed && touch_input_context.allow_text_entry &&
         !android_wants_text_input( *new_input_context ) &&
         IsTextInputActive( sdltiles_shared::window.get() ) &&
         get_option<bool>( "ANDROID_AUTO_KEYBOARD" ) ) {
@@ -561,11 +594,10 @@ void android_sync_touch_input_context()
     }
     touch_input_context = *new_input_context;
     touch_input_context_owner = new_input_context;
-    if( owner_changed || category_changed ) {
-        if( android_ui_mode::is_new_ui_build() ) {
-            android_cancel_imgui_touch();
-        }
+    if( screen_changed ) {
+        android_cancel_imgui_touch();
         last_tap_time = 0;
+        android_imgui_touch_state.last_tap_was_imgui = false;
         android_force_full_redraw();
     }
 }
@@ -585,7 +617,6 @@ bool pop_extra_button_input( input_event &event )
 
 void draw_quick_shortcuts()
 {
-    android_sync_touch_input_context();
     if( !android_legacy_shortcuts_enabled() || !quick_shortcuts_enabled ||
         android_keyboard_occludes_shortcuts() ||
         ( get_option<bool>( "ANDROID_HIDE_HOLDS" ) && !is_quick_shortcut_touch && finger_down_time > 0 &&
@@ -593,8 +624,39 @@ void draw_quick_shortcuts()
               get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) ) {
         return;
     }
-
     const bool shortcut_right = get_option<std::string>( "ANDROID_SHORTCUT_POSITION" ) == "right";
+    if( ccb::sim::session::has_active_sim_thread() &&
+        !ccb::sim::session::is_in_sim_ui_sync_call() ) {
+        const android_shortcut_snapshot snap = android_top_level_state().snapshot_shortcuts();
+        if( snap.shortcuts.empty() ) {
+            return;
+        }
+        float border = 0.0f;
+        float width = 0.0f;
+        float height = 0.0f;
+        get_quick_shortcut_dimensions_for_count( snap.shortcuts.size(), border, width, height );
+        const float max_w = WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) * 0.01f;
+        const input_context &hint_ctxt = get_default_mode_input_context_for_mode(
+                                             ccb::sim::session::is_top_level_driving_mode() );
+        const int hovered_idx = is_quick_shortcut_touch
+                                ? find_android_shortcut_index_at( snap, finger_curr_x, finger_curr_y,
+                                        width, height, max_w, shortcut_right )
+                                : -1;
+        int i = 0;
+        for( std::size_t idx = 0; idx < snap.shortcuts.size(); ++idx ) {
+            if( ( i + 1 ) * width > max_w ) {
+                continue;
+            }
+            draw_quick_shortcut_item( i, snap.shortcuts[idx], static_cast<int>( idx ) == hovered_idx,
+                                      shortcut_right, border, width, height, hint_ctxt, false );
+            if( ( ++i + 1 ) * width > WindowWidth ) {
+                break;
+            }
+        }
+        return;
+    }
+
+    android_sync_touch_input_context();
     std::string &category = touch_input_context.get_category();
     if( category == "DEFAULTMODE" && !android_has_active_world() ) {
         return;
@@ -615,11 +677,13 @@ void draw_quick_shortcuts()
     input_event *hovered_quick_shortcut = get_quick_shortcut_under_finger();
     int i = 0;
     for( const input_event &event : qsl ) {
-        if( ( i + 1 ) * width > WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) * 0.01f ) {
+        if( ( i + 1 ) * width > WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) *
+            0.01f ) {
             continue;
         }
         const bool hovered = is_quick_shortcut_touch && hovered_quick_shortcut == &event;
-        draw_quick_shortcut_item( i, event, hovered, shortcut_right, border, width, height );
+        draw_quick_shortcut_item( i, event, hovered, shortcut_right, border, width, height,
+                                  touch_input_context, true );
         i++;
         if( ( i + 1 ) * width > WindowWidth ) {
             break;
@@ -631,7 +695,8 @@ void draw_virtual_joystick()
 {
     if( !get_option<bool>( "ANDROID_SHOW_VIRTUAL_JOYSTICK" ) ||
         finger_down_time <= 0 ||
-        GetTicks() - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ||
+        GetTicks() - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) )
+        ||
         is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ) {
         return;
     }
@@ -663,7 +728,7 @@ void update_finger_repeat_delay()
     const float dist = std::sqrt( delta_x * delta_x + delta_y * delta_y );
     const float longest_window_edge = std::max( WindowWidth, WindowHeight );
     const float t = clamp<float>( ( dist - ( get_option<float>( "ANDROID_DEADZONE_RANGE" ) *
-                                             longest_window_edge ) ) /
+                                    longest_window_edge ) ) /
                                   std::max( 0.01f, get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) * longest_window_edge ),
                                   0.0f, 1.0f );
     const float repeat_delay_min = static_cast<float>( get_option<int>( "ANDROID_REPEAT_DELAY_MIN" ) );

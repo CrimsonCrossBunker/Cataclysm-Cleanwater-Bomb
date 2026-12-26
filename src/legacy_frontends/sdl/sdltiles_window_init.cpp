@@ -1,3 +1,4 @@
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
 #if defined(TILES)
@@ -21,6 +22,7 @@
 #include "legacy_frontends/audio/sdlsound.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "legacy_frontends/sdl/sdl_gpu_options.h"
 
@@ -181,6 +183,18 @@ bool SetupRenderTarget()
         }
     }
     display_buffer = std::move( staged );
+#if defined(__ANDROID__)
+    const SDL_Rect dst = get_android_render_rect( static_cast<float>( buffer_dims.x ),
+                         static_cast<float>( buffer_dims.y ) );
+    constexpr bool is_android = true;
+#else
+    const SDL_Rect dst = get_display_buffer_render_rect();
+    constexpr bool is_android = false;
+#endif
+    SDL_SetTextureScaleMode( display_buffer.get(),
+                             resolve_display_buffer_scale_mode(
+                                 get_option<std::string>( "SCALING_MODE" ),
+                                 buffer_dims.x, buffer_dims.y, dst.w, dst.h, is_android ) );
     return true;
 }
 
@@ -230,7 +244,7 @@ void detect_renderer_backend()
     const char *gpu_driver = "n/a";
     SDL_GPUDevice *gpu_dev = props != 0
                              ? static_cast<SDL_GPUDevice *>( SDL_GetPointerProperty(
-                                     props, SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr ) )
+                                         props, SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr ) )
                              : nullptr;
     if( gpu_dev ) {
         const char *drv = SDL_GetGPUDeviceDriver( gpu_dev );
@@ -378,9 +392,6 @@ static Uint32 configure_window_creation_flags( FullscreenMode &desired_fullscree
 static void configure_android_window_hints()
 {
 #if defined(__ANDROID__)
-    SDL_GL_SetAttribute( SDL_GL_RED_SIZE, 5 );
-    SDL_GL_SetAttribute( SDL_GL_GREEN_SIZE, 6 );
-    SDL_GL_SetAttribute( SDL_GL_BLUE_SIZE, 5 );
 #if defined(SDL_HINT_ANDROID_TRAP_BACK_BUTTON )
     const bool trap_back_button = get_option<bool>( "ANDROID_TRAP_BACK_BUTTON" );
     SDL_SetHint( SDL_HINT_ANDROID_TRAP_BACK_BUTTON, trap_back_button ? "1" : "0" );
@@ -400,7 +411,7 @@ static void configure_gpu_renderer_hints()
     const bool gpu_driver_from_env = std::getenv( "SDL_GPU_DRIVER" ) != nullptr;
     const std::string gpu_backend = get_option<std::string>( "GPU_BACKEND" );
     if( const std::optional<std::string> hint = gpu_backend_hint( gpu_backend,
-                                                gpu_driver_from_env ) ) {
+            gpu_driver_from_env ) ) {
         SDL_SetHint( SDL_HINT_GPU_DRIVER, hint->c_str() );
     }
     DebugLog( D_INFO, DC_ALL ) << "GPU backend option: " << gpu_backend << " (env override: "
@@ -413,7 +424,7 @@ static void configure_gpu_renderer_hints()
         && only_spirv_shader_artifacts_present() ) {
         SDL_SetHint( SDL_HINT_GPU_DRIVER, "vulkan" );
         dbg( D_INFO ) << "Only SPIR-V shader artifacts present; biasing SDL3 "
-                         "GPU device toward Vulkan.";
+                      "GPU device toward Vulkan.";
     }
 #else
     SDL_SetHint( SDL_HINT_RENDER_DRIVER, "gpu,opengl" );
@@ -431,7 +442,7 @@ static void init_win_renderer_and_target( const std::string &renderer_name,
             software_renderer = true;
         } else if( !SetupInitialRenderTarget( requested_pixel_size ) ) {
             dbg( D_ERROR ) <<
-            "Failed to initialize display buffer under accelerated rendering, falling back to software rendering.";
+                           "Failed to initialize display buffer under accelerated rendering, falling back to software rendering.";
             software_renderer = true;
             display_buffer.reset();
             renderer.reset();
@@ -496,10 +507,15 @@ void WinCreate()
     init_win_renderer_and_target( renderer_name, software_renderer, requested_pixel_size );
     detect_renderer_backend();
     refresh_drawable_dims();
+    ccb::frame_clock::set_display_refresh_hz( GetWindowDisplayRefreshRate(
+                sdltiles_shared::window.get() ) );
+    ccb::frame_clock::set_vsync_enabled( !software_renderer );
+    ccb::frame_clock::sync_from_options();
 
 #if !defined(__ANDROID__)
     const point minimum = window_size_for_pixels( point { fontwidth *EVEN_MINIMUM_TERM_WIDTH * scaling_factor,
-        fontheight *EVEN_MINIMUM_TERM_HEIGHT *scaling_factor } );
+                          fontheight *EVEN_MINIMUM_TERM_HEIGHT *scaling_factor
+                                                        } );
     SetWindowMinimumSize( sdltiles_shared::window.get(), minimum.x, minimum.y );
 #else
     SetWindowMinimumSize( sdltiles_shared::window.get(),
@@ -537,7 +553,7 @@ void WinDestroy()
 #endif
     imclient.reset();
     shutdown_sound();
-    tilecontext.reset();
+    store_tilecontext_safe( nullptr );
     sdltiles_3d::on_renderer_destroyed();
     gamepad::quit();
     geometry.reset();

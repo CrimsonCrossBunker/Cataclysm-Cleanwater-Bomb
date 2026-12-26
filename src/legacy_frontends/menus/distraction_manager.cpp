@@ -4,16 +4,9 @@
 #include <vector>
 
 #include "domains/systems/color.h"
-#include "legacy_frontends/curses/cursesdef.h"
-#include "legacy_frontends/input/input_context.h"
-#include "legacy_frontends/output.h"
-#include "legacy_frontends/output_ui.h"
-#include "domains/map/point.h"
 #include "domains/systems/translations.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/uistate.h"
-#include "legacy_frontends/menus/ui_helpers.h"
-#include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 
 namespace distraction_manager
@@ -60,121 +53,43 @@ void distraction_manager_gui::show()
     if( g != nullptr ) {
         sync_distractions_from_world_runtime( g->runtime() );
     }
-    const int iHeaderHeight = 4;
-    int iContentHeight = 0;
-    const int number_of_distractions = get_configurable_distractions().size();
-    catacurses::window w_border;
-    catacurses::window w_header;
-    catacurses::window w;
-
-    ui_adaptor ui;
-    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
-        ui_helpers::full_screen_window( ui, &w, &w_border, &w_header, nullptr,
-                                        &iContentHeight, 1, iHeaderHeight, 0 );
-    } );
-    ui.mark_resize();
-
-    int currentLine = 0;
-    int startPosition = 0;
-
-    input_context ctxt{ "DISTRACTION_MANAGER" };
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_leftright();
-    ctxt.register_navigate_ui_list();
-
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        // Draw border
-        draw_border( w_border, BORDER_COLOR, _( "Distractions manager" ) );
-        wattron( w_border, c_light_gray );
-        mvwaddch( w_border, point( 0, iHeaderHeight - 1 ), LINE_XXXO );
-        mvwaddch( w_border, point( 79, iHeaderHeight - 1 ), LINE_XOXX );
-        mvwaddch( w_border, point( 61, FULL_SCREEN_HEIGHT - 1 ), LINE_XXOX );
-        wattroff( w_border, c_light_gray );
-        wnoutrefresh( w_border );
-
-        // Draw header
-        werase( w_header );
-        fold_and_print( w_header, point::zero, getmaxx( w_header ), c_white,
-                        _( get_configurable_distractions()[currentLine].description.c_str() ) );
-
-        // Draw horizontal line and corner pieces of the table
-        wattron( w_header, c_light_gray );
-        mvwhline( w_header, point( 0, iHeaderHeight - 2 ), LINE_OXOX, 78 );
-        mvwaddch( w_header, point( 60, iHeaderHeight - 2 ), LINE_OXXX );
-        mvwaddch( w_header, point( 60, iHeaderHeight - 1 ), LINE_XOXO );
-        wattroff( w_header, c_light_gray );
-
-        wnoutrefresh( w_header );
-
-        // Clear table
-        mvwrectf( w, point::zero, c_black, ' ', 79, iContentHeight );
-        mvwvline( w, point( 60, 0 ), c_light_gray, LINE_XOXO, iContentHeight ) ;
-
-        draw_scrollbar( w_border, currentLine, iContentHeight, number_of_distractions, point( 0,
-                iHeaderHeight + 1 ) );
-
-        calcStartPos( startPosition, currentLine, iContentHeight, number_of_distractions );
-
-        for( int i = startPosition; i < number_of_distractions; ++i ) {
-            const nc_color line_color = i == currentLine ? hilite( c_white ) : c_white;
-            const nc_color status_color = *( get_configurable_distractions()[i].state ) ? c_light_green :
-                                          c_red;
-            const std::string status_string = *( get_configurable_distractions()[i].state ) ?
-                                              _( "Enabled" ) :
-                                              _( "Disabled" );
-
-            // Print distraction types
-            mvwprintz( w, point( 1, i - startPosition ), line_color, "%s",
-                       _( get_configurable_distractions()[i].name.c_str() ) );
-
-            // Print "Enabled/Disabled" text
-            mvwprintz( w, point( 62, i - startPosition ), status_color, "%s", status_string );
-        }
-
-        wnoutrefresh( w_header );
-        wnoutrefresh( w_border );
-        wnoutrefresh( w );
-    } );
-
+    const auto &distractions = get_configurable_distractions();
+    int selected = 0;
     while( true ) {
-        ui_manager::redraw();
-
-        const std::string action = ctxt.handle_input();
-
-        if( action == "QUIT" ) {
+        uilist menu;
+        menu.title = _( "Distractions manager" );
+        menu.input_category = "DISTRACTION_MANAGER";
+        menu.desc_enabled = true;
+        menu.selected = selected;
+        menu.allow_additional = true;
+        menu.additional_actions = {
+            { "LEFT", to_translation( "Toggle distraction" ) },
+            { "RIGHT", to_translation( "Toggle distraction" ) }
+        };
+        for( size_t i = 0; i < distractions.size(); ++i ) {
+            const configurable_distraction &entry = distractions[i];
+            const std::string status = *entry.state ?
+                                       colorize( _( "Enabled" ), c_light_green ) : colorize( _( "Disabled" ), c_red );
+            menu.addentry_col( static_cast<int>( i ), true, MENU_AUTOASSIGN,
+                               _( entry.name.c_str() ), status, _( entry.description.c_str() ) );
+        }
+        menu.query();
+        if( menu.ret == UILIST_CANCEL ) {
             break;
         }
-
-        bool toggle_state;
-        if( navigate_ui_list( action, currentLine, 5, number_of_distractions, true ) ) {
-        } else if( action == "CONFIRM" || action == "LEFT" || action == "RIGHT" ) {
-            *( get_configurable_distractions()[currentLine].state ) ^= true;
-            if( get_configurable_distractions()[currentLine].is_toggle ) {
-                toggle_state = uistate.distraction_all;
-                uistate.distraction_noise = toggle_state;
-                uistate.distraction_pain = toggle_state;
-                uistate.distraction_attack = toggle_state;
-                uistate.distraction_hostile_close = toggle_state;
-                uistate.distraction_hostile_spotted = toggle_state;
-                uistate.distraction_conversation = toggle_state;
-                uistate.distraction_asthma = toggle_state;
-                uistate.distraction_dangerous_field = toggle_state;
-                uistate.distraction_weather_change = toggle_state;
-                uistate.distraction_hunger = toggle_state;
-                uistate.distraction_thirst = toggle_state;
-                uistate.distraction_temperature = toggle_state;
-                uistate.distraction_mutation = toggle_state;
-                uistate.distraction_oxygen = toggle_state;
-                uistate.distraction_withdrawal = toggle_state;
-                uistate.distraction_craft_step_complete = toggle_state;
-                uistate.distraction_non_hostile_melee = toggle_state;
-                uistate.distraction_toxin_food = toggle_state;
+        if( menu.ret < 0 && menu.ret != UILIST_ADDITIONAL ) {
+            continue;
+        }
+        selected = menu.selected;
+        const configurable_distraction &entry = distractions[selected];
+        *entry.state = !*entry.state;
+        if( entry.is_toggle ) {
+            for( const configurable_distraction &other : distractions ) {
+                *other.state = *entry.state;
             }
-            if( g != nullptr ) {
-                sync_distractions_to_world_runtime( g->runtime() );
-            }
+        }
+        if( g != nullptr ) {
+            sync_distractions_to_world_runtime( g->runtime() );
         }
     }
     if( g != nullptr ) {

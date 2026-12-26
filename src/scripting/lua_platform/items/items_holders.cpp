@@ -1,5 +1,8 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/items/items_internal.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

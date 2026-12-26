@@ -89,4 +89,22 @@ TEST_CASE( "lua_platform_hooks_use_semantic_participant_fields", "[lua][platform
     CHECK( snapshot.kind == "topic" );
 }
 
+TEST_CASE( "lua_platform_on_monster_upgraded_hook_spec", "[lua][platform]" )
+{
+    const auto contains = []( const std::vector<std::string_view> &fields,
+    const std::string_view wanted ) {
+        return std::find( fields.begin(), fields.end(), wanted ) != fields.end();
+    };
+    const cata::lua_platform::script_hook_spec *spec =
+        cata::lua_platform::find_script_hook_spec( "on_monster_upgraded" );
+    REQUIRE( spec );
+    CHECK( spec->mode == cata::lua_platform::script_hook_mode::observe );
+    CHECK( contains( spec->payload_fields, "monster" ) );
+    CHECK( contains( spec->payload_fields, "from_type" ) );
+    CHECK( contains( spec->payload_fields, "to_type" ) );
+    CHECK( contains( spec->payload_fields, "position" ) );
+    CHECK( contains( spec->payload_fields, "reason" ) );
+    CHECK( spec->result_fields.empty() );
+}
+
 #endif // CATA_ENABLE_LUA_PLATFORM

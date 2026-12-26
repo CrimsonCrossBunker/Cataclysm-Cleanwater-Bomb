@@ -99,17 +99,17 @@ std::optional<std::string> android_native_ui::text_input( const std::string &tit
     jobject activity = static_cast<jobject>( GetAndroidActivity() );
     jclass activity_class = env->GetObjectClass( activity );
     jmethodID get_native_ui = env->GetMethodID( activity_class, "getNativeUI",
-        "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                              "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
     jobject native_ui = env->CallObjectMethod( activity, get_native_ui );
     jclass native_ui_class = env->GetObjectClass( native_ui );
     jmethodID text_input_method = env->GetMethodID( native_ui_class, "textInput",
-        "(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;" );
+                                  "(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;" );
     const std::string clean_title = sanitize_dialog_text( title );
     jstring java_title = env->NewStringUTF( clean_title.c_str() );
     jstring java_initial_value = env->NewStringUTF( initial_value.c_str() );
     jstring java_result = static_cast<jstring>( env->CallObjectMethod(
-            native_ui, text_input_method, java_title, java_initial_value,
-            static_cast<jint>( max_length ) ) );
+                              native_ui, text_input_method, java_title, java_initial_value,
+                              static_cast<jint>( max_length ) ) );
 
     std::optional<std::string> result;
     if( java_result != nullptr ) {
@@ -139,11 +139,11 @@ int android_native_ui::single_choice_list( const std::string &header,
     }
     jclass clazz = env->GetObjectClass( activity );
     jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-        "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                                       "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
     jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
     jclass native_ui_cls = env->GetObjectClass( native_ui_obj );
     jmethodID list_menu_method_id = env->GetMethodID( native_ui_cls, "singleChoiceList",
-        "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
+                                    "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
     jstring jstr_message = env->NewStringUTF( header.c_str() );
     jclass string_cls = env->FindClass( "java/lang/String" );
     jstring empty_str = env->NewStringUTF( "" );

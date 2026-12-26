@@ -1,5 +1,6 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::internal::item_sub_split
 {
@@ -44,8 +45,8 @@ void armor_protect_dmg_info( int dmg, std::vector<iteminfo> &info )
 {
     if( dmg > 0 ) {
         info.emplace_back( "ARMOR", _( "Protection values are <bad>reduced by damage</bad> and "
-                           "you may be able to <info>improve them by repairing this "
-                           "item</info>." ) );
+                                       "you may be able to <info>improve them by repairing this "
+                                       "item</info>." ) );
     }
 }
 
@@ -54,7 +55,7 @@ void armor_protect_dmg_info( int dmg, std::vector<iteminfo> &info )
  */
 bool is_pocket_in_item( const item *haystack, const item_pocket *needle )
 {
-    for( const item_pocket *pocket : ccb::domains::items::get_standard_pockets( *(haystack) ) ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_standard_pockets( *( haystack ) ) ) {
         if( needle == pocket ) {
             return true;
         }

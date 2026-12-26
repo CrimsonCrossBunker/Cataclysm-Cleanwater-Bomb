@@ -54,6 +54,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {

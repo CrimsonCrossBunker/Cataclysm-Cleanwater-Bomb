@@ -63,6 +63,7 @@ struct loader_session_state {
     bool candidate_content_is_finalized = false;
     bool script_reload_in_progress = false;
     std::size_t generation_counter = 0;
+    std::shared_ptr<void> bytecode_cache;
 };
 
 void clear_runtime_states_hook_refs( std::vector<runtime_state> &states ) noexcept;
@@ -72,6 +73,7 @@ void replace_runtime_states( std::vector<runtime_state> &dst,
 void discard_and_clear_runtime_states( std::vector<runtime_state> &states );
 
 loader_session_state &session_state();
+std::shared_ptr<void> make_bytecode_cache_store();
 std::string active_ordered_mod_id();
 void set_active_ordered_mod_id( std::string id );
 

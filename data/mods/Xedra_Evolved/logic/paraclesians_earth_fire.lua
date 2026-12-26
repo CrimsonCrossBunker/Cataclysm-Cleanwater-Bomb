@@ -519,19 +519,19 @@ hooks.define({
 })
 
 local RESHAPE_SPECS = {
-    { "xedra:paraclesians.reshape_earth_make_wall", "ierde_reshape_the_earth_walls", 1, "Create or Destroy Wall", "Turn a dirt or stone floor into a wall or vice versa." },
-    { "xedra:paraclesians.reshape_earth_make_pit", "ierde_reshape_the_earth_pits", 2, "Create Pit", "Create a pit." },
-    { "xedra:paraclesians.reshape_earth_raise_earth", "ierde_reshape_the_earth_raise", 3, "Earthen Stairs Up", "Reshape the dirt or stone into a set of stairs going up." },
-    { "xedra:paraclesians.reshape_earth_lower_earth", "ierde_reshape_the_earth_lower", 4, "Earthen Stairs Down", "Reshape the dirt or stone into a set of stairs going down." },
-    { "xedra:paraclesians.reshape_earth_smooth_stone", "ierde_reshape_the_earth_smooth_stone", 5, "Smooth Stone", "Polish and smooth a stone wall into a mirror-like finish." },
-    { "xedra:paraclesians.reshape_earth_churn_earth", "ierde_reshape_the_earth_churn_earth", 6, "Churn Earth for Planting", "Create furrows in the earth suitable for planting crops" },
-    { "xedra:paraclesians.reshape_earth_dirt_to_stone", "ierde_reshape_the_earth_to_stone", 7, "Turn Earth to Stone", "Turn dirt and earth into solid rock." },
-    { "xedra:paraclesians.reshape_earth_stone_to_dirt", "ierde_reshape_the_stone_to_dirt", 8, "Turn Stone to Earth", "Turn solid rock into loose soil or dirt." },
+    { "xedra:paraclesians.reshape_earth_make_wall", "ierde_reshape_the_earth_walls", 1, label = "Create or Destroy Wall", desc = "Turn a dirt or stone floor into a wall or vice versa." },
+    { "xedra:paraclesians.reshape_earth_make_pit", "ierde_reshape_the_earth_pits", 2, label = "Create Pit", desc = "Create a pit." },
+    { "xedra:paraclesians.reshape_earth_raise_earth", "ierde_reshape_the_earth_raise", 3, label = "Earthen Stairs Up", desc = "Reshape the dirt or stone into a set of stairs going up." },
+    { "xedra:paraclesians.reshape_earth_lower_earth", "ierde_reshape_the_earth_lower", 4, label = "Earthen Stairs Down", desc = "Reshape the dirt or stone into a set of stairs going down." },
+    { "xedra:paraclesians.reshape_earth_smooth_stone", "ierde_reshape_the_earth_smooth_stone", 5, label = "Smooth Stone", desc = "Polish and smooth a stone wall into a mirror-like finish." },
+    { "xedra:paraclesians.reshape_earth_churn_earth", "ierde_reshape_the_earth_churn_earth", 6, label = "Churn Earth for Planting", desc = "Create furrows in the earth suitable for planting crops" },
+    { "xedra:paraclesians.reshape_earth_dirt_to_stone", "ierde_reshape_the_earth_to_stone", 7, label = "Turn Earth to Stone", desc = "Turn dirt and earth into solid rock." },
+    { "xedra:paraclesians.reshape_earth_stone_to_dirt", "ierde_reshape_the_stone_to_dirt", 8, label = "Turn Stone to Earth", desc = "Turn solid rock into loose soil or dirt." },
 }
 
 local RESHAPE_MENU = {}
 for _, spec in ipairs(RESHAPE_SPECS) do
-    local hook_id, spell_id, idx, label, desc = spec[1], spec[2], spec[3], spec[4], spec[5]
+    local hook_id, spell_id, idx, label, desc = spec[1], spec[2], spec[3], spec.label, spec.desc
     local query_id = hook_id .. ".can"
     hooks.define({
         id = query_id,

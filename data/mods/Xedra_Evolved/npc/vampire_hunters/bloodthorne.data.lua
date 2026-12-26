@@ -286,7 +286,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.transfer_items("arvore_sample", 10), actions.handler("dlg_act_vampire_hunter_bloodthorne_sell_samples_sold_arvore_sample_to") },
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },

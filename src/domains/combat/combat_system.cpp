@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -28,7 +29,7 @@ namespace
 {
 
 void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character &actor,
-                          const safe_reference<Creature> &victim, const tripoint_abs_ms &from_abs,
+                          const std::optional<int> target_id, const tripoint_abs_ms &from_abs,
                           const tripoint_abs_ms &to_abs, const std::int64_t moves_spent,
                           const char *const tag )
 {
@@ -42,17 +43,24 @@ void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character
     ccb::sim::DomainEvent ev;
     ev.kind = ccb::sim::DomainEventKind::combat_hit;
     ev.actor = actor_ref;
-    if( victim ) {
-        if( const std::optional<int> target_id = victim->character_stable_id() ) {
-            ev.target = protocol::entity_ref::from_character( *target_id );
-            log->entity_changed( ev.target );
-        }
+    if( target_id ) {
+        ev.target = protocol::entity_ref::from_character( *target_id );
+        log->entity_changed( ev.target );
     }
     ev.from_pos = protocol::world_coord{ from_abs.x(), from_abs.y(), from_abs.z() };
     ev.to_pos = protocol::world_coord{ to_abs.x(), to_abs.y(), to_abs.z() };
     ev.value = moves_spent;
     ev.tag = tag;
     log->emit( std::move( ev ) );
+}
+
+void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character &actor,
+                          const safe_reference<Creature> &victim, const tripoint_abs_ms &from_abs,
+                          const tripoint_abs_ms &to_abs, const std::int64_t moves_spent,
+                          const char *const tag )
+{
+    record_combat_event( log, actor, victim ? victim->character_stable_id() : std::nullopt,
+                         from_abs, to_abs, moves_spent, tag );
 }
 
 Creature *resolve_victim( const map &here, const tripoint_abs_ms &target )
@@ -70,11 +78,30 @@ safe_reference<Creature> resolve_victim_ref( const map &here, const tripoint_abs
     return victim ? victim->get_safe_reference() : safe_reference<Creature>();
 }
 
+std::optional<character::melee_impact> perform_melee( Character &actor,
+        const protocol::MeleeAttackCmd &cmd, const tripoint_bub_ms &target, Creature *victim )
+{
+    if( cmd.action == protocol::MeleeActionKind::reach ) {
+        return character::reach_attack( actor, target, -1, cmd.allow_collateral );
+    }
+    if( !victim ) {
+        return std::nullopt;
+    }
+    const character::melee_impact impact{ victim->pos_abs(), victim->character_stable_id() };
+    const bool executed = cmd.action == protocol::MeleeActionKind::technique ?
+                          character::use_active_technique( actor, *victim, matec_id( cmd.technique ) ) :
+                          actor.melee_attack( *victim, true );
+    if( !executed ) {
+        return std::nullopt;
+    }
+    return impact;
+}
+
 } // namespace
 
-CombatSystem &default_combat_system()
+const CombatSystem &default_combat_system()
 {
-    static CombatSystem instance;
+    static const CombatSystem instance;
     return instance;
 }
 
@@ -143,9 +170,10 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
         if( weapon && !actor.used_weapon() && !weapon->is_gun() ) {
             return protocol::CommandResult::rejected( "invalid_reach_weapon" );
         }
-        const int reach = weapon ? ccb::domains::items::current_reach_range( *(weapon),  actor ).first : std::max( 1,
-                          static_cast<int>( actor.calculate_by_enchantment( 1,
-                                            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+        const int reach = weapon ? ccb::domains::items::current_reach_range( *( weapon ),
+                          actor ).first : std::max( 1,
+                                  static_cast<int>( actor.calculate_by_enchantment( 1,
+                                          enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
         if( rl_dist( origin_abs, target_abs ) > reach ||
             ( victim && !ccb::domains::character::can_reach_attack( actor,  *victim ) ) ) {
             return protocol::CommandResult::rejected( "out_of_reach" );
@@ -155,30 +183,24 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
                !here.on_matching_stairs( actor.pos_bub( here ), target ) ) {
         return protocol::CommandResult::rejected( "not_adjacent" );
     }
-    if( !ccb::domains::character::try_break_relax_gas( actor,  _( "Your willpower asserts itself, and so do you!" ),
-                                    _( "You're too pacified to strike anything." ) ) ) {
+    if( !ccb::domains::character::try_break_relax_gas( actor,
+            _( "Your willpower asserts itself, and so do you!" ),
+            _( "You're too pacified to strike anything." ) ) ) {
         return protocol::CommandResult::rejected( "pacified" );
     }
-    const safe_reference<Creature> victim_ref =
-        victim ? victim->get_safe_reference() : safe_reference<Creature>();
     const int before = actor.get_moves();
-    if( cmd.action == protocol::MeleeActionKind::reach ) {
-        ccb::domains::character::reach_attack( actor,  target, -1, cmd.allow_collateral );
-    } else if( cmd.action == protocol::MeleeActionKind::technique ) {
-        ccb::domains::character::use_active_technique( actor,  *victim, matec_id( cmd.technique ) );
-    } else {
-        actor.melee_attack( *victim, true );
-    }
+    const auto impact = perform_melee( actor, cmd, target, victim );
     if( !lifetime ) {
         return protocol::CommandResult::rejected( "actor_destroyed" );
+    }
+    if( !impact ) {
+        return protocol::CommandResult::rejected( "melee_failed", "Melee attack could not be performed" );
     }
     const std::int64_t spent = actor.get_moves() < before
                                ? static_cast<std::int64_t>( before - actor.get_moves() )
                                : 0;
-    if( spent > 0 && victim_ref ) {
-        victim_ref->on_attacked( actor );
-    }
-    record_combat_event( log, actor, victim_ref, origin_abs, target_abs, spent, "melee" );
+    record_combat_event( log, actor, impact->target_character_id, origin_abs, impact->position,
+                         spent, "melee" );
     return protocol::CommandResult::applied( spent );
 }
 
@@ -199,7 +221,7 @@ protocol::CommandResult CombatSystem::execute_throw( Character &actor, map &here
     const tripoint_abs_ms origin_abs( cmd.origin.x, cmd.origin.y, cmd.origin.z );
     const std::optional<tripoint_abs_ms> target_abs =
         cmd.target ? std::make_optional( tripoint_abs_ms( cmd.target->x, cmd.target->y, cmd.target->z ) )
-                   : std::nullopt;
+        : std::nullopt;
     const safe_reference<Creature> victim_ref = target_abs
             ? resolve_victim_ref( here, *target_abs )
             : safe_reference<Creature>();

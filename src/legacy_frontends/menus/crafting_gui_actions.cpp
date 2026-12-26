@@ -25,6 +25,7 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
+#include "domains/character/character.h"
 
 namespace ccb::legacy_frontends::menus::crafting_detail
 {
@@ -445,7 +446,8 @@ void crafting_ui_impl::handle_confirm_action()
             break;
         case craft_confirm_result::ok:
             if( available[line].inv_override == nullptr &&
-                !ccb::domains::character::check_eligible_containers_for_crafting( *( crafter ), *current[line], bs ) ) {
+                !ccb::domains::character::check_eligible_containers_for_crafting( *( crafter ), *current[line],
+                        bs ) ) {
                 break;
             }
             chosen = current[line];

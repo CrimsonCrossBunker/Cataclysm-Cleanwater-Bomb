@@ -1,4 +1,5 @@
 #include "lua_platform_effects_test_helpers.h"
+#include "domains/character/char_combat_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 static const activity_id ACT_WAIT( "ACT_WAIT" );
@@ -33,8 +34,8 @@ TEST_CASE( "lua_platform_technique_large_blacklist_matches_native",
     rng_set_engine_seed( 58163 );
     Character &attacker = fixture.target( false );
     Character &victim = fixture.target( true );
-    const auto expected = attacker.pick_technique(
-                              victim, attacker.used_weapon(), false, false, false, blacklist );
+    const auto expected = ccb::domains::character::pick_technique( attacker,
+                          victim, attacker.used_weapon(), false, false, false, blacklist );
     rng_set_engine_seed( 58163 );
     sol::protected_function pick = fixture.services["characters"]["choose_technique"];
     const cata::lua_platform::game_handle attacker_handle = fixture.handle( false );

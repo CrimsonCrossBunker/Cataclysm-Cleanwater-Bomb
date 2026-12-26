@@ -18,12 +18,17 @@
 #include "domains/worldgen/overmap_display.h" // IWYU pragma: export
 #include "domains/worldgen/overmap_structures.h" // IWYU pragma: export
 
+struct overmap_gen_scratch;
+struct overmap_speculative_ctx;
+
 class overmap
 {
     public:
         overmap( const overmap & ) = default;
         overmap( overmap && ) = default;
         explicit overmap( overmapbuffer &omb, const point_abs_om &p );
+        explicit overmap( ccb::sim::WorldRuntime *wr, const region_settings_id &region,
+                          const point_abs_om &p );
         ~overmap();
 
         overmap &operator=( const overmap & ) = default;
@@ -31,6 +36,7 @@ class overmap
         // Create content in the overmap.
         void populate( overmap_special_batch &enabled_specials );
         void populate();
+        void generate_speculative( overmap_speculative_ctx &ctx );
 
         const point_abs_om &pos() const {
             return loc;
@@ -47,7 +53,7 @@ class overmap
         static bool guess_has_lake( const ccb::sim::WorldRuntime *rt, const point_abs_om &p,
                                     double noise_threshold, int tile_count );
 
-        void save() const;
+        void save( bool async_io = false ) const;
 
         // Return local OMT of a random matching terrain, or tripoint_om_omt::invalid.
         tripoint_om_omt find_random_omt( const std::pair<std::string, ot_match_type> &target,
@@ -101,7 +107,7 @@ class overmap
 
         // Access cache of map data for agents operating at overmap scale.
         bool passable( const tripoint_om_ms &p );
-        std::shared_ptr<map_data_summary> get_omt_summary( const tripoint_om_omt &p );
+        std::shared_ptr<const map_data_summary> get_omt_summary( const tripoint_om_omt &p ) const;
         void set_passable( const tripoint_om_ms &p, bool new_passable );
         void set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable );
     private:
@@ -292,12 +298,23 @@ class overmap
         void unserialize_omap( const JsonValue &jsin, const cata_path &json_path );
         // Parse per-player overmap view data.
         void unserialize_view( const cata_path &file_name, std::istream &fin );
+        void unserialize_view( std::istream &fin );
         void unserialize_view( const JsonObject &jsobj );
-        // Save data in an opened overmap file
+        // Save data in an opened overmap file.
+        // Read-only contract: serialize_to_string() and serialize_view_to_string() must not
+        // mutate shared overmap/world state when called on parallel-safe overmaps (no NPCs,
+        // no live monster_data in hordes/mongroups).
         void serialize( std::ostream &fout ) const;
+        void serialize_to_string( std::string &out ) const;
+        int collect_dirty_static_cache_tasks( std::array<int, 8> &out_tasks ) const noexcept;
+        void run_dirty_static_cache_task( int task ) const;
+        void prebuild_dynamic_section_caches() const;
+        void compute_dynamic_digest( std::uint64_t &hash_out, std::size_t &size_out ) const;
         // Save per-player overmap view data.
         void serialize_view( std::ostream &fout ) const;
+        void serialize_view_to_string( std::string &out ) const;
     private:
+        void serialize_view_body( JsonOut &json ) const;
         void generate( const std::vector<const overmap *> &neighbor_overmaps,
                        overmap_special_batch &enabled_specials );
         bool generate_sub( int z );
@@ -500,7 +517,47 @@ class overmap
         void set_riot_damage( const tripoint_om_omt &p ) {
             if( inbounds( p ) ) {
                 riot_damage.insert( p );
+                mark_riot_damage_dirty();
             }
+        }
+        void mark_layer_terrain_dirty( int z_idx ) noexcept {
+            save_cache_.mark_layer_terrain_dirty( z_idx );
+        }
+        void mark_map_data_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.map_data_dirty );
+        }
+        void mark_mongroups_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.mongroups_dirty );
+        }
+        void mark_city_tiles_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.city_tiles_dirty );
+        }
+        void mark_specials_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.specials_dirty );
+        }
+        void mark_mapgen_args_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.mapgen_args_dirty );
+        }
+        void mark_pp_decisions_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.pp_decisions_dirty );
+        }
+        void mark_predecessors_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.predecessors_dirty );
+        }
+        void mark_riot_damage_dirty() noexcept {
+            save_cache_.mark_ter_flag_dirty( save_cache_.riot_damage_dirty );
+        }
+        void mark_static_meta_dirty() noexcept {
+            save_cache_.mark_static_meta_dirty();
+        }
+        void mark_view_dirty() noexcept {
+            save_cache_.mark_view_dirty();
+        }
+        void invalidate_save_caches() {
+            save_cache_.invalidate_all();
+        }
+        overmap_save_cache &save_cache() const noexcept {
+            return save_cache_;
         }
 
         // DEBUG ONLY!
@@ -539,6 +596,7 @@ class overmap
         void place_mongroups();
         void place_radios();
         void load_pregenerated_overmap_if_configured();
+        void filter_specials_by_region( overmap_special_batch &enabled_specials ) const;
         void finalize_generated_layers_and_spawns( bool atlas );
 
         void add_mon_group( const mongroup &group );
@@ -565,8 +623,27 @@ class overmap
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
+        bool cached_controlled_highway( point_abs_omt abs_tile, bool city_streets ) const;
+        bool cached_building_blocked_road( point_abs_omt abs_tile, bool mapped,
+                                           bool city_streets ) const;
+        std::shared_ptr<const std::vector<unsigned char>> cached_building_blocked_road_grid(
+                    bool mapped, bool city_streets ) const;
+        double cached_surface_elevation_center( point_om_omt local_pt ) const;
+        double cached_cardinal_edge_grade( point_om_omt from, point_om_omt to ) const;
+        overmap_gen_scratch *gen_scratch() const noexcept {
+            return gen_scratch_;
+        }
+        overmap_speculative_ctx *speculative_ctx() const noexcept {
+            return spec_ctx_;
+        }
+        const std::unordered_set<tripoint_om_omt> &safe_worldgen_tiles() const noexcept {
+            return safe_at_worldgen;
+        }
     private:
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
+        mutable overmap_save_cache save_cache_; // NOLINT(cata-serialize)
+        mutable overmap_gen_scratch *gen_scratch_ = nullptr; // NOLINT(cata-serialize)
+        overmap_speculative_ctx *spec_ctx_ = nullptr; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_OVERMAP_H

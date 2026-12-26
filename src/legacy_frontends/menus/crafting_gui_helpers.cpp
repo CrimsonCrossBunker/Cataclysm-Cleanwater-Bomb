@@ -70,7 +70,7 @@ crafting_component_groups build_component_display( const recipe &rec, const Char
         }
         for( crafting_component_display &entry : group ) {
             entry.color = entry.component->get_color( &crafter, any_available, inv, filter,
-                batch_size );
+                          batch_size );
         }
         std::stable_sort( group.begin(), group.end(),
         []( const crafting_component_display & a, const crafting_component_display & b ) {
@@ -177,9 +177,9 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
         const auto no_rotten_filter = r->get_component_filter( recipe_filter_flags::no_rotten );
         const auto no_favorite_filter = r->get_component_filter( recipe_filter_flags::no_favorite );
         would_use_rotten = !req.can_make_with_inventory( &crafter, inv, no_rotten_filter, batch_size,
-            flag );
+                           flag );
         would_use_favorite = !req.can_make_with_inventory( &crafter, inv, no_favorite_filter, batch_size,
-            flag );
+                             flag );
     }
     useless_practice = r->is_practice() && cannot_gain_skill_or_prof( crafter, *r );
     is_nested_category = r->is_nested();
@@ -538,7 +538,7 @@ std::vector<std::string> recipe_info(
                           _( "Impossible" ) );
 
     const temp_crafting_inventory &crafting_inv = avail.inv_override ? *avail.inv_override :
-        guy.crafting_inventory();
+            guy.crafting_inventory();
     if( recp.result() ) {
         const int nearby_amount = crafting_inv.count_item( recp.result() );
         std::string nearby_string;
@@ -602,7 +602,8 @@ std::string practice_recipe_description( const recipe &recp,
         oss << txt << "\n";
     }
     if( recp.skill_used ) {
-        const int player_skill_level = ccb::domains::character::get_all_skills( crafter ).get_skill_level( recp.skill_used );
+        const int player_skill_level = ccb::domains::character::get_all_skills( crafter ).get_skill_level(
+                                           recp.skill_used );
         if( player_skill_level < recp.practice_data->min_difficulty ) {
             std::string txt = string_format(
                                   _( "The crafter does not possess the minimum <color_cyan>%s</color> skill level required to practice this." ),

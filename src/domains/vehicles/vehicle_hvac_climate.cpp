@@ -106,7 +106,7 @@ void compute_split_hvac_loads( const item &unit, double room_c, double outside_c
     const double watts = std::min( capacity, std::abs( demand ) * 700.0 );
     out_watts = heat ? watts : -watts;
     in_watts = static_cast<int>( std::ceil( standby_watts +
-                                   ( full_input - standby_watts ) * watts / capacity ) );
+                                            ( full_input - standby_watts ) * watts / capacity ) );
 }
 
 void update_cabin_hvac_unit( map &here, vehicle &target, item &unit,
@@ -431,4 +431,28 @@ double cabin_temperature_delta( const map &here, const tripoint_bub_ms &position
         }
     }
     return 0.0;
+}
+
+bool has_active_vehicle_climate( const vehicle &target )
+{
+    for( const vpart_reference &part : target.get_avail_parts( "SPLIT_HVAC_INDOOR" ) ) {
+        if( split_hvac_requested( part.part() ) ) {
+            return true;
+        }
+    }
+    for( const vpart_reference &part : target.get_avail_parts( "HYDRONIC_BOILER" ) ) {
+        const item &boiler = part.part().get_base();
+        if( boiler.typeId() == ccb::internal::vehicle_hvac::wood_boiler_id() ||
+            boiler.get_var( "hvac_water_l", 0.0 ) > 0.0 ) {
+            return true;
+        }
+    }
+    for( const vpart_reference &part : target.get_avail_parts( "CABIN_HVAC" ) ) {
+        const item &unit = part.part().get_base();
+        if( part.part().enabled || unit.get_var( "hvac_cabin_delta", 0.0 ) != 0.0 ||
+            unit.get_var( "hvac_mode", 0.0 ) != 0.0 ) {
+            return true;
+        }
+    }
+    return false;
 }

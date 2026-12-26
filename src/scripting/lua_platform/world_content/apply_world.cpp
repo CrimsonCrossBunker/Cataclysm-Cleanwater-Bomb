@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/world_content/impl.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/worldgen/omdata_specials.h"
+#include "domains/worldgen/overmap_connection.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -94,7 +97,7 @@ void world_content_transaction::impl::apply_faction()
                                                 !rule.group.empty() ? rule.group : rule.category;
                 const std::string handler = rule.condition_handler;
                 base.platform_condition = [mod, owner_id, selector_kind, selector_id,
-                                           handler]( const item * candidate,
+                                                handler]( const item * candidate,
                 const npc & shopkeeper, const Character & customer ) {
                     return invoke_shop_condition_handler(
                                mod, owner_id, "faction_price_rule", selector_kind,
@@ -229,7 +232,7 @@ void world_content_transaction::impl::apply_npc_class()
                                                 !rule.group.empty() ? rule.group : rule.category;
                 const std::string handler = rule.condition_handler;
                 base.platform_condition = [mod, owner_id, selector_kind, selector_id,
-                                           handler]( const item * candidate,
+                                                handler]( const item * candidate,
                 const npc & shopkeeper, const Character & customer ) {
                     return invoke_shop_condition_handler(
                                mod, owner_id, "npc_class_price_rule", selector_kind,
@@ -258,7 +261,7 @@ void world_content_transaction::impl::apply_npc()
         native.guy.idz = id;
         native.guy.myclass = npc_class_id( source.npc_class );
         if( !source.faction.empty() ) {
-            native.guy.set_fac_id( source.faction );
+            ccb::domains::character::set_fac_id( native.guy,  source.faction );
         }
         native.guy.set_attitude( static_cast<npc_attitude>( source.attitude ) );
         native.guy.mission = io::string_to_enum<npc_mission>( source.mission );
@@ -351,6 +354,10 @@ void world_content_transaction::impl::apply_overmap_terrain()
             native.set_flag( io::string_to_enum<oter_flags>( flag ) );
         }
         detail::overmap_terrain_type_registry().restore( native );
+    }
+    if( !overmap_terrains.empty() && DynamicDataLoader::get_instance().is_data_finalized() ) {
+        overmap_connections::finalize();
+        overmap_specials::finalize_placement_caches();
     }
 }
 
@@ -505,6 +512,7 @@ void world_content_transaction::impl::apply_overmap_special()
         } else {
             populate_mutable_overmap_special_data( id, source, native );
         }
+        native.finalize_placement_cache();
         detail::overmap_special_registry().restore( native );
     }
     for( const auto &[id, flags] : overmap_special_flag_additions ) {
@@ -515,6 +523,7 @@ void world_content_transaction::impl::apply_overmap_special()
         overmap_special native = target.obj();
         overmap_special_undo.emplace_back( target, native );
         native.flags_.insert( flags.begin(), flags.end() );
+        native.finalize_placement_cache();
         detail::overmap_special_registry().restore( native );
     }
 }

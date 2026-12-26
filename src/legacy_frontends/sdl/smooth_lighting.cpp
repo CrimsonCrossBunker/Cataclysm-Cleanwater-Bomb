@@ -142,12 +142,43 @@ bool lit_path_for( const bool lighting_active, const bool wants_scene_light,
     return lighting_active && wants_scene_light && cell_covered;
 }
 
-void lightmap_keys::begin_frame( const lightmap_fill_settings &settings )
+bool area_covers( const half_open_rectangle<point> &outer,
+                  const half_open_rectangle<point> &inner )
 {
-    if( !settings_ || !( *settings_ == settings ) ) {
+    return inner.p_min.x >= outer.p_min.x && inner.p_min.y >= outer.p_min.y &&
+           inner.p_max.x <= outer.p_max.x && inner.p_max.y <= outer.p_max.y;
+}
+
+bool lightmap_keys::covers_settings( const lightmap_fill_settings &settings ) const
+{
+    if( !settings_.has_value() || !settings_->same_non_area( settings ) ||
+        !area_covers( settings_->area, settings.area ) ) {
+        return false;
+    }
+    const point cached_size = settings_->area.p_max - settings_->area.p_min;
+    const point req_size = settings.area.p_max - settings.area.p_min;
+    const int64_t cached_cells = static_cast<int64_t>( std::max( 0, cached_size.x ) ) *
+                                 static_cast<int64_t>( std::max( 0, cached_size.y ) );
+    const int64_t req_cells = static_cast<int64_t>( std::max( 0, req_size.x ) ) *
+                              static_cast<int64_t>( std::max( 0, req_size.y ) );
+    return cached_cells <= req_cells * 2;
+}
+
+std::optional<half_open_rectangle<point>> lightmap_keys::covered_area() const
+{
+    if( !settings_ ) {
+        return std::nullopt;
+    }
+    return settings_->area;
+}
+
+const lightmap_fill_settings &lightmap_keys::begin_frame( const lightmap_fill_settings &settings )
+{
+    if( !covers_settings( settings ) ) {
         forget_all();
         settings_ = settings;
     }
+    return *settings_;
 }
 
 bool lightmap_keys::needs_fill( const int z, const layer_inputs &inputs ) const
@@ -330,7 +361,7 @@ bool encode_lightmap_layer( const map &here, const int z, const lightmap_fill_se
                                              ? illumination_hue( ch.light_color_cache[x][y], ch.lm[x][y].max() ) : white;
             // light barrier, so windows stay open to light
             out[light_index( point( x, y ) )] = encode_light_texel( cell, hue,
-                ch.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID );
+                                                ch.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID );
         }
     }
     // per tile sampling never reads the masks
@@ -402,7 +433,7 @@ static decoded_texel fetch_light( const lightmap_view &view, const point &cell, 
 static uint32_t fetch_reach( const lightmap_view &view, const point &cell )
 {
     return texel_reach( view.texels[static_cast<size_t>( cell.y ) * view.width + view.reach_column +
-                                    cell.x] );
+                                                         cell.x] );
 }
 
 static std::array<float, 3> chroma_hue( const std::array<float, 3> &c )
@@ -469,6 +500,44 @@ std::array<lit_vertex, 4> lit_quad( const lit_quad_params &p )
              vertex( x0, y1, u0, v1 ) };
 }
 
+static void accumulate_cell_light_taps( const lightmap_view &view, const point &base,
+                                        const point &c, const int level,
+                                        const std::array<float, 4> &wx,
+                                        const std::array<float, 4> &wy, const float bw,
+                                        float &light_sum, std::array<float, 3> &chroma_sum,
+                                        float &blend_weight, float &s_weight )
+{
+    const uint32_t mask = fetch_reach( view, c );
+    float w_sum = 0.0f;
+    float l_sum = 0.0f;
+    std::array<float, 3> ch_sum = {};
+    for( int j = -1; j <= 2; ++j ) {
+        for( int i = -1; i <= 2; ++i ) {
+            const point tap = base + point( i, j );
+            if( ( mask & reach_bit( tap - c ) ) == 0 ) {
+                continue;
+            }
+            const decoded_texel t = fetch_light( view, tap, level );
+            if( !t.detail ) {
+                continue;
+            }
+            const float w = wx[i + 1] * wy[j + 1];
+            w_sum += w;
+            l_sum += w * t.light;
+            for( int k = 0; k < 3; ++k ) {
+                ch_sum[k] += w * t.chroma[k];
+            }
+        }
+    }
+    cata_assert( w_sum > 0.0f );
+    light_sum += bw * l_sum / w_sum;
+    for( int k = 0; k < 3; ++k ) {
+        chroma_sum[k] += bw * ch_sum[k] / w_sum;
+    }
+    blend_weight += bw;
+    s_weight += bw * w_sum;
+}
+
 lit_sample reference_sample( const lightmap_view &view, const sample_params &params,
                              const lit_coords &coords )
 {
@@ -507,8 +576,7 @@ lit_sample reference_sample( const lightmap_view &view, const sample_params &par
     const point base( static_cast<int>( std::floor( stx ) ), static_cast<int>( std::floor( sty ) ) );
     const float fx = stx - base.x;
     const float fy = sty - base.y;
-    // kernel weights depend only on the point and the tap, so each axis takes
-    // four
+    // kernel weights depend only on the point and the tap, so each axis takes four
     std::array<float, 4> wx = {};
     std::array<float, 4> wy = {};
     for( int k = 0; k < 4; ++k ) {
@@ -545,39 +613,8 @@ lit_sample reference_sample( const lightmap_view &view, const sample_params &par
                 continue;
             }
             sight_sum += bw;
-            const uint32_t mask = fetch_reach( view, c );
-            float w_sum = 0.0f;
-            float l_sum = 0.0f;
-            std::array<float, 3> ch_sum = {};
-            for( int j = -1; j <= 2; ++j ) {
-                for( int i = -1; i <= 2; ++i ) {
-                    const point tap = base + point( i, j );
-                    const point d = tap - c;
-                    if( ( mask & reach_bit( d ) ) == 0 ) {
-                        continue;
-                    }
-                    const decoded_texel t = fetch_light( view, tap, level );
-                    if( !t.detail ) {
-                        continue;
-                    }
-                    const float w = wx[i + 1] * wy[j + 1];
-                    w_sum += w;
-                    l_sum += w * t.light;
-                    // chroma by filter weight alone: weighting it by light
-                    // would give a faint colored cell its full hue
-                    for( int k = 0; k < 3; ++k ) {
-                        ch_sum[k] += w * t.chroma[k];
-                    }
-                }
-            }
-            // a detail cell admits itself, at most one cell from the point
-            cata_assert( w_sum > 0.0f );
-            light_sum += bw * l_sum / w_sum;
-            for( int k = 0; k < 3; ++k ) {
-                chroma_sum[k] += bw * ch_sum[k] / w_sum;
-            }
-            blend_weight += bw;
-            s.weight += bw * w_sum;
+            accumulate_cell_light_taps( view, base, c, level, wx, wy, bw,
+                                        light_sum, chroma_sum, blend_weight, s.weight );
         }
     }
     s.light = blend_weight > min_weight ? light_sum / blend_weight : 0.0f;
@@ -678,7 +715,7 @@ std::array<float, 3> reference_lit_rgb( const look_params &look, const std::arra
 {
     const float gray = average( rgb );
     const std::array<float, 3> drained = mix3( { gray, gray, gray }, rgb,
-        smooth_step( 0.0f, full_color_light, s.light ) );
+                                         smooth_step( 0.0f, full_color_light, s.light ) );
     const std::array<float, 3> lit = mix_in_hue( drained, s.hue );
     const float shade = mix1( shadow_shade, 1.0f, s.light );
     const std::array<float, 3> seen = { lit[0] *shade, lit[1] *shade, lit[2] *shade };
@@ -720,34 +757,6 @@ const char *to_string( const lit_failure f )
             return "probe_mismatch";
     }
     return "unknown";
-}
-
-bool failure_policy::fail( const lit_failure f )
-{
-    if( f == lit_failure::upload && ++upload_streak_ < upload_retries ) {
-        return false;
-    }
-    latched_ = f;
-    return true;
-}
-
-void failure_policy::succeed()
-{
-    upload_streak_ = 0;
-}
-
-void failure_policy::rebuilt( const uint32_t generation )
-{
-    if( generation != generation_ ) {
-        generation_ = generation;
-        reset();
-    }
-}
-
-void failure_policy::reset()
-{
-    latched_.reset();
-    upload_streak_ = 0;
 }
 
 const char *to_string( const lighting_status s )

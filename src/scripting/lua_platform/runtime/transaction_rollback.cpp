@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/worldgen/omdata_specials.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"
@@ -385,9 +386,14 @@ void content_transaction::impl::rollback_vehicles_and_worldgen()
     character.rollback_phase( character_content_rollback_phase::profession );
     character.rollback_phase( character_content_rollback_phase::profession_item );
 
+    const bool rebuilt_locations = !overmap_location_undo.empty();
     rollback_registry_undo( overmap_location_undo, detail::overmap_location_registry(), []() {
         detail::overmap_location_registry().finalize();
     } );
+    if( rebuilt_locations && DynamicDataLoader::get_instance().is_data_finalized() ) {
+        overmap_connections::finalize();
+        overmap_specials::finalize_placement_caches();
+    }
     rollback_registry_undo( overmap_vision_undo, detail::overmap_vision_registry(), []() {
         detail::overmap_vision_registry().finalize();
     } );

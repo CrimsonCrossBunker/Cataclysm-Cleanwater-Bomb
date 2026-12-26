@@ -19,7 +19,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -64,7 +63,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -104,6 +102,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -523,9 +522,9 @@ static bool damage_item( Character &pl, item_location &fix )
     }
     map &here = pl.world()->current_map();
 
-    const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
-    const bool destroyed = ccb::domains::items::inc_damage( *(fix) );
-    const std::string resultdurability = ccb::domains::items::durability_indicator( *(fix),  true );
+    const std::string startdurability = ccb::domains::items::durability_indicator( *( fix ),  true );
+    const bool destroyed = ccb::domains::items::inc_damage( *( fix ) );
+    const std::string resultdurability = ccb::domains::items::durability_indicator( *( fix ),  true );
     pl.add_msg_if_player( m_bad, _( "You damage your %s!  ( %s-> %s)" ), fix->tname( 1, false ),
                           startdurability, resultdurability );
     if( destroyed ) {

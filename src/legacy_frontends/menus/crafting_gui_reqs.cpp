@@ -20,6 +20,7 @@
 #include "item.h"
 #include "domains/items/visitable.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/character/character.h"
 
 namespace ccb::legacy_frontends::menus::crafting_detail
 {
@@ -188,10 +189,14 @@ void crafting_ui_impl::draw_modifier_proficiencies( const recipe &recp, const av
 
 void crafting_ui_impl::draw_modifier_conditions( const recipe &recp, const float row_indent )
 {
-    const float morale_mult = ccb::domains::character::morale_crafting_speed_multiplier( *( crafter ), recp );
-    const float light_mult = ccb::domains::character::lighting_craft_speed_multiplier( *( crafter ), recp );
-    const float pain_mult = ccb::domains::character::pain_crafting_speed_multiplier( *( crafter ), recp );
-    const float limb_mult = ccb::domains::character::limb_score_crafting_speed_multiplier( *( crafter ), recp );
+    const float morale_mult = ccb::domains::character::morale_crafting_speed_multiplier( *( crafter ),
+                              recp );
+    const float light_mult = ccb::domains::character::lighting_craft_speed_multiplier( *( crafter ),
+                             recp );
+    const float pain_mult = ccb::domains::character::pain_crafting_speed_multiplier( *( crafter ),
+                            recp );
+    const float limb_mult = ccb::domains::character::limb_score_crafting_speed_multiplier( *( crafter ),
+                            recp );
     const float mut_mult = ccb::domains::character::mut_crafting_speed_multiplier( *( crafter ), recp );
     float mut_skill_bonus = 0.0f;
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *( crafter ) ) ) {
@@ -282,7 +287,8 @@ void crafting_ui_impl::draw_modifier_totals( const recipe &recp, const int batch
     ImGui::TextColored( cataimgui::imvec4_from_color( success_col ), "%.1f%% %s",
                         success, _( "success" ) );
 
-    const float cata_fail = 100.f * ccb::domains::character::item_destruction_chance( *( crafter ), recp );
+    const float cata_fail = 100.f * ccb::domains::character::item_destruction_chance( *( crafter ),
+                            recp );
     if( cata_fail > 0.01f ) {
         const nc_color cata_col = cata_fail > 50.f ? i_red :
                                   cata_fail > 20.f ? c_red :
@@ -486,7 +492,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
     auto found = component_cache.find( key );
     if( found == component_cache.end() ) {
         found = component_cache.emplace( key, build_component_display( rec, *crafter,
-            crafting_inv, batch_size ) ).first;
+                                         crafting_inv, batch_size ) ).first;
     }
     const crafting_component_groups &comp_groups = found->second;
     if( comp_groups.empty() ) {
@@ -605,12 +611,15 @@ void crafting_ui_impl::draw_character_resources( const recipe &recp, const int b
     };
 
     draw_resource( resources.mana,
-                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::mana ), _( "mana" ) );
+                   ccb::domains::character::craft_character_resource_available( *( crafter ),
+                           magic_energy_type::mana ), _( "mana" ) );
     draw_resource( resources.stamina,
-                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::stamina ), _( "stamina" ) );
+                   ccb::domains::character::craft_character_resource_available( *( crafter ),
+                           magic_energy_type::stamina ), _( "stamina" ) );
 
     for( const vitamin_resource_cost &resource : resources.vitamins ) {
-        draw_resource( resource.value, ccb::domains::character::craft_vitamin_available( *(crafter),  resource ),
+        draw_resource( resource.value, ccb::domains::character::craft_vitamin_available( *( crafter ),
+                       resource ),
                        resource.vitamin.obj().name() );
     }
 }

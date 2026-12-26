@@ -37,6 +37,7 @@
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

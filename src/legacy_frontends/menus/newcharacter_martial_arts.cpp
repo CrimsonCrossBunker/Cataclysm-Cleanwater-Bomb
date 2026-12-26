@@ -38,6 +38,7 @@ class ma_details_ui_impl : public cataimgui::window
                 string_format( _( "Martial art style details - %s" ),
                                style_selected.obj().name.translated().c_str() ),
                 ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav ) {
+            touch_scrollable = true;
             ma_style = style_selected;
         };
         void init_data();
@@ -260,7 +261,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !buffs_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Buffs (%d in %d categories)" ),
-                buffs_total, buffs_text.size() ).c_str(),
+                                 buffs_total, buffs_text.size() ).c_str(),
                                  buffs_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : buffs_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );
@@ -291,7 +292,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !weapons_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Weapons (%d in %d categories)" ),
-                weapons_total, weapons_text.size() ).c_str(),
+                                 weapons_total, weapons_text.size() ).c_str(),
                                  weapons_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : weapons_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );

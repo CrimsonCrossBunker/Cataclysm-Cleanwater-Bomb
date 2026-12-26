@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_VEHICLE_LEISURE_H
 
 #include "activities/actor_defs_common.h"
+#include "item.h"
 
 
 /** TODO: split up further by vehicle_action
@@ -551,11 +552,7 @@ class wear_activity_actor : public activity_actor
             return ACT_WEAR;
         }
 
-        void start( player_activity &, Character &who ) override {
-            if( owned_selection_json && !operator_id.is_valid() ) {
-                operator_id = who.getID();
-            }
-        }
+        void start( player_activity &, Character &who ) override;
         void do_turn( player_activity &, Character &who ) override;
         void finish( player_activity &, Character & ) override {};
 

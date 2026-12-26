@@ -36,6 +36,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/global_vars.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -184,7 +186,7 @@ void load_monster_pet_equipment( monster &mon, const JsonObject &data )
         const pet_slot_id slot( entry.get_string( "slot" ) );
         item equipment;
         equipment.deserialize( entry.get_member( "item" ) );
-        if( !slot.is_valid() || !mon.equip_pet_equipment( slot, equipment ) ) {
+        if( !slot.is_valid() || !ccb::domains::creatures::equip_pet_equipment( mon,  slot, equipment ) ) {
             // Preserve equipment from removed or incompatible mods instead of deleting it.
             mon.inv.push_back( std::move( equipment ) );
         }
@@ -331,7 +333,7 @@ void monster::load( const JsonObject &data )
     if( data.get_int( "weather_exposure_version", 0 ) < 2 &&
         type->in_species( species_id( "ZOMBIE" ) ) &&
         !made_of_any( Creature::cmat_flesh ) &&
-        weather_body_temperature_c == 20.0 && !is_weather_frozen() ) {
+        weather_body_temperature_c == 20.0 && !ccb::domains::creatures::is_weather_frozen( *this ) ) {
         weather_exposure_initialized = false;
     }
 
@@ -574,6 +576,7 @@ void Creature::load( const JsonObject &jsin )
     }
 
     ccb::domains::game::legacy_migrate_npctalk_var_prefix( values );
+    bump_values_revision();
 
     jsin.read( "damage_over_time_map", damage_over_time_map );
 

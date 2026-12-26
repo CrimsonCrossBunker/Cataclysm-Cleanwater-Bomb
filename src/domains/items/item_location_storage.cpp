@@ -49,6 +49,9 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 #include "domains/items/item_location_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 using ccb::internal::item_location_split::find_index;
 using ccb::internal::item_location_split::retrieve_by_uid;
@@ -352,7 +355,8 @@ class item_location::impl::item_on_person : public item_location::impl
             ch.mod_moves( -obtain_cost( ch, qty ) );
 
             on_contents_changed();
-            if( &ccb::domains::character::i_at( ch,  ccb::domains::character::get_item_position( ch,  target() ) ) == target() ) {
+            if( &ccb::domains::character::i_at( ch,  ccb::domains::character::get_item_position( ch,
+                                                target() ) ) == target() ) {
                 // item already in target characters inventory at base of stack
                 return item_location( ch, target() );
             }
@@ -388,10 +392,11 @@ class item_location::impl::item_on_person : public item_location::impl
             int mv = 0;
             item *obj = target();
             if( who->is_wielding( *obj ) ) {
-                mv = ccb::domains::character::item_handling_cost( *(who),  *obj, false, 0, qty );
+                mv = ccb::domains::character::item_handling_cost( *( who ),  *obj, false, 0, qty );
             } else {
                 // then we are wearing it
-                mv = ccb::domains::character::item_handling_cost( *(who),  *obj, true, INVENTORY_HANDLING_PENALTY / 2, qty );
+                mv = ccb::domains::character::item_handling_cost( *( who ),  *obj, true,
+                        INVENTORY_HANDLING_PENALTY / 2, qty );
                 mv += 250;
             }
 
@@ -450,7 +455,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
 
     public:
         item_on_vehicle( const vehicle_cursor &cur, item *which ) :
-            impl( make_vehicle_ref( cur, 0, which == &cur.veh.part( cur.part ).base ), which ),
+            impl( make_vehicle_ref( cur, 0, which == & cur.veh.part( cur.part ).base ), which ),
             cur( cur ) {}
         item_on_vehicle( const vehicle_cursor &cur, int idx ) :
             impl( idx, make_vehicle_ref( cur, 0, idx < 0 ) ), cur( cur ) {}
@@ -594,7 +599,8 @@ class item_location::impl::item_on_vehicle : public item_location::impl
                         ? &w->current_map()
                         : nullptr;
             item *obj = target();
-            int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, VEHICLE_HANDLING_PENALTY, qty );
+            int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, VEHICLE_HANDLING_PENALTY,
+                     qty );
             if( here != nullptr ) {
                 mv += 100 * rl_dist( ch.pos_bub( *here ), cur.veh.bub_part_pos( *here, cur.part ) );
             } else {

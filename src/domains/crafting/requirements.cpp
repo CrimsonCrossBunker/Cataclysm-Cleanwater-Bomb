@@ -13,8 +13,6 @@
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -276,7 +274,7 @@ void requirement_data::save_requirement( const requirement_data &req, const requ
 void requirement_data::merge_requirement( requirement_data &target,
         const requirement_data &definition, const requirement_data *alternatives )
 {
-    const auto merge = []( auto &current, const auto &replacement, const auto *additions ) {
+    const auto merge = []( auto & current, const auto & replacement, const auto * additions ) {
         if( !replacement.empty() ) {
             current = replacement;
         }
@@ -286,7 +284,8 @@ void requirement_data::merge_requirement( requirement_data &target,
             }
         }
     };
-    merge( target.components, definition.components, alternatives ? &alternatives->components : nullptr );
+    merge( target.components, definition.components,
+           alternatives ? &alternatives->components : nullptr );
     merge( target.tools, definition.tools, alternatives ? &alternatives->tools : nullptr );
     merge( target.qualities, definition.qualities, alternatives ? &alternatives->qualities : nullptr );
 }
@@ -307,8 +306,9 @@ void requirement_data::register_requirement_layer( requirement_source_layer laye
     catalog.requirements_all[id] = *resolve_requirement_layers( id, {} );
 }
 
-std::optional<requirement_data> requirement_data::resolve_requirement_layers( const requirement_id &id,
-        const std::vector<requirement_source_layer> &pending )
+std::optional<requirement_data> requirement_data::resolve_requirement_layers(
+    const requirement_id &id,
+    const std::vector<requirement_source_layer> &pending )
 {
     const auto &catalog = requirement_catalog();
     std::optional<requirement_data> result;

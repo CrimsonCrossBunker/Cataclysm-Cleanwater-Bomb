@@ -232,6 +232,9 @@ std::vector<std::vector<std::string>> query_popup_impl::fold_query(
     const std::vector<query_popup::query_option> &options,
     const int max_width, const int horz_padding )
 {
+    if( options.empty() ) {
+        return {};
+    }
     input_context ctxt( category, pref_kbd_mode );
 
     std::vector<std::vector<std::string>> folded_query;

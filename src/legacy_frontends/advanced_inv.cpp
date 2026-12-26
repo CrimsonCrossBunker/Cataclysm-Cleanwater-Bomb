@@ -36,7 +36,6 @@
 #include "avatar.h"
 #include "game.h"
 #include "imgui/imgui.h"
-#include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -51,6 +50,7 @@
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/vehicles/vehicle.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -78,12 +78,12 @@ void populate_sort_keys( advanced_inventory_pane &pane, const Character &player_
                 break;
             case SORTBY_PRICEPERVOLUME:
                 entry.sort_value = static_cast<double>( ccb::domains::items::price(
-                                                            *( entry.items.front() ), true ) ) /
+                        *( entry.items.front() ), true ) ) /
                                    std::max( 1, entry.items.front()->volume().value() );
                 break;
             case SORTBY_PRICEPERWEIGHT:
                 entry.sort_value = static_cast<double>( ccb::domains::items::price(
-                                                            *( entry.items.front() ), true ) ) /
+                        *( entry.items.front() ), true ) ) /
                                    std::max<std::int64_t>( 1, entry.items.front()->weight().value() );
                 break;
             default:

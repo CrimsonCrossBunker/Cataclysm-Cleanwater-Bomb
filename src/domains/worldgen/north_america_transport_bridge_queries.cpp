@@ -13,6 +13,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
@@ -146,7 +147,8 @@ double embankment_sample::blended_elevation( const ccb::sim::WorldRuntime *const
         point absolute ) const
 {
     const point_abs_ms position( absolute );
-    const double ground_h = shore_bank_elevation( world, position, surface_elevation( world, position ) );
+    const double ground_h = shore_bank_elevation( world, position, surface_elevation( world,
+                            position ) );
     return ground_h + max_inf * ( sum / weight - ground_h );
 }
 
@@ -158,10 +160,23 @@ double embankment_sample::lift_offset() const
 bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, point_abs_omt bucket,
                                     bool city_streets )
 {
-    const tripoint key( bucket.raw(), city_streets ? 1 : 0 );
+    if( !has_any_road( bucket.raw() - point( 24, 24 ), bucket.raw() + point( 87, 87 ), 4 ) ) {
+        static const bridge_span_owner empty_plans = std::make_shared<bridge_spans>();
+        return empty_plans;
+    }
+    if( city_streets ) {
+        const point_abs_omt origin = bucket - point( 80, 80 );
+        if( !urban_footprint_intersects_box( origin - point::south_east,
+                                             origin + point( 224, 224 ), 28 ) ) {
+            return highway_plans_at( world, bucket, false );
+        }
+    }
+    const tripoint key( bucket.raw(), ( city_streets ? 1 : 0 ) |
+                        ( elevation_active( world ) ? 2 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
-        if( const auto found = cache_owner->highway_plans.get( key, {} ) ) {
+        if( const auto found = cache_owner->get_locked( cache_owner->highway_plans, key,
+                               bridge_span_owner{} ) ) {
             return found;
         }
     }
@@ -174,19 +189,21 @@ bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, p
     } ), plans.end() );
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( plans ) );
     if( cache_owner != nullptr ) {
-        cache_owner->highway_plans.insert( 512, key, result );
+        cache_owner->insert_locked( cache_owner->highway_plans, 512, key, result );
     }
     return result;
 }
 
 bridge_span_owner wide_bridge_spans_at( const ccb::sim::WorldRuntime *const world,
-        point_abs_omt tile, bool mapped, bool arterials )
+                                        point_abs_omt tile, bool mapped, bool arterials )
 {
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), 64 ) * 64;
-    const tripoint key( bucket, static_cast<int>( mapped ) + 2 * static_cast<int>( arterials ) );
+    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( arterials ? 2 : 0 ) |
+                        ( elevation_active( world ) ? 4 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
-        if( const auto found = cache_owner->wide_bridge_spans.get( key, {} ) ) {
+        if( const auto found = cache_owner->get_locked( cache_owner->wide_bridge_spans, key,
+                               bridge_span_owner{} ) ) {
             return found;
         }
     }
@@ -202,7 +219,7 @@ bridge_span_owner wide_bridge_spans_at( const ccb::sim::WorldRuntime *const worl
     }
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( spans ) );
     if( cache_owner != nullptr ) {
-        cache_owner->wide_bridge_spans.insert( 256, key, result );
+        cache_owner->insert_locked( cache_owner->wide_bridge_spans, 256, key, result );
     }
     return result;
 }
@@ -213,7 +230,8 @@ double wide_road_height( const ccb::sim::WorldRuntime *const world, point_abs_ms
 {
     const double ground = surface_elevation( world, center );
     const auto height = [&]( const wide_bridge_span & span ) -> std::optional<double> {
-        if( span.contains( position.raw() ) && ( route ? span.carries( *route ) : !span.overpass ) ) {
+        if( span.contains( position.raw() ) && ( route ? span.carries( *route ) : !span.overpass ) )
+        {
             return span.height_at( world, position.raw(), ground );
         }
         return std::nullopt;

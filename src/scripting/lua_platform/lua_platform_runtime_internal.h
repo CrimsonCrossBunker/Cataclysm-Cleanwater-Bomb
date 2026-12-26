@@ -190,14 +190,25 @@ class runtime : public std::enable_shared_from_this<runtime>
         std::optional<std::size_t> tileset_registry_generation;
         std::unordered_map<std::string, handler_definition> handlers;
         std::unordered_map<std::string, std::map<int, task_payload_migration>>
-        task_migrations;
+                task_migrations;
         std::unordered_map<std::string, std::vector<std::string>> subscriptions;
         struct hook_subscription {
             std::string handler_id;
             int priority = 0;
         };
         std::unordered_map<std::string, std::vector<hook_subscription>> hooks;
+        struct char_recurring_schedule_entry {
+            character_id id;
+            bool is_avatar = false;
+            std::size_t handler_count = 0;
+            std::uint64_t values_revision = 0;
+            std::uint64_t script_state_revision = 0;
+            std::int64_t cached_at_turn = 0;
+            std::int64_t next_due_turn = 0;
+        };
         std::vector<character_recurring_registration> character_recurring_handlers;
+        std::unordered_map<const Character *, char_recurring_schedule_entry>
+        char_recurring_schedule_cache;
         std::set<std::string> reported_character_recurring_failures;
         std::map<std::string, std::string> dialogue_topics;
         std::map<std::string, declarative_dialogue_topic> declarative_dialogue_topics;
@@ -221,6 +232,9 @@ class runtime : public std::enable_shared_from_this<runtime>
         bool avatar_death_callback = false;
         bool native_enchantment_random = false;
         bool world_is_ready = false;
+        bool gc_inc_configured = false;
+        std::size_t last_gc_mem_bytes = 0;
+        bool gc_cycle_pending = false;
         bool presentation_canvas_open = false;
         ccb::sim::WorldRuntime *world_runtime = nullptr;
         std::vector<std::string> mod_dependencies;
@@ -276,7 +290,7 @@ class callback_scope
         explicit callback_scope( runtime &owner, bool native_enchantment_random = false ) :
             owner_( owner ), previous_character_( owner.callback_character ),
             previous_native_enchantment_random_( std::exchange( owner.native_enchantment_random,
-                native_enchantment_random ) ) {
+                                                 native_enchantment_random ) ) {
             ++owner_.callback_depth;
         }
         callback_scope( runtime &owner, Character *character );

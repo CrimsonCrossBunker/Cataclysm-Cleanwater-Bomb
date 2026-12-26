@@ -231,7 +231,10 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
     const int across = east ? p.y : p.x;
     const int cross_sector = cross.sector_at( along );
     const int main_sector = main.sector_at( across );
-    const bool in_core = std::hypot( p.x, p.y ) <= layout.core_radius;
+    const std::int64_t dist_sq = static_cast<std::int64_t>( p.x ) * p.x +
+                                 static_cast<std::int64_t>( p.y ) * p.y;
+    const std::int64_t core_sq = static_cast<std::int64_t>( layout.core_radius ) * layout.core_radius;
+    const bool in_core = layout.core_radius >= 0 && dist_sq <= core_sq;
     const urban_road street = main.classify_in_sector( across, main_sector, cross_sector,
                               layout.dense_core_infill && in_core );
     if( street != urban_road::local || !layout.suburban_loops || in_core ) {
@@ -253,11 +256,13 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
     }
     if( pattern == 5 && !east ) {
         int ew_count = 0;
-        const int sy = layout.rows.sector_at( p.y );
-        const int sx = layout.columns.sector_at( p.x );
+        const int sy = cross_sector;
+        const int sx = main_sector;
         const auto ew_lines = layout.rows.interior_streets( sy, sx, ew_count );
         const int mid = ew_count / 2;
-        const bool south_half = p.y >= layout.rows.collector_coord( sy, sx );
+        const int ew_collector = ew_count > 0 ? ew_lines[mid] :
+                                 ( layout.rows.arterial_coord( sy ) + layout.rows.arterial_coord( sy + 1 ) ) / 2;
+        const bool south_half = p.y >= ew_collector;
         const int target_idx = south_half ? ( ew_count > mid + 1 ? mid + 1 : -1 ) :
                                ( mid > 0 ? mid - 1 : -1 );
         if( target_idx >= 0 ) {
@@ -272,6 +277,7 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
 
 struct urban_tile {
     const place *owner = nullptr;
+    const street_layout *layout = nullptr;
     int density = 0;
 };
 
@@ -318,17 +324,19 @@ void stamp_district_tiles( point first, point_abs_omt origin, int width, int hei
     if( end.x <= -1 || end.y <= -1 || start.x > width || start.y > height ) {
         return;
     }
-    if( layouts.find( owner ) == layouts.end() ) {
+    auto it = layouts.find( owner );
+    if( it == layouts.end() ) {
         street_layout layout = layout_for( *owner );
         layout.rows.seed = street_hash( owner->position.x() );
         layout.columns.seed = street_hash( owner->position.y() );
-        layouts.emplace( owner, layout );
+        it = layouts.emplace( owner, layout ).first;
     }
+    const street_layout *const layout_ptr = &it->second;
     const int stride = width + 2;
     for( int row = std::max( start.y, -1 ); row < std::min( end.y, height + 1 ); ++row ) {
         for( int col = std::max( start.x, -1 ); col < std::min( end.x, width + 1 ); ++col ) {
             const point p( col, row );
-            tiles[( p.y + 1 ) * stride + p.x + 1] = { owner, urban_density( district, origin + p ) };
+            tiles[( p.y + 1 ) * stride + p.x + 1] = { owner, layout_ptr, urban_density( district, origin + p ) };
         }
     }
 }
@@ -350,29 +358,45 @@ void collect_urban_tiles( point_abs_omt origin, int width, int height,
     }
 }
 
+struct pending_street_edge {
+    point p;
+    point q;
+    urban_road street = urban_road::none;
+};
+
+void mark_corner_cell( std::vector<std::uint8_t> &mask, int corner_stride, point cell )
+{
+    for( int dy = 0; dy <= 1; ++dy ) {
+        for( int dx = 0; dx <= 1; ++dx ) {
+            mask[( cell.y + dy ) * corner_stride + ( cell.x + dx )] = 1;
+        }
+    }
+}
+
 void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
                            int width, int height, const std::vector<urban_tile> &tiles,
-                           const std::unordered_map<const place *, street_layout> &layouts,
                            const std::vector<terrain> &water, bool grade_streets,
-                           point p, point q, std::vector<road_cell> &roads )
+                           const std::vector<unsigned char> &grounded_highways,
+                           point p, point q, std::vector<road_cell> &roads,
+                           std::vector<pending_street_edge> &pending )
 {
     const int stride = width + 2;
     const auto index = [stride]( point pt ) {
         return ( pt.y + 1 ) * stride + pt.x + 1;
     };
-    const place *owner = tiles[index( p )].owner;
-    const place *other = tiles[index( q )].owner;
-    if( !owner || !other ) {
+    const urban_tile &tp = tiles[index( p )];
+    const urban_tile &tq = tiles[index( q )];
+    if( !tp.owner || !tq.owner ) {
         return;
     }
     const bool east = q.x != p.x;
     const point absolute = origin.raw() + p;
-    urban_road street = urban_link( layouts.at( owner ), absolute - owner->position.raw(), east );
-    if( owner != other ) {
-        street = std::max( street, urban_link( layouts.at( other ), absolute - other->position.raw(),
+    urban_road street = urban_link( *tp.layout, absolute - tp.owner->position.raw(), east );
+    if( tp.owner != tq.owner ) {
+        street = std::max( street, urban_link( *tq.layout, absolute - tq.owner->position.raw(),
                                                east ) );
     }
-    const int density = std::min( tiles[index( p )].density, tiles[index( q )].density );
+    const int density = std::min( tp.density, tq.density );
     const int minimum = street == urban_road::arterial ? 6 :
                         street == urban_road::collector ? 13 : 24;
     if( street == urban_road::none || density < minimum ) {
@@ -381,14 +405,20 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
     // Keep local and collector streets from dead-ending into grounded highways as bogus T-junctions.
     // Arterials stay continuous along highway flanks; z=1 overpass conflicts are rejected strictly
     // in north_america_transport_overpasses.cpp rather than slicing corridors near hubs.
-    if( street != urban_road::arterial &&
-        ( grounded_controlled_highway_at( world, origin + p ) ||
-          grounded_controlled_highway_at( world, origin + q ) ) ) {
-        return;
+    if( street != urban_road::arterial ) {
+        const bool p_grounded = !grounded_highways.empty() ?
+                                grounded_highways[index( p )] != 0 :
+                                grounded_controlled_highway_at( world, origin + p );
+        const bool q_grounded = !grounded_highways.empty() ?
+                                grounded_highways[index( q )] != 0 :
+                                grounded_controlled_highway_at( world, origin + q );
+        if( p_grounded || q_grounded ) {
+            return;
+        }
     }
     if( grade_streets && water[index( p )] == terrain::land &&
-        water[index( q )] == terrain::land &&
-        road_edge_grade( world, origin + p, origin + q ) > 0.12 ) {
+        water[index( q )] == terrain::land ) {
+        pending.push_back( { p, q, street } );
         return;
     }
     set_road_link( roads, width, height, p, q, 0, street );
@@ -397,31 +427,62 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
 
 void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
                          int width, int height, const std::vector<urban_tile> &tiles,
-                         const std::unordered_map<const place *, street_layout> &layouts,
                          std::vector<road_cell> &roads )
 {
     const int stride = width + 2;
     const bool grade_streets = elevation_active( world );
     const std::vector<terrain> water = grade_streets ?
-                                       raster( origin - point::south_east, stride, height + 2 ) :
+                                       atlas_terrain_rect( world, origin - point::south_east,
+                                               stride, height + 2 ) :
                                        std::vector<terrain> {};
+    std::vector<unsigned char> grounded_highways;
+    if( world != nullptr ) {
+        fill_grounded_controlled_highway_rect(
+            world, origin - point::south_east, stride, height + 2, grounded_highways );
+    }
+    std::vector<pending_street_edge> pending;
     for( int y = -1; y < height; ++y ) {
         for( int x = -1; x < width; ++x ) {
             const point p( x, y );
-            try_link_street_pair( world, origin, width, height, tiles, layouts, water,
-                                  grade_streets, p, p + point::east, roads );
-            try_link_street_pair( world, origin, width, height, tiles, layouts, water,
-                                  grade_streets, p, p + point::south, roads );
+            try_link_street_pair( world, origin, width, height, tiles, water, grade_streets,
+                                  grounded_highways, p, p + point::east, roads, pending );
+            try_link_street_pair( world, origin, width, height, tiles, water, grade_streets,
+                                  grounded_highways, p, p + point::south, roads, pending );
+        }
+    }
+    if( pending.empty() ) {
+        return;
+    }
+    const int corner_stride = stride + 1;
+    std::vector<double> surface_corners;
+    if( world != nullptr ) {
+        std::vector<std::uint8_t> needed_corners(
+            static_cast<std::size_t>( corner_stride ) * ( height + 3 ), 0 );
+        for( const pending_street_edge &edge : pending ) {
+            mark_corner_cell( needed_corners, corner_stride, edge.p + point::south_east );
+            mark_corner_cell( needed_corners, corner_stride, edge.q + point::south_east );
+        }
+        fill_surface_corners(
+            world, origin - point::south_east, corner_stride, height + 3,
+            surface_corners, &needed_corners );
+    }
+    for( const pending_street_edge &edge : pending ) {
+        const double grade = !surface_corners.empty() ?
+                             cardinal_edge_grade_from_corners(
+                                 surface_corners.data(), corner_stride,
+                                 edge.p + point::south_east, edge.q + point::south_east ) :
+                             road_edge_grade( world, origin + edge.p, origin + edge.q );
+        if( grade <= 0.12 ) {
+            set_road_link( roads, width, height, edge.p, edge.q, 0, edge.street );
+            set_road_link( roads, width, height, edge.q, edge.p, 0, edge.street );
         }
     }
 }
-} // namespace
-
-std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const world,
+std::vector<road_cell> compute_road_network_rect( const ccb::sim::WorldRuntime *const world,
         point_abs_omt origin, int width, int height,
         bool include_local_streets, unsigned minimum_mapped_lanes )
 {
-    std::vector<road_cell> roads( width * height );
+    std::vector<road_cell> roads( static_cast<std::size_t>( width ) * height );
     const point first = origin.raw();
     visit_roads( first - point::south_east, first + point( width, height ),
     [&]( const road_segment & s ) {
@@ -452,8 +513,58 @@ std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const wo
     if( layouts.empty() ) {
         return roads;
     }
-    link_urban_streets( world, origin, width, height, tiles, layouts, roads );
+    link_urban_streets( world, origin, width, height, tiles, roads );
     return roads;
+}
+} // namespace
+
+std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes )
+{
+    if( width <= 0 || height <= 0 ) {
+        return {};
+    }
+    TransportWorldCache *const cache_owner = get_transport_cache( world );
+    if( cache_owner == nullptr ) {
+        return compute_road_network_rect( world, origin, width, height,
+                                          include_local_streets, minimum_mapped_lanes );
+    }
+    constexpr int chunk_side = 64;
+    const int flags = ( include_local_streets ? 1 : 0 ) |
+                      ( static_cast<int>( minimum_mapped_lanes & 0xFU ) << 1 ) |
+                      ( elevation_active( world ) ? 32 : 0 );
+    using chunk_owner = std::shared_ptr<const std::vector<road_cell>>;
+    std::vector<road_cell> result( static_cast<std::size_t>( width ) * height );
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const point c_min = divide_xy_round_to_minus_infinity( first, chunk_side ) * chunk_side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, chunk_side ) * chunk_side;
+    for( int cy = c_min.y; cy <= c_max.y; cy += chunk_side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += chunk_side ) {
+            const tripoint key( cx, cy, flags );
+            chunk_owner chunk = cache_owner->get_locked(
+                                    cache_owner->road_network_chunks, key, chunk_owner{} );
+            if( !chunk ) {
+                chunk = std::make_shared<const std::vector<road_cell>>(
+                            compute_road_network_rect( world, point_abs_omt( cx, cy ),
+                                                       chunk_side, chunk_side,
+                                                       include_local_streets, minimum_mapped_lanes ) );
+                cache_owner->insert_locked( cache_owner->road_network_chunks, 256, key, chunk );
+            }
+            const int y0 = std::max( first.y, cy );
+            const int y1 = std::min( last.y + 1, cy + chunk_side );
+            const int x0 = std::max( first.x, cx );
+            const int x1 = std::min( last.x + 1, cx + chunk_side );
+            const int count = x1 - x0;
+            for( int y = y0; y < y1; ++y ) {
+                const road_cell *const src = chunk->data() + ( y - cy ) * chunk_side + ( x0 - cx );
+                road_cell *const dst = result.data() + ( y - first.y ) * width + ( x0 - first.x );
+                std::copy_n( src, count, dst );
+            }
+        }
+    }
+    return result;
 }
 } // namespace transport_detail
 

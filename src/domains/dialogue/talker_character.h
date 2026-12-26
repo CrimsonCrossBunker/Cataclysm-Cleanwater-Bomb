@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "domains/character/bodypart.h"
-#include "domains/character/character.h"
+#include "core/character_fwd.h"
 #include "domains/character/character_action_guard.h"
 #include <optional>
 #include "domains/map/coords_fwd.h"
@@ -25,11 +25,7 @@ class talker_character_const: public const_talker_cloner<talker_character_const>
         talker_character_const( talker_character_const && ) = delete;
         talker_character_const &operator=( const talker_character_const & ) = default;
         talker_character_const &operator=( talker_character_const && ) = delete;
-        explicit talker_character_const( const Character *new_me ) : me_chr_const( new_me ) {
-            if( new_me ) {
-                lifetime.emplace( *const_cast<Character *>( new_me ), true );
-            }
-        }
+        explicit talker_character_const( const Character *new_me );
         bool is_valid() const override {
             return lifetime && static_cast<bool>( *lifetime );
         }
@@ -38,9 +34,7 @@ class talker_character_const: public const_talker_cloner<talker_character_const>
         Character const *get_const_character() const override {
             return is_valid() ? me_chr_const : nullptr;
         }
-        Creature const *get_const_creature() const override {
-            return is_valid() ? me_chr_const : nullptr;
-        }
+        Creature const *get_const_creature() const override;
         ccb::sim::WorldRuntime *world() const noexcept override;
 
         // identity and location
@@ -258,9 +252,7 @@ class talker_character: virtual public talker_character_const,
         Character *get_character() override {
             return is_valid() ? me_chr : nullptr;
         }
-        Creature *get_creature() override {
-            return is_valid() ? me_chr : nullptr;
-        }
+        Creature *get_creature() override;
 
         void set_pos( tripoint_bub_ms new_pos ) override;
         void set_pos( tripoint_abs_ms new_pos ) override;

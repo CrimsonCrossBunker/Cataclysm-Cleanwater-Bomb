@@ -7,9 +7,6 @@
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 
 class map;
 struct dealt_projectile_attack;
@@ -24,7 +21,8 @@ void drop_or_embed_projectile( map *here, const dealt_projectile_attack &attack,
 size_t blood_trail_len( int damage );
 void play_beam_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact,
                     const std::set<ammo_effect_str_id> &fx );
-void play_tracer_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact );
+void play_tracer_vfx( const map &here, const tripoint_bub_ms &source,
+                      const tripoint_bub_ms &impact );
 void play_impact_spark_vfx( const map &here, const tripoint_bub_ms &impact );
 
 } // namespace ccb::internal::ballistics_split

@@ -34,7 +34,12 @@ bool dispatch_persistent_hook_task(
     const sol::table &participant_handles );
 std::optional<std::int64_t> read_character_recurring_due(
     const Character &character, const std::string &due_variable );
-void process_hook_character_recurring(
+struct recurring_step_result {
+    bool cacheable = true;
+    std::int64_t next_due = 0;
+};
+
+recurring_step_result process_hook_character_recurring(
     runtime &owner, const std::size_t reg_index,
     Character &character, const character_action_guard &lifetime,
     std::int64_t now );

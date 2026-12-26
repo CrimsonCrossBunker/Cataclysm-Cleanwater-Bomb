@@ -190,7 +190,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_effect("interlocutor", "beggar_has_eaten")),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.has_effect("interlocutor", "beggar_has_eaten"),
         },
@@ -230,7 +230,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_effect("interlocutor", "beggar_has_eaten")),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.has_effect("interlocutor", "beggar_has_eaten"),
         },
@@ -270,7 +270,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.has_effect("interlocutor", "beggar_has_eaten")),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.has_effect("interlocutor", "beggar_has_eaten"),
         },

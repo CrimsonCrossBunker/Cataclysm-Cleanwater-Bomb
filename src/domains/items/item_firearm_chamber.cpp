@@ -28,10 +28,13 @@ namespace
 constexpr const char *CHAMBER_AMMO_VAR = "firearm_chamber_ammo";
 constexpr const char *CHAMBER_SPENT_VAR = "firearm_chamber_spent";
 constexpr const char *BOLT_LOCKED_OPEN_VAR = "firearm_bolt_locked_open";
+constexpr const char *HAMMER_COCKED_VAR = "firearm_hammer_cocked";
 
 const ammotype ammo_battery( "battery" );
 const fault_id fault_gun_chamber_spent( "fault_gun_chamber_spent" );
 const flag_id json_flag_BOLT_ACTION( "BOLT_ACTION" );
+const flag_id json_flag_DAO( "DAO" );
+const flag_id json_flag_DA_SA( "DA_SA" );
 const flag_id json_flag_LEVER_ACTION( "LEVER_ACTION" );
 const flag_id json_flag_PUMP_ACTION( "PUMP_ACTION" );
 const flag_id json_flag_SINGLE_ACTION( "SINGLE_ACTION" );
@@ -398,6 +401,9 @@ bool feed_chamber_from_magazine( item &gun, map *here, const tripoint_bub_ms &po
         return false;
     }
     set_chambered_ammo( gun, fed );
+    if( uses_auto_cock_hammer( gun ) ) {
+        set_hammer_cocked( gun, true );
+    }
     if( carrier != nullptr ) {
         carrier->invalidate_weight_carried_cache();
     }
@@ -434,6 +440,94 @@ int bolt_cycle_moves( const Character &who, const item &gun )
         std::min( who.get_skill_level( skill_gun ) + who.get_skill_level( g.skill_used ), 10.f );
     const float factor = 1.f - ( 0.05f * operation_skill );
     return std::max( 10, static_cast<int>( base * factor ) );
+}
+
+bool is_hammer_cocked( const item &gun )
+{
+    return gun.is_gun() && !gun.is_gunmod() && gun.get_var( HAMMER_COCKED_VAR ) == "1";
+}
+
+void set_hammer_cocked( item &gun, bool cocked )
+{
+    if( !gun.is_gun() || gun.is_gunmod() ) {
+        return;
+    }
+    if( cocked ) {
+        gun.set_var( HAMMER_COCKED_VAR, "1" );
+    } else {
+        gun.erase_var( HAMMER_COCKED_VAR );
+    }
+}
+
+bool is_single_action_mode( const item &gun )
+{
+    if( !gun.is_gun() || gun.is_gunmod() ) {
+        return false;
+    }
+    if( gun.has_flag( json_flag_SINGLE_ACTION ) ) {
+        return true;
+    }
+    if( !gun.has_flag( json_flag_DA_SA ) ) {
+        return false;
+    }
+    const gun_mode mode = gun_current_mode( gun );
+    return mode && mode.target == &gun && mode.flags.count( "SA_MODE" ) > 0;
+}
+
+bool is_double_action_shot( const item &gun )
+{
+    if( !gun.is_gun() || gun.is_gunmod() ) {
+        return false;
+    }
+    if( gun.has_flag( json_flag_DAO ) ) {
+        return true;
+    }
+    return gun.has_flag( json_flag_DA_SA ) && !is_single_action_mode( gun ) &&
+           !is_hammer_cocked( gun );
+}
+
+bool requires_manual_hammer_cock( const item &gun )
+{
+    return gun.is_gun() && !gun.is_gunmod() && !gun.has_flag( json_flag_DAO ) &&
+           is_single_action_mode( gun );
+}
+
+bool uses_auto_cock_hammer( const item &gun )
+{
+    return gun.is_gun() && !gun.is_gunmod() &&
+           ( gun.has_flag( json_flag_SINGLE_ACTION ) || gun.has_flag( json_flag_DA_SA ) ) &&
+           supports_chamber( gun ) && !is_manual_bolt_action( gun );
+}
+
+int hammer_cock_moves( const Character &who, const item &gun )
+{
+    if( !gun.is_gun() ) {
+        return 0;
+    }
+    const islot_gun &g = *gun.type->gun;
+    const int fallback = supports_chamber( gun ) ? 60 : 75;
+    const float base = static_cast<float>( g.hammer_cock_time > 0 ? g.hammer_cock_time : fallback );
+    const float operation_skill =
+        std::min( who.get_skill_level( skill_gun ) + who.get_skill_level( g.skill_used ), 10.f );
+    const float factor = 1.f - ( 0.05f * operation_skill );
+    return std::max( 10, static_cast<int>( base * factor ) );
+}
+
+int da_dispersion_penalty( const item &gun, const Character *shooter )
+{
+    if( !gun.is_gun() || gun.is_gunmod() ) {
+        return 0;
+    }
+    const islot_gun &g = *gun.type->gun;
+    const int fallback = supports_chamber( gun ) ? 55 : 90;
+    const int base = g.da_dispersion_penalty > 0 ? g.da_dispersion_penalty : fallback;
+    if( shooter == nullptr ) {
+        return base;
+    }
+    const float avg_skill = std::min(
+                                0.5f * ( shooter->get_skill_level( skill_gun ) +
+                                         shooter->get_skill_level( g.skill_used ) ), 10.f );
+    return std::max( 0, static_cast<int>( base * ( 1.f - 0.04f * avg_skill ) ) );
 }
 
 std::string format_chamber_ammo_display( const item &gun, int mag_ammo, int mag_cap,

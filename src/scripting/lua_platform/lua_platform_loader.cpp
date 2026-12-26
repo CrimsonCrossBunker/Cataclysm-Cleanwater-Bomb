@@ -27,142 +27,180 @@ namespace cata::lua_platform
 
 namespace fs = std::filesystem;
 
+namespace
+{
+
+std::string get_mod_id( const mod_definition &d )
+{
+    return d.id;
+}
+void set_mod_id( mod_definition &d, std::string value )
+{
+    d.id = std::move( value );
+    d.id_set = true;
+}
+std::string get_mod_name( const mod_definition &d )
+{
+    return d.name;
+}
+void set_mod_name( mod_definition &d, const sol::object &value )
+{
+    loader_detail::set_mod_text( value, "ModDefinition name", d.name,
+                                 d.localized_name, d.name_set );
+}
+std::string get_mod_version( const mod_definition &d )
+{
+    return d.version;
+}
+void set_mod_version( mod_definition &d, std::string value )
+{
+    d.version = std::move( value );
+    d.version_set = true;
+}
+std::string get_mod_entry( const mod_definition &d )
+{
+    return d.entry;
+}
+void set_mod_entry( mod_definition &d, std::string value )
+{
+    d.entry = std::move( value );
+    d.entry_set = true;
+}
+std::vector<std::string> get_mod_dependencies( const mod_definition &d )
+{
+    return d.dependencies;
+}
+void set_mod_dependencies( mod_definition &d, const sol::table &value )
+{
+    d.dependencies = loader_detail::bounded_string_array( value, "dependencies" );
+    d.dependencies_set = true;
+}
+std::vector<std::string> get_mod_authors( const mod_definition &d )
+{
+    return d.authors;
+}
+void set_mod_authors( mod_definition &d, const sol::table &value )
+{
+    d.authors = loader_detail::bounded_string_array( value, "authors" );
+    d.authors_set = true;
+}
+std::string get_mod_description( const mod_definition &d )
+{
+    return d.description;
+}
+void set_mod_description( mod_definition &d, const sol::object &value )
+{
+    loader_detail::set_mod_text( value, "ModDefinition description", d.description,
+                                 d.localized_description, d.description_set );
+}
+std::string get_mod_category( const mod_definition &d )
+{
+    return d.category;
+}
+void set_mod_category( mod_definition &d, std::string value )
+{
+    d.category = std::move( value );
+    d.category_set = true;
+}
+bool get_mod_core( const mod_definition &d )
+{
+    return d.core;
+}
+void set_mod_core( mod_definition &d, bool value )
+{
+    d.core = value;
+    d.core_set = true;
+}
+std::vector<std::string> get_mod_conflicts( const mod_definition &d )
+{
+    return d.conflicts.value_or( std::vector<std::string>() );
+}
+void set_mod_conflicts( mod_definition &d, const sol::table &value )
+{
+    d.conflicts = loader_detail::bounded_string_array( value, "conflicts" );
+}
+std::vector<std::string> get_mod_maintainers( const mod_definition &d )
+{
+    return d.maintainers.value_or( std::vector<std::string>() );
+}
+void set_mod_maintainers( mod_definition &d, const sol::table &value )
+{
+    d.maintainers = loader_detail::bounded_string_array( value, "maintainers" );
+}
+std::vector<std::string> get_mod_loading_images( const mod_definition &d )
+{
+    return d.loading_images.value_or( std::vector<std::string>() );
+}
+void set_mod_loading_images( mod_definition &d, const sol::table &value )
+{
+    d.loading_images = loader_detail::bounded_string_array( value, "loading_images" );
+}
+bool get_mod_disable_loading_screens( const mod_definition &d )
+{
+    return d.disable_other_loading_screens.value_or( false );
+}
+void set_mod_disable_loading_screens( mod_definition &d, bool value )
+{
+    d.disable_other_loading_screens = value;
+}
+bool get_mod_obsolete( const mod_definition &d )
+{
+    return d.obsolete.value_or( false );
+}
+void set_mod_obsolete( mod_definition &d, bool value )
+{
+    d.obsolete = value;
+}
+sol::table get_mod_world_options( const mod_definition &d, sol::this_state state )
+{
+    return loader_detail::write_world_options( sol::state_view( state ), d.world_options );
+}
+void set_mod_world_options( mod_definition &d, const sol::table &value )
+{
+    d.world_options = loader_detail::read_world_options( value );
+}
+sol::table get_mod_interaction_world_options( const mod_definition &d, sol::this_state state )
+{
+    sol::state_view lua( state );
+    sol::table result = lua.create_table();
+    for( const auto &[companion, options] : d.interaction_world_options ) {
+        result[companion] = loader_detail::write_world_options( lua, options );
+    }
+    return result;
+}
+void set_mod_interaction_world_options( mod_definition &d, const sol::table &value )
+{
+    d.interaction_world_options = loader_detail::read_interaction_world_options( value );
+}
+
+} // namespace
+
 void install_mod_definition( sol::table &ccb )
 {
     ccb.new_usertype<detail::localized_text>( "LocalizedText", sol::no_constructor );
     ccb.new_usertype<mod_definition>(
         "_ModDefinitionNative", sol::no_constructor,
-        "id", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.id;
-    },
-    []( mod_definition & definition, std::string value ) {
-        definition.id = std::move( value );
-        definition.id_set = true;
-    } ),
-    "name", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.name;
-    },
-    []( mod_definition & definition, const sol::object & value ) {
-        loader_detail::set_mod_text( value, "ModDefinition name", definition.name,
-                                     definition.localized_name, definition.name_set );
-    } ),
-    "version", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.version;
-    },
-    []( mod_definition & definition, std::string value ) {
-        definition.version = std::move( value );
-        definition.version_set = true;
-    } ),
-    "data_path", &mod_definition::data_path,
-    "entry", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.entry;
-    },
-    []( mod_definition & definition, std::string value ) {
-        definition.entry = std::move( value );
-        definition.entry_set = true;
-    } ),
-    "dependencies", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.dependencies;
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.dependencies = loader_detail::bounded_string_array( value, "dependencies" );
-        definition.dependencies_set = true;
-    } ),
-    "authors", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.authors;
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.authors = loader_detail::bounded_string_array( value, "authors" );
-        definition.authors_set = true;
-    } ),
-    "description", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.description;
-    },
-    []( mod_definition & definition, const sol::object & value ) {
-        loader_detail::set_mod_text( value, "ModDefinition description", definition.description,
-                                     definition.localized_description, definition.description_set );
-    } ),
-    "category", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.category;
-    },
-    []( mod_definition & definition, std::string value ) {
-        definition.category = std::move( value );
-        definition.category_set = true;
-    } ),
-    "core", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.core;
-    },
-    []( mod_definition & definition, bool value ) {
-        definition.core = value;
-        definition.core_set = true;
-    } ),
-    "conflicts", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.conflicts.value_or( std::vector<std::string>() );
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.conflicts = loader_detail::bounded_string_array( value, "conflicts" );
-    } ),
-    "maintainers", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.maintainers.value_or( std::vector<std::string>() );
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.maintainers = loader_detail::bounded_string_array( value, "maintainers" );
-    } ),
-    "loading_images", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.loading_images.value_or( std::vector<std::string>() );
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.loading_images = loader_detail::bounded_string_array( value, "loading_images" );
-    } ),
-    "disable_other_loading_screens", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.disable_other_loading_screens.value_or( false );
-    },
-    []( mod_definition & definition, bool value ) {
-        definition.disable_other_loading_screens = value;
-    } ),
-    "obsolete", sol::property(
-    []( const mod_definition & definition ) {
-        return definition.obsolete.value_or( false );
-    },
-    []( mod_definition & definition, bool value ) {
-        definition.obsolete = value;
-    } ),
-    "load_with_data", &mod_definition::load_with_data,
-    "ordered_data_files", &mod_definition::ordered_data_files,
-    "world_options", sol::property(
-    []( const mod_definition & definition, sol::this_state state ) {
-        return loader_detail::write_world_options(
-                   sol::state_view( state ), definition.world_options );
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.world_options = loader_detail::read_world_options( value );
-    } ),
-    "interaction_world_options", sol::property(
-    []( const mod_definition & definition, sol::this_state state ) {
-        sol::state_view lua( state );
-        sol::table result = lua.create_table();
-        for( const auto &[companion, options] : definition.interaction_world_options ) {
-            result[companion] = loader_detail::write_world_options( lua, options );
-        }
-        return result;
-    },
-    []( mod_definition & definition, const sol::table & value ) {
-        definition.interaction_world_options =
-            loader_detail::read_interaction_world_options( value );
-    } ) );
+        "id", sol::property( &get_mod_id, &set_mod_id ),
+        "name", sol::property( &get_mod_name, &set_mod_name ),
+        "version", sol::property( &get_mod_version, &set_mod_version ),
+        "data_path", &mod_definition::data_path,
+        "entry", sol::property( &get_mod_entry, &set_mod_entry ),
+        "dependencies", sol::property( &get_mod_dependencies, &set_mod_dependencies ),
+        "authors", sol::property( &get_mod_authors, &set_mod_authors ),
+        "description", sol::property( &get_mod_description, &set_mod_description ),
+        "category", sol::property( &get_mod_category, &set_mod_category ),
+        "core", sol::property( &get_mod_core, &set_mod_core ),
+        "conflicts", sol::property( &get_mod_conflicts, &set_mod_conflicts ),
+        "maintainers", sol::property( &get_mod_maintainers, &set_mod_maintainers ),
+        "loading_images", sol::property( &get_mod_loading_images, &set_mod_loading_images ),
+        "disable_other_loading_screens",
+        sol::property( &get_mod_disable_loading_screens, &set_mod_disable_loading_screens ),
+        "obsolete", sol::property( &get_mod_obsolete, &set_mod_obsolete ),
+        "load_with_data", &mod_definition::load_with_data,
+        "ordered_data_files", &mod_definition::ordered_data_files,
+        "world_options", sol::property( &get_mod_world_options, &set_mod_world_options ),
+        "interaction_world_options",
+        sol::property( &get_mod_interaction_world_options, &set_mod_interaction_world_options ) );
     ccb["_ModDefinitionNative"] = sol::lua_nil;
     ccb.set_function( "ModDefinition", []( const sol::table & values ) {
         return loader_detail::make_mod_definition( values );
@@ -404,6 +442,20 @@ void release_baseline_session_for_tests()
 std::vector<std::string> loaded_mod_ids()
 {
     return {};
+}
+
+std::vector<mod_runtime_stats> collect_runtime_stats()
+{
+    return {};
+}
+
+bool run_lua_gc( const std::string &, bool,
+                 std::size_t &before_bytes, std::size_t &after_bytes, std::string &error )
+{
+    before_bytes = 0;
+    after_bytes = 0;
+    error = disabled_error;
+    return false;
 }
 
 bool has_primary_mapgen_for( std::string_view )

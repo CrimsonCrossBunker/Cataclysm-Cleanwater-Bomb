@@ -48,6 +48,8 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 
 #include "domains/systems/sounds_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -418,8 +420,8 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
     map &primary = rt.current_map();
     const auto *const mp_hooks = rt.mp_hooks();
     const std::vector<std::reference_wrapper<map>> views =
-        mp_hooks != nullptr ? mp_hooks->active_maps( rt, primary ) :
-        std::vector<std::reference_wrapper<map>>{ std::ref( primary ) };
+                mp_hooks != nullptr ? mp_hooks->active_maps( rt, primary ) :
+                std::vector<std::reference_wrapper<map>> { std::ref( primary ) };
     const auto process_with_regions = [&]( const map_simulation_regions * const regions ) {
         for( const auto &entry : views ) {
             const map &terrain = entry.get();
@@ -430,9 +432,9 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
             for( const auto &[position, sound] : state->recent_sounds ) {
                 const tripoint_abs_sm pos_sm = project_to<coords::sm>( position );
                 if( regions == nullptr || ( mp_hooks != nullptr &&
-                                          &mp_hooks->map_for_sm( rt, primary,
-                                                                 ccb::protocol::world_coord{ pos_sm.x(), pos_sm.y(), pos_sm.z() } ) ==
-                                          &terrain ) ) {
+                                            &mp_hooks->map_for_sm( rt, primary,
+                                                    ccb::protocol::world_coord{ pos_sm.x(), pos_sm.y(), pos_sm.z() } ) ==
+                                            &terrain ) ) {
                     local.emplace_back( terrain.get_bub( position ), sound );
                 }
             }
@@ -490,7 +492,8 @@ void sfx::register_sound_effect( const sound_effect_key &, int,
 void sfx::register_sound_effect_preload( const sound_effect_key & ) { }
 void sfx::erase_sound_effect( const sound_effect_key & ) { }
 void sfx::erase_sound_effect_preload( const sound_effect_key & ) { }
-void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view, int,
+void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
+                              int,
                               units::angle, double, double ) { }
 void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
                               int ) { }

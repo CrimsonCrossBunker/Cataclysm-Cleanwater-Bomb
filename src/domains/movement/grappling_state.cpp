@@ -8,6 +8,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/creatures/creature_tracker.h"
@@ -87,7 +88,7 @@ void maintain( Character &who )
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         victim->has_effect( efftype_id( "incorporeal" ) ) || who.is_armed() ||
         who.is_mounted() ||
-        who.get_working_arm_count() < 1 || who.get_stamina() < 300 ) {
+        ccb::domains::character::get_working_arm_count( who ) < 1 || who.get_stamina() < 300 ) {
         release( who );
         return;
     }

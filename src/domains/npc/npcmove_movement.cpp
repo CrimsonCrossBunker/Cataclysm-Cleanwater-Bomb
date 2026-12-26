@@ -10,6 +10,10 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -147,7 +151,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         return true;
     }
     const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
-        ( who.world() != nullptr ? who.world() : here.world() );
+            ( who.world() != nullptr ? who.world() : here.world() );
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( critter ) ) {
         if( who.sees( here, critter ) ) {
             who.say( who.chat_snippets().snip_let_me_pass.translated() );
@@ -168,7 +172,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         if( np->get_attitude() == NPCATT_ACTIVITY ) {
             const std::vector<tripoint_bub_ms> activity_route =
                 ccb::domains::character::get_auto_move_route( *np );
-            if( !activity_route.empty() && !np->has_destination_activity() ) {
+            if( !activity_route.empty() && !ccb::domains::character::has_destination_activity( *np ) ) {
                 const tripoint_bub_ms final_destination = who.mind().destination_point
                         ? here.get_bub( *who.mind().destination_point )
                         : activity_route.back();
@@ -258,7 +262,7 @@ void npc::move_to_next()
 
     if( path.empty() ) {
         add_msg_debug( debugmode::DF_NPC, "npc::move_to_next() called with an empty path or path "
-                                          "containing only current position" );
+                       "containing only current position" );
         move_pause();
         return;
     }

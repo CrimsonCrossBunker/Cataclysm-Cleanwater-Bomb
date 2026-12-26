@@ -582,26 +582,26 @@ ccb.content.define_dialogue_topic {
         choices = {
             {
             when = predicates.minimum_attribute("interlocutor", "intelligence", 8),
-            yes = ccb.content.text("<insightfulchitchat>"),
-            no = ccb.content.text("<thoughtfulchitchat>"),
+            yes = ccb.content.text_without_extraction("<insightfulchitchat>"),
+            no = ccb.content.text_without_extraction("<thoughtfulchitchat>"),
         },
             {
             when = predicates.minimum_attribute("interlocutor", "perception", 8),
-            yes = ccb.content.text("<insightfulchitchat>"),
-            no = ccb.content.text("<thoughtfulchitchat>"),
+            yes = ccb.content.text_without_extraction("<insightfulchitchat>"),
+            no = ccb.content.text_without_extraction("<thoughtfulchitchat>"),
         },
         },
     },
     replies = {
         {
-            text = ccb.content.text("<chitchat_player_responses>"),
+            text = ccb.content.text_without_extraction("<chitchat_player_responses>"),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.has_trait("speaker", "PSYCHOPATH")),
             actions = { "morale_chat_activity", actions.add_effect("interlocutor", "asked_to_socialize", { turns = 7000 }) },
             switch = true,
         },
         {
-            text = ccb.content.text("<chitchat_player_responses>"),
+            text = ccb.content.text_without_extraction("<chitchat_player_responses>"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "PSYCHOPATH"),
             actions = { actions.handler("dlg_act_mentor_chat"), actions.add_effect("interlocutor", "asked_to_socialize", { turns = 7000 }) },

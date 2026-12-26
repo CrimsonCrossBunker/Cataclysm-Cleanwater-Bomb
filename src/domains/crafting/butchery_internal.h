@@ -7,8 +7,6 @@
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 
 class Character;
 struct butchery_data;

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_PIXEL_MINIMAP_H
 #define CATA_SRC_PIXEL_MINIMAP_H
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -11,8 +12,19 @@
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "session/render_snapshot_types.h"
 
+class Character;
+using avatar = Character;
+class creature_tracker;
+class map;
 class pixel_minimap_projector;
+
+std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snapshot(
+    const map &here, const avatar &you, const creature_tracker &creatures,
+    const tripoint_bub_ms &center, int brightness,
+    std::uint64_t &cached_tile_key,
+    std::shared_ptr<const ccb::session::RenderMinimapSnapshot> &cached_snap );
 
 enum class pixel_minimap_type : int {
     ortho,
@@ -45,6 +57,13 @@ class pixel_minimap
 
         void draw( const SDL_Rect &screen_rect, const tripoint_bub_ms &center,
                    bool force_scale_to_fit = false );
+        void draw_from_snapshot( const SDL_Rect &screen_rect,
+                                 const ccb::session::RenderMinimapSnapshot &snap,
+                                 bool force_scale_to_fit = false );
+
+        int brightness() const noexcept {
+            return settings.brightness;
+        }
 
         // Drop the projector and cached geometry/beacon buffers so they rebuild
         // lazily on the next draw().
@@ -62,9 +81,10 @@ class pixel_minimap
         };
 
         void set_screen_rect( const SDL_Rect &screen_rect, bool force_scale_to_fit );
-        void collect_minimap_geometry( const tripoint_bub_ms &center,
-                                       const SDL_Rect &effective_clip,
-                                       const SDL_Color &bg_color );
+        void collect_minimap_geometry_from_snapshot(
+            const ccb::session::RenderMinimapSnapshot &snap,
+            const SDL_Rect &effective_clip,
+            const SDL_Color &bg_color );
 
         std::unique_ptr<pixel_minimap_projector> create_projector( const SDL_Rect &max_screen_rect ) const;
 

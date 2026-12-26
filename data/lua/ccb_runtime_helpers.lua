@@ -167,10 +167,8 @@ function M.attach(H)
     end
     if H.char_has_flag == nil then
     H.char_has_flag = function(actor, flag_id)
-        if not actor then return false end
-        local gid = H.safe_id("json_flag", flag_id)
-        if not gid then return false end
-        local r = services.characters.has_flag(actor, gid)
+        if not (actor and type(flag_id) == "string" and flag_id ~= "") then return false end
+        local r = services.creatures.has_flag_text(actor, flag_id)
         return r.ok and r.value == true
     end
     end

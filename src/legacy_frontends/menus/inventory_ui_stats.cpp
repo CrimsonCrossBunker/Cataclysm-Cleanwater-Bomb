@@ -13,14 +13,12 @@
 #include <tuple>
 #include <unordered_set>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
-#include "domains/character/character.h"
 #include "domains/character/character_attire.h"
 #include "domains/items/contents_change_handler.h"
 #include "domains/map/cuboid_rectangle.h"
@@ -35,7 +33,6 @@
 #include "legacy_frontends/input/input.h"
 #include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
-#include "item.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
@@ -47,7 +44,6 @@
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
@@ -73,7 +69,6 @@
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -454,7 +449,8 @@ inventory_selector::header_stats_line inventory_selector::build_pocket_stats_lin
 inventory_selector::header_stats inventory_selector::get_raw_stats() const
 {
     // pockets it's okay to insert items into
-    std::function<bool( const item_pocket & )> check_pocket_tree = [this]( const item_pocket & pocket ) {
+    std::function<bool( const item_pocket & )> check_pocket_tree = [this](
+    const item_pocket & pocket ) {
         return pocket.is_type( pocket_type::CONTAINER )
                && !pocket.is_forbidden()
                && !pocket.settings.is_disabled( u.world() );
@@ -480,11 +476,14 @@ inventory_selector::header_stats inventory_selector::get_raw_stats() const
                && item_pocket::ok_for_solids( pocket )
                && !pocket.sealed();
     };
-    units::volume free_space = ccb::domains::character::free_space( u,  include_pocket_space, check_pocket_tree );
-    units::volume capacity = ccb::domains::character::volume_capacity_recursive( u,  include_pocket_capacity, check_pocket_tree );
+    units::volume free_space = ccb::domains::character::free_space( u,  include_pocket_space,
+                               check_pocket_tree );
+    units::volume capacity = ccb::domains::character::volume_capacity_recursive( u,
+                             include_pocket_capacity, check_pocket_tree );
 
     // pockets we want to list as 'spaces'
-    std::vector<pocket_with_constraint> pockets = ccb::domains::character::get_all_pockets_with_constraints( u, 
+    std::vector<pocket_with_constraint> pockets =
+        ccb::domains::character::get_all_pockets_with_constraints( u,
     []( const item_pocket & pocket ) {
         return pocket.is_type( pocket_type::CONTAINER )
                && !pocket.sealed()
@@ -493,7 +492,7 @@ inventory_selector::header_stats inventory_selector::get_raw_stats() const
                && item_pocket::ok_for_solids( pocket );
     },
     check_pocket_tree
-            );
+                                                                 );
 
     std::string volume_label_override = _( "Bulk Volume:" );
     return get_pocket_summary_header_stats(

@@ -42,6 +42,7 @@ extern "C" {
 #include "domains/game/init.h"
 #include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 
 namespace fs = std::filesystem;
 
@@ -51,7 +52,18 @@ namespace cata::lua_platform::loader_detail
 struct cached_bytecode_entry {
     std::uint64_t size = 0;
     std::int64_t mtime_ms = 0;
-    std::shared_ptr<const std::string> bytecode;
+    std::shared_ptr<const std::string> owner;
+    std::size_t offset = 0;
+    std::uint32_t len = 0;
+
+    bool valid() const {
+        return owner && len > 0 && offset <= owner->size() &&
+               len <= owner->size() - offset;
+    }
+
+    const char *data() const {
+        return owner->data() + offset;
+    }
 };
 
 struct bytecode_cache_store {
@@ -65,8 +77,8 @@ namespace
 {
 bytecode_cache_store &lua_bytecode_cache()
 {
-    static bytecode_cache_store store;
-    return store;
+    loader_detail::loader_session_state &state = loader_detail::session_state();
+    return *static_cast<bytecode_cache_store *>( state.bytecode_cache.get() );
 }
 
 struct bytecode_pack_header {
@@ -164,12 +176,14 @@ void ensure_disk_bytecode_pack_loaded()
     if( end_pos <= 0 || static_cast<std::size_t>( end_pos ) < sizeof( bytecode_pack_header ) ) {
         return;
     }
-    std::string raw( static_cast<std::size_t>( end_pos ), '\0' );
+    auto pack_buf = std::make_shared<std::string>( static_cast<std::size_t>( end_pos ), '\0' );
     in.seekg( 0, std::ios::beg );
-    in.read( raw.data(), static_cast<std::streamsize>( raw.size() ) );
-    if( !in || static_cast<std::size_t>( in.gcount() ) != raw.size() ) {
+    in.read( pack_buf->data(), static_cast<std::streamsize>( pack_buf->size() ) );
+    if( !in || static_cast<std::size_t>( in.gcount() ) != pack_buf->size() ) {
         return;
     }
+    const std::string &raw = *pack_buf;
+    std::shared_ptr<const std::string> pack_owner = pack_buf;
     bytecode_pack_header hdr{};
     std::memcpy( &hdr, raw.data(), sizeof( hdr ) );
     if( std::memcmp( hdr.magic, bytecode_pack_magic.data(), bytecode_pack_magic.size() ) != 0 ||
@@ -199,10 +213,10 @@ void ensure_disk_bytecode_pack_loaded()
         }
         std::string entry_key( raw.data() + pos, eh.path_len );
         pos += eh.path_len;
-        auto bc = std::make_shared<const std::string>( raw.data() + pos, eh.bytecode_len );
+        const std::size_t bc_offset = pos;
         pos += eh.bytecode_len;
         parsed.emplace_back( std::move( entry_key ),
-                             cached_bytecode_entry{ eh.src_size, eh.src_mtime_ms, std::move( bc ) } );
+                             cached_bytecode_entry{ eh.src_size, eh.src_mtime_ms, pack_owner, bc_offset, eh.bytecode_len } );
     }
     std::lock_guard<std::mutex> lock( store.mutex );
     for( auto &item : parsed ) {
@@ -227,9 +241,8 @@ void flush_disk_bytecode_pack()
         }
         snapshot.reserve( store.entries.size() );
         for( const auto &[key, entry] : store.entries ) {
-            if( entry.bytecode &&
+            if( entry.valid() &&
                 key.size() <= std::numeric_limits<std::uint32_t>::max() &&
-                entry.bytecode->size() <= std::numeric_limits<std::uint32_t>::max() &&
                 snapshot.size() < std::numeric_limits<std::uint32_t>::max() ) {
                 snapshot.emplace_back( key, entry );
             }
@@ -267,10 +280,10 @@ void flush_disk_bytecode_pack()
         eh.src_size = entry.size;
         eh.src_mtime_ms = entry.mtime_ms;
         eh.path_len = static_cast<std::uint32_t>( key.size() );
-        eh.bytecode_len = static_cast<std::uint32_t>( entry.bytecode->size() );
+        eh.bytecode_len = entry.len;
         out.write( reinterpret_cast<const char *>( &eh ), sizeof( eh ) );
         out.write( key.data(), static_cast<std::streamsize>( key.size() ) );
-        out.write( entry.bytecode->data(), static_cast<std::streamsize>( entry.bytecode->size() ) );
+        out.write( entry.data(), static_cast<std::streamsize>( entry.len ) );
     }
     out.close();
     if( !out ) {
@@ -301,19 +314,23 @@ sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
 
     if( have_stat ) {
         ensure_disk_bytecode_pack_loaded();
-        std::shared_ptr<const std::string> mem_bytecode;
+        std::shared_ptr<const std::string> mem_owner;
+        std::size_t mem_offset = 0;
+        std::uint32_t mem_len = 0;
         {
             bytecode_cache_store &store = lua_bytecode_cache();
             std::lock_guard<std::mutex> lock( store.mutex );
             const auto it = store.entries.find( path_key );
             if( it != store.entries.end() && it->second.size == src_size &&
-                it->second.mtime_ms == src_mtime_ms ) {
-                mem_bytecode = it->second.bytecode;
+                it->second.mtime_ms == src_mtime_ms && it->second.valid() ) {
+                mem_owner = it->second.owner;
+                mem_offset = it->second.offset;
+                mem_len = it->second.len;
             }
         }
-        if( mem_bytecode ) {
-            sol::load_result loaded = lua.load_buffer( mem_bytecode->data(), mem_bytecode->size(),
-                chunk_name, sol::load_mode::binary );
+        if( mem_owner ) {
+            sol::load_result loaded = lua.load_buffer( mem_owner->data() + mem_offset, mem_len,
+                                      chunk_name, sol::load_mode::binary );
             if( loaded.valid() ) {
                 return loaded;
             }
@@ -364,12 +381,14 @@ sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
         };
         const int dump_status = lua_dump( L, writer, &dumped, 0 );
         lua_pop( L, 1 );
-        if( dump_status == 0 && !dumped.empty() ) {
+        if( dump_status == 0 && !dumped.empty() &&
+            dumped.size() <= std::numeric_limits<std::uint32_t>::max() ) {
+            const std::uint32_t dumped_len = static_cast<std::uint32_t>( dumped.size() );
             auto shared_dumped = std::make_shared<const std::string>( std::move( dumped ) );
             bytecode_cache_store &store = lua_bytecode_cache();
             std::lock_guard<std::mutex> lock( store.mutex );
             store.entries.insert_or_assign( path_key, cached_bytecode_entry{
-                src_size, src_mtime_ms, std::move( shared_dumped )
+                src_size, src_mtime_ms, std::move( shared_dumped ), 0, dumped_len
             } );
             store.dirty = true;
         }
@@ -386,7 +405,7 @@ file_execution_result execute_file( sol::state &lua, const fs::path &path,
         throw std::runtime_error( context + " [" + path.generic_u8string() + "]: " + error.what() );
     }
     sol::protected_function script = loaded;
-    sol::protected_function_result result = script();
+    sol::protected_function_result result = detail::call_protected_with_traceback( script );
     if( !result.valid() ) {
         const sol::error error = result;
         throw std::runtime_error( context + " [" + path.generic_u8string() + "]: " + error.what() );
@@ -399,6 +418,11 @@ file_execution_result execute_file( sol::state &lua, const fs::path &path,
         snapshot.first = result.get<sol::object>();
     }
     return snapshot;
+}
+
+std::shared_ptr<void> make_bytecode_cache_store()
+{
+    return std::make_shared<bytecode_cache_store>();
 }
 
 } // namespace cata::lua_platform::loader_detail

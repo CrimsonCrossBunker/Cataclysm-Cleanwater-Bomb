@@ -32,6 +32,11 @@ const std::map<bodypart_str_id, bodypart> &Creature::get_body() const
     return body;
 }
 
+std::map<bodypart_str_id, bodypart> &Creature::get_body_mutable()
+{
+    return body;
+}
+
 void Creature::set_body()
 {
     body.clear();

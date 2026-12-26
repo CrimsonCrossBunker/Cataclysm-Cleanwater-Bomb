@@ -271,6 +271,16 @@ void character_martial_arts::deserialize( const JsonObject &data )
     }
 }
 
+bool character_martial_arts::has_active_technique_cooldowns( const time_point &now ) const
+{
+    for( const std::pair<const matec_id, time_point> &entry : technique_cooldowns ) {
+        if( entry.second > now ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 time_duration character_martial_arts::technique_cooldown_remaining(
     const matec_id &technique, const time_point &now ) const
 {

@@ -126,6 +126,12 @@ class tileset_cache::loader
         // Load layering data from json.
         void load_layers( const JsonObject &config );
 
+        // Load state-based UV modifiers from the "state-modifiers" JSON array.
+        void load_state_modifiers( const JsonObject &config, const cata_path &img_path );
+        // Load state-based UV modifiers from a Lua-first mod_tileset atlas.
+        void load_native_state_modifiers( const mod_tileset_atlas_definition &atlas,
+                                          const cata_path &img_path );
+
         // Upload one atlas: split into renderer-sized chunks, color-key, emit all
         // six filter variants, mutating loader sprite-state from the descriptor.
         // Polls before each chunk; on interrupt returns the reason with targets

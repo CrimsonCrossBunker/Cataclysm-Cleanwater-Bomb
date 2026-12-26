@@ -1,5 +1,6 @@
 #include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activities/activity_item_handling.h" // IWYU pragma: associated
+#include "activities/activity_actor.h"
 
 #include "domains/systems/type_id.h"
 #include <algorithm>
@@ -621,4 +622,40 @@ void activity_helpers::clean_may_activity_occupancy_items_var( Character &you )
     }
     you.inventory_state().may_activity_occupancy_after_end_items_loc.clear();
 
+}
+
+namespace
+{
+template <typename T>
+bool sorter_out_of_bounds_impl( Character &you, const T &act )
+{
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
+    if( !here.inbounds( you.pos_bub() ) ) {
+        // p is implicitly an NPC that has been moved off the map, so reset the activity
+        // and unload them
+        you.cancel_activity();
+        you.assign_activity( act );
+        you.set_moves( 0 );
+        ccb::domains::game::reload_npcs( *wr );
+        return true;
+    }
+    return false;
+}
+} // namespace
+
+bool zone_sorting::sorter_out_of_bounds( Character &you, const player_activity &act )
+{
+    return sorter_out_of_bounds_impl( you, act );
+}
+
+bool zone_sorting::sorter_out_of_bounds( Character &you, const activity_actor &act )
+{
+    return sorter_out_of_bounds_impl( you, act );
+}
+
+bool zone_sorting::sorter_out_of_bounds( Character &you, const activity_id &act )
+{
+    return sorter_out_of_bounds_impl( you, act );
 }

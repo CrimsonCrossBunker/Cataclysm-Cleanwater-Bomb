@@ -10,6 +10,7 @@
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/filesystem.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json_loader.h"
@@ -223,8 +224,13 @@ bool safemode::save( const bool is_character_in, const ccb::sim::WorldRuntime *c
         }
         const cata_path base = PATH_INFO::player_base_save_path( world );
         file = base + ".sfm.json";
-        if( !file_exist( base + ".sav" ) &&
-            !file_exist( base + ".sav" + zzip_suffix ) ) {
+        const cata_path sav_path = base + ".sav";
+        const cata_path sav_zzip = sav_path + zzip_suffix;
+        if( !file_exist( sav_path ) && !file_exist( sav_zzip ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, sav_path.get_unrelative_path() ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, sav_zzip.get_unrelative_path() ) ) {
             return true; //Character not saved yet.
         }
     }

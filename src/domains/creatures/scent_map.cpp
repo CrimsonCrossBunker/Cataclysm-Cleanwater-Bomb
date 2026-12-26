@@ -31,6 +31,8 @@ void scent_map::reset()
         }
     }
     typescent = scenttype_id();
+    player_last_position.reset();
+    player_last_moved = calendar::before_time_starts;
 }
 
 void scent_map::decay()
@@ -173,10 +175,16 @@ void scent_map::update( const tripoint_bub_ms &center, map &m )
     scent_array<bool> reduces_scent;
 
     // for loop constants
-    const int scentmap_minx = center.x() - SCENT_RADIUS;
-    const int scentmap_maxx = center.x() + SCENT_RADIUS;
-    const int scentmap_miny = center.y() - SCENT_RADIUS;
-    const int scentmap_maxy = center.y() + SCENT_RADIUS;
+    static_assert( MAPSIZE_X == MAPSIZE_Y, "scent_array transposition assumes square bubble" );
+    const int max_x = std::min( MAPSIZE_X, m.getmapsize() * SEEX );
+    const int max_y = std::min( MAPSIZE_Y, m.getmapsize() * SEEY );
+    const int scentmap_minx = std::max( 1, center.x() - SCENT_RADIUS );
+    const int scentmap_maxx = std::min( max_x - 2, center.x() + SCENT_RADIUS );
+    const int scentmap_miny = std::max( 1, center.y() - SCENT_RADIUS );
+    const int scentmap_maxy = std::min( max_y - 2, center.y() + SCENT_RADIUS );
+    if( scentmap_minx > scentmap_maxx || scentmap_miny > scentmap_maxy ) {
+        return;
+    }
 
     // decrease this to reduce gas spread. Keep it under 125 for
     // stability. This is essentially a decimal number * 1000.

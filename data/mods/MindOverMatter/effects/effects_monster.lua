@@ -480,8 +480,8 @@ content.upsert_effect_type(content.EffectType {
 
 content.add(content.EffectType {
     id = "effect_pattern_screamer_rock_thrower",
-    name = "One Perfect Rock",
-    description = "You are prepared to ruin the player's day with an inhumanly accurate thrown rock.",
+    name = ccb.content.text("One Perfect Rock"),
+    description = ccb.content.text("You are prepared to ruin the player's day with an inhumanly accurate thrown rock."),
 })
 
 content.upsert_effect_type(content.EffectType {
@@ -516,14 +516,14 @@ content.add(content.EffectType {
 
 content.add(content.EffectType {
     id = "effect_feral_regeneration",
-    name = "Feral Regeneration",
-    description = "Your wounds are rapidly closing.",
+    name = ccb.content.text("Feral Regeneration"),
+    description = ccb.content.text("Your wounds are rapidly closing."),
 })
 
 content.add(content.EffectType {
     id = "effect_telepath_network_monster_effect",
-    name = "Telepathic Network Monster",
-    description = "You are in constant communication with your allies, looking out for each other in combat.",
+    name = ccb.content.text("Telepathic Network Monster"),
+    description = ccb.content.text("You are in constant communication with your allies, looking out for each other in combat."),
 }
     :modifier("bash", "amount", { base = 1.5 })
     :modifier("cut", "amount", { base = 1.5 })

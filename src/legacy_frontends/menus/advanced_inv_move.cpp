@@ -12,7 +12,6 @@
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
 #include "domains/character/char_inventory_ops.h"
-#include "domains/character/character.h"
 #include "domains/items/advanced_inv_area.h"
 #include "domains/items/advanced_inv_listitem.h"
 #include "domains/items/item_combat_ops.h"
@@ -50,7 +49,8 @@ bool should_skip_move_all_item( Character &player_character, const advanced_inve
                                 const item_location &wielded, item_location &stashed_bucket,
                                 bool &try_unwield )
 {
-    if( ( it->made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( *it ) ) ||
+    if( ( it->made_of_from_type( phase_id::LIQUID ) &&
+          !ccb::domains::items::is_frozen_liquid( *it ) ) ||
         it->made_of_from_type( phase_id::GAS ) ) {
         return true;
     }

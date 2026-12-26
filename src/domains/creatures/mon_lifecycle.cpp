@@ -1,7 +1,6 @@
 #include "mon_internal.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -10,73 +9,21 @@
 #include "domains/game/init.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
+#include "domains/systems/safe_reference.h"
 
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature &who )
 {
     cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
     return who.world()->current_map();
-}
-
-void spawn_multi_upgrade_pack( monster &self, map &here,
-                               const std::vector<MonsterGroupResult> &res )
-{
-    ccb::sim::WorldRuntime *const rt = self.world() != nullptr ? self.world() : here.world();
-    cata_assert( rt != nullptr );
-    for( const MonsterGroupResult &mgr : res ) {
-        if( !mgr.id ) {
-            continue;
-        }
-        for( int i = 0; i < mgr.pack_size; i++ ) {
-            tripoint_bub_ms spawn_pos;
-            if( ccb::domains::game::find_nearby_spawn_point( *rt, self.pos_bub(), mgr.id, 1,
-                    *self.type->upgrade_multi_range, spawn_pos, false, false ) ) {
-                monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
-                if( spawned ) {
-                    spawned->friendly = self.friendly;
-                    spawned->inherit_weather_exposure( self );
-                }
-            }
-        }
-    }
-}
-
-bool try_group_upgrade( monster &self, map &here )
-{
-    mtype_id new_type;
-    if( self.type->upgrade_multi_range ) {
-        bool ret_default = false;
-        std::vector<MonsterGroupResult> res = MonsterGroupManager::GetResultFromGroup(
-                self.type->upgrade_group, nullptr, nullptr, false, &ret_default, false, here.world() );
-        if( !res.empty() && !ret_default ) {
-            // Set the type to poly the current monster (preserves inventory)
-            new_type = res.front().id;
-            res.front().pack_size--;
-            spawn_multi_upgrade_pack( self, here, res );
-        }
-    } else {
-        new_type = MonsterGroupManager::GetRandomMonsterFromGroup( self.type->upgrade_group, here.world() );
-    }
-    if( new_type.is_empty() ) {
-        return true;
-    }
-    if( new_type ) {
-        self.poly( new_type );
-        return true;
-    }
-    // "upgrading" to mon_null
-    if( self.type->upgrade_null_despawn ) {
-        const ccb::sim::WorldRuntime *const rt = self.world() != nullptr ? self.world() : here.world();
-        if( rt != nullptr && rt->creatures() != nullptr ) {
-            rt->creatures()->remove( self );
-        }
-    } else {
-        self.die( &here, nullptr );
-    }
-    return false;
 }
 
 void recover_morale_and_anger_on_load( monster &self, const time_duration &dt )
@@ -131,11 +78,6 @@ static const itype_id itype_milk_raw( "milk_raw" );
 static const material_id material_flesh( "flesh" );
 static const material_id material_iflesh( "iflesh" );
 static const material_id material_veggy( "veggy" );
-
-// Limit the number of iterations for next upgrade_time calculations.
-// This also sets the percentage of monsters that will never upgrade.
-// The rough formula is 2^(-x), e.g. for x = 5 it's 0.03125 (~ 3%).
-static constexpr int UPGRADE_MAX_ITERS = 5;
 
 static bool lays_eggs( const mtype &type )
 {
@@ -209,7 +151,7 @@ monster::monster( const mtype_id &id ) : monster()
                           ? &world()->current_map()
                           : nullptr;
         ccb::domains::items::ammo_consume( mech_bat_item, ccb::sim::random::range( world(), 0,
-                max_charge ), here, tripoint_bub_ms::zero, nullptr );
+                                           max_charge ), here, tripoint_bub_ms::zero, nullptr );
         battery_item = cata::make_value<item>( mech_bat_item );
     }
     if( monster::has_flag( mon_flag_PET_MOUNTABLE ) ) {
@@ -339,14 +281,7 @@ void monster::change_type( const mtype_id &id, bool simulate )
     reproduces = type->reproduces;
     biosignatures = type->biosignatures;
     aggro_character = type->aggro_character;
-    refresh_weather_exposure_if_initialized();
-}
-
-bool monster::can_upgrade() const
-{
-    return upgrades &&
-           options_manager::get_option<float>( ( world() != nullptr ? world()->options() : nullptr ),
-                   "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
+    ccb::domains::creatures::refresh_weather_exposure_if_initialized( *this );
 }
 
 void monster::gravity_check()
@@ -362,114 +297,14 @@ void monster::gravity_check( map *here )
     }
 }
 
-// For master special attack.
-void monster::hasten_upgrade()
+bool monster::get_reproduces() const
 {
-    if( !can_upgrade() || upgrade_time < 1 ) {
-        return;
-    }
-
-    const int scaled_half_life = type->half_life * options_manager::get_option<float>(
-                                     ( world() != nullptr ? world()->options() : nullptr ),
-                                     "EVOLUTION_INVERSE_MULTIPLIER" );
-    upgrade_time -= ccb::sim::random::range( world(),  1, scaled_half_life );
-    if( upgrade_time < 0 ) {
-        upgrade_time = 0;
-    }
+    return reproduces;
 }
 
-int monster::get_upgrade_time() const
+void monster::set_reproduces( const bool value )
 {
-    return upgrade_time;
-}
-
-// Sets time to upgrade to 0.
-void monster::allow_upgrade()
-{
-    upgrade_time = 0;
-}
-
-// This will disable upgrades in case max iters have been reached.
-// Checking for return value of -1 is necessary.
-int monster::next_upgrade_time()
-{
-    if( type->age_grow > 0 ) {
-        return type->age_grow;
-    }
-    const int scaled_half_life = type->half_life * options_manager::get_option<float>(
-                                     ( world() != nullptr ? world()->options() : nullptr ),
-                                     "EVOLUTION_INVERSE_MULTIPLIER" );
-    int day = 1; // 1 day of guaranteed evolve time
-    for( int i = 0; i < UPGRADE_MAX_ITERS; i++ ) {
-        if( ccb::sim::random::chance( world(),  2 ) ) {
-            day += ccb::sim::random::range( world(),  0, scaled_half_life );
-            return day;
-        } else {
-            day += scaled_half_life;
-        }
-    }
-    // didn't manage to upgrade, shouldn't ever then
-    upgrades = false;
-    return -1;
-}
-
-void monster::try_upgrade( bool pin_time )
-{
-    map &here = target_map( *this );
-
-    if( !can_upgrade() ) {
-        return;
-    }
-
-    const int current_day = to_days<int>( calendar::now( world() ) - calendar::turn_zero );
-    //This should only occur when a monster is created or upgraded to a new form
-    if( upgrade_time < 0 ) {
-        upgrade_time = next_upgrade_time();
-        if( upgrade_time < 0 ) {
-            return;
-        }
-        if( pin_time || type->age_grow > 0 ) {
-            // offset by today, always true for growing creatures
-            upgrade_time += current_day;
-        } else {
-            // offset by starting season
-            // TODO: revisit this and make it simpler
-            upgrade_time += to_days<int>(
-                                calendar::start_of_cataclysm_for( world() ) - calendar::turn_zero );
-        }
-    }
-
-    // Here we iterate until we either are before upgrade_time or can't upgrade any more.
-    // This is so that late into game new monsters can 'catch up' with all that half-life
-    // upgrades they'd get if we were simulating whole world.
-    while( true ) {
-        if( upgrade_time > current_day ) {
-            // not yet
-            return;
-        }
-
-        if( type->upgrade_into ) {
-            //If we upgrade into a blacklisted monster, treat it as though we are non-upgradeable
-            if( MonsterGroupManager::monster_is_blacklisted( type->upgrade_into ) ) {
-                return;
-            }
-            poly( type->upgrade_into );
-        } else if( !try_group_upgrade( *this, here ) ) {
-            return;
-        }
-
-        if( !upgrades ) {
-            // upgraded into a non-upgradeable monster
-            return;
-        }
-
-        const int next_upgrade = next_upgrade_time();
-        if( next_upgrade < 0 ) {
-            // hit never_upgrade
-            return;
-        }
-        upgrade_time += next_upgrade;
-    }
+    reproduces = value;
 }
 
 void monster::set_baby_timer( const time_point &time )
@@ -477,83 +312,194 @@ void monster::set_baby_timer( const time_point &time )
     baby_timer.emplace( time );
 }
 
+void monster::clear_baby_timer()
+{
+    baby_timer.reset();
+}
+
+void monster::init_baby_timer_if_unset()
+{
+    if( !baby_timer.has_value() && type != nullptr && type->baby_timer ) {
+        baby_timer.emplace( calendar::now( world() ) + reproduction_interval( *type, world() ) );
+    }
+}
+
 const std::optional<time_point> &monster::get_baby_timer() const
 {
     return baby_timer;
 }
 
-void monster::try_reproduce()
+static std::string_view reproduction_season_name( const season_type season )
 {
-    if( !reproduces ) {
+    switch( season ) {
+        case SPRING:
+            return "spring";
+        case SUMMER:
+            return "summer";
+        case AUTUMN:
+            return "autumn";
+        case WINTER:
+            return "winter";
+        case NUM_SEASONS:
+            break;
+    }
+    return "spring";
+}
+
+static bool reproduction_season_matches(
+    const mtype &type, const season_type baby_season, const bool season_spawn )
+{
+    if( !season_spawn ) {
+        return true;
+    }
+    for( const std::string &elem : type.baby_flags ) {
+        if( ( baby_season == SUMMER && elem == "SUMMER" ) ||
+            ( baby_season == WINTER && elem == "WINTER" ) ||
+            ( baby_season == SPRING && elem == "SPRING" ) ||
+            ( baby_season == AUTUMN && elem == "AUTUMN" ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void spawn_reproduce_monsters(
+    monster &parent, map &here, const mtype_id &baby_id, const int count,
+    const bool has_after, std::vector<const Creature *> &spawned_offspring )
+{
+    if( !has_after || parent.world() == nullptr || parent.world()->sim_ops() == nullptr ) {
+        here.add_spawn( baby_id, count, parent.pos_bub(), parent.friendly );
         return;
     }
-    // This can happen if the monster type has changed (from reproducing to non-reproducing monster)
-    if( !type->baby_timer ) {
+    const ccb::protocol::world_coord origin{
+        parent.pos_bub().x(), parent.pos_bub().y(), parent.pos_bub().z()
+    };
+    for( int i = 0; i < count; ++i ) {
+        monster *placed = parent.world()->sim_ops()->place_critter_around(
+                              baby_id.str(), origin, 3 );
+        if( placed != nullptr ) {
+            if( parent.friendly != 0 ) {
+                placed->make_pet();
+            }
+            spawned_offspring.push_back( placed );
+        } else {
+            here.add_spawn( baby_id, 1, parent.pos_bub(), parent.friendly );
+        }
+    }
+}
+
+static bool spawn_reproduce_cycle(
+    monster &parent, map &here, const time_point &cycle_due, int spawn_cnt,
+    const bool has_after, ccb::sim::scripting::IDomainScriptPort &script_port )
+{
+    std::vector<const Creature *> spawned_offspring;
+    std::vector<const item *> spawned_eggs;
+    const auto record_egg = [&]( item & placed_egg ) {
+        if( std::find( spawned_eggs.begin(), spawned_eggs.end(), &placed_egg ) ==
+            spawned_eggs.end() ) {
+            spawned_eggs.push_back( &placed_egg );
+        }
+    };
+    if( !parent.type->baby_type.baby_monster.is_null() ) {
+        spawn_reproduce_monsters(
+            parent, here, parent.type->baby_type.baby_monster, spawn_cnt,
+            has_after, spawned_offspring );
+    }
+    if( !parent.type->baby_type.baby_monster_group.is_null() ) {
+        std::vector<MonsterGroupResult> babies = MonsterGroupManager::GetResultFromGroup(
+                    parent.type->baby_type.baby_monster_group, &spawn_cnt,
+                    nullptr, false, nullptr, true, here.world() );
+        for( const MonsterGroupResult &mgr : babies ) {
+            spawn_reproduce_monsters(
+                parent, here, mgr.id, std::max( 1, spawn_cnt * mgr.pack_size ),
+                has_after, spawned_offspring );
+        }
+    }
+    if( !parent.type->baby_type.baby_egg.is_null() ) {
+        const item egg( parent.type->baby_type.baby_egg, cycle_due );
+        for( int i = 0; i < spawn_cnt; i++ ) {
+            item &placed_egg = here.add_item_or_charges( parent.pos_bub(), egg, true );
+            if( has_after ) {
+                record_egg( placed_egg );
+            }
+        }
+    }
+    if( !parent.type->baby_type.baby_egg_group.is_null() ) {
+        std::vector<item> eggs = item_group::items_from( parent.type->baby_type.baby_egg_group,
+                                 here.world() );
+        if( !has_after ) {
+            here.spawn_items( parent.pos_bub(), eggs );
+        } else {
+            for( const item &egg_item : eggs ) {
+                record_egg( here.add_item_or_charges( parent.pos_bub(), egg_item, true ) );
+            }
+        }
+    }
+    if( !has_after || ( spawned_offspring.empty() && spawned_eggs.empty() ) ) {
+        return true;
+    }
+    const safe_reference<Creature> self_ref = parent.get_safe_reference();
+    const safe_reference<map> map_ref = here.get_context_reference();
+    script_port.dispatch_monster_reproduce(
+        parent, spawned_offspring, spawned_eggs,
+        ccb::sim::scripting::to_domain_point3( parent.pos_abs() ),
+        to_turns<std::int64_t>( cycle_due - calendar::turn_zero ) );
+    return self_ref && !parent.is_dead() && map_ref.get() == &here;
+}
+
+void monster::try_reproduce()
+{
+    if( !reproduces || !type->baby_timer ) {
         return;
     }
     if( reproduction_speed( *type, world() ) <= 0.0f ) {
         baby_timer.emplace( calendar::now( world() ) + *type->baby_timer );
         return;
     }
-
     bool season_spawn = false;
-    bool season_match = true;
-
-    // only 50% of animals should reproduce
-    bool female = ccb::sim::random::chance( world(),  2 );
+    const bool female = ccb::sim::random::chance( world(), 2 );
     for( const std::string &elem : type->baby_flags ) {
         if( elem == "SUMMER" || elem == "WINTER" || elem == "SPRING" || elem == "AUTUMN" ) {
             season_spawn = true;
         }
     }
-
     map &here = target_map( *this );
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::domain_script_port( world() );
+    const bool has_before = script_port.has_native_hook( "on_monster_before_reproduce" );
+    const bool has_after = script_port.has_native_hook( "on_monster_reproduce" );
     // add a decreasing chance of additional spawns when "catching up" an existing animal.
     int chance = -1;
-    while( true ) {
-        if( !baby_timer.has_value() || *baby_timer > calendar::now( world() ) ) {
+    while( baby_timer.has_value() && *baby_timer <= calendar::now( world() ) ) {
+        const time_point cycle_due = *baby_timer;
+        const season_type baby_season = season_of_year( here.world(), cycle_due );
+        const bool season_match = reproduction_season_matches( *type, baby_season, season_spawn );
+        chance += 2;
+        const bool native_will_spawn =
+            season_match && female && ccb::sim::random::chance( here.world(), chance );
+        int spawn_cnt = ccb::sim::random::range( here.world(), 1, std::max( 1, type->baby_count ) );
+        int next_interval_turns = std::max( 1, to_turns<int>( reproduction_interval( *type, world() ) ) );
+        bool will_spawn = native_will_spawn;
+        if( has_before ) {
+            const safe_reference<Creature> self_ref = get_safe_reference();
+            const safe_reference<map> map_ref = here.get_context_reference();
+            const ccb::sim::scripting::MonsterBeforeReproducePlan plan =
+                script_port.dispatch_monster_before_reproduce(
+                    *this, to_turns<std::int64_t>( cycle_due - calendar::turn_zero ),
+                    reproduction_season_name( baby_season ), season_match,
+                    native_will_spawn, spawn_cnt, next_interval_turns );
+            if( !self_ref || is_dead() || map_ref.get() != &here ) {
+                return;
+            }
+            will_spawn = plan.will_spawn;
+            spawn_cnt = plan.count;
+            next_interval_turns = std::max( 1, plan.next_interval_turns );
+        }
+        *baby_timer = cycle_due + time_duration::from_turns( next_interval_turns );
+        if( will_spawn && spawn_cnt > 0 &&
+            !spawn_reproduce_cycle( *this, here, cycle_due, spawn_cnt, has_after, script_port ) ) {
             return;
         }
-
-        if( season_spawn ) {
-            season_match = false;
-            const season_type baby_season = season_of_year( here.world(), *baby_timer );
-            for( const std::string &elem : type->baby_flags ) {
-                if( ( baby_season == SUMMER && elem == "SUMMER" ) ||
-                    ( baby_season == WINTER && elem == "WINTER" ) ||
-                    ( baby_season == SPRING && elem == "SPRING" ) ||
-                    ( baby_season == AUTUMN && elem == "AUTUMN" ) ) {
-                    season_match = true;
-                }
-            }
-        }
-
-        chance += 2;
-        if( season_match && female && ccb::sim::random::chance( here.world(),  chance ) ) {
-            int spawn_cnt = ccb::sim::random::range( here.world(),  1, type->baby_count );
-            if( !type->baby_type.baby_monster.is_null() ) {
-                here.add_spawn( type->baby_type.baby_monster, spawn_cnt, pos_bub(), friendly );
-            }
-            if( !type->baby_type.baby_monster_group.is_null() ) {
-                std::vector<MonsterGroupResult> babies = MonsterGroupManager::GetResultFromGroup(
-                        type->baby_type.baby_monster_group, &spawn_cnt,
-                        nullptr, false, nullptr, true, here.world() );
-                for( const MonsterGroupResult &mgr : babies ) {
-                    here.add_spawn( mgr.id, std::max( 1, spawn_cnt * mgr.pack_size ), pos_bub(), friendly );
-                }
-            }
-            if( !type->baby_type.baby_egg.is_null() ) {
-                const item egg( type->baby_type.baby_egg, *baby_timer );
-                for( int i = 0; i < spawn_cnt; i++ ) {
-                    here.add_item_or_charges( pos_bub(), egg, true );
-                }
-            }
-            if( !type->baby_type.baby_egg_group.is_null() ) {
-                here.spawn_items( pos_bub(), item_group::items_from( type->baby_type.baby_egg_group,
-                        here.world() ) );
-            }
-        }
-        *baby_timer += reproduction_interval( *type, world() );
     }
 }
 
@@ -563,28 +509,63 @@ void monster::refill_udders()
         debugmsg( "monster %s has no starting ammo to refill udders", get_name() );
         return;
     }
+    const itype_id milk_id = type->starting_ammo.begin()->first;
+    const int default_amount = type->starting_ammo.begin()->second;
     if( ammo.empty() ) {
         // legacy animals got empty ammo map, fill them up now if needed.
-        ammo[type->starting_ammo.begin()->first] = type->starting_ammo.begin()->second;
+        ammo[milk_id] = default_amount;
     }
     auto current_milk = ammo.find( itype_milk_raw );
     if( current_milk == ammo.end() ) {
-        current_milk = ammo.find( itype_milk );
-        if( current_milk != ammo.end() ) {
+        auto old_milk = ammo.find( itype_milk );
+        if( old_milk != ammo.end() ) {
             // take this opportunity to update milk udders to raw_milk
-            ammo[itype_milk_raw] = current_milk->second;
+            ammo[itype_milk_raw] = old_milk->second;
             // Erase old key-value from map
-            ammo.erase( current_milk );
+            ammo.erase( old_milk );
+            current_milk = ammo.find( itype_milk_raw );
         }
     }
-    // if we got here, we got milk.
-    if( current_milk->second == type->starting_ammo.begin()->second ) {
-        // already full up
+    if( current_milk == ammo.end() ) {
+        current_milk = ammo.find( milk_id );
+    }
+    if( current_milk == ammo.end() ) {
+        current_milk = ammo.emplace( milk_id, 0 ).first;
+    }
+    const itype_id active_milk_id = current_milk->first;
+    int target_amount = default_amount;
+    int cooldown_turns = to_turns<int>( 1_days );
+    bool allowed = true;
+    bool cooldown_overridden = false;
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::domain_script_port( world() );
+    if( script_port.has_native_hook( "on_monster_refill_udders" ) ) {
+        const safe_reference<Creature> self_ref = get_safe_reference();
+        const ccb::sim::scripting::MonsterRefillUddersPlan plan =
+            script_port.dispatch_monster_refill_udders(
+                *this, active_milk_id.str(), current_milk->second,
+                default_amount, cooldown_turns );
+        if( !self_ref || is_dead() ) {
+            return;
+        }
+        allowed = plan.allowed;
+        target_amount = std::max( 0, plan.amount );
+        cooldown_turns = std::max( 0, plan.cooldown_turns );
+        cooldown_overridden = plan.cooldown_overridden;
+        current_milk = ammo.find( active_milk_id );
+        if( current_milk == ammo.end() ) {
+            current_milk = ammo.emplace( active_milk_id, 0 ).first;
+        }
+    }
+    if( !allowed || current_milk->second >= target_amount ) {
         return;
     }
-    if( calendar::now( world() ) - udder_timer > 1_days ) {
-        // You milk once a day.
-        ammo.begin()->second = type->starting_ammo.begin()->second;
+    const time_duration elapsed = calendar::now( world() ) - udder_timer;
+    const bool ready = cooldown_overridden ?
+                       ( elapsed >= time_duration::from_turns( cooldown_turns ) ) :
+                       ( elapsed > 1_days );
+    if( ready ) {
+        current_milk->second = target_amount;
         udder_timer = calendar::now( world() );
     }
 }
@@ -659,7 +640,7 @@ void monster::on_load()
     };
 
     try_upgrade( false );
-    initialize_weather_exposure();
+    ccb::domains::creatures::initialize_weather_exposure( *this );
     try_reproduce();
     try_biosignature();
 

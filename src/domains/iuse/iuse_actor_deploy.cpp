@@ -16,7 +16,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -104,6 +103,9 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -165,12 +167,12 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
     } else {
         const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
         const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
+                    world, ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
         const tripoint_bub_ms place_pos = here->get_bub( tripoint_abs_ms(
-            pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                              pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
         // place_critter_at returns the same pointer as its parameter (or null)
         if( !ccb::domains::game::place_critter_at( *world, newmon_ptr, place_pos ) ) {
             p->add_msg_if_player( m_info, _( "You can't place a %s there." ), newmon.name() );
@@ -259,17 +261,18 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
     tripoint_bub_ms npc_origin = p->pos_bub( *here );
     if( !place_randomly ) {
         const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::target_coord(
-                "iuse_actor::place_npc", _( "Place NPC where?" ) ) );
+                    world, ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse_actor::place_npc", _( "Place NPC where?" ) ) );
         if( npc_ans && !npc_ans->cancelled && npc_ans->target_coord ) {
             npc_origin = here->get_bub( tripoint_abs_ms(
-                npc_ans->target_coord->x, npc_ans->target_coord->y, npc_ans->target_coord->z ) );
+                                            npc_ans->target_coord->x, npc_ans->target_coord->y, npc_ans->target_coord->z ) );
         }
     }
-    const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
+    const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin,
+            place_randomly ? radius : 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
-        random_point( world, target_range, [here, world]( const tripoint_bub_ms &t ) {
+    random_point( world, target_range, [here, world]( const tripoint_bub_ms & t ) {
         return here->passable_through( t ) &&
                !world->creatures()->creature_at( t );
     } );
@@ -341,7 +344,7 @@ void deploy_furn_actor::load( const JsonObject &obj, const std::string & )
 static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         map *here, const tripoint_bub_ms &pos )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return ret_val<tripoint_bub_ms>::make_failure( pos );
     }
     ccb::sim::WorldRuntime *const world =
@@ -351,11 +354,11 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
     tripoint_bub_ms pnt( pos );
     if( pos == p->pos_bub( *here ) ) {
         const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::target_coord(
-                "iuse_actor::deploy_furn", _( "Deploy where?" ) ) );
+                    world, ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse_actor::deploy_furn", _( "Deploy where?" ) ) );
         if( dep_ans && !dep_ans->cancelled && dep_ans->target_coord ) {
             pnt = here->get_bub( tripoint_abs_ms(
-                dep_ans->target_coord->x, dep_ans->target_coord->y, dep_ans->target_coord->z ) );
+                                     dep_ans->target_coord->x, dep_ans->target_coord->y, dep_ans->target_coord->z ) );
         } else {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
@@ -368,7 +371,7 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
 
     tripoint_bub_ms where = pnt;
     tripoint_bub_ms below = pnt + tripoint::below;
-    while( ccb::domains::maps::valid_move( *(here),  where, below, false, true ) ) {
+    while( ccb::domains::maps::valid_move( *( here ),  where, below, false, true ) ) {
         where += tripoint::below;
         below += tripoint::below;
     }
@@ -379,7 +382,7 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
         const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
+                    world, ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
         if( !height_ans || height_ans->cancelled || !height_ans->confirmed ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }

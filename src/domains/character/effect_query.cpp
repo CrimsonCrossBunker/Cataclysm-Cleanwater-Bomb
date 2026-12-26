@@ -10,7 +10,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"

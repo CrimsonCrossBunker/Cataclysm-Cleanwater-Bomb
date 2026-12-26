@@ -48,10 +48,14 @@ struct command {
 bool is_idle( const furn_id &furniture );
 bool is_active( const furn_id &furniture );
 bool is_portable( const furn_id &furniture );
+bool is_grain_dryer( const furn_id &furniture );
 bool is_embers( const item &it );
+bool accepts_fuel( const furn_id &furniture, const itype_id &fuel );
+int cycle_duration_turns( const furn_id &furniture );
 units::volume food_capacity( const furn_id &furniture );
 int fuel_capacity( const furn_id &furniture );
 int fuel_required( units::volume food );
+int fuel_required( const furn_id &furniture, units::volume food );
 preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos,
                      bool eject_invalid = false );
 bool ignite( Character &who, map &here, const tripoint_bub_ms &pos );

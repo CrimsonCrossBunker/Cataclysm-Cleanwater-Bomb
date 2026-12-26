@@ -23,7 +23,6 @@
 #include "domains/systems/units.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_kinematics.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 
 namespace vehicle_autodrive_detail
 {
@@ -295,7 +294,8 @@ class vehicle::autodrive_controller
         }
         void check_safe_speed( map &here );
         std::optional<vehicle_autodrive_detail::navigation_step> compute_next_step( map &here );
-        vehicle_autodrive_detail::collision_check_result check_collision_zone( map &here, vehicle_autodrive_detail::orientation turn_dir );
+        vehicle_autodrive_detail::collision_check_result check_collision_zone( map &here,
+                vehicle_autodrive_detail::orientation turn_dir );
         void reduce_speed();
 
     private:
@@ -307,18 +307,26 @@ class vehicle::autodrive_controller
         void compute_coordinates();
         bool check_drivable( map &here, const tripoint_bub_ms &pt ) const;
         void compute_obstacles( map &here );
-        void enqueue_if_ramp( vehicle_autodrive_detail::point_queue &ramp_points, const map &here, const tripoint_bub_ms &p ) const;
-        void compute_obstacles_from_enqueued_ramp_points( vehicle_autodrive_detail::point_queue &ramp_points, map &here );
-        vehicle_autodrive_detail::vehicle_profile compute_profile( map &here, vehicle_autodrive_detail::orientation facing ) const;
+        void enqueue_if_ramp( vehicle_autodrive_detail::point_queue &ramp_points, const map &here,
+                              const tripoint_bub_ms &p ) const;
+        void compute_obstacles_from_enqueued_ramp_points( vehicle_autodrive_detail::point_queue
+                &ramp_points, map &here );
+        vehicle_autodrive_detail::vehicle_profile compute_profile( map &here,
+                vehicle_autodrive_detail::orientation facing ) const;
         void compute_valid_positions();
         void compute_goal_zone();
         void precompute_data( map &here );
         bool check_greedy_mode();
-        vehicle_autodrive_detail::scored_address compute_node_score( const vehicle_autodrive_detail::node_address &addr, const vehicle_autodrive_detail::navigation_node &node ) const;
-        void compute_next_nodes( const vehicle_autodrive_detail::node_address &addr, const vehicle_autodrive_detail::navigation_node &node,
+        vehicle_autodrive_detail::scored_address compute_node_score( const
+                vehicle_autodrive_detail::node_address &addr,
+                const vehicle_autodrive_detail::navigation_node &node ) const;
+        void compute_next_nodes( const vehicle_autodrive_detail::node_address &addr,
+                                 const vehicle_autodrive_detail::navigation_node &node,
                                  int target_speed_tps,
-                                 std::vector<std::pair<vehicle_autodrive_detail::node_address, vehicle_autodrive_detail::navigation_node>> &next_nodes ) const;
-        std::optional<std::vector<vehicle_autodrive_detail::navigation_step>> compute_path( int speed_tps ) const;
+                                 std::vector<std::pair<vehicle_autodrive_detail::node_address, vehicle_autodrive_detail::navigation_node>>
+                                 &next_nodes ) const;
+        std::optional<std::vector<vehicle_autodrive_detail::navigation_step>> compute_path(
+                    int speed_tps ) const;
 };
 
 #endif // CATA_SRC_VEHICLE_AUTODRIVE_INTERNAL_H

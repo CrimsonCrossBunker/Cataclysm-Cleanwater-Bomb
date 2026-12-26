@@ -147,7 +147,7 @@ local function attach_character(H)
     end)
     define(H, "grant_mutation", function(actor, trait_id)
         local g = H.safe_id('mutation', trait_id)
-        if actor and g then services.mutations.grant(actor, g) end
+        if actor and g then services.mutations.replace(actor, g) end
     end)
     define(H, "activate_mutation", function(actor, trait_id)
         local g = H.safe_id('mutation', trait_id)

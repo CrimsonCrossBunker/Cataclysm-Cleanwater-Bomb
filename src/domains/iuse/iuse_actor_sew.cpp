@@ -17,7 +17,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -61,7 +60,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -99,6 +97,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -319,10 +318,10 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p->world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse_actor::sew_advanced_target", _( "Enhance which clothing?" ),
-                    std::move( item_opts ) ) );
+                        p->world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse_actor::sew_advanced_target", _( "Enhance which clothing?" ),
+                            std::move( item_opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 loc = candidates[*ans->selected_index];
@@ -361,10 +360,10 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         options.push_back( { std::to_string( entry.index ), entry.prompt, entry.enab } );
     }
     const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
-        p->world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse_actor::sew_advanced", _( "How do you want to modify it?" ),
-            std::move( options ) ) );
+                p->world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::sew_advanced", _( "How do you want to modify it?" ),
+                    std::move( options ) ) );
     const int choice = ( mod_ans && !mod_ans->cancelled && mod_ans->selected_index )
                        ? *mod_ans->selected_index : -1;
     if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ||
@@ -375,10 +374,10 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     const flag_id &the_mod = clothing_mods[choice].obj().flag;
     if( mod.has_own_flag( the_mod ) ) {
         const ccb::protocol::ChoiceAnswer *const destroy_ans = ccb::sim::ChoiceSession::query_active(
-            p->world(),
-            ccb::protocol::ChoiceSpec::confirm(
-                "iuse_actor::sew_advanced_destroy",
-                _( "Are you sure?  You will not gain any materials back." ) ) );
+                    p->world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "iuse_actor::sew_advanced_destroy",
+                        _( "Are you sure?  You will not gain any materials back." ) ) );
         if( destroy_ans && !destroy_ans->cancelled && destroy_ans->confirmed ) {
             mod.unset_flag( the_mod );
         }

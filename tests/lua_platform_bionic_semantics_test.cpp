@@ -84,7 +84,7 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
             REQUIRE( result["ok"].get<bool>() );
             sol::table value = result["value"];
             CHECK( value["installed_count"].get<int>() == new_target.num_bionics() );
-            CHECK( value["has_capacity"].get<bool>() == new_target.has_max_power() );
+            CHECK( value["has_capacity"].get<bool>() == ccb::domains::character::has_max_power( new_target ) );
             sol::protected_function has = services["bionics"]["has"];
             call = has( handle, cata::lua_platform::script_game_id( "bionic", id ) );
             REQUIRE( call.valid() );
@@ -95,7 +95,7 @@ TEST_CASE( "lua_platform_bionic_semantics_match_legacy_character_operations",
         query();
         ccb::domains::character::set_max_power_level( new_target, 10_kJ );
         REQUIRE( new_target.num_bionics() == 0 );
-        REQUIRE( new_target.has_max_power() );
+        REQUIRE( ccb::domains::character::has_max_power( new_target ) );
         query();
         for( const std::string operation : {
                  "add_bionic", "add_bionic", "lose_bionic", "lose_bionic"

@@ -1,4 +1,5 @@
 #include "domains/character/bodypart.h"
+#include "domains/character/char_bionics_ops.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flat_set.h"
@@ -103,8 +104,32 @@ generic_factory<limb_score> limb_score_factory( "limb score" );
 
 // groups all the bodypart into a shared bucket
 std::unordered_map<bodypart_str_id, std::vector<bodypart_str_id>> combined_similar_bodyparts;
+std::unordered_set<json_character_flag> known_bodypart_flags;
+bool known_bodypart_flags_ready = false;
+
+void rebuild_known_bodypart_flags()
+{
+    known_bodypart_flags.clear();
+    for( const body_part_type &part : body_part_factory.get_all() ) {
+        for( const json_character_flag &flag : part.flags ) {
+            known_bodypart_flags.insert( flag );
+        }
+        for( const json_character_flag &flag : part.conditional_flags ) {
+            known_bodypart_flags.insert( flag );
+        }
+    }
+    known_bodypart_flags_ready = true;
+}
 
 } // namespace
+
+bool ccb::domains::character::any_body_part_type_has_flag( const json_character_flag &flag )
+{
+    if( !known_bodypart_flags_ready ) {
+        return true;
+    }
+    return known_bodypart_flags.find( flag ) != known_bodypart_flags.end();
+}
 
 generic_factory<limb_score> &ccb::domains::registries::limb_score_registry()
 {
@@ -310,6 +335,8 @@ const std::vector<body_part_type> &body_part_type::get_all()
 void body_part_type::reset()
 {
     body_part_factory.reset();
+    known_bodypart_flags.clear();
+    known_bodypart_flags_ready = false;
 }
 
 void body_part_type::finalize_all()
@@ -319,6 +346,7 @@ void body_part_type::finalize_all()
     } );
     body_part_factory.finalize();
     ccb::domains::registries::refresh_body_part_similarity_cache();
+    rebuild_known_bodypart_flags();
 }
 
 void body_part_type::finalize()

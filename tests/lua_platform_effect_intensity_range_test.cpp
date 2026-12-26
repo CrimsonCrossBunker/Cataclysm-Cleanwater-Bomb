@@ -81,7 +81,7 @@ struct effect_intensity_fixture {
         const talk_effect_fun_t::func fn = dialogue_action::add_effect(
                                                true, str_or_var( std::string( "catch_up" ) ),
                                                duration_or_var( time_duration::from_turns( duration ) ),
-                                               str_or_var( std::string() ), false, false,
+                                               str_or_var( std::string( "bp_null" ) ), false, false,
                                                dbl_or_var( static_cast<double>( intensity ) ) );
         fn( conversation );
     }

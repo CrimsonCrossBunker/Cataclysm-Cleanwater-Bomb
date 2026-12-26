@@ -807,7 +807,7 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         INFO( "immediate screenshot frame: " << screenshot_pending );
         INFO( "input animations enabled: " << animations_enabled );
         REQUIRE_FALSE( you.has_destination() );
-        REQUIRE_FALSE( you.has_destination_activity() );
+        REQUIRE_FALSE( ccb::domains::character::has_destination_activity( you ) );
 
         tripoint_bub_ms last_memorized_pos = p - tripoint::east;
         REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == 0 );
@@ -1069,7 +1069,7 @@ TEST_CASE( "mid_step_visibility_prepares_dirty_lightmap_without_movement",
     here.ter_set( target, extinguish ? ter_t_floor : ter_t_utility_light );
     REQUIRE( here.get_cache_ref( 0 ).lightmap_dirty );
     REQUIRE_FALSE( you.has_destination() );
-    REQUIRE_FALSE( you.has_destination_activity() );
+    REQUIRE_FALSE( ccb::domains::character::has_destination_activity( you ) );
     tripoint_bub_ms last_memorized_pos = observer;
     g->render_mid_step( you, here, last_memorized_pos );
     CHECK( last_memorized_pos == observer );

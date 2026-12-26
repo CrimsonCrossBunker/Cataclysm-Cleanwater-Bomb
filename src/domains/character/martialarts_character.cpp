@@ -36,6 +36,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );
@@ -54,14 +56,15 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
 
     // Grab individual item techniques if the style allows them
     if( weap && !style.force_unarmed ) {
-        const auto &weapon_techs = ccb::domains::items::get_techniques( *(weap) );
+        const auto &weapon_techs = ccb::domains::items::get_techniques( *( weap ) );
         tecs.insert( tecs.end(), weapon_techs.begin(), weapon_techs.end() );
     }
     // If we have any items that also provide techniques
-    const std::vector<item_location> tech_providing_items = ccb::domains::character::cache_get_items_with( u, 
-            json_flag_PROVIDES_TECHNIQUES );
+    const std::vector<item_location> tech_providing_items =
+        ccb::domains::character::cache_get_items_with( u,
+                json_flag_PROVIDES_TECHNIQUES );
     for( const item_location &it : tech_providing_items ) {
-        const std::set<matec_id> &item_techs = ccb::domains::items::get_techniques( *(it) );
+        const std::set<matec_id> &item_techs = ccb::domains::items::get_techniques( *( it ) );
         tecs.insert( tecs.end(), item_techs.begin(), item_techs.end() );
     }
     // and martial art techniques
@@ -154,8 +157,8 @@ sub_bodypart_str_id find_contact_sublimb( const bodypart_str_id &bp, const attac
 } // namespace
 
 std::optional<std::pair<attack_vector_id, sub_bodypart_str_id>>
-character_martial_arts::choose_attack_vector( const Character &user,
-        const matec_id &tech ) const
+        character_martial_arts::choose_attack_vector( const Character &user,
+                const matec_id &tech ) const
 {
     // Use the simple weighted list to handle picking semi-randomly
     weighted_float_list<attack_vector_id> list;
@@ -227,7 +230,8 @@ character_martial_arts::choose_attack_vector( const Character &user,
         return std::nullopt;
     }
     const attack_vector_id ret = *list.pick( ccb::sim::random::bits( user.world() ) );
-    add_msg_debug( debugmode::DF_MELEE, "Picked vector %s for technique %s", ret.c_str(), tech.c_str() );
+    add_msg_debug( debugmode::DF_MELEE, "Picked vector %s for technique %s", ret.c_str(),
+                   tech.c_str() );
     for( const auto &iterate : storage ) {
         if( iterate.first == ret ) {
             return iterate;
@@ -261,10 +265,11 @@ damage_instance character_martial_arts::calculate_vector_damage( const Character
         outfit current_worn = user.inventory_state().worn;
         item *unarmed_weapon = current_worn.current_unarmed_weapon( contact_area );
         if( unarmed_weapon != nullptr ) {
-            ret.add( ccb::domains::items::base_damage_melee( *(unarmed_weapon) ) );
+            ret.add( ccb::domains::items::base_damage_melee( *( unarmed_weapon ) ) );
             add_msg_debug( debugmode::DF_MELEE,
                            "Unarmed weapon %s found, melee damage %.1f, new total damage %.1f",
-                           unarmed_weapon->display_name(), ccb::domains::items::base_damage_melee( *(unarmed_weapon) ).total_damage(),
+                           unarmed_weapon->display_name(),
+                           ccb::domains::items::base_damage_melee( *( unarmed_weapon ) ).total_damage(),
                            ret.total_damage() );
         }
     }
@@ -275,7 +280,8 @@ bool character_martial_arts::can_leg_block( const Character &owner ) const
 {
     const martialart &ma = style_selected.obj();
     ///\EFFECT_UNARMED increases ability to perform leg block
-    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,  bio_cqb ) ? 5 : owner.get_skill_level(
+    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,
+                              bio_cqb ) ? 5 : owner.get_skill_level(
                                   skill_unarmed );
 
     // Before we check our legs, can you block at all?
@@ -310,7 +316,8 @@ bool character_martial_arts::can_arm_block( const Character &owner ) const
 {
     const martialart &ma = style_selected.obj();
     ///\EFFECT_UNARMED increases ability to perform arm block
-    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,  bio_cqb ) ? 5 : owner.get_skill_level(
+    const int unarmed_skill = ccb::domains::character::has_active_bionic( owner,
+                              bio_cqb ) ? 5 : owner.get_skill_level(
                                   skill_unarmed );
 
     // before we check our arms, can you block at all?
@@ -419,153 +426,174 @@ static bool search_ma_buff_effect( const C &container, F f )
 }
 
 // bonuses
-float Character::mabuff_tohit_bonus() const
+float ccb::domains::character::mabuff_tohit_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & ) {
-        ret += b.hit_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & ) {
+        ret += b.hit_bonus( char_self );
     } );
     return ret;
 }
-float Character::mabuff_critical_hit_chance_bonus() const
+float ccb::domains::character::mabuff_critical_hit_chance_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.critical_hit_chance_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.critical_hit_chance_bonus( char_self );
     } );
     return ret;
 }
-float Character::mabuff_dodge_bonus() const
+float ccb::domains::character::mabuff_dodge_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.dodge_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.dodge_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_block_bonus() const
+int ccb::domains::character::mabuff_block_bonus( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.block_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.block_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_block_effectiveness_bonus( ) const
+int ccb::domains::character::mabuff_block_effectiveness_bonus( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.block_effectiveness_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.block_effectiveness_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_speed_bonus() const
+int ccb::domains::character::mabuff_speed_bonus( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.speed_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.speed_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_arpen_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_arpen_bonus( const Character &char_self,
+        const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.arpen_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type,
+          &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.arpen_bonus( char_self, type );
     } );
     return ret;
 }
-int Character::mabuff_armor_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_armor_bonus( const Character &char_self,
+        const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.armor_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type,
+          &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.armor_bonus( char_self, type );
     } );
     return ret;
 }
-float Character::mabuff_damage_mult( const damage_type_id &type ) const
+float ccb::domains::character::mabuff_damage_mult( const Character &char_self,
+        const damage_type_id &type )
 {
     float ret = 1.f;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type,
+          &char_self]( const ma_buff & b, const effect & d ) {
         // This is correct, so that a 20% buff (1.2) plus a 20% buff (1.2)
         // becomes 1.4 instead of 2.4 (which would be a 240% buff)
-        ret *= d.get_intensity() * ( b.damage_mult( *this, type ) - 1 ) + 1;
+        ret *= d.get_intensity() * ( b.damage_mult( char_self, type ) - 1 ) + 1;
     } );
     return ret;
 }
-int Character::mabuff_damage_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_damage_bonus( const Character &char_self,
+        const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.damage_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type,
+          &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.damage_bonus( char_self, type );
     } );
     return ret;
 }
-int Character::mabuff_attack_cost_penalty() const
+int ccb::domains::character::mabuff_attack_cost_penalty( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.bonuses.get_flat( *this, affected_stat::MOVE_COST );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
+        ret += d.get_intensity() * b.bonuses.get_flat( char_self, affected_stat::MOVE_COST );
     } );
     return ret;
 }
-float Character::mabuff_attack_cost_mult() const
+float ccb::domains::character::mabuff_attack_cost_mult( const Character &char_self )
 {
     float ret = 1.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b,
+    const effect & d ) {
         // This is correct, so that a 20% buff (1.2) plus a 20% buff (1.2)
         // becomes 1.4 instead of 2.4 (which would be a 240% buff)
-        ret *= d.get_intensity() * ( b.bonuses.get_mult( *this,
-            affected_stat::MOVE_COST ) - 1 ) + 1;
+        ret *= d.get_intensity() * ( b.bonuses.get_mult( char_self,
+                                     affected_stat::MOVE_COST ) - 1 ) + 1;
     } );
     return ret;
 }
 
-bool Character::has_mabuff_flag( const json_character_flag &flag ) const
+bool ccb::domains::character::has_mabuff_flag( const Character &char_self,
+        const json_character_flag &flag )
 {
-    return search_ma_buff_effect( *effects, [flag]( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), [flag]( const ma_buff & b,
+    const effect & ) {
         return b.has_flag( flag );
     } );
 }
 
-int Character::count_mabuff_flag( const json_character_flag &flag ) const
+int ccb::domains::character::count_mabuff_flag( const Character &char_self,
+        const json_character_flag &flag )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, flag]( const ma_buff & b, const effect & ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, flag]( const ma_buff & b,
+    const effect & ) {
         ret += b.has_flag( flag );
     } );
     return ret;
 }
 
-bool Character::is_melee_bash_damage_cap_bonus() const
+bool ccb::domains::character::is_melee_bash_damage_cap_bonus( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_melee_bash_damage_cap_bonus();
     } );
 }
-bool Character::is_quiet() const
+bool ccb::domains::character::is_quiet( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_quiet();
     } );
 }
-bool Character::is_stealthy() const
+bool ccb::domains::character::is_stealthy( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_stealthy();
     } );
 }
 
-bool Character::can_melee() const
+bool ccb::domains::character::can_melee( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.can_melee();
     } );
 }
 
-bool Character::has_mabuff( const mabuff_id &id ) const
+bool ccb::domains::character::has_mabuff( const Character &char_self,  const mabuff_id &id )
 {
-    return search_ma_buff_effect( *effects, [&id]( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), [&id]( const ma_buff & b,
+    const effect & ) {
         return b.id == id;
     } );
 }

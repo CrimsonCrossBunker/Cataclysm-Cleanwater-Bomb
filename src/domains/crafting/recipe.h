@@ -31,6 +31,7 @@ class item;
 class item_components;
 class recipe;
 class temp_crafting_inventory;
+struct build_reqs_lookup_cache;
 template <typename E> struct enum_traits;
 
 namespace cata::lua_platform
@@ -463,7 +464,7 @@ class recipe
         }
 
         void load( const JsonObject &jo, std::string_view src );
-        void finalize();
+        void finalize( build_reqs_lookup_cache *bp_cache = nullptr );
 
         /** Returns a non-empty string describing an inconsistency (if any) in the recipe. */
         std::string get_consistency_error() const;

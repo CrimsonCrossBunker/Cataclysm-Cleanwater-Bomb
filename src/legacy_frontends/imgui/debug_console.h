@@ -127,14 +127,29 @@ class tab_lua_view : public console_tab_view
     public:
         const char *label() const override;
         void draw_body( debug_console &host ) override;
+        void load_state( const JsonObject &nested ) override;
+        void save_state( JsonOut &jo ) const override;
 
     private:
         std::string selected_mod;
         std::string source = "local ccb = require(\"ccb\")\nreturn ccb.services.turn()";
         std::string result;
+        bool result_ok = true;
+        std::vector<std::string> history;
+        int history_cursor = -1;
+        std::string history_draft;
+        std::string reload_status;
+        bool reload_ok = true;
+        bool reload_requires_full = false;
+        std::string gc_status;
+        bool gc_ok = true;
+
+        void push_history( const std::string &cmd );
+        void draw_history_and_snippets( debug_console &host, bool selected_loaded );
+        void draw_runtime_health_section();
 };
 
-class tab_eoc_view : public console_tab_view
+class tab_lua_errors_view : public console_tab_view
 {
     public:
         const char *label() const override;
@@ -143,12 +158,28 @@ class tab_eoc_view : public console_tab_view
         void save_state( JsonOut &jo ) const override;
 
     private:
-        std::string eoc_filter;
-        int eoc_type_filter = -1;
-        std::string eoc_selected_id;
+        std::string mod_filter;
+        std::string source_filter;
+        std::string text_filter;
+        std::uint64_t selected_error_id = 0;
+};
+
+class tab_hooks_view : public console_tab_view
+{
+    public:
+        const char *label() const override;
+        void draw_body( debug_console &host ) override;
+        void load_state( const JsonObject &nested ) override;
+        void save_state( JsonOut &jo ) const override;
+
+    private:
+        std::string hook_filter;
+        int hook_type_filter = -1;
+        std::string hook_selected_id;
 
         // Eval state owned here. Host holds only the deferred-execution
         // flag + transit buffer (see request_eval / consume_eval_result).
+        std::string eval_mod;
         std::string eval_expr;
         std::string eval_result;
         bool eval_ok = true;
@@ -156,7 +187,7 @@ class tab_eoc_view : public console_tab_view
         int eval_last_turn = -1;
 
         void draw_eval_panel( debug_console &host );
-        void draw_eoc_browser( debug_console &host );
+        void draw_hook_browser( debug_console &host );
 };
 
 enum class dv_types : std::uint8_t {
@@ -271,6 +302,15 @@ class tab_trace_view : public console_tab_view
         void draw_body( debug_console &host ) override;
         void load_state( const JsonObject &nested ) override;
         void save_state( JsonOut &jo ) const override;
+        void set_filter( std::string_view filter );
+
+        struct trace_row {
+            int turn;
+            int source;
+            std::string label;
+            std::string body;
+            int log_cat = -1;
+        };
 
     private:
         void draw_monitors_body();
@@ -289,13 +329,6 @@ class tab_trace_view : public console_tab_view
 
         // Cached merged feed. Rebuilt only when feed_generation,
         // filter, toggle mask, or log-category mask change.
-        struct trace_row {
-            int turn;
-            int source;
-            std::string label;
-            std::string body;
-            int log_cat = -1;
-        };
         std::vector<trace_row> cached_rows;
         uint64_t cached_feed_gen = static_cast<uint64_t>( -1 );
         std::string cached_filter;
@@ -428,12 +461,13 @@ class debug_console : public cataimgui::window
         void show_items_for_npc( character_id who );
         void show_items_for_monster( const std::string &type_id,
                                      const tripoint_bub_ms &pos );
+        void show_hook_in_trace( std::string_view hook_id );
 
-        // Eval handoff. request_eval() snapshots the expression; outer
+        // Eval handoff. request_eval() snapshots the mod + expression; outer
         // execute() runs it between frames so parser debugmsg popups
         // don't corrupt the ImGui frame. consume_eval_result() returns
         // the latest result or nullopt if none since last consume.
-        void request_eval( const std::string &expr );
+        void request_eval( const std::string &mod_id, const std::string &expr );
         struct eval_result_view {
             std::string result;
             bool ok = true;
@@ -441,6 +475,8 @@ class debug_console : public cataimgui::window
         std::optional<eval_result_view> consume_eval_result();
         void request_lua( const std::string &mod_id, const std::string &source );
         std::optional<eval_result_view> consume_lua_result();
+        void request_lua_reload();
+        std::optional<eval_result_view> consume_lua_reload_result();
 
         // Trace tab reads/writes Hook trace visibility in the unified feed.
         void set_hook_trace_visible( bool v );
@@ -466,14 +502,14 @@ class debug_console : public cataimgui::window
         void draw_tab_views();
         std::vector<std::unique_ptr<console_tab_view>> tab_views;
 
-        // Typed back-pointer cached at construction for the only tab that
-        // currently receives cross-tab semantic verbs.
+        // Typed back-pointers cached at construction for tabs that receive
+        // cross-tab semantic verbs.
         tab_items_view *items_view_ = nullptr;
+        tab_trace_view *trace_view_ = nullptr;
 
         // Deferred operations -- queued by buttons during draw, drained one
         // per outer-loop iteration so each runs outside the ImGui frame.
-        // FIFO over action triggers and EOC fires interleaves them by
-        // enqueue order; the queue is bounded at 256.
+        // The queue is bounded at 256.
         struct deferred_action {
             debug_menu_index id;
         };
@@ -491,12 +527,15 @@ class debug_console : public cataimgui::window
 
         // Eval-loop transit buffers (see request_eval / consume_eval_result).
         bool eval_pending = false;
+        std::string pending_eval_mod;
         std::string pending_eval_expr;
         std::string pending_eval_result;
         bool pending_eval_ok = true;
         bool pending_eval_result_ready = false;
         std::optional<std::pair<std::string, std::string>> pending_lua;
         std::optional<eval_result_view> lua_result;
+        bool pending_lua_reload = false;
+        std::optional<eval_result_view> lua_reload_result;
 
         // Owns the step / play / fast-forward state machine plus the footer
         // controls that drive it. Hidden behind pimpl so the host header does
@@ -520,6 +559,7 @@ class debug_console : public cataimgui::window
 
         void load_persisted_state();
         void save_persisted_state() const;
+        bool drain_deferred_request();
 };
 
 } // namespace debug_menu

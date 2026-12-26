@@ -29,7 +29,6 @@
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/worldgen/omdata.h"
@@ -48,6 +47,7 @@
 
 enum class ot_match_type : int;
 #include "domains/systems/overmapbuffer_internal.h"
+#include "domains/npc/npc.h"
 
 using ccb::internal::overmapbuffer_split::omt_to_sm_copy;
 
@@ -108,7 +108,7 @@ std::vector<shared_ptr_fast<npc>> overmapbuffer::get_companion_mission_npcs( int
 }
 
 std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near( const tripoint_abs_sm &p,
-        int radius )
+                               int radius )
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( overmap *&it : get_overmaps_near( p.xy(), radius ) ) {
@@ -123,7 +123,7 @@ std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near( const tripoint_a
 }
 
 std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near_omt( const tripoint_abs_omt &p,
-        int radius )
+                               int radius )
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( overmap *&it : get_overmaps_near( project_to<coords::sm>( p.xy() ), radius ) ) {
@@ -351,11 +351,13 @@ int overmapbuffer::get_major_river_count() const
 void overmapbuffer::inc_major_river_count()
 {
     global_state.major_river_count++;
+    worldgen_state_gen_++;
 }
 
 unique_special_deck_state &overmapbuffer::get_deck_state(
     const overmap_special_id &id, int successes, int deck_size )
 {
+    worldgen_state_gen_++;
     auto [it, inserted] = global_state.unique_special_decks.try_emplace( id );
     unique_special_deck_state &deck = it->second;
     // Reset if: new entry, constraints changed (mod update), or saved
@@ -377,6 +379,7 @@ unique_special_deck_state &overmapbuffer::get_deck_state(
 
 void overmapbuffer::consume_deck_placement( const overmap_special_id &id )
 {
+    worldgen_state_gen_++;
     auto it = global_state.unique_special_decks.find( id );
     if( it != global_state.unique_special_decks.end() && it->second.to_place > 0 ) {
         it->second.to_place--;
@@ -452,7 +455,8 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     const mod_manager *const mman =
         ( world() != nullptr && world()->worlds() != nullptr ) ?
         &world()->worlds()->get_mod_manager() : nullptr;
-    const std::string origin = draw_origin ? get_origin( oter->get_type_id()->src, mman ) : std::string();
+    const std::string origin = draw_origin ? get_origin( oter->get_type_id()->src,
+                               mman ) : std::string();
 
     if( where.z() != 0 ) {
         return !origin.empty() ? ter_name + "\n" + origin : ter_name;

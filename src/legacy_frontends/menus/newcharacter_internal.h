@@ -57,7 +57,6 @@
 #include "legacy_frontends/input/input_context.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "item.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/json.h"
@@ -70,7 +69,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/systems/options.h"
@@ -158,10 +156,25 @@ void draw_colored_text_wrap( const std::string &original_text, nc_color color );
 bool cities_enabled();
 void draw_spacer();
 void set_detail_scroll();
+struct character_preview_state {
+    bool male = true;
+    bool outfit_gender = true;
+    profession_id prof;
+    std::vector<std::pair<trait_id, std::string>> mutations;
+};
+
+character_preview_state resolve_character_preview_state(
+    const avatar &u, const character_creator_uistate &state, bool outfit_gender );
+std::string character_preview_signature(
+    const character_preview_state &spec, int scale, std::string_view tileset );
+void populate_preview_avatar( const character_preview_state &spec, avatar &dst );
+void sync_outfit_from_world( const avatar &u );
+void set_chargen_outfit_gender( avatar &u, bool male );
+
 #if defined(TILES)
-SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h );
-void draw_character_preview_cell( const avatar &u, const ImVec2 &available = ImVec2() );
-bool character_preview_active();
+    SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h );
+    void draw_character_preview_cell( const avatar &u, const ImVec2 &available = ImVec2() );
+    bool character_preview_active();
 #endif
 int preview_extra_columns();
 int list_detail_columns();

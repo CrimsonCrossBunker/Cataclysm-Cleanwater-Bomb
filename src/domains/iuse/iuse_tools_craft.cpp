@@ -21,7 +21,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -70,7 +71,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -111,6 +111,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {

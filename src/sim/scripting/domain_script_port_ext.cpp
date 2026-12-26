@@ -133,6 +133,11 @@ void IDomainScriptPortExt::after_save( bool, std::string_view ) {}
 
 void IDomainScriptPortExt::on_turn() {}
 
+bool IDomainScriptPortExt::has_mapgen_postprocess_for( std::string_view, int ) const
+{
+    return false;
+}
+
 void IDomainScriptPortExt::dispatch_mapgen_postprocess( mapgendata & ) {}
 
 bool IDomainScriptPortExt::dispatch_mapgen_generate( mapgendata & )
@@ -479,6 +484,11 @@ void NullDomainScriptPort::after_save( bool success, std::string_view error )
 void NullDomainScriptPort::on_turn()
 {
     IDomainScriptPortExt::on_turn();
+}
+bool NullDomainScriptPort::has_mapgen_postprocess_for( std::string_view terrain_id,
+        int zlevel ) const
+{
+    return IDomainScriptPortExt::has_mapgen_postprocess_for( terrain_id, zlevel );
 }
 void NullDomainScriptPort::dispatch_mapgen_postprocess( mapgendata &data )
 {

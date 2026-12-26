@@ -7,6 +7,7 @@
 #include <fstream>
 #include <functional>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,6 +22,8 @@
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/mod_tileset.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/sdl/cata_tiles_state_modifiers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
@@ -155,7 +158,8 @@ void tileset_cache::loader::apply_tile_info_config( const JsonObject &config, ti
     }
 }
 
-void tileset_cache::loader::finalize_loaded_tiles( tileset &ts, const int offset, const bool terrain,
+void tileset_cache::loader::finalize_loaded_tiles( tileset &ts, const int offset,
+        const bool terrain,
         const std::function<void( weighted_int_list<std::vector<int>> & )> &prune_fn )
 {
     for( auto it = ts.tile_ids.begin(); it != ts.tile_ids.end(); ) {
@@ -333,6 +337,15 @@ void tileset_cache::loader::parse_atlases( const JsonObject &config,
             if( tile_part_def.has_member( "ascii" ) ) {
                 load_ascii( tile_part_def );
             }
+            if( tile_part_def.has_array( "state-modifiers" ) ) {
+                load_state_modifiers( tile_part_def, tileset_image_path );
+            }
+            if( tile_part_def.has_array( "global-warp-whitelist" ) ) {
+                ts.global_warp_whitelist = tile_part_def.get_string_array( "global-warp-whitelist" );
+            }
+            if( tile_part_def.has_array( "global-warp-blacklist" ) ) {
+                ts.global_warp_blacklist = tile_part_def.get_string_array( "global-warp-blacklist" );
+            }
             offset += size;
             if( pump_events ) {
                 inp_mngr.pump_events();
@@ -356,6 +369,144 @@ void tileset_cache::loader::parse_atlases( const JsonObject &config,
     if( config.has_array( "overlay_ordering" ) ) {
         load_overlay_ordering_into_array( config, tileset_mutation_overlay_ordering );
     }
+}
+
+namespace
+{
+
+void normalize_filter_list( std::vector<std::string> &list )
+{
+    std::sort( list.begin(), list.end() );
+    list.erase( std::unique( list.begin(), list.end() ), list.end() );
+}
+
+state_modifier_group parse_state_modifier_group(
+    const JsonObject &mod_group, const int atlas_offset, const int atlas_size,
+    const point &default_offset, std::set<int> &referenced_local_sprites )
+{
+    state_modifier_group group;
+    group.group_id = mod_group.get_string( "id" );
+    group.override_lower = mod_group.get_bool( "override", false );
+    group.use_offset_mode = mod_group.get_bool( "use_offset", true );
+    if( mod_group.has_array( "whitelist" ) ) {
+        group.whitelist = mod_group.get_string_array( "whitelist" );
+    }
+    if( mod_group.has_array( "blacklist" ) ) {
+        group.blacklist = mod_group.get_string_array( "blacklist" );
+    }
+    if( !mod_group.has_array( "tiles" ) ) {
+        mod_group.throw_error( "state-modifier group must have a 'tiles' array" );
+    }
+    for( const JsonObject tile_entry : mod_group.get_array( "tiles" ) ) {
+        state_modifier_tile tile;
+        tile.state_id = tile_entry.get_string( "id" );
+        if( tile_entry.has_int( "fg" ) ) {
+            const int fg_val = tile_entry.get_int( "fg" );
+            if( fg_val >= 0 && fg_val < atlas_size ) {
+                tile.fg_sprite = fg_val + atlas_offset;
+                referenced_local_sprites.insert( fg_val );
+            }
+        }
+        tile.offset.x = tile_entry.get_int( "offset_x", default_offset.x );
+        tile.offset.y = tile_entry.get_int( "offset_y", default_offset.y );
+        group.tiles[tile.state_id] = std::move( tile );
+    }
+    normalize_filter_list( group.whitelist );
+    normalize_filter_list( group.blacklist );
+    return group;
+}
+
+void upsert_state_modifier_group( std::vector<state_modifier_group> &groups,
+                                  state_modifier_group group )
+{
+    auto existing = std::find_if( groups.begin(), groups.end(),
+    [&group]( const state_modifier_group & g ) {
+        return g.group_id == group.group_id
+               && g.whitelist == group.whitelist
+               && g.blacklist == group.blacklist;
+    } );
+    if( existing != groups.end() ) {
+        *existing = std::move( group );
+    } else {
+        groups.push_back( std::move( group ) );
+    }
+}
+
+void load_modifier_sprite_surfaces(
+    const cata_path &img_path, const std::set<int> &referenced_local_sprites,
+    const int atlas_offset, const int sprite_width, const int sprite_height,
+    const int key_r, const int key_g, const int key_b,
+    std::unordered_map<int, SDL_Surface_Ptr> &out_surfaces )
+{
+    if( referenced_local_sprites.empty() ) {
+        return;
+    }
+    SDL_Surface_Ptr sheet = load_image( img_path.get_unrelative_path().u8string().c_str() );
+    if( !sheet ) {
+        dbg( D_ERROR ) << "Failed to load state-modifier sheet: " << img_path;
+        return;
+    }
+    if( key_r >= 0 && key_r <= 255 && key_g >= 0 && key_g <= 255 && key_b >= 0 && key_b <= 255 ) {
+        const Uint32 key = MapRGB( sheet, key_r, key_g, key_b );
+        SetColorKey( sheet, 1, key );
+    }
+    for( const int local_idx : referenced_local_sprites ) {
+        SDL_Surface_Ptr surf = extract_modifier_sprite_surface(
+                                   sheet, local_idx, sprite_width, sprite_height );
+        if( surf ) {
+            out_surfaces[atlas_offset + local_idx] = std::move( surf );
+        }
+    }
+}
+
+} // namespace
+
+void tileset_cache::loader::load_state_modifiers( const JsonObject &config,
+        const cata_path &img_path )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), CC-BY-SA-3.0.
+    std::set<int> referenced_local_sprites;
+    for( const JsonObject mod_group : config.get_array( "state-modifiers" ) ) {
+        upsert_state_modifier_group(
+            ts.state_modifiers,
+            parse_state_modifier_group(
+                mod_group, offset, size, sprite_offset, referenced_local_sprites ) );
+    }
+    load_modifier_sprite_surfaces( img_path, referenced_local_sprites, offset,
+                                   sprite_width, sprite_height, R, G, B,
+                                   ts.modifier_sprite_surfaces );
+}
+
+void tileset_cache::loader::load_native_state_modifiers(
+    const mod_tileset_atlas_definition &atlas, const cata_path &img_path )
+{
+    // Ported from Cataclysm-BN PR #7929 by AzmodiusX (Jarreth Weiler), CC-BY-SA-3.0.
+    std::set<int> referenced_local_sprites;
+    for( const mod_tileset_state_modifier_group &src_group : atlas.state_modifiers ) {
+        state_modifier_group group;
+        group.group_id = src_group.id;
+        group.override_lower = src_group.override_lower;
+        group.use_offset_mode = src_group.use_offset;
+        group.whitelist = src_group.whitelist;
+        group.blacklist = src_group.blacklist;
+        for( const mod_tileset_state_modifier_tile &src_tile : src_group.tiles ) {
+            state_modifier_tile tile;
+            tile.state_id = src_tile.state_id;
+            if( src_tile.fg && *src_tile.fg >= 0 && *src_tile.fg < size ) {
+                tile.fg_sprite = *src_tile.fg + offset;
+                referenced_local_sprites.insert( *src_tile.fg );
+            }
+            tile.offset.x = src_tile.offset_x.value_or( sprite_offset.x );
+            tile.offset.y = src_tile.offset_y.value_or( sprite_offset.y );
+            group.tiles[tile.state_id] = std::move( tile );
+        }
+        normalize_filter_list( group.whitelist );
+        normalize_filter_list( group.blacklist );
+        upsert_state_modifier_group( ts.state_modifiers, std::move( group ) );
+    }
+    load_modifier_sprite_surfaces( img_path, referenced_local_sprites, offset,
+                                   sprite_width, sprite_height, R, G, B,
+                                   ts.modifier_sprite_surfaces );
 }
 
 #endif // defined(TILES)

@@ -11,7 +11,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
@@ -73,6 +74,9 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const flag_id json_flag_ALWAYS_AIMED( "ALWAYS_AIMED" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -110,7 +114,8 @@ bool has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
 
 void restore_view_offset( Character &who, const tripoint_rel_ms &initial_offset )
 {
-    Character *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    Character *const player_character = who.world() != nullptr ? who.world()->primary_avatar() :
+                                        nullptr;
     if( player_character == nullptr || &who != player_character ) {
         return;
     }
@@ -273,7 +278,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( weapon ) );
     // We need to make sure RAS weapon is loaded/reloaded in case the aim activity was temp. suspended
     // therefore the order of evaluation matters here
     if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining( ) && !reload_loc ) {
@@ -370,11 +375,11 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     }
     act.set_to_null();
 
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( weapon ) );
     if( !remote ) {
         if( sweeping && sweep_end && !fin_trajectory.empty() ) {
             ccb::domains::character::fire_gun_sweep( who,  here, { fin_trajectory.back(), here.get_bub( *sweep_end ), sweep_speed },
-                                gun, std::numeric_limits<int>::max(), false );
+                    gun, std::numeric_limits<int>::max(), false );
         } else if( !sweeping ) {
             who.fire_gun( here, fin_trajectory.back(), gun, reload_loc, burst_rounds );
         }
@@ -382,7 +387,7 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
 
     if( sweeping ||
         !options_manager::get_option<bool>( who.world() != nullptr ? who.world()->options() : nullptr,
-                                           "AIM_AFTER_FIRING" ) ||
+                                            "AIM_AFTER_FIRING" ) ||
         ccb::domains::items::has_fault_of_type( *( weapon.get_item() ),  gun_mechanical_simple ) ) {
         if( remote && rt != nullptr && rt->mp_hooks() != nullptr && bionic_uid ) {
             rt->mp_hooks()->client_cancel_firearm_activity( *rt, false );
@@ -532,15 +537,15 @@ bool aim_activity_actor::load_RAS_weapon( Character &you )
 {
     // TODO: use activity for fetching ammo and loading weapon
     item_location weapon = get_weapon( you );
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( weapon ) );
     // selected gun_mode might come from a gunmod
     item_location used_gun = &*gun != &*weapon ? item_location( weapon, &*gun ) : weapon;
     const auto ammo_location_is_valid = [&]() -> bool {
         if( !you.inventory_state().ammo_location )
-    {
-        return false;
-    }
-    if( !ccb::domains::items::can_reload_with( *(gun),  *you.inventory_state().ammo_location.get_item(), false ) )
+        {
+            return false;
+        }
+        if( !ccb::domains::items::can_reload_with( *( gun ),  *you.inventory_state().ammo_location.get_item(), false ) )
         {
             return false;
         }
@@ -551,7 +556,8 @@ bool aim_activity_actor::load_RAS_weapon( Character &you )
         return true;
     };
     item::reload_option opt = ammo_location_is_valid() ? item::reload_option( &you, weapon,
-        you.inventory_state().ammo_location, item::reload_option::POCKET_FALLBACK ) : you.select_ammo( used_gun );
+                              you.inventory_state().ammo_location,
+                              item::reload_option::POCKET_FALLBACK ) : you.select_ammo( used_gun );
     if( !opt ) {
         // Menu canceled
         return false;
@@ -569,7 +575,7 @@ void aim_activity_actor::unload_RAS_weapon( Character &you )
         return;
     }
 
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( weapon ) );
     if( gun->has_flag( flag_RELOAD_AND_SHOOT ) ) {
         if( gun->ammo_remaining( ) ) {
             unload_ready_ranged_ammo( you, *gun );

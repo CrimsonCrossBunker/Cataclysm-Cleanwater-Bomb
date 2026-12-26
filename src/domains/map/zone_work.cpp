@@ -2,7 +2,9 @@
 
 #include <memory>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
@@ -94,5 +96,6 @@ bool start_owned_zone_work( Character &who, const std::string &action )
     activity.auto_resume = activity.is_multi_type();
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return lifetime && who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative;
+    return lifetime && who.mind().activity &&
+           who.mind().activity.execution() == activity_execution::authoritative;
 }

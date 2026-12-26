@@ -11,8 +11,6 @@
 
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/items/flag.h"

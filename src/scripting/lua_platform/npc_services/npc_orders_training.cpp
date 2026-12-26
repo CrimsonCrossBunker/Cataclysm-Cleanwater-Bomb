@@ -51,6 +51,7 @@ extern "C" {
 #include "domains/systems/type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 
@@ -302,13 +303,13 @@ sol::table npc_training_offerings(
     }
 
     const std::vector<skill_id> skills =
-        teacher->skills_offered_to( student );
+        ccb::domains::character::skills_offered_to( *teacher,  student );
     const std::vector<proficiency_id> proficiencies =
-        teacher->proficiencies_offered_to( student );
+        ccb::domains::character::proficiencies_offered_to( *teacher,  student );
     const std::vector<matype_id> styles =
-        teacher->styles_offered_to( student );
+        ccb::domains::character::styles_offered_to( *teacher,  student );
     const std::vector<spell_id> spells =
-        teacher->spells_offered_to( student );
+        ccb::domains::character::spells_offered_to( *teacher,  student );
     sol::table value = state.create_table();
     value["teacher"] = teacher_handle;
     value["student"] = student_handle;
@@ -357,8 +358,8 @@ sol::table add_assigned_npc_mission(
         return make_game_error_result( state, *error );
     }
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -445,7 +446,7 @@ bool configure_training_domain(
         const skill_id id( subject.value() );
         if( !id.is_valid() ||
             !contains_training_id(
-                teacher.skills_offered_to( &student ), id ) ) {
+                ccb::domains::character::skills_offered_to( teacher,  &student ), id ) ) {
             return false;
         }
         domain.skill = id;
@@ -455,7 +456,7 @@ bool configure_training_domain(
         const proficiency_id id( subject.value() );
         if( !id.is_valid() ||
             !contains_training_id(
-                teacher.proficiencies_offered_to( &student ), id ) ) {
+                ccb::domains::character::proficiencies_offered_to( teacher,  &student ), id ) ) {
             return false;
         }
         domain.prof = id;
@@ -465,7 +466,7 @@ bool configure_training_domain(
         const matype_id id( subject.value() );
         if( !id.is_valid() ||
             !contains_training_id(
-                teacher.styles_offered_to( &student ), id ) ) {
+                ccb::domains::character::styles_offered_to( teacher,  &student ), id ) ) {
             return false;
         }
         domain.style = id;
@@ -475,7 +476,7 @@ bool configure_training_domain(
         const spell_id id( subject.value() );
         if( !id.is_valid() ||
             !contains_training_id(
-                teacher.spells_offered_to( &student ), id ) ) {
+                ccb::domains::character::spells_offered_to( teacher,  &student ), id ) ) {
             return false;
         }
         domain.spell = id;
@@ -635,7 +636,7 @@ sol::table start_selected_npc_training(
         return make_game_error_result( state, *error );
     }
     ::dialogue *conversation = service_conversation( *provider, runtime_generation,
-        world_generation );
+                               world_generation );
     const ccb::sim::WorldRuntime *const world =
         student->world() != nullptr ? student->world() :
         ( provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime() );

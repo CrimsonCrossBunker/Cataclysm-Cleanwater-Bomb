@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -120,7 +122,7 @@ static sol::table travel_to_dimension(
         const int radius = options.npc_travel_radius;
         const std::string filter = options.npc_travel_filter;
         travellers = ( *world->creatures() ).get_npcs_if( [&player, radius,
-        filter]( const npc & candidate ) {
+                 filter]( const npc & candidate ) {
             if( rl_dist( candidate.pos_abs(), player.pos_abs() ) > radius ) {
                 return false;
             }
@@ -149,7 +151,7 @@ static sol::table travel_to_dimension(
     vehicle *vehicle_to_take = nullptr;
     if( options.take_vehicle ) {
         const optional_vpart_position vehicle_position = here.veh_at(
-                ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub( here ) );
+                    ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub( here ) );
         if( !vehicle_position ) {
             return make_game_error_result( state, {
                 "no_vehicle",
@@ -342,7 +344,7 @@ void register_relocation_world_services(
     relocation.set_function(
         "travel_to_omt",
         [authorize_relocation, current_runtime_generation,
-         current_world_generation, require_write](
+                               current_world_generation, require_write](
             sol::this_state lua, const game_handle & handle,
             const overmap_tile_token & target,
     const sol::optional<sol::table> &options ) {
@@ -357,7 +359,7 @@ void register_relocation_world_services(
     relocation.set_function(
         "item_at",
         [authorize_relocation, current_runtime_generation,
-         current_world_generation, require_write](
+                               current_world_generation, require_write](
             sol::this_state lua, const game_handle & handle,
     const script_tripoint_coord & position ) {
         require_write();
@@ -371,7 +373,7 @@ void register_relocation_world_services(
     relocation.set_function(
         "teleport_item",
         [authorize_relocation, current_runtime_generation,
-         current_world_generation, require_write](
+                               current_world_generation, require_write](
             sol::this_state lua, const game_handle & handle,
     const script_tripoint_coord & position ) {
         require_write();

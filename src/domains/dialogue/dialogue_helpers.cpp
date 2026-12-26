@@ -6,6 +6,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
@@ -48,7 +50,7 @@ std::string bye_message( const npc *npc_actor )
     const std::optional < translation > &bye_message = SNIPPET.random_from_category(
                 bye_snippet.value(), ( npc_actor != nullptr ? npc_actor->world() : nullptr ) );
     return bye_message.value_or( no_translation( string_format( "No snippet value for %s",
-            bye_snippet.value() ) ) ).translated();
+                                 bye_snippet.value() ) ) ).translated();
 }
 
 talk_topic load_inline_topic( const JsonObject &jo, std::string_view src )
@@ -84,7 +86,7 @@ Character *get_character_from_id( const std::string &id_str, ccb::sim::WorldRunt
     // Check visible NPC
     if( world->creatures() != nullptr ) {
         for( npc *guy : world->creatures()->get_npcs_if( [char_id]( const npc & guy ) {
-            return guy.getID() == char_id;
+        return guy.getID() == char_id;
         } ) ) {
             temp_guy = guy;
         }
@@ -138,10 +140,11 @@ void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset )
 void translate_linked_items( visitable &items, const tripoint_rel_ms &offset )
 {
     items.visit_items( [&]( item * it, item * ) {
-        if( ccb::domains::items::has_link_data( *(it) ) && !ccb::domains::items::has_no_links( *(it) ) &&
-            ccb::domains::items::link( *(it) ).t_abs_pos != tripoint_abs_ms::invalid ) {
-            ccb::domains::items::link( *(it) ).t_abs_pos += offset;
-            ccb::domains::items::link( *(it) ).s_bub_pos = tripoint_bub_ms::invalid;
+        if( ccb::domains::items::has_link_data( *( it ) ) &&
+            !ccb::domains::items::has_no_links( *( it ) ) &&
+            ccb::domains::items::link( *( it ) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            ccb::domains::items::link( *( it ) ).t_abs_pos += offset;
+            ccb::domains::items::link( *( it ) ).s_bub_pos = tripoint_bub_ms::invalid;
             it->set_var( EOC_CABLE_RELOCATION_TURN_VAR, -1 );
         }
         return VisitResponse::NEXT;

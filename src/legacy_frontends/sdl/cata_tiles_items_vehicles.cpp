@@ -14,7 +14,6 @@
 #include "avatar.h"
 #include "domains/items/itype.h"
 #include "domains/map/field_type.h"
-#include "domains/map/map.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
@@ -27,6 +26,7 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/dynamic_tile_capture.h"
 #include "legacy_frontends/sdl/dynamic_tile_view.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -97,17 +97,14 @@ bool cata_tiles::draw_contextual_field_layer( const std::string &terfurn_key,
 
 bool cata_tiles::draw_contextual_item_key( const std::string &terfurn_key,
         const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
-        std::optional<std::vector<item_layer_view>> &layer_items, bool &drawtop )
+        const std::vector<item_layer_view> &layer_items, bool &drawtop )
 {
     const auto itt = tileset_ptr->item_layer_data.find( terfurn_key );
     if( itt == tileset_ptr->item_layer_data.end() ) {
         return false;
     }
-    if( !layer_items ) {
-        layer_items.emplace( capture_item_layer_views( get_map(), p ) );
-    }
     for( const layer_context_sprites &layer_var : itt->second ) {
-        for( const item_layer_view &i : *layer_items ) {
+        for( const item_layer_view &i : layer_items ) {
             if( i.id != layer_var.id ) {
                 continue;
             }
@@ -132,11 +129,11 @@ bool cata_tiles::draw_contextual_item_key( const std::string &terfurn_key,
 }
 
 bool cata_tiles::draw_contextual_item_layers( const tripoint_bub_ms &p, const lit_level ll,
-        int &height_3d, const dynamic_tile_context &tile, bool &drawtop )
+        int &height_3d, const dynamic_tile_context &tile,
+        const std::vector<item_layer_view> &layer_items, bool &drawtop )
 {
-    std::optional<std::vector<item_layer_view>> layer_items;
     bool has_drawn_item = draw_contextual_item_key( tile.furniture, p, ll, height_3d,
-        layer_items, drawtop );
+                          layer_items, drawtop );
     if( has_drawn_item ) {
         return true;
     }
@@ -199,8 +196,8 @@ bool cata_tiles::draw_uppermost_item_at( const tripoint_bub_ms &p, const lit_lev
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     pending_color_grading_ = it_overridden ? it_type->color_grading : cap.item_color_grading;
     const bool ret_draw_items = draw_from_id_string( disp_id, TILE_CATEGORY::ITEM,
-        it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
-        0, variant );
+                                it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
+                                0, variant );
     if( ret_draw_items && hilite ) {
         draw_item_highlight( p, height_3d );
     }
@@ -210,61 +207,60 @@ bool cata_tiles::draw_uppermost_item_at( const tripoint_bub_ms &p, const lit_lev
 bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level ll, int &height_3d,
                                      const std::array<bool, 5> &invisible )
 {
-    const auto fld_override = field_override.find( p );
-    const bool fld_overridden = fld_override != field_override.end();
+    const render_world_snapshot &snap = *active_snapshot_;
+    const auto &fld_ov = snap.field_overrides();
+    const auto &it_ov = snap.item_overrides();
+    const auto fld_override = fld_ov.find( p );
+    const bool fld_overridden = fld_override != fld_ov.end();
     const tile_render_info::sprite &cap =
         std::get<tile_render_info::sprite>( m_cur_tile->var );
     const field_type_id &cached_fld = cap.field_content;
     const field_type_id &fld = fld_overridden ? fld_override->second : cached_fld;
-    const auto it_override = item_override.find( p );
-    const bool it_overridden = it_override != item_override.end();
+    const auto it_override = it_ov.find( p );
+    const bool it_overridden = it_override != it_ov.end();
 
     if( !fld_overridden && !cached_fld && !it_overridden &&
         ( invisible[0] || !cap.sees_items || cap.item_count == 0 ) ) {
         return false;
     }
 
-    const std::vector<field_render_view> fields = capture_field_render_views(
-            get_map(), p, cached_fld, invisible, field_override );
-    std::optional<dynamic_tile_context> context;
-    const auto &get_context = [&]() -> const dynamic_tile_context & {
-        if( !context )
-        {
-            context.emplace( capture_dynamic_tile_context( get_map(), p ) );
-        }
-        return *context;
-    };
-
+    const render_dynamic_tile_extras *const extras =
+        active_snapshot_ != nullptr ? active_snapshot_->find_dynamic_extras( p ) : nullptr;
     bool ret_draw_field = false;
-    for( const field_render_view &view : fields ) {
-        if( fld_overridden ) {
-            ret_draw_field = draw_from_id_string( view.id, TILE_CATEGORY::FIELD, empty_string,
-                                                  p, view.subtile, view.rotation, lit_level::LIT,
-                                                  false, height_3d, view.intensity );
-            continue;
-        }
-        const dynamic_tile_context &tile = get_context();
-        bool has_drawn_field = draw_contextual_field_layer( tile.furniture, p, ll, height_3d,
-            fld, view );
-        if( !has_drawn_field ) {
-            has_drawn_field = draw_contextual_field_layer( tile.terrain, p, ll, height_3d,
-                fld, view );
-        }
-        if( !has_drawn_field ) {
-            draw_from_id_string( view.id, TILE_CATEGORY::FIELD, empty_string,
-                                 p, view.subtile, view.rotation, ll, nv_goggles_activated,
-                                 height_3d, view.intensity );
+    if( extras != nullptr ) {
+        for( const field_render_view &view : extras->fields ) {
+            if( fld_overridden ) {
+                ret_draw_field = draw_from_id_string( view.id, TILE_CATEGORY::FIELD, empty_string,
+                                                      p, view.subtile, view.rotation, lit_level::LIT,
+                                                      false, height_3d, view.intensity );
+                continue;
+            }
+            bool has_drawn_field = false;
+            if( extras->tile_ctx ) {
+                has_drawn_field = draw_contextual_field_layer( extras->tile_ctx->furniture, p, ll,
+                                  height_3d, fld, view );
+                if( !has_drawn_field ) {
+                    has_drawn_field = draw_contextual_field_layer( extras->tile_ctx->terrain, p, ll,
+                                      height_3d, fld, view );
+                }
+            }
+            if( !has_drawn_field ) {
+                draw_from_id_string( view.id, TILE_CATEGORY::FIELD, empty_string,
+                                     p, view.subtile, view.rotation, ll, nv_goggles_activated,
+                                     height_3d, view.intensity );
+            }
         }
     }
 
     bool ret_draw_items = false;
     if( fld.obj().display_items ) {
         bool drawtop = true;
-        if( !invisible[0] ) {
-            draw_contextual_item_layers( p, ll, height_3d, get_context(), drawtop );
+        if( !invisible[0] && extras != nullptr && extras->tile_ctx && !extras->item_layers.empty() ) {
+            draw_contextual_item_layers( p, ll, height_3d, *extras->tile_ctx, extras->item_layers,
+                                         drawtop );
         }
         ret_draw_items = draw_uppermost_item_at( p, ll, height_3d, invisible, it_overridden,
-            it_override, drawtop );
+                         it_override, drawtop );
     }
     return ret_draw_field && ret_draw_items;
 }
@@ -290,7 +286,9 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
         return false;
     }
     restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
-    if( vpart_override.find( p ) != vpart_override.end() ) {
+    const auto &vp_ov = active_snapshot_->vpart_overrides();
+    const bool vp_is_overridden = !vp_ov.empty() && vp_ov.find( p ) != vp_ov.end();
+    if( vp_is_overridden ) {
         m_draw_light = draw_light::fixed;
     }
     lit_level effective_ll = invisible[0] ? lit_level::MEMORIZED : ll;
@@ -298,18 +296,18 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
         return draw_subtile_vparts_in_tile( cap, p, effective_ll, height_3d, invisible, roof );
     }
     point smooth_veh_off;
-    if( !invisible[0] && vpart_override.find( p ) == vpart_override.end() &&
-        smooth_entities_enabled() ) {
-        const map &here = get_map();
-        if( const optional_vpart_position ovp = here.veh_at( p ) ) {
-            const vehicle &veh = ovp->vehicle();
-            const optional_vpart_position player_ovp = here.veh_at( get_avatar().pos_bub() );
-            const bool is_player_veh = player_ovp && &player_ovp->vehicle() == &veh;
-            smooth_veh_off = smooth_vehicle_offset_px(
-                                 reinterpret_cast<std::uintptr_t>( &veh ), veh.pos_abs(), is_player_veh );
+    if( !invisible[0] && cap.vpart_vehicle_id != 0 &&
+        !vp_is_overridden &&
+        smooth_entities_enabled() && active_snapshot_ != nullptr ) {
+        if( const render_vehicle_entry *const veh =
+                active_snapshot_->find_vehicle( cap.vpart_vehicle_id ) ) {
+            smooth_veh_off = smooth_vehicle_offset_px_exact(
+                                 veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+                                 veh->exact_x, veh->exact_y, veh->abs_pos.z(),
+                                 veh->is_player_vehicle );
             if( m_collecting_glide_critters && smooth_veh_off.y > 0 ) {
                 ( roof ? m_deferred_glide_vparts_roof : m_deferred_glide_vparts_no_roof )
-                    .push_back( { m_cur_tile, p, ll, height_3d, invisible, roof } );
+                .push_back( { m_cur_tile, p, ll, height_3d, invisible, roof } );
                 return false;
             }
         }
@@ -370,7 +368,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     restore_on_out_of_scope restore_origin( o );
     restore_on_out_of_scope restore_pixel_origin( op );
     restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
-    const int saved_zoom = g->get_zoom();
+    const int saved_zoom = current_draw_scale_;
     on_out_of_scope restore_scale( [this, saved_zoom]() {
         set_draw_scale( saved_zoom );
     } );
@@ -474,7 +472,7 @@ SDL_Texture *cata_tiles::render_character_preview( const Character &ch, const in
     if( is_isometric() || scale <= 0 ) {
         return nullptr;
     }
-    const int saved_zoom = g->get_zoom();
+    const int saved_zoom = current_draw_scale_;
     on_out_of_scope restore_scale( [this, saved_zoom]() {
         set_draw_scale( saved_zoom );
     } );

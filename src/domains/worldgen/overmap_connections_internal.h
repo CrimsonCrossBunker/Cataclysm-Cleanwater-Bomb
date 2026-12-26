@@ -29,9 +29,6 @@ struct atlas_road_cost_grid {
     bool protect_highway = false;
     bool city_streets = false;
     bool use_elevation = false;
-    mutable std::vector<signed char> freeway_cache;
-    mutable std::vector<unsigned char> has_elevation;
-    mutable std::vector<double> elevation_cache;
 
     atlas_road_cost_grid( const overmap &om_in, point_abs_omt origin_in, int z_in,
                           bool protect_highway_in, bool city_streets_in, bool use_elevation_in )
@@ -40,41 +37,23 @@ struct atlas_road_cost_grid {
         , z( z_in )
         , protect_highway( protect_highway_in )
         , city_streets( city_streets_in )
-        , use_elevation( use_elevation_in )
-        , freeway_cache( protect_highway_in ? OMAPX * OMAPY : 0, -1 )
-        , has_elevation( use_elevation_in ? OMAPX * OMAPY : 0, 0 )
-        , elevation_cache( use_elevation_in ? OMAPX * OMAPY : 0, 0.0 ) {
+        , use_elevation( use_elevation_in ) {
     }
 
     bool is_freeway( point_om_omt p ) const {
-        if( !protect_highway || !overmap::inbounds( p ) ) {
-            return false;
-        }
-        const int idx = p.y() * OMAPX + p.x();
-        if( freeway_cache[idx] < 0 ) {
-            freeway_cache[idx] = north_america::controlled_highway_at(
-                                     om.world(), origin + p.raw(), city_streets ) ? 1 : 0;
-        }
-        return freeway_cache[idx] != 0;
+        return protect_highway && overmap::inbounds( p ) &&
+               om.cached_controlled_highway( origin + p.raw(), city_streets );
     }
 
     double center_elevation( point_om_omt p ) const {
         if( !use_elevation ) {
             return 0.0;
         }
-        const auto compute_elev = [this]( point_om_omt pt ) {
-            return north_america::surface_elevation(
-                       om.world(), project_to<coords::ms>( origin + pt.raw() ) + point( SEEX, SEEY ) );
-        };
-        if( !overmap::inbounds( p ) ) {
-            return compute_elev( p );
+        if( overmap::inbounds( p ) ) {
+            return om.cached_surface_elevation_center( p );
         }
-        const int idx = p.y() * OMAPX + p.x();
-        if( !has_elevation[idx] ) {
-            has_elevation[idx] = 1;
-            elevation_cache[idx] = compute_elev( p );
-        }
-        return elevation_cache[idx];
+        return north_america::surface_elevation(
+                   om.world(), project_to<coords::ms>( origin + p.raw() ) + point( SEEX, SEEY ) );
     }
 
     float weight( point_om_omt a, point_om_omt b ) const {

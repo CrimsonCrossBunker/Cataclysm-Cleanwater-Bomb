@@ -1,5 +1,6 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 
 #include <list>
 #include <stdexcept>
@@ -32,6 +33,9 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -447,7 +451,8 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
         return lifetime && act.identity_generation() == activity_identity;
     };
     const auto find_limb = [&]() -> bodypart * {
-        if( !can_finish() || !who.has_part( part_id ) ) {
+        if( !can_finish() || !who.has_part( part_id ) )
+        {
             return nullptr;
         }
         bodypart *current = who.get_part( part_id );
@@ -479,7 +484,7 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
 
     for( const wound_type_id &id : fix.wounds_added ) {
         if( bodypart::is_thermal_wound( id ) ) {
-            who.apply_wound( part_id, id );
+            ccb::domains::character::apply_wound( who,  part_id, id );
             bp = find_limb();
             if( bp == nullptr ) {
                 return;

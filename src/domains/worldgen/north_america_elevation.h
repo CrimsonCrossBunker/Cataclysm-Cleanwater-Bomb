@@ -2,8 +2,10 @@
 #ifndef CATA_SRC_DOMAINS_WORLDGEN_NORTH_AMERICA_ELEVATION_H
 #define CATA_SRC_DOMAINS_WORLDGEN_NORTH_AMERICA_ELEVATION_H
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "domains/systems/coordinates.h"
 #include "domains/map/point.h"
@@ -56,9 +58,14 @@ void grade_water_column( mapgendata &dat );
 bool elevation_active( const ccb::sim::WorldRuntime *world );
 double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position );
 double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
-                            double natural_height );
+                             double natural_height );
 double road_edge_grade( const ccb::sim::WorldRuntime *world,
                         point_abs_omt from, point_abs_omt to );
+void fill_surface_corners( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+                           int width, int height, std::vector<double> &out,
+                           const std::vector<std::uint8_t> *needed_mask = nullptr );
+double surface_elevation_from_corners( const double *corners, int stride, point local_tile );
+double cardinal_edge_grade_from_corners( const double *corners, int stride, point p, point q );
 double altitude_at( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &position );
 double altitude_at( const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &position );
 int minimum_overmap_z( const ccb::sim::WorldRuntime *world, point_abs_omt location );

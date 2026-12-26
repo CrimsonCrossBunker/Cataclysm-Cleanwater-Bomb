@@ -57,6 +57,7 @@ extern "C" {
 #include "domains/items/harvest.h"
 #include "domains/items/item_factory.h"
 #include "domains/systems/json.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_content.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
@@ -105,7 +106,9 @@ loader_session_state &session_state()
 {
     DynamicDataLoader &loader = DynamicDataLoader::get_instance();
     if( !loader.lua_loader_session_ptr() ) {
-        loader.set_lua_loader_session_ptr( std::make_shared<loader_session_state>() );
+        auto state = std::make_shared<loader_session_state>();
+        state->bytecode_cache = make_bytecode_cache_store();
+        loader.set_lua_loader_session_ptr( std::move( state ) );
     }
     return *loader.lua_loader_session_ptr();
 }
@@ -124,14 +127,14 @@ void bind_ordered_mutation_lifecycle( mutation_branch &definition, const JsonObj
     }
     const JsonObject handlers = lifecycle->get_object();
     const auto bind = [&]( const char *field, const char *phase,
-                           mutation_branch::lifecycle_callback & callback ) {
+    mutation_branch::lifecycle_callback & callback ) {
         if( handlers.has_member( field ) ) {
             const std::string name = handlers.get_string( field );
             if( name.empty() || name.find( '\0' ) != std::string::npos ) {
                 handlers.throw_error_at( field, "mutation lifecycle requires a registered handler name" );
             }
             callback = [owner = std::string( source ), name, phase]( Character & actor,
-                const trait_id & id ) {
+            const trait_id & id ) {
                 detail::invoke_mutation_lifecycle_handler( owner, id.str(), phase, name, actor );
             };
         }
@@ -150,7 +153,7 @@ void load_core_content( const fs::path &root )
 
     const auto no_world_mods = std::make_shared<const std::set<std::string>>();
     const loader_detail::runtime_state core = loader_detail::load_source( { "core", root, entry, mod_source_type::core_content },
-        no_world_mods );
+            no_world_mods );
     const bool core_already_loaded =
         bodypart_str_id( "bp_null" ).is_valid() && sub_bodypart_str_id( "sub_bp_null" ).is_valid();
     std::string error;
@@ -193,19 +196,23 @@ bool read_mod_definition( const fs::path &root, mod_definition &result, std::str
         sol::state lua;
         initialize_state( lua, canonical_root, nullptr, nullptr, mod_source_type::mod, true );
         const loader_detail::file_execution_result execution = loader_detail::execute_file( lua, path,
-            "Lua-first Mod metadata" );
+                "Lua-first Mod metadata" );
         if( execution.return_count != 1 ) {
             error = "Lua-first Mod metadata [" + path.generic_u8string() +
                     "]: expected exactly one ccb.ModDefinition return value; "
                     // Lua source syntax uses three literal dots.
                     // NOLINTNEXTLINE(cata-text-style)
                     "use return (require(...)) when forwarding a metadata module";
+            detail::report_lua_error( root.filename().generic_u8string(),
+                                      "mod.lua", "mod_metadata", error, {}, nullptr, false );
             return false;
         }
         const sol::object &value = *execution.first;
         if( !value.is<mod_definition>() ) {
             error = "Lua-first Mod metadata [" + path.generic_u8string() +
                     "]: expected a native ccb.ModDefinition return value";
+            detail::report_lua_error( root.filename().generic_u8string(),
+                                      "mod.lua", "mod_metadata", error, {}, nullptr, false );
             return false;
         }
         result = value.as<mod_definition>();
@@ -213,6 +220,8 @@ bool read_mod_definition( const fs::path &root, mod_definition &result, std::str
         return true;
     } catch( const std::exception &exception ) {
         error = exception.what();
+        detail::report_lua_error( root.filename().generic_u8string(),
+                                  "mod.lua", "mod_metadata", error, {}, nullptr, false );
         return false;
     }
 }
@@ -224,6 +233,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
     discard_prepared_mods();
     std::vector<loader_detail::runtime_state> candidate;
     candidate.reserve( sources.size() );
+    std::string failing_mod;
     try {
         if( s.generation_counter == std::numeric_limits<std::size_t>::max() ) {
             throw std::runtime_error( "Lua-first Platform generation space is exhausted" );
@@ -232,6 +242,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
         std::set<std::string> all_ids = selected_mod_ids;
         for( const mod_source &source : sources ) {
             if( !seen_ids.insert( source.id ).second ) {
+                failing_mod = source.id;
                 throw std::runtime_error( "Duplicate Lua-first Mod id '" + source.id + "'" );
             }
             if( source.type == mod_source_type::mod ) {
@@ -242,6 +253,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
         const auto shared_hook_registry = std::make_shared<HookRegistry>();
         std::size_t mod_load_idx = 0;
         for( const mod_source &source : sources ) {
+            failing_mod = source.id;
             const std::size_t idx = source.type == mod_source_type::mod ? mod_load_idx++ : mod_load_idx;
             candidate.push_back( loader_detail::load_source(
                                      source, selected, shared_hook_registry, idx ) );
@@ -252,6 +264,8 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
     } catch( const std::exception &exception ) {
         loader_detail::discard_and_clear_runtime_states( candidate );
         error = exception.what();
+        detail::report_lua_error( failing_mod, "main.lua", "loader",
+                                  error, {}, nullptr, false );
         return false;
     }
     s.prepared_states = std::move( candidate );
@@ -404,14 +418,17 @@ void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
     if( !s.candidate_content_is_applied ) {
         std::string error;
         if( !apply_prepared_content( error, world ) ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Cannot commit Lua-first Platform candidate: " << error;
+            detail::report_lua_error( "", "commit_prepared_mods", "loader",
+                                      "Cannot commit Lua-first Platform candidate: " + error,
+                                      {}, world, true );
             discard_prepared_mods();
             return;
         }
     }
     if( !s.candidate_content_is_finalized ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Cannot commit Lua-first Platform candidate before global finalization validation";
+        detail::report_lua_error( "", "commit_prepared_mods", "loader",
+                                  "Cannot commit Lua-first Platform candidate before global finalization validation",
+                                  {}, world, true );
         discard_prepared_mods();
         return;
     }
@@ -508,7 +525,7 @@ void restore_baseline_session_for_tests()
         stash.stashed = false;
     }
     const std::vector<std::shared_ptr<runtime>> &baseline =
-        detail::protected_test_baseline_runtimes();
+                detail::protected_test_baseline_runtimes();
     detail::stop_runtime_event_bridge();
     for( const std::shared_ptr<runtime> &owner : baseline ) {
         if( owner ) {
@@ -552,9 +569,9 @@ bool has_primary_mapgen_for( const std::string_view terrain_id )
 {
     const loader_detail::loader_session_state &s = loader_detail::session_state();
     const std::vector<loader_detail::runtime_state> &states = s.candidate_is_prepared ?
-        s.prepared_states : s.active_states;
+            s.prepared_states : s.active_states;
     return std::any_of( states.begin(), states.end(),
-                        [terrain_id]( const loader_detail::runtime_state & state ) {
+    [terrain_id]( const loader_detail::runtime_state & state ) {
         return runtime_has_primary_mapgen_for( state.platform, terrain_id );
     } );
 }
@@ -638,136 +655,6 @@ bool reload_active_mods( std::string &error )
     return true;
 }
 
-namespace
-{
-std::string console_string( const char *text, const std::size_t size )
-{
-    // Bound presentation only, without restricting script execution or values.
-    int remaining = static_cast<int>( std::min<std::size_t>( size, 1024 ) );
-    std::string result = "\"";
-    while( remaining > 0 ) {
-        const std::uint32_t ch = UTF8_getch( &text, &remaining );
-        if( ch == '\\' || ch == '"' ) {
-            result += '\\';
-            result += static_cast<char>( ch );
-        } else if( ch < 32 || ch == 127 ) {
-            constexpr char hex[] = "0123456789abcdef";
-            result += "\\x";
-            result += hex[ch >> 4];
-            result += hex[ch & 15];
-        } else {
-            result += utf32_to_utf8( ch );
-        }
-    }
-    result += '"';
-    return size > 1024 ? result + " [truncated]" : result;
-}
-
-std::string console_value( lua_State *lua, const int index, const bool expand_table )
-{
-    const int type = lua_type( lua, index );
-    if( type == LUA_TSTRING ) {
-        std::size_t size = 0;
-        const char *text = lua_tolstring( lua, index, &size );
-        return console_string( text, size );
-    }
-    if( type == LUA_TNUMBER ) {
-        // Do not convert a live lua_next numeric key into a string on the stack.
-        if( lua_isinteger( lua, index ) ) {
-            return std::to_string( lua_tointeger( lua, index ) );
-        }
-        std::ostringstream number;
-        number << std::setprecision( std::numeric_limits<lua_Number>::max_digits10 ) <<
-               lua_tonumber( lua, index );
-        return number.str();
-    }
-    if( type == LUA_TBOOLEAN ) {
-        return lua_toboolean( lua, index ) ? "true" : "false";
-    }
-    if( type == LUA_TNIL ) {
-        return "nil";
-    }
-    if( type == LUA_TTABLE && expand_table ) {
-        if( !lua_checkstack( lua, 2 ) ) {
-            return "<table: insufficient stack space>";
-        }
-        const int top = lua_gettop( lua );
-        const on_out_of_scope restore_stack( [lua, top]() { lua_settop( lua, top ); } );
-        const int table = lua_absindex( lua, index );
-        int count = 0;
-        std::string result = "{";
-        lua_pushnil( lua );
-        while( lua_next( lua, table ) != 0 ) {
-            if( count == 20 ) {
-                result += "\n  [remaining fields omitted]";
-                break;
-            }
-            result += "\n  [" + console_value( lua, -2, false ) + "] = " +
-                      console_value( lua, -1, false );
-            ++count;
-            lua_pop( lua, 1 );
-        }
-        return result + ( count == 0 ? "}" : "\n}" );
-    }
-    return std::string( "<" ) + lua_typename( lua, type ) + ">";
-}
-} // namespace
-
-bool execute_console( const std::string &mod_id, const std::string &source,
-                      std::string &output, std::string &error )
-{
-    const loader_detail::loader_session_state &s = loader_detail::session_state();
-    output.clear();
-    error.clear();
-    if( s.script_reload_in_progress ) {
-        error = "Lua script reload is in progress; retry after it returns";
-        return false;
-    }
-    const auto found = std::find_if( s.active_states.begin(), s.active_states.end(),
-                                     [&mod_id]( const loader_detail::runtime_state & state ) {
-        return state.type == mod_source_type::mod && state.id == mod_id;
-    } );
-    if( found == s.active_states.end() ) {
-        error = "No active Lua Mod named '" + mod_id + "'";
-        return false;
-    }
-    lua_State *const lua = found->lua->lua_state();
-    lua_Debug frame;
-    if( lua_getstack( lua, 0, &frame ) != 0 ) {
-        error = "Lua code is still executing for Mod '" + mod_id + "'";
-        return false;
-    }
-    try {
-        // The explicit console invocation is a runtime callback. Keep the
-        // existing world-ready, owner, handle and domain mutation checks.
-        const detail::callback_scope callback( *found->platform );
-        const sol::protected_function_result result = found->lua->safe_script(
-                source, sol::script_pass_on_error, "=CCB console: " + mod_id, sol::load_mode::text );
-        if( !result.valid() ) {
-            const sol::error script_error = result;
-            error = "Lua console [" + mod_id + "]: " + script_error.what();
-            return false;
-        }
-        const int shown = std::min( result.return_count(), 16 );
-        for( int i = 0; i < shown; ++i ) {
-            const int index = result.stack_index() + i;
-            if( i != 0 ) {
-                output += '\n';
-            }
-            output += console_value( lua, index, true );
-        }
-        if( result.return_count() == 0 ) {
-            output = "Completed (no return values)";
-        } else if( result.return_count() > shown ) {
-            output += "\n[remaining return values omitted]";
-        }
-        return true;
-    } catch( const std::exception &exception ) {
-        error = "Lua console [" + mod_id + "]: " + exception.what();
-        return false;
-    }
-}
-
 void on_world_load_started()
 {
     runtime_world_load_started();
@@ -792,6 +679,7 @@ void after_save( bool success, std::string_view error )
 void on_turn()
 {
     runtime_process_tasks();
+    runtime_step_incremental_gc();
 }
 } // namespace cata::lua_platform
 #endif // CATA_ENABLE_LUA_PLATFORM

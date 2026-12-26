@@ -3,8 +3,8 @@ local content = require("ccb").content
 do
     local spell = content.Spell {
         id = "void_spider_gore",
-        name = "Great Gore Heap",
-        description = "Calls foul chunks of gore and acid from the great heap.",
+        name = content.text("Great Gore Heap"),
+        description = content.text("Calls foul chunks of gore and acid from the great heap."),
         valid_targets = { "ground", "self", "ally" },
         effect = "attack",
         shape = "blast",
@@ -26,8 +26,8 @@ end
 
 content.add(content.Spell {
     id = "void_spider_gore_repeat",
-    name = "Gore Heap - gore",
-    description = "A single bit of gore from the heap.",
+    name = content.text("Gore Heap - gore"),
+    description = content.text("A single bit of gore from the heap."),
     valid_targets = { "ground" },
     effect = "attack",
     shape = "blast",
@@ -49,8 +49,8 @@ content.add(content.Spell {
 
 content.add(content.Spell {
     id = "void_spider_acid",
-    name = "Gore Heap - acid",
-    description = "A single bit of acid from the heap.",
+    name = content.text("Gore Heap - acid"),
+    description = content.text("A single bit of acid from the heap."),
     valid_targets = { "hostile", "ground", "self", "ally" },
     effect = "attack",
     shape = "blast",
@@ -79,8 +79,8 @@ content.add(emptiness)
 
 content.add(content.Spell {
     id = "void_spider_empty",
-    name = "Void spider emptiness",
-    description = "Constantly empties the area around the spider.",
+    name = content.text("Void spider emptiness"),
+    description = content.text("Constantly empties the area around the spider."),
     valid_targets = { "ally", "self", "hostile", "ground" },
     flags = { "SILENT", "NO_EXPLOSION_SFX", "IGNORE_WALLS" },
     effect = "ter_transform",
@@ -92,8 +92,8 @@ content.add(content.Spell {
 
 content.add(content.Spell {
     id = "place_void_spider",
-    name = "Place Void Spider",
-    description = "Spawns a void spider.",
+    name = content.text("Place Void Spider"),
+    description = content.text("Spawns a void spider."),
     flags = { "SILENT", "HOSTILE_SUMMON", "PERMANENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "ground" },
     max_level = 1,

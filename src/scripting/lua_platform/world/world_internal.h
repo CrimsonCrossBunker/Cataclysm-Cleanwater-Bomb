@@ -48,19 +48,15 @@ extern "C" {
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
 #include "domains/map/field.h" // IWYU pragma: export
 #include "domains/map/field_type.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_category.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/map/mapbuffer.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/overmapbuffer.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/systems/ret_val.h" // IWYU pragma: export
@@ -71,7 +67,6 @@ extern "C" {
 #include "domains/systems/timed_event.h" // IWYU pragma: export
 #include "domains/map/trap.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/items/visitable.h" // IWYU pragma: export
 #include "domains/vehicles/vpart_position.h" // IWYU pragma: export
 

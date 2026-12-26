@@ -614,7 +614,7 @@ ccb.content.define_item {
     length = "60 cm",
     price = "750 USD",
     materials = { "steel", "wood" },
-    flags = { "RELOAD_ONE", "RELOAD_EJECT", "NEVER_JAMS", "EASY_CLEAN" },
+    flags = { "RELOAD_ONE", "RELOAD_EJECT", "NEVER_JAMS", "EASY_CLEAN", "DA_SA" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 6 } } },
     gun = {
         barrel_length = "300 mm",

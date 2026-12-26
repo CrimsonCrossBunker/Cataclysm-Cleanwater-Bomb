@@ -33,6 +33,7 @@
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "domains/worldgen/weather_type.h"
+    #include "session/render_snapshot_types.h"
 #endif
 
 namespace
@@ -93,7 +94,7 @@ void draw_sct_curses( const game &g )
 {
     avatar &player_character = get_avatar();
     const tripoint_rel_ms off = relative_view_pos( player_character,
-        tripoint_bub_ms::zero );
+                                tripoint_bub_ms::zero );
     const catacurses::window &w_ter = game_windows( g ).w_terrain;
 
     for( const scrollingcombattext::cSCT &text : SCT.vSCT ) {
@@ -246,14 +247,22 @@ void game::draw_async_anim( const tripoint_bub_ms &p, std::string_view tile_id,
     }
 
     if( !use_tiles ) {
-        if( !ncstr.empty() ) {
+        if( !ncstr.empty() && !ccb::sim::session::on_sim_thread() ) {
             g->init_draw_async_anim_curses( p, ncstr, nccol );
         }
         return;
     }
 
-    tilecontext->init_draw_async_anim( p, std::string( tile_id ) );
-    g->invalidate_main_ui_adaptor();
+    ccb::session::RenderVfxEvent ev;
+    ev.kind = ccb::session::RenderVfxKind::async_anim_tile;
+    ev.bub_pos = p;
+    ev.text = std::string( tile_id );
+    tilecontext->enqueue_vfx_event( std::move( ev ) );
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+    } else {
+        g->invalidate_main_ui_adaptor();
+    }
 }
 
 void game::draw_radiation_override( const tripoint_bub_ms &p, const int rad )

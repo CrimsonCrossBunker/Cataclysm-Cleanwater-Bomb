@@ -7,6 +7,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/creatures/creature_tracker.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::item_sub_split;
 

@@ -39,6 +39,8 @@
 #include "domains/systems/type_id.h"
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 

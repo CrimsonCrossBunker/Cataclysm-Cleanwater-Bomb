@@ -12,32 +12,35 @@ ROOT = Path(__file__).resolve().parents[2]
 @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"),
                      "CMake and Ninja are required")
 class ShaderCMakeGraphTest(unittest.TestCase):
-    def graph(self, windows, vcpkg, formats="spv"):
+    def configure(self, path, windows, vcpkg, formats="spv", prebuilt=False,
+                  create_prebuilt=True):
         source = (ROOT / "src/CMakeLists.txt").read_text()
-        start = source.index("if(VCPKG_MANIFEST_MODE AND WIN32)")
+        start = source.index("if(CATA_PREBUILT_SHADERS)")
         start = source.rfind("\n", 0, start) + 1
         dependency = ("add_dependencies(cataclysm-tiles-common "
                       "compile_shaders)")
         stop = source.index(dependency, start)
         stop = source.index("\n", stop)
         block = source[start:stop]
-        temporary = tempfile.TemporaryDirectory(prefix="ccb shader graph ")
-        with temporary as directory:
-            path = Path(directory)
-            shaders = path / "data/shaders"
-            shaders.mkdir(parents=True)
-            (shaders / "sample.frag").write_text("void main() {}\n")
-            (shaders / "sample.vert").write_text("void main() {}\n")
-            (shaders / "common.glsl").write_text("// shared constants\n")
-            tools = path / "tools"
-            tools.mkdir()
-            shutil.copyfile(ROOT / "tools/build_shaders.py",
-                            tools / "build_shaders.py")
-            (path / "CMakeLists.txt").write_text(f'''
+        shaders = path / "data/shaders"
+        shaders.mkdir(parents=True)
+        (shaders / "sample.frag").write_text("void main() {}\n")
+        (shaders / "sample.vert").write_text("void main() {}\n")
+        (shaders / "common.glsl").write_text("// shared constants\n")
+        if prebuilt and create_prebuilt:
+            for fmt in (f.strip() for f in formats.split(",") if f.strip()):
+                (shaders / f"sample.frag.{fmt}").write_bytes(b"bin")
+                (shaders / f"sample.vert.{fmt}").write_bytes(b"bin")
+        tools = path / "tools"
+        tools.mkdir()
+        shutil.copyfile(ROOT / "tools/build_shaders.py",
+                        tools / "build_shaders.py")
+        (path / "CMakeLists.txt").write_text(f'''
 cmake_minimum_required(VERSION 3.20)
 project(ShaderGraph NONE)
 set(WIN32 {"ON" if windows else "OFF"})
 set(VCPKG_MANIFEST_MODE {"ON" if vcpkg else "OFF"})
+set(CATA_PREBUILT_SHADERS {"ON" if prebuilt else "OFF"})
 set(VCPKG_INSTALLED_DIR "${{CMAKE_SOURCE_DIR}}/sdk with spaces")
 set(VCPKG_TARGET_TRIPLET x64-windows)
 set(CATA_SHADER_FORMATS "{formats}")
@@ -49,10 +52,20 @@ set(_SHADERS_STAMP "${{_SHADERS_DIR}}/build-spv.stamp")
 add_custom_target(cataclysm-tiles-common)
 {block}
 ''')
-            result = subprocess.run(
-                ["cmake", "-G", "Ninja", "-S", str(path),
-                 "-B", str(path / "build")],
-                capture_output=True, text=True,
+        return subprocess.run(
+            ["cmake", "-G", "Ninja", "-S", str(path),
+             "-B", str(path / "build")],
+            capture_output=True, text=True,
+        )
+
+    def graph(self, windows, vcpkg, formats="spv", prebuilt=False,
+              create_prebuilt=True):
+        temporary = tempfile.TemporaryDirectory(prefix="ccb shader graph ")
+        with temporary as directory:
+            path = Path(directory)
+            result = self.configure(
+                path, windows, vcpkg, formats=formats,
+                prebuilt=prebuilt, create_prebuilt=create_prebuilt,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run(
@@ -90,6 +103,20 @@ add_custom_target(cataclysm-tiles-common)
                 self.assertIn("--stamp", graph)
                 self.assertIn("common.glsl", graph)
                 self.assertNotIn("shadercross.exe", graph)
+
+    def test_prebuilt_shaders_skips_builder_and_validates_artifacts(self):
+        graph = self.graph(windows=False, vcpkg=False, formats="spv",
+                           prebuilt=True, create_prebuilt=True)
+        self.assertNotIn("build_shaders.py", graph)
+
+    def test_prebuilt_shaders_fails_when_artifact_missing(self):
+        with tempfile.TemporaryDirectory(prefix="ccb shader miss ") as d:
+            result = self.configure(Path(d), windows=False, vcpkg=False,
+                                    formats="spv", prebuilt=True,
+                                    create_prebuilt=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Precompiled shader artifact is missing",
+                          result.stderr)
 
 
 @unittest.skipUnless(shutil.which("cmake"), "CMake is required")

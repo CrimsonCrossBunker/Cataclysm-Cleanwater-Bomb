@@ -125,8 +125,8 @@ end)
 
 ccb.content.add(ccb.content.Spell {
     id = "teleport_oubliette_monster",
-    name = "[Ψ]Oubliette Monster",
-    description = "The monster sends you to another dimension, just like you could have done to it.  Turnabout is fair play.",
+    name = ccb.content.text("[Ψ]Oubliette Monster"),
+    description = ccb.content.text("The monster sends you to another dimension, just like you could have done to it.  Turnabout is fair play."),
     message = "", teachable = false,
     valid_targets = { "hostile" },
     spell_class = "TELEPORTER", skill = "metaphysics",

@@ -5,7 +5,9 @@
 #endif
 
 // snmalloc isn't compatible with any sanitizers or standalone link probes without third-party/snmalloc.
-#if !defined(CCB_DISABLE_SNMALLOC) && !defined(__SANITIZE_ADDRESS__) && !__has_feature(address_sanitizer)
+#if !defined(CCB_DISABLE_SNMALLOC) && !defined(__SANITIZE_ADDRESS__) && \
+    !__has_feature(address_sanitizer) && !defined(__SANITIZE_THREAD__) && \
+    !__has_feature(thread_sanitizer) && !__has_feature(memory_sanitizer)
     #define CATA_USE_SNMALLOC
 #endif
 
@@ -27,14 +29,14 @@
 alloc_funcs cata::snmalloc_alloc_funcs()
 {
 #ifdef CATA_USE_SNMALLOC
-    return alloc_funcs{
+    return alloc_funcs {
         snmalloc::libc::malloc,
         snmalloc::libc::calloc,
         snmalloc::libc::realloc,
         snmalloc::libc::free
     };
 #else
-    return alloc_funcs{ nullptr, nullptr, nullptr, nullptr };
+    return alloc_funcs { nullptr, nullptr, nullptr, nullptr };
 #endif
 }
 

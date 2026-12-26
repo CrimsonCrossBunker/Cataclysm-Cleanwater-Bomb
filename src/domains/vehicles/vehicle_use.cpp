@@ -1,5 +1,6 @@
 #include "domains/vehicles/vehicle_turret_control.h"
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_harness.h"
 #include "domains/vehicles/vehicle_electronics.h"
 #include "domains/vehicles/vehicle_appliance.h"
@@ -24,7 +25,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/map/clzones.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/color.h"
@@ -46,7 +47,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
@@ -87,6 +87,9 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_engine_starter( "fault_engine_starter" );
@@ -167,12 +170,15 @@ void submit_electronic_switch( map &here, int64_t vehicle_id,
         return;
     }
     Character &who = wr->player();
-    const auto position = vehicle_electronics_position( who, here, *target, remote_source );
+    const bool allow_locked = vehicle_electronics_allowed_when_locked( choice );
+    const auto position = vehicle_electronics_position( who, here, *target, remote_source,
+                          allow_locked );
     if( !position ) {
+        who.add_msg_if_player( _( "You cannot operate these vehicle controls right now." ) );
         return;
     }
     auto selection = query_vehicle_control( who, here, *target, *position, "electronics",
-                                            remote_source );
+                                            remote_source, allow_locked );
     if( selection ) {
         selection->electronics = choice;
         if( wr->mp_hooks() == nullptr ||
@@ -199,12 +205,11 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
     const int64_t id = veh_self.uid().get_value();
     for( const vehicle_electronics_option &option :
          vehicle_electronics_options( wr->player(), here, veh_self ) ) {
-        menu.add( option.label )
-        .enable( option.enabled )
-        .hotkey( option.hotkey )
-        .skip_theft_check()
-        .skip_locked_check()
-        .keep_menu_open( option.submenu.empty() )
+        veh_menu_item &item = menu.add( option.label )
+                              .enable( option.enabled )
+                              .hotkey( option.hotkey )
+                              .skip_theft_check()
+                              .keep_menu_open( option.submenu.empty() )
         .on_submit( [&here, id, option, remote_source = menu.remote_controller] {
             if( option.submenu.empty() )
             {
@@ -214,6 +219,9 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
                 run_electronics_menu( here, *current, option.submenu, remote_source );
             }
         } );
+        if( option.submenu.empty() && vehicle_electronics_allowed_when_locked( option.choice ) ) {
+            item.skip_locked_check();
+        }
     }
 
     for( const vpart_reference &arc_vp : veh_self.get_any_parts( "ARCADE" ) ) {
@@ -399,6 +407,31 @@ bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &he
     return false; // not a single fuel type left for this engine
 }
 
+bool vehicle::start_engine( map &here, vehicle_part &vp, bool turn_on )
+{
+    if( vp.enabled == turn_on ) {
+        return false;
+    }
+    bool res = false;
+    if( turn_on ) {
+        vp.enabled = true;
+        // prevent starting of the faulty engines
+        if( !start_engine( here, vp ) ) {
+            vp.enabled = false;
+        } else {
+            res = true;
+        }
+    } else {
+        vp.enabled = false;
+        res = true;
+    }
+    if( res ) {
+        enchantment_cache_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle( here, *this );
+    }
+    return res;
+}
+
 bool vehicle::start_engine( map &here, vehicle_part &vp )
 {
     ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
@@ -449,7 +482,8 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
                 !ccb::domains::character::has_two_arms_lifting( player_character ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s with a broken arm." ), vp.name() );
                 return false;
-            } else if( vpi.has_flag( "MUSCLE_LEGS" ) && ( player_character.get_working_leg_count() < 2 ) ) {
+            } else if( vpi.has_flag( "MUSCLE_LEGS" ) &&
+                       ( ccb::domains::character::get_working_leg_count( player_character ) < 2 ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s without at least two legs." ),
                                                     vp.name() );
                 return false;
@@ -467,7 +501,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     if( has_part( player_character.pos_abs(), "NEED_LEG" ) &&
-        player_character.get_working_leg_count() < 1 &&
+        ccb::domains::character::get_working_leg_count( player_character ) < 1 &&
         !has_part( player_character.pos_abs(), "IGNORE_LEG_REQUIREMENT" ) ) {
         player_character.add_msg_if_player( _( "You need at least one leg to control the %s." ),
                                             vp.name() );

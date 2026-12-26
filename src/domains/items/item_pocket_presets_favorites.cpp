@@ -7,6 +7,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
@@ -35,12 +36,14 @@ std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
             continue;
         }
         if( !ccb::domains::items::has_pocket_type( contained_item,  pocket_type::CONTAINER ) &&
-            !( wants_estorage && ccb::domains::items::has_pocket_type( contained_item,  pocket_type::E_FILE_STORAGE ) ) ) {
+            !( wants_estorage &&
+               ccb::domains::items::has_pocket_type( contained_item,  pocket_type::E_FILE_STORAGE ) ) ) {
             continue;
         }
         item_location new_loc( this_loc, &contained_item );
-        std::pair<item_location, item_pocket *> nested_pocket = ccb::domains::items::best_pocket( contained_item,  it, new_loc,
-            avoid, allow_sealed, ignore_settings, /*nested=*/true, ignore_rigidity );
+        std::pair<item_location, item_pocket *> nested_pocket = ccb::domains::items::best_pocket(
+                    contained_item,  it, new_loc,
+                    avoid, allow_sealed, ignore_settings, /*nested=*/true, ignore_rigidity );
         if( nested_pocket.second != nullptr &&
             ( ret.second == nullptr ||
               ret.second->better_pocket( *nested_pocket.second, it, /*nested=*/true ) ) ) {
@@ -203,87 +206,9 @@ void item_pocket::heat_up()
     }
 }
 
-void item_pocket::add_preset( const item_pocket::favorite_settings &preset )
-{
-    pocket_presets.emplace_back( preset );
-    save_presets();
-}
-
-void item_pocket::save_presets()
-{
-    cata_path file = PATH_INFO::pocket_presets();
-
-    write_to_file( file, [&]( std::ostream & fout ) {
-        JsonOut jout( fout, true );
-        serialize_presets( jout );
-    }, _( "pocket preset configuration" ) );
-}
-
-bool item_pocket::has_preset( const std::string &s )
-{
-    return find_preset( s ) != pocket_presets.end();
-}
-
-std::vector<item_pocket::favorite_settings>::iterator item_pocket::find_preset(
-    const std::string &s )
-{
-    std::vector<item_pocket::favorite_settings>::iterator iter = std::find_if( pocket_presets.begin(),
-        pocket_presets.end(),
-    [&s]( const item_pocket::favorite_settings & preset ) {
-        return preset.get_preset_name().value() == s;
-    } );
-    return iter;
-}
-
-void item_pocket::delete_preset( const std::vector<item_pocket::favorite_settings>::iterator
-                                 iter )
-{
-    pocket_presets.erase( iter );
-    save_presets();
-}
-
 void item_pocket::set_no_rigid( const std::set<sub_bodypart_id> &is_no_rigid )
 {
     no_rigid = is_no_rigid;
-}
-
-void item_pocket::load_presets()
-{
-    std::ifstream fin;
-    cata_path file = PATH_INFO::pocket_presets();
-
-    std::filesystem::path file_path = file.get_unrelative_path();
-    fin.open( file_path, std::ifstream::in | std::ifstream::binary );
-
-    if( fin.good() ) {
-        try {
-            JsonValue jsin = json_loader::from_path( file );
-            deserialize_presets( jsin.get_array() );
-        } catch( const JsonError &e ) {
-            debugmsg( "Error while loading pocket presets: %s", e.what() );
-        }
-    }
-
-    fin.close();
-}
-
-void item_pocket::serialize_presets( JsonOut &json )
-{
-    json.start_array();
-    for( const item_pocket::favorite_settings &preset : pocket_presets ) {
-        preset.serialize( json );
-    }
-    json.end_array();
-}
-
-void item_pocket::deserialize_presets( const JsonArray &ja )
-{
-    pocket_presets.clear();
-    for( JsonObject jo : ja ) {
-        item_pocket::favorite_settings preset;
-        preset.deserialize( jo );
-        pocket_presets.emplace_back( preset );
-    }
 }
 
 bool item_pocket::ok_all_containers( const item_pocket &pocket )
@@ -567,18 +492,18 @@ void item_pocket::favorite_settings::info( std::vector<iteminfo> &info,
 
     info.emplace_back( "BASE", string_format( "%s %d", _( "Priority:" ), priority_rating ) );
     info.emplace_back( "BASE", string_format( _( "Item Whitelist: %s" ),
-            item_whitelist.empty() ? _( "(empty)" ) :
+                       item_whitelist.empty() ? _( "(empty)" ) :
     enumerate_as_string( item_whitelist.begin(), item_whitelist.end(), []( const itype_id & id ) {
         return id->nname( 1 );
     } ) ) );
     info.emplace_back( "BASE", string_format( _( "Item Blacklist: %s" ),
-            item_blacklist.empty() ? _( "(empty)" ) :
+                       item_blacklist.empty() ? _( "(empty)" ) :
     enumerate_as_string( item_blacklist.begin(), item_blacklist.end(), []( const itype_id & id ) {
         return id->nname( 1 );
     } ) ) );
     info.emplace_back( "BASE", string_format( _( "Category Whitelist: %s" ),
-            category_whitelist.empty() ? _( "(empty)" ) : enumerate( category_whitelist ) ) );
+                       category_whitelist.empty() ? _( "(empty)" ) : enumerate( category_whitelist ) ) );
     info.emplace_back( "BASE", string_format( _( "Category Blacklist: %s" ),
-            category_blacklist.empty() ? _( "(empty)" ) : enumerate( category_blacklist ) ) );
+                       category_blacklist.empty() ? _( "(empty)" ) : enumerate( category_blacklist ) ) );
 }
 

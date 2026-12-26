@@ -50,7 +50,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/path_info.h"
@@ -74,6 +73,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/character/character.h"
 
 namespace ccb::domains::game
 {
@@ -203,10 +203,10 @@ void peek( ccb::sim::WorldRuntime &wr )
     map &here = wr.current_map();
     const tripoint_abs_ms origin = sw.u.pos_abs();
     ccb::protocol::ChoiceSpec peek_spec = ccb::protocol::ChoiceSpec::target_coord(
-                                              "game::peek_dir", _( "Peek where?" ) );
+            "game::peek_dir", _( "Peek where?" ) );
     peek_spec.prompt_key = "relative_dir";
     const ccb::protocol::ChoiceAnswer *const peek_ans = ccb::sim::ChoiceSession::query_active(
-            &wr, std::move( peek_spec ) );
+                &wr, std::move( peek_spec ) );
     if( peek_ans == nullptr || peek_ans->cancelled || !peek_ans->target_coord ||
         sw.u.pos_abs() != origin ) {
         return;
@@ -356,9 +356,9 @@ void display_visibility( ccb::sim::WorldRuntime &wr )
         }
 
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "game::display_visibility", _( "Display visibility" ), std::move( opts ) ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "game::display_visibility", _( "Display visibility" ), std::move( opts ) ) );
         if( ans == nullptr ) {
             return;
         }
@@ -387,9 +387,9 @@ void display_lighting( ccb::sim::WorldRuntime &wr )
             { "0", "Global lighting conditions", true }
         };
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "game::display_lighting", _( "Display lighting" ), std::move( opts ), true ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "game::display_lighting", _( "Display lighting" ), std::move( opts ), true ) );
         if( ans == nullptr ) {
             return;
         }

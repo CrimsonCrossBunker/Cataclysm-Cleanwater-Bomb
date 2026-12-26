@@ -90,7 +90,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_Liam_Meeting1",
     line = {
         when = predicates.any_equal({ "ddotd", { scope = "speaker", key = "flag_modded" } }),
-        yes = ccb.content.text("<talk_snippet_modded_liam_meeting1>"),
+        yes = ccb.content.text_without_extraction("<talk_snippet_modded_liam_meeting1>"),
         no = ccb.content.text("*, your old friend, stares at you with blank, confused eyes.  He is standing over a freshly mangled corpse, a smoking shotgun at his feet.  \"Holy shit dude.\"  He blinks.  \"Is this about Chris?  If you're here to kill me, just get it over with man.  I don't know what the fuck is happening but I can't take you out too.\""),
     },
     on_enter = {

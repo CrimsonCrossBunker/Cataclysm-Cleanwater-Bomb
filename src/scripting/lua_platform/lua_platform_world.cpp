@@ -2,6 +2,7 @@
 
 #include "scripting/lua_platform/lua_platform_world.h"
 #include "scripting/lua_platform/world/world_internal.h"
+#include "domains/map/map.h"
 
 namespace cata::lua_platform
 {

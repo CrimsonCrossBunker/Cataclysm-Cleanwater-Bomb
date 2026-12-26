@@ -65,11 +65,11 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_GODCO_Jane_Heal_You",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -109,7 +109,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_godco_jane_1_godco_jane_angry"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

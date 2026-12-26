@@ -6,8 +6,10 @@
 #include <utility>
 
 #include "domains/systems/cata_utility.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/filesystem.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/game/init.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/map/map_extras.h"
 #include "domains/systems/path_info.h"
@@ -30,8 +32,13 @@ void auto_note_settings::clear()
 bool auto_note_settings::save( bool bCharacter, const ccb::sim::WorldRuntime *const world )
 {
     const cata_path base = bCharacter ? PATH_INFO::player_base_save_path( world ) : cata_path{};
-    if( bCharacter && ( !file_exist( base + ".sav" ) &&
-                        !file_exist( base + ".sav" + zzip_suffix ) ) ) {
+    const cata_path sav_path = base + ".sav";
+    const cata_path sav_zzip = sav_path + zzip_suffix;
+    if( bCharacter && !file_exist( sav_path ) && !file_exist( sav_zzip ) &&
+        !ccb::domains::savegame::has_pending_async_save_path(
+            world, sav_path.get_unrelative_path() ) &&
+        !ccb::domains::savegame::has_pending_async_save_path(
+            world, sav_zzip.get_unrelative_path() ) ) {
         return true;
     }
     cata_path sGlobalFile = PATH_INFO::autonote();
@@ -215,8 +222,16 @@ void auto_note_settings::clear_all_custom_symbols( bool bCharacter )
 }
 } // namespace auto_notes
 
+namespace ccb::domains::registries
+{
+struct auto_note_settings_state {
+    auto_notes::auto_note_settings settings;
+};
+} // namespace ccb::domains::registries
+
 auto_notes::auto_note_settings &get_auto_notes_settings()
 {
-    static auto_notes::auto_note_settings staticSettings;
-    return staticSettings;
+    return DynamicDataLoader::get_instance()
+           .persistent_domain_state<ccb::domains::registries::auto_note_settings_state>()
+           .settings;
 }

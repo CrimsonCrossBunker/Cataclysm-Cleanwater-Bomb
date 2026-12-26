@@ -98,10 +98,11 @@ struct vehicle_control_selection {
 
 bool vehicle_control_accessible( const Character &who, map &here, const vehicle &target,
                                  const tripoint_abs_ms &position, const std::string &action,
-                                 const item_location *remote_source = nullptr );
+                                 const item_location *remote_source = nullptr,
+                                 bool allow_locked = false );
 std::optional<vehicle_control_selection> query_vehicle_control( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const std::string &action,
-        const item_location *remote_source = nullptr );
+        const item_location *remote_source = nullptr, bool allow_locked = false );
 std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source = nullptr );
 std::optional<vehicle_control_selection> query_vehicle_hood( Character &who, map &here,

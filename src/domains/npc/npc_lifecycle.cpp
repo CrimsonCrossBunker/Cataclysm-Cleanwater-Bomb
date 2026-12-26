@@ -16,6 +16,10 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
+#include "activities/activity_helpers.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -177,9 +181,8 @@ npc::npc()
     *mind_.path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false,
                            true,
                            get_size() );
-    for( direction threat_dir : npc_threat_dir ) {
-        ai_cache.threat_map[ threat_dir ] = 0.0f;
-    }
+    ai_cache.threat_map.clear();
+    ai_cache.danger_cache.reset();
 }
 
 standard_npc::standard_npc( ccb::sim::WorldRuntime *const rt,
@@ -405,6 +408,7 @@ void npc::reboot()
     ai_cache.friends.clear();
     ai_cache.dangerous_explosives.clear();
     ai_cache.threat_map.clear();
+    ai_cache.danger_cache.reset();
     ai_cache.searched_tiles.clear();
     mind_.activity = player_activity();
     ccb::domains::character::clear_destination( *this );
@@ -478,11 +482,14 @@ void npc::die( map *here, Creature *nkiller )
         }
     }
     dead = true;
+    if( rt->creatures() != nullptr ) {
+        rt->creatures()->notify_npc_died();
+    }
     omb.foreach_loaded_camp( [this]( basecamp & camp ) {
         camp.platform_retire_tasks_for_worker( *this );
     } );
     omb.platform_unregister_npc( *this );
-    retire_npc_lifetime( *this );
+    ccb::sim::scripting::domain_script_port( rt ).retire_npc_handle_identity( *this );
     const safe_reference<Creature> self_ref = get_safe_reference();
     Character::die( here, nkiller );
     if( !self_ref ) {
@@ -536,7 +543,7 @@ void npc::on_unload()
         camp.platform_release_worker_reservation( *this );
     } );
     omb.platform_unregister_npc( *this );
-    retire_npc_lifetime( *this );
+    ccb::sim::scripting::domain_script_port( rt ).retire_npc_handle_identity( *this );
 }
 
 bool npc::npc_update_body()

@@ -3,7 +3,8 @@
 #define CATA_SRC_NPC_CACHE_H
 
 #include <array>
-#include <map>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
@@ -21,6 +22,7 @@
 #include "domains/character/pimpl.h"
 #include "domains/systems/sounds.h"
 
+class Character;
 class Creature;
 class JsonObject;
 class JsonOut;
@@ -72,6 +74,33 @@ constexpr std::array<direction, 8> npc_threat_dir = {
     direction::SOUTHEAST, direction::SOUTH, direction::SOUTHWEST, direction::WEST
 };
 
+struct npc_threat_map {
+    std::array<float, static_cast<std::size_t>( direction::last )> values{};
+
+    float &operator[]( const direction d ) noexcept {
+        const std::size_t idx = static_cast<std::size_t>( d );
+        return values[idx < values.size() ? idx : 0];
+    }
+
+    float operator[]( const direction d ) const noexcept {
+        const std::size_t idx = static_cast<std::size_t>( d );
+        return idx < values.size() ? values[idx] : 0.0f;
+    }
+
+    void clear() noexcept {
+        values.fill( 0.0f );
+    }
+
+    bool all_zero() const noexcept {
+        for( const float v : values ) {
+            if( v != 0.0f ) {
+                return false;
+            }
+        }
+        return true;
+    }
+};
+
 struct healing_options {
     bool bandage = false;
     bool disinfect = false;
@@ -82,6 +111,49 @@ struct healing_options {
     void set_all();
     bool any_true() const;
     bool all_false() const;
+};
+
+struct npc_danger_eval_cache {
+    bool valid = false;
+    bool was_calm = false;
+    bool had_friendly_monsters = false;
+    bool had_active_explosives = false;
+    tripoint_bub_ms cached_at_pos;
+    tripoint_abs_sm map_abs_sub;
+    npc_attitude attitude = NPCATT_NULL;
+    faction_id fac_id;
+    bool is_enemy = false;
+    bool guaranteed_hostile = false;
+    bool clairvoyant = false;
+    bool self_defense_only = false;
+    bool no_fighting = false;
+    bool npc_ranged = false;
+    int confident_range = 0;
+    int def_radius = 0;
+    int sight_max = 0;
+    unsigned long long vision_mode_bits = 0;
+    int per_cur = 0;
+    const Character *leader_ptr = nullptr;
+    tripoint_bub_ms leader_pos;
+    bool sees_leader = false;
+    tripoint_bub_ms player_pos;
+    bool is_player_friendly = false;
+    bool sees_player = false;
+    std::uint64_t npc_roster_hash = 0;
+    std::uint64_t faction_relations_hash = 0;
+    std::uint64_t friendliness_revision = 0;
+    std::uint64_t faction_revision = 0;
+    std::uint64_t monster_revision = 0;
+    std::uint64_t skew_mutation_count = 0;
+    std::uint64_t lightmap_revision = 0;
+    bool who_has_true_seeing = false;
+    bool who_is_invisible = false;
+    bool player_is_invisible = false;
+    bool leader_is_invisible = false;
+
+    void reset() noexcept {
+        *this = npc_danger_eval_cache{};
+    }
 };
 
 // Data relevant only for this action
@@ -111,10 +183,10 @@ struct npc_short_term_cache {
     // Use weak_ptr to avoid circular references between Creatures
     // attitude of creatures the npc can see
     std::vector<weak_ptr_fast<Creature>> hostile_guys;
-    std::vector<weak_ptr_fast<Creature>> neutral_guys;
     std::vector<weak_ptr_fast<Creature>> friends;
     std::vector<sphere> dangerous_explosives;
-    std::map<direction, float> threat_map;
+    npc_threat_map threat_map;
+    npc_danger_eval_cache danger_cache;
     // BT goal commitment: persists across turns until completed or
     // overridden by a higher-priority goal. Empty = no commitment.
     std::string committed_goal;

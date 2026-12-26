@@ -3,9 +3,14 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_wait_service.h"
 
+static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -22,7 +27,11 @@ healing_options npc::patient_assessment( const Character &c )
     healing_options try_to_fix;
     try_to_fix.clear_all();
 
-    for( bodypart_id part_id : c.get_all_body_parts( get_body_part_flags::only_main ) ) {
+    for( const auto &[bp_id, bp] : c.get_body() ) {
+        if( bp_id.obj().main_part != bp_id ) {
+            continue;
+        }
+        const bodypart_id part_id( bp_id );
         if( c.has_effect( effect_bleed, part_id ) ) {
             try_to_fix.bleed = true;
         }
@@ -34,15 +43,15 @@ healing_options npc::patient_assessment( const Character &c )
         }
 
         int part_threshold = 75;
-        if( part_id.id() == body_part_head ) {
+        if( bp_id == body_part_head ) {
             part_threshold += 20;
-        } else if( part_id.id() == body_part_torso ) {
+        } else if( bp_id == body_part_torso ) {
             part_threshold += 10;
         }
         part_threshold = std::min( 80, part_threshold );
-        part_threshold = part_threshold * c.get_part_hp_max( part_id ) / 100;
+        part_threshold = part_threshold * bp.get_hp_max() / 100;
 
-        if( c.get_part_hp_cur( part_id ) <= part_threshold ) {
+        if( bp.get_hp_cur() <= part_threshold ) {
             if( !c.has_effect( effect_bandaged, part_id ) ) {
                 try_to_fix.bandage = true;
             }
@@ -54,9 +63,65 @@ healing_options npc::patient_assessment( const Character &c )
     return try_to_fix;
 }
 
+static bool try_find_ally_to_heal( npc &who, npc_short_term_cache &ai_cache,
+                                   const map &here, const creature_tracker &creatures,
+                                   const bool player_ally )
+{
+    if( const Character *leader = player_ally ? who.follower_leader() : nullptr ) {
+        const healing_options try_to_fix_other = who.patient_assessment( *leader );
+        if( try_to_fix_other.any_true() && !who.autonomous_patient_reserved( *leader ) ) {
+            ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
+            if( ai_cache.can_heal.any_true() ) {
+                ai_cache.ally = creatures.shared_from( *leader );
+                return true;
+            }
+        }
+    }
+    const auto try_heal_peer = [&]( const npc & guy, const shared_ptr_fast<Creature> &shared_ref ) {
+        if( &guy == &who || guy.posz() != who.posz() || !guy.is_ally( who ) ||
+            ( player_ally && !who.is_autonomy_teammate( guy ) ) ||
+            !who.sees( here, guy ) || who.autonomous_patient_reserved( guy ) ) {
+            return false;
+        }
+        const healing_options try_to_fix_other = who.patient_assessment( guy );
+        if( !try_to_fix_other.any_true() ) {
+            return false;
+        }
+        ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
+        if( ai_cache.can_heal.any_true() ) {
+            ai_cache.ally = shared_ref ? shared_ref : creatures.shared_from( guy );
+            return true;
+        }
+        return false;
+    };
+    const ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache(
+            who.world() != nullptr ? who.world() : here.world() );
+    if( perception_cache != nullptr && perception_cache->active_map == &here ) {
+        for( const ccb::domains::npcs::NpcSnapshotEntry &entry : perception_cache->live_npcs ) {
+            if( entry.guy == nullptr || entry.guy->is_dead() ) {
+                continue;
+            }
+            if( try_heal_peer( *entry.guy, entry.shared ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+    for( const npc &guy : creatures.all_npcs() ) {
+        if( try_heal_peer( guy, shared_ptr_fast<Creature>() ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache &ai_cache,
         const map &here )
 {
+    if( who.Character::has_activity( ACT_FIRSTAID ) ) {
+        return npc_player_activity;
+    }
     if( who.is_player_ally() || ccb::sim::random::chance( who.world(),  3 ) ) {
         const healing_options try_to_fix_me = who.patient_assessment( who );
         if( try_to_fix_me.any_true() ) {
@@ -72,32 +137,9 @@ static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache
         if( static_cast<int>( who.get_skill_level( skill_firstaid ) ) > 0 ) {
             const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : here.world();
             cata_assert( rt != nullptr && rt->creatures() != nullptr );
-            const creature_tracker &creatures = *rt->creatures();
-            const bool player_ally = who.is_player_ally();
-            if( const Character *leader = player_ally ? who.follower_leader() : nullptr ) {
-                const healing_options try_to_fix_other = who.patient_assessment( *leader );
-                if( try_to_fix_other.any_true() && !who.autonomous_patient_reserved( *leader ) ) {
-                    ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
-                    if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = creatures.shared_from( *leader );
-                        return npc_heal_player;
-                    }
-                }
-            }
-            for( const npc &guy : creatures.all_npcs() ) {
-                if( &guy == &who || !guy.is_ally( who ) || guy.posz() != who.posz() ||
-                    ( player_ally && !who.is_autonomy_teammate( guy ) ) ||
-                    !who.sees( here, guy ) || who.autonomous_patient_reserved( guy ) ) {
-                    continue;
-                }
-                const healing_options try_to_fix_other = who.patient_assessment( guy );
-                if( try_to_fix_other.any_true() ) {
-                    ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
-                    if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = creatures.shared_from( guy );
-                        return npc_heal_player;
-                    }
-                }
+            if( try_find_ally_to_heal( who, ai_cache, here, *rt->creatures(),
+                                       who.is_player_ally() ) ) {
+                return npc_heal_player;
             }
         }
     }
@@ -308,7 +350,8 @@ npc_action npc::address_needs( float danger )
 npc_action npc::address_player()
 {
     const ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
     const map &here = rt->current_map();
 
     Character &player_character = rt->player();

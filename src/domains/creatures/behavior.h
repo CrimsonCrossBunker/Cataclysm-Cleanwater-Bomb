@@ -89,6 +89,10 @@ class node_t
         string_id<node_t> id;
         std::vector<std::pair<string_id<node_t>, mod_id>> src;
         bool was_loaded = false;
+        bool is_empty() const noexcept {
+            return children.empty() && authored_children.empty() && conditions.empty() &&
+                   _goal.empty() && !score_function_.has_value();
+        }
     private:
         std::vector<const node_t *> children;
         std::vector<std::string> authored_children;

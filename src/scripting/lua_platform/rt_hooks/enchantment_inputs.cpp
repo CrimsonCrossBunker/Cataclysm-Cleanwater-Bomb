@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -18,6 +20,8 @@
 #include "domains/character/proficiency.h"
 #include "sim/world/world_runtime.h"
 #include "domains/worldgen/weather.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/creatures/monster.h"
 
 namespace cata::lua_platform::detail
 {

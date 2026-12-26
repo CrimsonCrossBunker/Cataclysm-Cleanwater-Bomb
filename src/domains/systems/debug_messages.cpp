@@ -133,6 +133,67 @@ void ccb::domains::systems::set_debug_ui_screen_ready( const bool ready ) noexce
         ready, std::memory_order_relaxed );
 }
 
+bool ccb::domains::systems::is_debug_ui_screen_ready() noexcept
+{
+    return ccb::internal::debug_split::messages_state().debug_ui_screen_ready.load(
+               std::memory_order_relaxed );
+}
+
+void ccb::domains::systems::show_lua_error_popup_if_interactive(
+    const std::string &ignore_key, const std::string &source_label,
+    const std::string &text )
+{
+    auto &ms = ccb::internal::debug_split::messages_state();
+    if( ccb::sim::is_worker_thread() || test_mode || ms.capturing ) {
+        return;
+    }
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
+                                           "NO_ERROR_POPUP" ) ) {
+        return;
+    }
+    if( suppress_dev_error_popups() ) {
+        return;
+    }
+    if( !ms.debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
+        return;
+    }
+    if( ms.ignored_messages.count( ignore_key ) > 0 ) {
+        return;
+    }
+    const std::string formatted_report =
+        string_format(
+            " LUA ERROR : %s\n\n"
+            " SOURCE    : %s\n"
+            " VERSION   : %s\n",
+            text, source_label, getVersionString() );
+    const std::string error_message =
+        string_format(
+            "\n\n %s\n"
+            " -----------------------------------------------------------\n"
+            "%s"
+            " -----------------------------------------------------------\n"
+            " %s\n",
+            _( "A Lua mod error has occurred!  Written below is the error report:" ),
+            formatted_report,
+            _( "Open the debug console's Lua Errors tab for full history and filtering." ) );
+    const std::string instructions =
+        string_format(
+            " %s\n %s\n"
+#if defined(TILES)
+            " %s\n"
+#endif
+            , _( "Press <color_white>space bar</color> to continue the game." )
+            , _( "Press <color_white>I</color> (or <color_white>i</color>) to also ignore this particular message in the future." )
+#if defined(TILES)
+            , _( "Press <color_white>C</color> (or <color_white>c</color>) to copy this message to the clipboard." )
+#endif
+        );
+    if( ccb::sim::prompts::show_debug_error_prompt_ui(
+            formatted_report, error_message, instructions ) ) {
+        ms.ignored_messages.insert( ignore_key );
+    }
+}
+
 void ccb::domains::systems::register_dev_debug_hooks(
     const DevRecordDebugmsgFn record_fn, const DevSuppressErrorPopupsFn suppress_fn ) noexcept
 {

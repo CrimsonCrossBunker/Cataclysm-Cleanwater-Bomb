@@ -53,7 +53,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -140,8 +139,9 @@ std::string item::tname( unsigned int quantity, const tname::segment_bitset &seg
     return ret;
 }
 
-std::string ccb::domains::items::display_money( const item &item_self,  unsigned int quantity, unsigned int total,
-                                 const std::optional<unsigned int> &selected )
+std::string ccb::domains::items::display_money( const item &item_self,  unsigned int quantity,
+        unsigned int total,
+        const std::optional<unsigned int> &selected )
 {
     if( selected ) {
         //~ This is a string to display the selected and total amount of money in a stack of cash cards.
@@ -149,7 +149,8 @@ std::string ccb::domains::items::display_money( const item &item_self,  unsigned
         //~ %2$s is the total amount of money.
         //~ %3$s is the selected amount of money.
         //~ Example: "cash cards $15.35 of $20.48"
-        return string_format( pgettext( "cash card and money", "%1$s %3$s of %2$s" ), item_self.tname( quantity ),
+        return string_format( pgettext( "cash card and money", "%1$s %3$s of %2$s" ),
+                              item_self.tname( quantity ),
                               format_money( total ), format_money( *selected ) );
     } else {
         //~ This is a string to display the total amount of money in a stack of cash cards.
@@ -161,7 +162,8 @@ std::string ccb::domains::items::display_money( const item &item_self,  unsigned
     }
 }
 
-std::string ccb::domains::items::display_name_with_count( const item &item_self,  unsigned int quantity, bool color_faults )
+std::string ccb::domains::items::display_name_with_count( const item &item_self,
+        unsigned int quantity, bool color_faults )
 {
     const std::string name = item_self.display_name( quantity, color_faults, false );
     if( item_self.count_by_charges() ) {
@@ -366,8 +368,8 @@ std::string format_item_amount_display( const item &it, int amount, int max_amou
             }
             return string_format( " (%s%s)",
                                   colorize( string_format( "%s/%s",
-                                                           it.type->item_measure_prefix( amount ),
-                                                           it.type->item_measure_prefix( max_amount ) ),
+                                            it.type->item_measure_prefix( amount ),
+                                            it.type->item_measure_prefix( max_amount ) ),
                                             charges_color ),
                                   ammotext );
         }
@@ -443,10 +445,10 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
             amount = ccb::domains::items::get_remaining_chapters( *this, *player_character );
         }
     } else if( ccb::domains::items::magazine_current( *this ) ||
-               ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
-        return p.is_type( pocket_type::MAGAZINE_WELL );
+    ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
+    return p.is_type( pocket_type::MAGAZINE_WELL );
     } ).size() > 1 || ( ccb::domains::items::uses_firing_requirements( *this ) &&
-                        ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
+    ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
     } ).size() > 1 ) ) {
         const std::vector<const item_pocket *> well_pockets = ccb::domains::items::get_pockets( *this,
@@ -459,7 +461,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         ? ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
             return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
         } )
-        : well_pockets;
+            : well_pockets;
         if( ammo_pockets.size() > 1 ) {
             amt = format_multimag_ammo_display( ammo_pockets, world );
             amt_built_for_multimag = true;
@@ -534,24 +536,25 @@ int ccb::domains::items::price( const item &item_self,  bool practical )
     int res = 0;
 
     item_self.visit_items( [&res, practical]( const item * e, item * ) {
-        res += ccb::domains::items::price_no_contents( *(e),  practical );
+        res += ccb::domains::items::price_no_contents( *( e ),  practical );
         return VisitResponse::NEXT;
     } );
 
     if( item_self.is_gun() ) {
         for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
-            res += ccb::domains::items::price_no_contents( *(mod),  practical );
+            res += ccb::domains::items::price_no_contents( *( mod ),  practical );
         }
     } else if( item_self.is_tool() ) {
         for( const item *mod : ccb::domains::items::toolmods( item_self ) ) {
-            res += ccb::domains::items::price_no_contents( *(mod),  practical );
+            res += ccb::domains::items::price_no_contents( *( mod ),  practical );
         }
     }
 
     return res;
 }
 
-int ccb::domains::items::price_no_contents( const item &item_self,  bool practical, std::optional<int> price_override )
+int ccb::domains::items::price_no_contents( const item &item_self,  bool practical,
+        std::optional<int> price_override )
 {
     if( ccb::domains::items::rotten( item_self ) ) {
         return 0;
@@ -569,7 +572,8 @@ int ccb::domains::items::price_no_contents( const item &item_self,  bool practic
 
     } else if( item_self.is_tool() && item_self.type->tool->max_charges != 0 ) {
         // if tool has no ammo (e.g. spray can) reduce price proportional to remaining charges
-        price *= item_self.ammo_remaining( ) / static_cast< double >( std::max( item_self.type->charges_default(), 1 ) );
+        price *= item_self.ammo_remaining( ) / static_cast< double >( std::max(
+                     item_self.type->charges_default(), 1 ) );
 
     }
 
@@ -676,7 +680,8 @@ units::mass item::weight( bool include_contents, bool integral ) const
             ret_mul *= charges;
         }
 
-    } else if( ( hot & static_cast<uint64_t>( hot_flag_bit::CORPSE ) ) && runtime_state_.corpse_ptr() != nullptr ) {
+    } else if( ( hot & static_cast<uint64_t>( hot_flag_bit::CORPSE ) ) &&
+               runtime_state_.corpse_ptr() != nullptr ) {
         ret = runtime_state_.corpse_ptr()->weight;
         ret_mul = 1.0;
         constexpr uint64_t field_dress_any = static_cast<uint64_t>( hot_flag_bit::FIELD_DRESS ) |
@@ -751,7 +756,8 @@ void ccb::domains::items::mark_internal_plutonium_fuel( item &item_self )
     item_self.set_var( std::string( internal_plutonium_fuel_var ), true );
 }
 
-bool ccb::domains::items::normalize_plutonium_fuel( item &item_self,  const bool allow_legacy_representation )
+bool ccb::domains::items::normalize_plutonium_fuel( item &item_self,
+        const bool allow_legacy_representation )
 {
     // A running legacy reactor can leave fewer than one cell's worth of
     // internal charges behind, so any positive charge in a compatible host

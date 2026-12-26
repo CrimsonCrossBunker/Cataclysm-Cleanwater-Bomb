@@ -132,7 +132,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_disorder_complete"),
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_BLACKSMITH_SERVICES",
         },
     },
@@ -159,7 +159,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_BLACKSMITH_PROTOTYPE",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_BLACKSMITH_SERVICES",
         },
         {
@@ -202,7 +202,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_BLACKSMITH_PROTOTYPE",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_BLACKSMITH_SERVICES",
         },
         {
@@ -239,7 +239,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_BLACKSMITH_PROTOTYPE",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_BLACKSMITH_SERVICES",
         },
         {
@@ -276,7 +276,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_BLACKSMITH_PROTOTYPE",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_BLACKSMITH_SERVICES",
         },
         {

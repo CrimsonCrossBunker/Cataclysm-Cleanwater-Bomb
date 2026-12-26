@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <type_traits>
@@ -145,6 +146,8 @@ void cast_zlight(
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &origin, int offset_distance, T numerator,
     vertical_direction dir = vertical_direction::BOTH, double *horizontal_cost_ms = nullptr,
-    const array_of_grids_of<T> *floor_blocked_caches = nullptr );
+    const array_of_grids_of<T> *floor_blocked_caches = nullptr,
+    std::uint32_t *touched_out_z_mask = nullptr,
+    std::uint32_t *touched_blocked_z_mask = nullptr );
 
 #endif // CATA_SRC_SHADOWCASTING_H

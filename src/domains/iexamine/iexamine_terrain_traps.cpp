@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -112,6 +111,9 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -248,8 +250,8 @@ bool try_claim_unoccupied_camp( Character &you, overmapbuffer &omb, basecamp *te
         }
     }
     const std::string claim_prompt = string_format(
-            _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
-            temp_camp->camp_name() );
+                                         _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
+                                         temp_camp->camp_name() );
     const std::optional<bool> claim_ans = ccb::internal::iexamine_split::query_confirm(
             you.world(), "iexamine::bulletin_board_claim", claim_prompt );
     if( !claim_ans ) {
@@ -262,8 +264,8 @@ bool try_claim_unoccupied_camp( Character &you, overmapbuffer &omb, basecamp *te
         temp_camp->fac() != nullptr ? temp_camp->fac()->get_name() :
         temp_camp->get_owner().str();
     const std::string plunder_prompt = string_format(
-            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
-            owner_name );
+                                           _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
+                                           owner_name );
     const std::optional<bool> plunder_ans = ccb::internal::iexamine_split::query_confirm(
             you.world(), "iexamine::bulletin_board_plunder", plunder_prompt );
     if( !plunder_ans ) {
@@ -331,7 +333,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
         if( items.only_item().typeId() == itype_petrified_eye ) {
             const std::string prompt_msg = _( "Remove the petrified eye from the pedestal?" );
             const std::optional<bool> eye_ans = ccb::internal::iexamine_split::query_confirm(
-                    you.world(), "iexamine::pedestal_wyrm", prompt_msg );
+                                                    you.world(), "iexamine::pedestal_wyrm", prompt_msg );
             if( !eye_ans ) {
                 return;
             }

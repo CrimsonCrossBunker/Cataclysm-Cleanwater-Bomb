@@ -43,7 +43,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
@@ -63,6 +62,8 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_subtile.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

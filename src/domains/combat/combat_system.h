@@ -49,7 +49,7 @@ class CombatSystem
                 ccb::sim::WorldMutationLog *log = nullptr ) const;
 };
 
-CombatSystem &default_combat_system();
+const CombatSystem &default_combat_system();
 
 } // namespace ccb::domains::combat
 

@@ -78,6 +78,7 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
@@ -127,6 +128,8 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_pet( "pet" );
@@ -505,6 +508,7 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     }
     if( north_america::offer_starting_city( &wr ) ) {
         sw.north_america_world = true;
+        north_america::prewarm_static_atlases_async();
     }
     if( wr.mp_hooks() != nullptr ) {
         wr.mp_hooks()->mp_client_prepare_spawn( wr );

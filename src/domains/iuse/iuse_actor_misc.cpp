@@ -21,7 +21,6 @@
 #include <unordered_set>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -68,7 +67,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -103,6 +101,8 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 
 
@@ -162,9 +162,9 @@ std::optional<RGBColor> paint_vehicle_select_color( ccb::sim::WorldRuntime *cons
         options.push_back( { std::to_string( i ), colors[i].second, true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), std::move( options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= colors.size() ) {
         return std::nullopt;
@@ -252,32 +252,32 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     // Two-corner rectangular area selection via non-blocking ChoiceSpec.
     const tripoint_abs_ms center_abs = here->get_abs( pos );
     ccb::protocol::ChoiceSpec first_spec = ccb::protocol::ChoiceSpec::target_coord(
-        "iuse_actor::paint_vehicle_corner1", _( "Select first corner." ) );
+            "iuse_actor::paint_vehicle_corner1", _( "Select first corner." ) );
     first_spec.suggested_target = ccb::protocol::world_coord{
         center_abs.x(), center_abs.y(), center_abs.z()
     };
     const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active(
-        p->world(),
-        std::move( first_spec ) );
+                p->world(),
+                std::move( first_spec ) );
     if( !first_ans || first_ans->cancelled || !first_ans->target_coord ) {
         return std::nullopt;
     }
     look_around_result first;
     first.position = here->get_bub( tripoint_abs_ms(
-        first_ans->target_coord->x, first_ans->target_coord->y, first_ans->target_coord->z ) );
+                                        first_ans->target_coord->x, first_ans->target_coord->y, first_ans->target_coord->z ) );
 
     ccb::protocol::ChoiceSpec second_spec = ccb::protocol::ChoiceSpec::target_coord(
-        "iuse_actor::paint_vehicle_corner2", _( "Select second corner." ) );
+            "iuse_actor::paint_vehicle_corner2", _( "Select second corner." ) );
     second_spec.suggested_target = *first_ans->target_coord;
     const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active(
-        p->world(),
-        std::move( second_spec ) );
+                p->world(),
+                std::move( second_spec ) );
     if( !second_ans || second_ans->cancelled || !second_ans->target_coord ) {
         return std::nullopt;
     }
     look_around_result second;
     second.position = here->get_bub( tripoint_abs_ms(
-        second_ans->target_coord->x, second_ans->target_coord->y, second_ans->target_coord->z ) );
+                                         second_ans->target_coord->x, second_ans->target_coord->y, second_ans->target_coord->z ) );
 
     // Restrict to the vehicle under the first corner (if any), so an area that
     // overlaps two vehicles only paints the one the player aimed at.
@@ -549,7 +549,7 @@ void explosion_iuse::info( const item &, std::vector<iteminfo> &dump ) const
     if( sd.casing_mass > 0 ) {
         dump.emplace_back( "TOOL", _( "Casing mass: " ), sd.casing_mass );
         dump.emplace_back( "TOOL", _( "Fragment mass: " ), string_format( "%.2f",
-                sd.fragment_mass ) );
+                           sd.fragment_mass ) );
     }
 }
 

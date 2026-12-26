@@ -37,6 +37,8 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/wound.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_health_ops.h"
 
 namespace ccb::internal::widget_split
 {

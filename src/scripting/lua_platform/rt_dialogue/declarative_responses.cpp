@@ -43,6 +43,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
 #include "scripting/lua_platform/lua_platform_canvas.h"
 #include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_npc_services.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/npc/npc_opinion.h"
@@ -74,9 +75,7 @@ void report_declarative_platform_dialogue_error(
     const declarative_platform_dialogue_topic_registration &registration,
     const std::string_view topic_id, const std::string &error )
 {
-    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << registration.owner->mod_id
-                                << "' declarative dialogue topic '" << topic_id
-                                << "': " << error;
+    detail::report_lua_error( *registration.owner, topic_id, "dialogue", error );
 }
 
 std::string evaluate_declarative_platform_dialogue_line(
@@ -101,7 +100,8 @@ std::string evaluate_declarative_platform_dialogue_line(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *registration.owner );
         const auto npc_services = npc_services_for_callback( *registration.owner, d, topic.id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -135,7 +135,8 @@ sol::object evaluate_declarative_platform_dialogue_responses(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -173,7 +174,8 @@ bool evaluate_platform_dialogue_boolean(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -283,7 +285,7 @@ bool apply_response_conditionals(
                                          "show_reason", descriptor.get_or(
                                                  "failure_explanation", std::string() ) );
     generated.response.ignore_conditionals = generated.condition_exists &&
-        !generated.condition_result && show_anyway;
+            !generated.condition_result && show_anyway;
     if( generated.condition_exists && !generated.condition_result && !show_anyway ) {
         const std::string failure_topic = descriptor.get_or( "failure_topic", std::string() );
         const std::string explanation = descriptor.get_or( "failure_explanation", std::string() );
@@ -344,8 +346,8 @@ void apply_response_text_condition(
                     detail::runtime_world_generation_storage() );
             generated.response.deferred_text_condition =
                 [weak_text_condition_owner, condition_topic_id,
-                 text_condition_session,
-            text_condition]( ::dialogue & current_dialogue ) {
+                                            text_condition_session,
+                                       text_condition]( ::dialogue & current_dialogue ) {
                 const std::shared_ptr<runtime> callback_owner =
                     weak_text_condition_owner.lock();
                 if( !callback_owner || !callback_owner->world_is_ready ||
@@ -353,7 +355,7 @@ void apply_response_text_condition(
                     return false;
                 }
                 const std::vector<std::shared_ptr<runtime>> &active_runtimes =
-                    detail::active_runtime_values();
+                            detail::active_runtime_values();
                 if( std::find( active_runtimes.begin(), active_runtimes.end(),
                                callback_owner ) == active_runtimes.end() ) {
                     return false;
@@ -375,14 +377,12 @@ void apply_response_text_condition(
                                callback_owner, current_dialogue, condition_topic_id,
                                text_condition, "response text_condition" );
                 } catch( const std::exception &exception ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << callback_owner->mod_id
-                                                << "' dialogue text_condition '"
-                                                << condition_topic_id << "': " << exception.what();
+                    detail::report_lua_error( *callback_owner, condition_topic_id,
+                                              "dialogue:text_condition", exception.what() );
                 } catch( ... ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << callback_owner->mod_id
-                                                << "' dialogue text_condition '"
-                                                << condition_topic_id
-                                                << "' failed with an unknown exception";
+                    detail::report_lua_error( *callback_owner, condition_topic_id,
+                                              "dialogue:text_condition",
+                                              "failed with an unknown exception" );
                 }
                 return false;
             };
@@ -495,7 +495,7 @@ void apply_response_trial(
     }
     generated.response.trial.difficulty = static_cast<int>( difficulty );
     generated.response.trial.skill_required = trial.get_or(
-            "skill", trial.get_or( "skill_required", std::string() ) );
+                "skill", trial.get_or( "skill_required", std::string() ) );
     if( generated.response.trial.type == TALK_TRIAL_SKILL_CHECK &&
         ( generated.response.trial.skill_required.empty() ||
           !skill_id( generated.response.trial.skill_required ).is_valid() ) ) {
@@ -556,16 +556,16 @@ void apply_response_outcomes_and_training(
     generated.response.failure.opinion = platform_dialogue_opinion(
             descriptor.raw_get<sol::object>( "failure_opinion" ), "failure_opinion" );
     generated.response.success.mission_opinion = platform_dialogue_opinion(
-            descriptor.raw_get<sol::object>( "success_mission_opinion" ),
-            "success_mission_opinion" );
+                descriptor.raw_get<sol::object>( "success_mission_opinion" ),
+                "success_mission_opinion" );
     generated.response.failure.mission_opinion = platform_dialogue_opinion(
-            descriptor.raw_get<sol::object>( "failure_mission_opinion" ),
-            "failure_mission_opinion" );
+                descriptor.raw_get<sol::object>( "failure_mission_opinion" ),
+                "failure_mission_opinion" );
 
     const dialogue_consequence success_consequence = platform_dialogue_consequence(
-            descriptor.get_or( "success_consequence", std::string() ) );
+                descriptor.get_or( "success_consequence", std::string() ) );
     const dialogue_consequence failure_consequence = platform_dialogue_consequence(
-            descriptor.get_or( "failure_consequence", std::string() ) );
+                descriptor.get_or( "failure_consequence", std::string() ) );
     if( success_consequence != dialogue_consequence::none ) {
         generated.response.success.set_effect_consequence(
         talk_effect_fun_t( []( ::dialogue & ) {} ), success_consequence );
@@ -668,23 +668,26 @@ void apply_response_callbacks(
                 !session->active_for( topic_id, &active_dialogue ) ||
                 session->validation_error( &active_dialogue,
                                            active_owner->handle_runtime(),
-                                           detail::runtime_world_generation_storage() ) ) {
+                                           detail::runtime_world_generation_storage() ) )
+            {
                 return fallback;
             }
             talk_topic result = fallback;
             const std::optional<sol::protected_function> &phase_callback =
-                trial_success ? success_callback : failure_callback;
-            if( phase_callback ) {
+            trial_success ? success_callback : failure_callback;
+            if( phase_callback )
+            {
                 result = invoke_platform_dialogue_response_callback(
-                             weak_owner, topic_id, *phase_callback, active_dialogue,
-                             result, trial_success );
+                    weak_owner, topic_id, *phase_callback, active_dialogue,
+                    result, trial_success );
             }
             if( on_select && session->active_for( topic_id, &active_dialogue ) &&
                 !session->validation_error( &active_dialogue, active_owner->handle_runtime(),
-                                            detail::runtime_world_generation_storage() ) ) {
+                                            detail::runtime_world_generation_storage() ) )
+            {
                 result = invoke_platform_dialogue_response_callback(
-                             weak_owner, topic_id, *on_select, active_dialogue,
-                             result, trial_success );
+                    weak_owner, topic_id, *on_select, active_dialogue,
+                    result, trial_success );
             }
             return result;
         }, session, topic_id );

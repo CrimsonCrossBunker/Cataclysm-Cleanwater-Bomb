@@ -184,7 +184,8 @@ inline units::temperature_delta const_talker::get_body_temp_delta() const
     return 0_C_delta;
 }
 
-inline std::vector<bodypart_id> const_talker::get_all_body_parts( get_body_part_flags /* flags */ ) const
+inline std::vector<bodypart_id> const_talker::get_all_body_parts( get_body_part_flags /* flags */ )
+const
 {
     return std::vector<bodypart_id>();
 }
@@ -199,7 +200,8 @@ inline int const_talker::get_part_hp_max( const bodypart_id & ) const
     return 0;
 }
 
-inline matec_id const_talker::get_random_technique( Creature const &, bool, bool, bool, const std::vector<matec_id> & ) const
+inline matec_id const_talker::get_random_technique( Creature const &, bool, bool, bool,
+        const std::vector<matec_id> & ) const
 {
     return matec_id();
 }
@@ -374,24 +376,13 @@ inline zone_data *talker::get_zone()
     return nullptr;
 }
 
-inline void talker::add_effect( const efftype_id &, const time_duration &, const std::string &, bool, bool, int )
+inline void talker::add_effect( const efftype_id &, const time_duration &, const std::string &,
+                                bool, bool, int )
 {
 }
 
-inline std::list<item> talker::use_charges( const itype_id &, int )
-{
-    return {};
-}
-
-inline std::list<item> talker::use_charges( const itype_id &, int, bool )
-{
-    return {};
-}
-
-inline std::list<item> talker::use_amount( const itype_id &, int )
-{
-    return {};
-}
+// talker::use_charges and talker::use_amount are defined out-of-line in talker_character.cpp
+// so talker.h does not require the complete definition of item.
 
 inline std::string talker::give_item_to( bool )
 {

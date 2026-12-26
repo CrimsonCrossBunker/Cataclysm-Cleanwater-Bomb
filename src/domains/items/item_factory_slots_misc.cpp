@@ -373,6 +373,13 @@ void islot_gun::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "bolt_cycle_sound", bolt_cycle_sound, std::string( "bolt_cycle" ) );
     optional( jo, was_loaded, "bolt_release_sound", bolt_release_sound,
               std::string( "bolt_release" ) );
+    optional( jo, was_loaded, "hammer_cock_time", hammer_cock_time, not_negative, 0 );
+    optional( jo, was_loaded, "hammer_cock_noise", hammer_cock_noise, to_translation( "click." ) );
+    optional( jo, was_loaded, "hammer_cock_noise_volume", hammer_cock_noise_volume,
+              not_negative, 4 );
+    optional( jo, was_loaded, "hammer_cock_sound", hammer_cock_sound,
+              std::string( "hammer_cock" ) );
+    optional( jo, was_loaded, "da_dispersion_penalty", da_dispersion_penalty, not_negative, 0 );
     optional( jo, was_loaded, "valid_mod_locations", valid_mod_locations,
               weighted_string_id_reader<gunmod_location, int> {0} );
     optional( jo, was_loaded, "modes", modes, ccb::internal::item_core_split::gun_modes_reader {} );

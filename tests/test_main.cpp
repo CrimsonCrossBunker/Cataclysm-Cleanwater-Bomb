@@ -51,6 +51,7 @@
 #include "domains/game/sim_world.h"
 #include "domains/character/player_session_state.h"
 #include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
@@ -65,6 +66,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 #include "domains/game/worldfactory.h"
+#include "session/async_save_writer_backend.h"
 #include "session/input_replay.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -512,7 +514,13 @@ int main( int argc, const char *argv[] )
             cata::lua_platform::clear_active_runtimes();
             cata::lua_platform::release_baseline_session_for_tests();
 #endif
+            if( g )
+            {
+                overmap_buffer.clear();
+                MAPBUFFER.clear();
+            }
             g.reset();
+            json_loader::clear_caches();
 #if defined(TILES)
             // Options query SDL even without a window; release its error/TLS state.
             SDL_Quit();
@@ -520,6 +528,7 @@ int main( int argc, const char *argv[] )
             deinitDebug();
         } };
     Catch::Session session;
+    ccb::session::ensure_async_save_writer_backend_registered();
 
     std::vector<const char *> arg_vec( argv, argv + argc );
 

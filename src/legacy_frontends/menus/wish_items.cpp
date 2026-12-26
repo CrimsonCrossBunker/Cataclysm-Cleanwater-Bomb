@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "domains/character/character.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_display_ops.h"

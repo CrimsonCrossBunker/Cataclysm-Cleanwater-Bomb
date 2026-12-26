@@ -12,7 +12,6 @@
 
 #include "activities/activity_host_context.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -55,6 +54,8 @@
 #include "domains/vehicles/vehicle_heating.h"
 #include "domains/movement/vertical_movement.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -271,7 +272,8 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
     out.member( "activity", state.dialogue_session ? dialogue_session_activity_id(
                     *state.dialogue_session ) :
                 active ? std::to_string( who.mind().activity.identity_generation() ) : "" );
-    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.mind().activity.moves_total : 0 );
+    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.mind().activity.moves_total :
+                0 );
     out.member( "moves_left", explicit_progress ?
                 10000000 - std::clamp( *explicit_progress, 0, 10000000 ) :
                 active ? who.mind().activity.moves_left : 0 );
@@ -279,7 +281,8 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
         out.member( "dialogue_prompt", dialogue_session_prompt( *state.dialogue_session ) );
     }
     if( who.mind().activity && who.mind().activity.actor ) {
-        who.mind().activity.actor->write_host_status( who, who.mind().activity, active, state.needs_placement, out );
+        who.mind().activity.actor->write_host_status( who, who.mind().activity, active,
+                state.needs_placement, out );
     }
     if( active && state.tracks_item_use ) {
         out.member( "item_use_progress", who.mind().activity.get_verb().translated() );
@@ -331,8 +334,7 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
         who.progression().magic->store_casting_state( out );
     }
     out.member( "combat" );
-    *out.get_stream() << combat;
-    out.set_need_separator();
+    out.write_raw_value( combat );
     out.end_object();
     return stream.str();
 }

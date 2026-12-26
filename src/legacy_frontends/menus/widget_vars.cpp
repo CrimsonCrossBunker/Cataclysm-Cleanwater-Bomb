@@ -41,6 +41,7 @@
 #include "game.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "domains/character/char_bionics_ops.h"
 
 using ccb::internal::widget_split::json_flag_W_DYNAMIC_HEIGHT;
 using ccb::internal::widget_split::set_height_for_widget;
@@ -126,7 +127,7 @@ bool get_misc_var_value( const widget &w, const avatar &ava, const bodypart_id &
             value = ava.get_lifestyle();
             return true;
         case widget_var::daily_health:
-            value = ava.get_daily_health();
+            value = ccb::domains::character::get_daily_health( ava );
             return true;
         case widget_var::weariness_level:
             value = ccb::domains::character::weariness_level( ava );
@@ -247,8 +248,9 @@ void widget::set_default_var_range( const avatar &ava )
             break;
         case widget_var::oxygen:
             _var_min = 0;
-            _var_max = ava.get_oxygen_max();
-            _var_norm = std::make_pair( ava.get_oxygen_max(), ava.get_oxygen_max() );
+            _var_max = ccb::domains::character::get_oxygen_max( ava );
+            _var_norm = std::make_pair( ccb::domains::character::get_oxygen_max( ava ),
+                                        ccb::domains::character::get_oxygen_max( ava ) );
             break;
         case widget_var::pain:
             _var_min = 0;
@@ -311,7 +313,7 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.metabolism().oxygen;
             break;
         case widget_var::power_percentage:
-            value = ava.has_max_power() ? ( 100 * ava.get_power_level().value() ) /
+            value = ccb::domains::character::has_max_power( ava ) ? ( 100 * ava.get_power_level().value() ) /
                     ava.get_max_power_level().value() : 0;
             break;
         case widget_var::log_power_balance: {

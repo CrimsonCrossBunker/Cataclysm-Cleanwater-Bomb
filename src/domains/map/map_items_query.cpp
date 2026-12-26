@@ -4,6 +4,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const item_group_id Item_spawn_data_default_zombie_clothes( "default_zombie_clothes" );
 static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie_items" );

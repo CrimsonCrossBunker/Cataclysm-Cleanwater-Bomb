@@ -54,11 +54,9 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #ifdef MP_ENABLED
     #include "session/multiplayer/mp_gamestate.h"
 #endif
-#include "domains/npc/npc.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
@@ -111,7 +109,7 @@ static void move_selection( T &data, const int amount )
     if( amount > 0 && it == data.filtered_list.end() - 1 ) {
         data.selected_entry = *data.filtered_list.begin();
     } else if( ( amount < 0 && it == data.filtered_list.begin() ) || ( amount > 0 &&
-            amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
+               amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
         data.selected_entry = *data.filtered_list.rbegin();
     } else if( amount < 0 && amount < std::distance( it, data.filtered_list.begin() ) ) {
         data.selected_entry = *data.filtered_list.begin();
@@ -215,7 +213,7 @@ void item_tab_data::add_item_recursive( std::vector<std::string> &item_order, co
         items[name].add_at_pos( it, relative_pos, it->count() );
     }
 
-    for( const item *content : ccb::domains::items::all_known_contents( *(it) ) ) {
+    for( const item *content : ccb::domains::items::all_known_contents( *( it ) ) ) {
         add_item_recursive( item_order, content, relative_pos );
     }
 }
@@ -232,7 +230,8 @@ void item_tab_data::find_nearby_items( const Character &you, map &m )
 
     for( tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
         if( points_p_it.y() >= pos.y() - radius && points_p_it.y() <= pos.y() + radius &&
-            you.sees( get_map(), points_p_it ) && ccb::domains::maps::sees_some_items( m,  points_p_it, you ) ) {
+            you.sees( get_map(), points_p_it ) &&
+            ccb::domains::maps::sees_some_items( m,  points_p_it, you ) ) {
 
             for( item &elem : m.i_at( points_p_it ) ) {
                 const tripoint_rel_ms relative_pos = points_p_it - pos;
@@ -291,7 +290,7 @@ void item_tab_data::apply_filter()
     // then apply priorities
     priority_plus_end = list_filter_high_priority( filtered_list, uistate.list_item_priority );
     priority_minus_start = list_filter_low_priority( filtered_list, priority_plus_end + 1,
-        uistate.list_item_downvote );
+                           uistate.list_item_downvote );
 }
 
 int item_tab_data::get_max_entity_width()

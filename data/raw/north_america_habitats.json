@@ -357,7 +357,7 @@
         [ "t_shrub_dwarf_birch", 4, "shrub" ],
         [ "t_shrub_lingonberry", 3, "shrub" ]
       ],
-      "ground": [ [ "t_rock_floor", 3 ], [ "t_dirt", 3 ], [ "t_moss", 4 ], [ "t_grass_dead", 2 ] ]
+      "ground": [ [ "t_atlas_bare_rock", 3 ], [ "t_dirt", 3 ], [ "t_moss", 4 ], [ "t_grass_dead", 2 ] ]
     },
     {
       "overmap": "na_biome_subalpine",
@@ -704,7 +704,7 @@
         [ "t_tree_netleaf_oak", 8, "tree" ],
         [ "t_shrub_prickly_pear", 6, "shrub" ]
       ],
-      "ground": [ [ "t_grass_dead", 5 ], [ "t_dirt", 5 ], [ "t_rock_floor", 2 ] ]
+      "ground": [ [ "t_grass_dead", 5 ], [ "t_dirt", 5 ], [ "t_atlas_bare_rock", 2 ] ]
     },
     {
       "overmap": "na_biome_eastern_mesic",

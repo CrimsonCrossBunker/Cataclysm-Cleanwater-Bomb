@@ -10,7 +10,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "domains/systems/debug.h"
@@ -156,7 +155,7 @@ void prof_window::filter()
 
 void prof_window::populate_categories()
 {
-    for( display_proficiency &p : ccb::domains::character::display_proficiencies( *(u) ) ) {
+    for( display_proficiency &p : ccb::domains::character::display_proficiencies( *( u ) ) ) {
         all_profs.push_back( { p, {} } );
     }
     for( const proficiency &p : proficiency::get_all() ) {

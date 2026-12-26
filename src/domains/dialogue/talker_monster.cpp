@@ -81,19 +81,21 @@ void talker_monster::add_effect( const efftype_id &new_effect, const time_durati
                                  const std::string &bp, bool permanent, bool force,
                                  int intensity )
 {
-    me_mon->add_effect( new_effect, dur, bodypart_str_id( bp ), permanent, intensity, force );
+    const bodypart_id target_part = bp.empty() ?
+                                    bodypart_str_id::NULL_ID() : bodypart_str_id( bp );
+    me_mon->add_effect( new_effect, dur, target_part, permanent, intensity, force );
 }
 
 void talker_monster::remove_effect( const efftype_id &old_effect, const std::string &bp )
 {
-    bodypart_id target_part;
+    bodypart_id target_part = bodypart_str_id::NULL_ID();
     if( "RANDOM" == bp ) {
         const ccb::sim::WorldRuntime *const wr = me_mon != nullptr ? me_mon->world() : nullptr;
         if( wr == nullptr || wr->primary_character() == nullptr ) {
             return;
         }
         target_part = wr->player().random_body_part( true );
-    } else {
+    } else if( !bp.empty() ) {
         target_part = bodypart_str_id( bp );
     }
     me_mon->remove_effect( old_effect, target_part );
@@ -272,4 +274,19 @@ double talker_monster_const::armor_at( damage_type_id &dt, bodypart_id &bp ) con
 bool talker_monster_const::will_talk_to_u( const Character &you, bool ) const
 {
     return !you.is_dead_state();
+}
+
+Creature const *talker_monster_const::get_const_creature() const
+{
+    return me_mon_const;
+}
+
+ccb::sim::WorldRuntime *talker_monster_const::world() const noexcept
+{
+    return me_mon_const != nullptr ? me_mon_const->world() : nullptr;
+}
+
+Creature *talker_monster::get_creature()
+{
+    return me_mon;
 }

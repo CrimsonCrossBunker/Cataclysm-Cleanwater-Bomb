@@ -131,3 +131,29 @@ do
     item:magazine_pocket { ammo_capacities = { charcoal = 2000, coal = 10000 } }
     content.add(item)
 end
+
+do
+    local item = content.Item {
+        id = "fake_grain_dryer",
+        copy_from = "fake_crafting_tool",
+        looks_like = "fake_crafting_tool",
+        name = ccb.content.plural_text("grain dryer", "grain dryers"),
+        replace_pockets = true,
+    }
+    item:tool { ammo_types = { "charcoal", "coal" }, crafting_subtype = "char_smoker" }
+    item:magazine_pocket { ammo_capacities = { charcoal = 200000, coal = 200000 } }
+    content.add(item)
+end
+
+do
+    local item = content.Item {
+        id = "fake_industrial_grain_dryer",
+        copy_from = "fake_crafting_tool",
+        looks_like = "fake_crafting_tool",
+        name = ccb.content.plural_text("industrial drum grain dryer", "industrial drum grain dryers"),
+        replace_pockets = true,
+    }
+    item:tool { ammo_types = { "charcoal", "coal" }, crafting_subtype = "char_smoker" }
+    item:magazine_pocket { ammo_capacities = { charcoal = 300000, coal = 300000 } }
+    content.add(item)
+end

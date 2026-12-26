@@ -40,6 +40,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -104,7 +106,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
         return;
     }
     const gun_mode mode = ccb::domains::items::gun_current_mode( gun );
-    if( !ccb::domains::items::ammo_sufficient( *(mode),  &source ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( mode ),  &source ) ) {
         // todo: make gun an item_location instead of getting wielded item here
         // but since wielding is required before this, it should be fine
         source.do_reload( source.get_wielded_item() );
@@ -115,7 +117,8 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
 
     ccb::sim::WorldRuntime *const rt = source.world();
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
-    if( npc_attack_detail::has_obstruction( rt->current_map(), *rt->creatures(), source.pos_bub(), location, false ) ||
+    if( npc_attack_detail::has_obstruction( rt->current_map(), *rt->creatures(), source.pos_bub(),
+                                            location, false ) ||
         ( source.rules.has_flag( ally_rule::avoid_friendly_fire ) &&
           !source.wont_hit_friend( location, *gunmode, false ) ) ) {
         if( npc_attack_detail::can_move( source ) ) {
@@ -130,10 +133,11 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     map &here = rt->current_map();
     const auto sweep = mode.full_auto() && !source.is_hallucination() &&
                        ( !source.is_player_ally() || source.rules.allow_sweep ) &&
-                       max_aoe_size( ccb::domains::items::ammo_effects( *(mode) ) ) == 0 &&
-                       !ccb::domains::items::ammo_effects( *(mode) ).count( ammo_effect_BOUNCE )
-                       ? find_firearm_sweep( source, here, location, ccb::domains::items::gun_range( *(mode),  &source ), mode.rpm,
-                               ccb::domains::items::shots_remaining( *(mode),  here, &source ) )
+                       max_aoe_size( ccb::domains::items::ammo_effects( *( mode ) ) ) == 0 &&
+                       !ccb::domains::items::ammo_effects( *( mode ) ).count( ammo_effect_BOUNCE )
+                       ? find_firearm_sweep( source, here, location, ccb::domains::items::gun_range( *( mode ),  &source ),
+                               mode.rpm,
+                               ccb::domains::items::shots_remaining( *( mode ),  here, &source ) )
                        : std::nullopt;
     const tripoint_bub_ms aim_location = sweep ? sweep->start : location;
     int burst_rounds = 0;
@@ -165,7 +169,9 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
         const Target_attributes target( source.world(), source.pos_bub(), location );
         const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( source,  gun );
         // Only aim if we aren't in risk of being hit.
-        if( target.range > 1 && ccb::domains::character::aim_per_move( source,  gun, source.body_state().recoil, target, aim_cache ) > 0 &&
+        if( target.range > 1 &&
+            ccb::domains::character::aim_per_move( source,  gun, source.body_state().recoil, target,
+                    aim_cache ) > 0 &&
             source.confident_gun_mode_range( gunmode, source.body_state().recoil ) < target.range ) {
             add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is aiming", source.disp_name() );
             source.aim( target );
@@ -177,7 +183,8 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     if( source.is_hallucination() ) {
         source.pretend_fire( mode, burst_rounds );
     } else if( sweep ) {
-        ccb::domains::character::fire_gun_sweep( source,  here, *sweep, mode, ccb::domains::items::shots_remaining( *(mode),  here, &source ), true );
+        ccb::domains::character::fire_gun_sweep( source,  here, *sweep, mode,
+                ccb::domains::items::shots_remaining( *( mode ),  here, &source ), true );
     } else {
         source.fire_gun( here, location, mode, item_location(), burst_rounds );
     }
@@ -214,7 +221,7 @@ tripoint_range<tripoint_bub_ms> npc_attack_gun::targetable_points( const npc &so
     const ccb::sim::WorldRuntime *const rt = source.world();
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
     const map &here = rt->current_map();
-    return here.points_in_radius( source.pos_bub(), ccb::domains::items::gun_range( *(gunmode),
+    return here.points_in_radius( source.pos_bub(), ccb::domains::items::gun_range( *( gunmode ),
                                   &source ) );
 }
 
@@ -325,7 +332,8 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
         return npc_attack_rating( std::nullopt, location );
     }
     const bool avoids_friendly_fire = source.rules.has_flag( ally_rule::avoid_friendly_fire );
-    const bool obstructed = npc_attack_detail::has_obstruction( here, creatures, source.pos_bub(), location,
+    const bool obstructed = npc_attack_detail::has_obstruction( here, creatures, source.pos_bub(),
+                            location,
                             avoids_friendly_fire ) ||
                             ( avoids_friendly_fire && !source.wont_hit_friend( location, *weapon, false ) );
     // An immobile shooter cannot resolve a blocked firing lane by sidestepping.
@@ -336,20 +344,23 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
                       ? npc_burst_estimate( source.rules.burst, npc_gun_distance( source, *weapon, distance ) )
                       : 0;
     const int rounds = burst > 0 ? burst : gunmode.shots_available( calendar::now( source.world() ) );
-    const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *(weapon), here,
+    const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *( weapon ), here,
                                 &source ) );
     if( shots <= 0 ) {
         return npc_attack_rating( std::nullopt, location );
     }
-    const double damage = npc_attack_detail::damage_after_armor( ccb::domains::items::gun_damage( *(weapon) ), *critter ) * shots;
-    const int aim_recoil = ccb::domains::character::most_accurate_aiming_method_limit( source,  *weapon );
+    const double damage = npc_attack_detail::damage_after_armor( ccb::domains::items::gun_damage( *
+                          ( weapon ) ), *critter ) * shots;
+    const int aim_recoil = ccb::domains::character::most_accurate_aiming_method_limit( source,
+                           *weapon );
     const double hit = npc_autonomy::hit_estimate( distance,
                        source.confident_gun_mode_range( gunmode, aim_recoil ), critter->ranged_target_size() );
     // One native aim calculation, rather than simulating every aiming move per candidate.
     const Target_attributes attributes( source.world(), source.pos_bub(), location );
     const aim_mods_cache cache = ccb::domains::character::gen_aim_mods_cache( source,  *weapon );
     const int starting_recoil = source.is_wielding( gun ) ? source.body_state().recoil : MAX_RECOIL;
-    const double gain = ccb::domains::character::aim_per_move( source,  *weapon, starting_recoil, attributes, cache );
+    const double gain = ccb::domains::character::aim_per_move( source,  *weapon, starting_recoil,
+                        attributes, cache );
     const bool needs_aim = distance > 1 &&
                            source.confident_gun_mode_range( gunmode, starting_recoil ) < distance;
     const int aim_moves = needs_aim && gain > MIN_RECOIL_IMPROVEMENT ?
@@ -390,7 +401,8 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
 
     ccb::sim::WorldRuntime *const rt = source.world();
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
-    if( npc_attack_detail::has_obstruction( rt->current_map(), *rt->creatures(), source.pos_bub(), location, false ) ||
+    if( npc_attack_detail::has_obstruction( rt->current_map(), *rt->creatures(), source.pos_bub(),
+                                            location, false ) ||
         ( source.rules.has_flag( ally_rule::avoid_friendly_fire ) &&
           !source.wont_hit_friend( location, thrown_item, true ) ) ) {
         if( npc_attack_detail::can_move( source ) && source.current_target() != nullptr ) {
@@ -472,7 +484,8 @@ bool npc_attack_throw::can_use( const npc &source ) const
         return true;
     }
 
-    bool throwable = ccb::domains::character::throw_range( source,  single_item ) > 0 && !source.is_worn( thrown_item ) &&
+    bool throwable = ccb::domains::character::throw_range( source,  single_item ) > 0 &&
+                     !source.is_worn( thrown_item ) &&
                      !thrown_item.has_flag( flag_NPC_ACTIVATE );
     throwable = throwable && !thrown_item.is_gun() && !thrown_item.is_armor() &&
                 !thrown_item.is_comestible() && !thrown_item.is_magazine() && !thrown_item.is_tool();
@@ -602,7 +615,8 @@ npc_attack_rating npc_attack_throw::evaluate_tripoint(
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
     const map &here = rt->current_map();
     const creature_tracker &creatures = *rt->creatures();
-    if( location == source.pos_bub() || npc_attack_detail::has_obstruction( here, creatures, source.pos_bub(), location ) ) {
+    if( location == source.pos_bub() ||
+        npc_attack_detail::has_obstruction( here, creatures, source.pos_bub(), location ) ) {
         return npc_attack_rating( std::nullopt, location );
     }
     if( thrown_item.has_flag( flag_NPC_THROW_NOW ) ) {

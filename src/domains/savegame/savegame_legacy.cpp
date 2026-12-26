@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "domains/systems/debug.h"
-#include "domains/npc/npc.h"
+#include "domains/npc/npc_types.h"
 #include "activities/player_activity.h"
 #include "domains/systems/type_id.h"
 

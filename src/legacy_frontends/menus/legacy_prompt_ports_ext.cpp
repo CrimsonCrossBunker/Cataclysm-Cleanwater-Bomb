@@ -602,21 +602,28 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
             const int height,
             const bool allow_quit,
             const std::string &music_asset,
-            const sp::ScriptingCanvasFrameCallback &on_frame ) override {
+            const sp::ScriptingCanvasFrameCallback &on_frame,
+            const int fps ) override {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
             const cata::lua_platform::canvas_frame_callback adapter =
                 [&on_frame]( const cata::lua_platform::canvas_frame_params & p,
             bool & keep_open, std::string & err ) {
                 if( on_frame ) {
+                    const sp::ScriptingCanvasInputState sp_input{
+                        p.input.keys_down, p.input.keys_pressed,
+                        p.input.mouse_x, p.input.mouse_y, p.input.mouse_inside,
+                        p.input.mouse_left_down, p.input.mouse_left_pressed,
+                        p.input.mouse_right_down, p.input.mouse_right_pressed
+                    };
                     const sp::ScriptingCanvasFrameParams sp_params{
                         p.width, p.height, p.elapsed_ms, p.delta_ms,
-                        p.origin_x, p.origin_y, p.scale
+                        p.origin_x, p.origin_y, p.scale, sp_input
                     };
                     on_frame( sp_params, keep_open, err );
                 }
             };
             return cata::lua_platform::run_platform_canvas_window_ui(
-                       title, width, height, allow_quit, music_asset, adapter );
+                       title, width, height, allow_quit, music_asset, adapter, fps );
 #else
             ( void )title;
             ( void )width;
@@ -624,6 +631,7 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
             ( void )allow_quit;
             ( void )music_asset;
             ( void )on_frame;
+            ( void )fps;
             return false;
 #endif
         }

@@ -15,6 +15,9 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/map/map_selector.h"
 
 namespace ccb::domains::items
 {

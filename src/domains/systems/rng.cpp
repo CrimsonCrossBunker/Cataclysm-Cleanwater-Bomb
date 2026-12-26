@@ -232,26 +232,45 @@ cata_default_random_engine::result_type rng_get_first_seed()
 
 namespace
 {
-std::optional<cata_default_random_engine> &thread_worker_rng_slot()
+struct ThreadRngSlot {
+    std::optional<cata_default_random_engine> worker;
+    cata_default_random_engine *override_engine = nullptr;
+};
+
+ThreadRngSlot &thread_rng_slot()
 {
-    thread_local std::optional<cata_default_random_engine> engine_opt;
-    return engine_opt;
+    thread_local ThreadRngSlot slot;
+    return slot;
 }
 } // namespace
 
+ccb::sim::random::ScopedEngineOverride::ScopedEngineOverride( cata_default_random_engine &engine )
+    : previous_( thread_rng_slot().override_engine )
+{
+    thread_rng_slot().override_engine = &engine;
+}
+
+ccb::sim::random::ScopedEngineOverride::~ScopedEngineOverride()
+{
+    thread_rng_slot().override_engine = previous_;
+}
+
 void rng_set_worker_seed( unsigned int seed )
 {
-    thread_worker_rng_slot().emplace( seed );
+    thread_rng_slot().worker.emplace( seed );
 }
 
 cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const world )
 {
+    ThreadRngSlot &slot = thread_rng_slot();
+    if( slot.override_engine != nullptr ) {
+        return *slot.override_engine;
+    }
     if( world != nullptr ) {
         return world->rng_engine();
     }
-    if( std::optional<cata_default_random_engine> &worker = thread_worker_rng_slot();
-        worker.has_value() ) {
-        return *worker;
+    if( slot.worker.has_value() ) {
+        return *slot.worker;
     }
     thread_local cata_default_random_engine detached_fallback( rng_get_first_seed() );
     return detached_fallback;

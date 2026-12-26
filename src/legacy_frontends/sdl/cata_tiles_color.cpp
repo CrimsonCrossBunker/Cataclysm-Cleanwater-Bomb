@@ -136,6 +136,75 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
     return &inserted.first->second;
 }
 
+const warp_surface_entry *tileset::get_or_build_warp_composite(
+    const character_state_snapshot &snap, const std::vector<bool> &signature ) const
+{
+    const std::string state_key = build_modifier_state_cache_key( snap, state_modifiers, signature );
+    const std::pair<std::vector<bool>, std::string> cache_key{ signature, state_key };
+    const auto existing = warp_surface_cache.find( cache_key );
+    if( existing != warp_surface_cache.end() ) {
+        return existing->second.surface ? &existing->second : nullptr;
+    }
+    warp_surface_entry entry = build_composite_uv_modifier(
+                                   snap, state_modifiers, modifier_sprite_surfaces,
+                                   tile_width, tile_height, signature );
+    const auto inserted = warp_surface_cache.emplace( cache_key, std::move( entry ) );
+    return inserted.first->second.surface ? &inserted.first->second : nullptr;
+}
+
+warped_texture_result tileset::get_warped_tile( const SDL_Renderer_Ptr &renderer,
+        const texture *source, const active_uv_warp &warp, const point &sprite_offset ) const
+{
+    if( renderer_boundary_recovery_pending() ) {
+        return warped_texture_result{ nullptr, point::zero };
+    }
+    if( source == nullptr || warp.surface == nullptr || !*warp.surface ||
+        warp.hash == TILESET_NO_WARP ) {
+        return warped_texture_result{ source, point::zero };
+    }
+    const warped_tile_key key{
+        reinterpret_cast<uintptr_t>( source ), warp.hash, sprite_offset.x, sprite_offset.y
+    };
+    const auto cached = warped_tile_values.find( key );
+    if( cached != warped_tile_values.end() ) {
+        return warped_texture_result{ &cached->second.tex, cached->second.warp_offset };
+    }
+    const auto [w, h] = source->dimension();
+    if( w <= 0 || h <= 0 ) {
+        return warped_texture_result{ source, point::zero };
+    }
+    SDL_Texture_Ptr target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA8888,
+                                            SDL_TEXTUREACCESS_TARGET, w, h );
+    if( !target ) {
+        return warped_texture_result{ source, point::zero };
+    }
+    SetTextureBlendMode( target, SDL_BLENDMODE_BLEND );
+
+    SDL_Surface_Ptr src_surf = create_surface_32( w, h );
+    if( !src_surf || !read_source_into_surface( renderer, target, source, w, h, src_surf ) ) {
+        return warped_texture_result{ nullptr, point::zero };
+    }
+    int out_w = w;
+    int out_h = h;
+    point warp_output_offset = point::zero;
+    compute_uv_output_bounds( w, h, warp, sprite_offset, out_w, out_h, warp_output_offset );
+    SDL_Surface_Ptr dst_surf = create_surface_32( out_w, out_h );
+    if( !dst_surf ) {
+        return warped_texture_result{ source, point::zero };
+    }
+    apply_uv_remap( dst_surf, src_surf, warp, sprite_offset, warp_output_offset );
+    std::shared_ptr<SDL_Texture> tex_ptr = CreateTextureFromSurface( renderer, dst_surf );
+    if( !tex_ptr ) {
+        return warped_texture_result{ source, point::zero };
+    }
+    SetTextureBlendMode( tex_ptr, SDL_BLENDMODE_BLEND );
+    texture baked( tex_ptr, SDL_Rect{ 0, 0, out_w, out_h }, SDL_Rect{ 0, 0, out_w, out_h },
+                   nullptr );
+    const auto inserted = warped_tile_values.emplace(
+                              key, warped_texture_entry{ std::move( baked ), warp_output_offset } );
+    return warped_texture_result{ &inserted.first->second.tex, inserted.first->second.warp_offset };
+}
+
 std::optional<RGBColor> cata_tiles::get_vpart_tint( const vehicle &veh,
         const tripoint_rel_ms &mount ) const
 {

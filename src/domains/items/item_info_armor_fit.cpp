@@ -5,6 +5,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 static const bodygraph_id bodygraph_full_body_iteminfo( "full_body_iteminfo" );
@@ -15,7 +16,8 @@ static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &inf
                                       Character &player_character )
 {
     std::string format;
-    const bool sizing_matters = ccb::domains::items::get_sizing( it,  player_character ) != item::sizing::ignore;
+    const bool sizing_matters = ccb::domains::items::get_sizing( it,
+                                player_character ) != item::sizing::ignore;
 
     if( it.has_flag( flag_FIT ) ) {
         format = _( " <info>(fits)</info>" );
@@ -312,7 +314,8 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
 
     body_part_set covered_parts = ccb::domains::items::get_covered_body_parts( item_self );
     bool covers_anything = covered_parts.any();
-    const bool show_bodygraph = options_manager::get_option<bool>( world->options(), "ITEM_BODYGRAPH" ) &&
+    const bool show_bodygraph = options_manager::get_option<bool>( world->options(),
+                                "ITEM_BODYGRAPH" ) &&
                                 parts->test( iteminfo_parts::ARMOR_BODYGRAPH );
 
     // Filter displayed body parts to the viewing character's actual anatomy.
@@ -371,7 +374,8 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
     insert_separation_line( info );
 
     if( covers_anything ) {
-        if( ccb::domains::items::is_power_armor( item_self ) || item_self.type->get_id() == itype_rm13_armor ) {
+        if( ccb::domains::items::is_power_armor( item_self ) ||
+            item_self.type->get_id() == itype_rm13_armor ) {
             item tmp = item_self;
             //no need to clutter the ui with inactive versions when the armor is already active
             if( !( item_self.active || ( item_self.type->tool && item_self.type->tool->power_draw > 0_W ) ) ) {
@@ -394,8 +398,9 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
     }
 }
 
-void ccb::domains::items::animal_armor_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                              int /*batch*/, bool /*debug*/ )
+void ccb::domains::items::animal_armor_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/ )
 {
     if( !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
@@ -419,18 +424,18 @@ void armor_fit_sizing_info( const item &item_self, std::vector<iteminfo> &info,
         case item::sizing::big_sized_big_char:
             if( item_self.has_flag( flag_FIT ) ) {
                 info.emplace_back( "DESCRIPTION", _( "* This clothing <info>fits</info> "
-                                   "your large frame perfectly." ) );
+                                                     "your large frame perfectly." ) );
             }
             break;
         case item::sizing::small_sized_small_char:
             if( item_self.has_flag( flag_FIT ) ) {
                 info.emplace_back( "DESCRIPTION", _( "* This clothing <info>fits</info> "
-                                   "your small frame perfectly." ) );
+                                                     "your small frame perfectly." ) );
             }
             break;
         case item::sizing::big_sized_human_char:
             info.emplace_back( "DESCRIPTION", _( "* This clothing is <bad>oversized</bad> "
-                               "and does <bad>not fit</bad> you." ) );
+                                                 "and does <bad>not fit</bad> you." ) );
             break;
         case item::sizing::big_sized_small_char:
             info.emplace_back( "DESCRIPTION",
@@ -458,7 +463,7 @@ void armor_fit_sizing_info( const item &item_self, std::vector<iteminfo> &info,
             break;
         case item::sizing::small_sized_human_char:
             info.emplace_back( "DESCRIPTION", _( "* This clothing is <bad>undersized</bad> "
-                               "and does <bad>not fit</bad> you." ) );
+                                                 "and does <bad>not fit</bad> you." ) );
             break;
         default:
             break;
@@ -470,7 +475,7 @@ void armor_fit_varsize_info( const item &item_self, std::vector<iteminfo> &info,
 {
     if( !item_self.has_flag( flag_VARSIZE ) ) {
         info.emplace_back( "DESCRIPTION", _( "* This clothing <bad>can not be refitted, "
-                           "upsized, or downsized</bad>." ) );
+                                             "upsized, or downsized</bad>." ) );
         return;
     }
     std::string resize_str;
@@ -541,12 +546,14 @@ void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<ite
         armor_fit_varsize_info( item_self, info, sizing_level );
     }
 
-    if( ccb::domains::items::is_sided( item_self ) && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_SIDED ) ) {
+    if( ccb::domains::items::is_sided( item_self ) &&
+        parts->test( iteminfo_parts::DESCRIPTION_FLAGS_SIDED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This item can be worn on <info>either side</info> of "
                               "the body." ) );
     }
-    if( ccb::domains::items::is_power_armor( item_self ) && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR ) ) {
+    if( ccb::domains::items::is_power_armor( item_self ) &&
+        parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This gear is a part of power armor." ) );
         if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR_RADIATIONHINT ) ) {
@@ -564,7 +571,8 @@ void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<ite
         }
     }
 
-    if( item_self.typeId() == itype_rad_badge && parts->test( iteminfo_parts::DESCRIPTION_IRRADIATION ) ) {
+    if( item_self.typeId() == itype_rad_badge &&
+        parts->test( iteminfo_parts::DESCRIPTION_IRRADIATION ) ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* The film strip on the badge is %s." ),
                                           rad_badge_color( item_self.irradiation ).first ) );

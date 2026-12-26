@@ -13,6 +13,7 @@
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -110,9 +111,8 @@ std::vector<pending_platform_event_callback> collect_platform_event_callbacks(
             try {
                 pending.push_back( { owner, handler_id, build_payload( *owner ) } );
             } catch( const std::exception &exception ) {
-                DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
-                                            << owner->mod_id << ':' << event_name << ':'
-                                            << handler_id << "' failed: " << exception.what();
+                detail::report_lua_error( *owner, handler_id, "event_payload " + event_name,
+                                          exception.what() );
             }
         }
     }

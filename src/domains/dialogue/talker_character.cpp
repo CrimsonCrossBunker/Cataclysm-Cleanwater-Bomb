@@ -1,6 +1,7 @@
 #include "domains/character/bodypart.h"
 #include "domains/character/character.h"
 #include "domains/systems/enums.h"
+#include "item.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
@@ -31,7 +32,6 @@
 #include "core/map_fwd.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npctalk.h"
 #include "domains/npc/npctrade.h"
@@ -54,7 +54,17 @@
 
 struct bionic;
 
+talker_character_const::talker_character_const( const Character *new_me ) : me_chr_const( new_me )
+{
+    if( new_me ) {
+        lifetime.emplace( *const_cast<Character *>( new_me ), true );
+    }
+}
+
 #include "domains/dialogue/talker_character_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 map &talker_character_target_map( const Character &who )
 {
@@ -216,22 +226,22 @@ void talker_character::set_per_max( int value )
 
 void talker_character::set_str_bonus( int value )
 {
-    ccb::domains::character::mod_str_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_str_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_dex_bonus( int value )
 {
-    ccb::domains::character::mod_dex_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_dex_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_int_bonus( int value )
 {
-    ccb::domains::character::mod_int_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_int_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_per_bonus( int value )
 {
-    ccb::domains::character::mod_per_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_per_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_cash( int value )
@@ -287,13 +297,13 @@ bool talker_character_const::has_trait( const trait_id &trait_to_check ) const
 int talker_character_const::get_total_in_category( const mutation_category_id &categ,
         mut_count_type count_type ) const
 {
-    return me_chr_const->get_total_in_category( categ, count_type );
+    return ccb::domains::character::get_total_in_category( *me_chr_const,  categ, count_type );
 }
 
 int talker_character_const::get_total_in_category_char_has( const mutation_category_id &categ,
         mut_count_type count_type ) const
 {
-    return me_chr_const->get_total_in_category_char_has( categ, count_type );
+    return ccb::domains::character::get_total_in_category_char_has( *me_chr_const,  categ, count_type );
 }
 
 bool talker_character_const::is_trait_purifiable( const trait_id &trait_to_check ) const
@@ -313,7 +323,7 @@ void talker_character::learn_recipe( const recipe_id &recipe_to_learn )
 
 void talker_character::forget_recipe( const recipe_id &recipe_to_forget )
 {
-    me_chr->forget_recipe( &*recipe_to_forget );
+    ccb::domains::character::forget_recipe( *me_chr,  &*recipe_to_forget );
 }
 
 bool talker_character_const::is_deaf() const
@@ -323,7 +333,7 @@ bool talker_character_const::is_deaf() const
 
 bool talker_character_const::is_mute() const
 {
-    return ccb::domains::character::is_mute( *(me_chr_const) );
+    return ccb::domains::character::is_mute( *( me_chr_const ) );
 }
 
 void talker_character::mutate( const int &highest_cat_chance, const bool &use_vitamins )
@@ -334,7 +344,7 @@ void talker_character::mutate( const int &highest_cat_chance, const bool &use_vi
 void talker_character::mutate_category( const mutation_category_id &mut_cat,
                                         const bool &use_vitamins, const bool &true_random )
 {
-    me_chr->mutate_category( mut_cat, use_vitamins, true_random );
+    ccb::domains::character::mutate_category( *me_chr,  mut_cat, use_vitamins, true_random );
 }
 
 void talker_character::mutate_towards( const trait_id &trait, const mutation_category_id &mut_cat,
@@ -386,14 +396,16 @@ bool talker_character_const::has_flag( const json_character_flag &trait_flag_to_
 
 bool talker_character_const::has_species( const species_id &species ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s", me_chr_const->identity().name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s",
+                   me_chr_const->identity().name,
                    species.c_str() );
     return me_chr_const->in_species( species );
 }
 
 bool talker_character_const::bodytype( const bodytype_id &bt ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s", me_chr_const->identity().name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s",
+                   me_chr_const->identity().name,
                    bt );
     // All characters are human-bodytyped for now
     // TODO: Change that for very limby characters
@@ -412,7 +424,7 @@ int talker_character_const::num_bionics() const
 
 bool talker_character_const::has_max_power() const
 {
-    return me_chr_const->has_max_power();
+    return ccb::domains::character::has_max_power( *me_chr_const );
 }
 
 void talker_character::set_power_cur( units::energy value )
@@ -454,7 +466,8 @@ int talker_character_const::get_spell_level( const trait_id &spell_school ) cons
 {
     int spell_level = -1;
     const ccb::sim::WorldRuntime *const world = me_chr_const->world();
-    for( const spell &sp : ccb::domains::character::spells_known_of_class( *(me_chr_const),  spell_school ) ) {
+    for( const spell &sp : ccb::domains::character::spells_known_of_class( *( me_chr_const ),
+            spell_school ) ) {
         spell_level = std::max( sp.get_effective_level( world ), spell_level );
     }
     return spell_level;
@@ -526,8 +539,33 @@ void talker_character::set_spell_level( const spell_id &sp, int new_level )
     me_chr->progression().magic->set_spell_level( sp, new_level, me_chr );
 }
 
+std::list<item> talker::use_charges( const itype_id &, int )
+{
+    return {};
+}
+
+std::list<item> talker::use_charges( const itype_id &, int, bool )
+{
+    return {};
+}
+
+std::list<item> talker::use_amount( const itype_id &, int )
+{
+    return {};
+}
+
 void talker_character::set_spell_exp( const spell_id &sp, int new_level )
 {
     me_chr->progression().magic->set_spell_exp( sp, new_level, me_chr );
+}
+
+Creature const *talker_character_const::get_const_creature() const
+{
+    return is_valid() ? me_chr_const : nullptr;
+}
+
+Creature *talker_character::get_creature()
+{
+    return is_valid() ? me_chr : nullptr;
 }
 

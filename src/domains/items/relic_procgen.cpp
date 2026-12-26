@@ -8,7 +8,6 @@
 #include <string>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"

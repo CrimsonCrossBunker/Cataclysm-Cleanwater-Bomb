@@ -33,6 +33,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const efftype_id effect_no_ammo( "no_ammo" );
 
@@ -95,7 +96,7 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
         tripoint_bub_ms tarp( z.pos_bub( *here ) + point( ccb::sim::random::range( (
                                   here != nullptr ? here->world() : nullptr ),  -distance, distance ),
                               ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  -distance,
-                                   distance ) ) );
+                                      distance ) ) );
         const std::vector<tripoint_bub_ms> traj = line_to( z.pos_bub( *here ), tarp );
 
         for( size_t j = 0; j < traj.size(); j++ ) {
@@ -108,7 +109,7 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
                                                   ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, j + 1 ) );
             }
             if( here->impassable( tarp ) ) {
-                ccb::domains::maps::bash( *(here),  tarp, distance );
+                ccb::domains::maps::bash( *( here ),  tarp, distance );
                 if( here->impassable( tarp ) ) {
                     // Target is obstacle, not destroyed by bashing,
                     // stop trajectory in front of it, if this is the first
@@ -207,9 +208,9 @@ item_location mdeath::splatter( map *here, monster &z )
         }
         // Set corpse to damage that aligns with being pulped
         corpse.set_damage( 4000 );
-        if( z.is_weather_frozen() ) {
+        if( ccb::domains::creatures::is_weather_frozen( z ) ) {
             ccb::domains::items::set_item_temperature(
-                corpse, units::from_celsius( z.frozen_temperature_c() ) );
+                corpse, units::from_celsius( ccb::domains::creatures::frozen_temperature_c( z ) ) );
         }
         corpse.set_flag( json_flag_GIBBED );
         if( z.has_effect( effect_no_ammo ) ) {
@@ -319,13 +320,14 @@ item_location make_mon_corpse( map *here, monster &z, int damageLvl )
 {
     item corpse = item::make_corpse( z.type->id, calendar::now( z.world() ), z.unique_name,
                                      z.get_upgrade_time() );
-    if( z.is_weather_frozen() ) {
+    if( ccb::domains::creatures::is_weather_frozen( z ) ) {
         ccb::domains::items::set_item_temperature(
-            corpse, units::from_celsius( z.frozen_temperature_c() ) );
+            corpse, units::from_celsius( ccb::domains::creatures::frozen_temperature_c( z ) ) );
     } else if( z.is_warm() ) {
         ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 37 ) );
     }
-    corpse.set_damage( z.get_value( "frozen_shattered" ).str() == "yes" ? corpse.max_damage() : damageLvl );
+    corpse.set_damage( z.get_value( "frozen_shattered" ).str() == "yes" ? corpse.max_damage() :
+                       damageLvl );
     if( z.has_effect( effect_no_ammo ) ) {
         corpse.set_var( "no_ammo", "no_ammo" );
     }

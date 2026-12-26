@@ -48,6 +48,7 @@ extern "C" {
 #include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/mapgen/mapgen_internal.h"
+#include "domains/map/map.h"
 
 namespace cata::lua_platform
 {
@@ -276,7 +277,7 @@ sol::table mapgen_transaction_error(
 {
     sol::table result = make_game_error_result( state, {
         report.code.empty() ? "mapgen_rejected" : report.code,
-                   report.message
+        report.message
     } );
     result["error"]["state"] = mapgen_transaction_state_name( report.state );
     result["error"]["target"] = target;
@@ -519,7 +520,7 @@ sol::table run_mapgen_update(
                 }
                 std::optional<game_handle_error> error;
                 Character *actor = resolve_exact_character( entry.second.as<const game_handle &>(),
-                    runtime_generation, world_generation, error );
+                                   runtime_generation, world_generation, error );
                 if( !actor ) {
                     return make_game_error_result( state, *error );
                 }
@@ -555,7 +556,7 @@ sol::table run_mapgen_update(
     const ret_val<void> outcome = patch ?
                                   patch->run( rt, target.native_position(), active_mission, cancel_on_collision ) :
                                   run_mapgen_update_func( rt, update->native_id(), target.native_position(), {},
-                                      active_mission, cancel_on_collision );
+                                          active_mission, cancel_on_collision );
     if( rt != nullptr ) {
         set_queued_points( *rt );
     }

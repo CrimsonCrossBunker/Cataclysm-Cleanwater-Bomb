@@ -56,6 +56,7 @@
 #include "player_helpers.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const faction_id faction_hells_raiders( "hells_raiders" );
@@ -102,12 +103,12 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
     beta_faction->trusts_u = 8;
 
     dialogue context( get_talker_for( alpha ), get_talker_for( beta ) );
-    const auto owed_condition = []( const const_dialogue &d ) {
+    const auto owed_condition = []( const const_dialogue & d ) {
         const npc *n = d.const_actor( true )->get_const_npc();
         const Character *u = d.const_actor( false )->get_const_character();
         return n != nullptr && u != nullptr && n->opinion_of( u->getID() ).owed >= 8;
     };
-    const auto trust_condition = []( const const_dialogue &d ) {
+    const auto trust_condition = []( const const_dialogue & d ) {
         const faction *f = d.const_actor( true )->get_const_npc() != nullptr ?
                            d.const_actor( true )->get_const_npc()->get_faction() : nullptr;
         return f != nullptr && f->trusts_u >= 8;
@@ -115,22 +116,22 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
     const talk_predicate friend_condition = dialogue_data::actor_state( "friendly", false );
     const talk_predicate npc_friend_condition = dialogue_data::actor_state( "friendly", true );
     const talk_predicate npc_hostile_condition = dialogue_data::actor_state( "hostile", true );
-    const auto npc_pickup_rule_condition = []( const const_dialogue &d ) {
+    const auto npc_pickup_rule_condition = []( const const_dialogue & d ) {
         const npc *n = d.const_actor( true )->get_const_npc();
         return n != nullptr && n->rules.has_flag( ally_rule::allow_pick_up );
     };
-    const auto npc_bash_rule_condition = []( const const_dialogue &d ) {
+    const auto npc_bash_rule_condition = []( const const_dialogue & d ) {
         const npc *n = d.const_actor( true )->get_const_npc();
         return n != nullptr && n->rules.has_flag( ally_rule::allow_bash );
     };
     const auto npc_unknown_rule_condition = []( const const_dialogue & ) {
         return false;
     };
-    const auto npc_bash_override_condition = []( const const_dialogue &d ) {
+    const auto npc_bash_override_condition = []( const const_dialogue & d ) {
         const npc *n = d.const_actor( true )->get_const_npc();
         return n != nullptr && n->rules.has_override_enable( ally_rule::allow_bash );
     };
-    const auto npc_assigned_camp_condition = []( const const_dialogue &d ) {
+    const auto npc_assigned_camp_condition = []( const const_dialogue & d ) {
         const npc *n = d.const_actor( true )->get_const_npc();
         return n != nullptr && n->assigned_camp.has_value();
     };
@@ -166,7 +167,7 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
                 alpha, { "npc", alpha.getID().get_value(), 0, 0, 0, {} }, runtime, 1 );
     const platform::game_handle beta_handle = platform::game_handle::from_creature(
                 beta, { "npc", beta.getID().get_value(), 0, 0, 0, {} }, runtime, 1 );
-    const auto npc_proficiency_condition = []( const const_dialogue &d ) {
+    const auto npc_proficiency_condition = []( const const_dialogue & d ) {
         return d.const_actor( true )->knows_proficiency( proficiency_prof_carving );
     };
     const sol::protected_function has_proficiency =
@@ -180,7 +181,7 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
         return result["value"].get<bool>();
     };
     alpha.add_proficiency( proficiency_prof_carving, true );
-    beta.lose_proficiency( proficiency_prof_carving );
+    ccb::domains::character::lose_proficiency( beta,  proficiency_prof_carving );
     CHECK_FALSE( npc_proficiency_condition( context ) );
     CHECK( platform_knows_proficiency( alpha_handle ) );
     CHECK_FALSE( platform_knows_proficiency( beta_handle ) );
@@ -194,7 +195,7 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
     const sol::table unknown_proficiency_result = unknown_proficiency_call;
     REQUIRE( unknown_proficiency_result["ok"].get<bool>() );
     CHECK_FALSE( unknown_proficiency_result["value"].get<bool>() );
-    alpha.lose_proficiency( proficiency_prof_carving );
+    ccb::domains::character::lose_proficiency( alpha,  proficiency_prof_carving );
     beta.add_proficiency( proficiency_prof_carving, true );
     CHECK( npc_proficiency_condition( context ) );
     CHECK_FALSE( platform_knows_proficiency( alpha_handle ) );
@@ -363,23 +364,23 @@ TEST_CASE( "lua_migrated_npc_nearby_and_service_conditions_match_native",
     far_role.companion_mission_role_id = "out_of_range";
     player.identity().cash = 101;
     dialogue context( get_talker_for( player ), get_talker_for( beta ) );
-    const auto role_condition = [&]( const const_dialogue &d ) {
+    const auto role_condition = [&]( const const_dialogue & d ) {
         const Creature *origin = d.const_actor( false )->get_const_creature();
         if( origin == nullptr ) {
             return false;
         }
-        return !g->runtime().creatures()->get_npcs_if( [&]( const npc &candidate ) {
+        return !g->runtime().creatures()->get_npcs_if( [&]( const npc & candidate ) {
             return candidate.posz() == origin->posz() &&
                    candidate.companion_mission_role_id == "scout" &&
                    rl_dist( origin->pos_abs(), candidate.pos_abs() ) <= 48;
         } ).empty();
     };
-    const auto see_condition = []( const const_dialogue &d ) {
+    const auto see_condition = []( const const_dialogue & d ) {
         const Creature *observer = d.const_actor( true )->get_const_creature();
         const Creature *subject = d.const_actor( false )->get_const_creature();
         return observer != nullptr && subject != nullptr && observer->sees( get_map(), *subject );
     };
-    const auto service_condition = []( const const_dialogue &d ) {
+    const auto service_condition = []( const const_dialogue & d ) {
         return !d.const_actor( true )->has_effect( effect_currently_busy, bodypart_str_id::NULL_ID() ) &&
                d.const_actor( false )->cash() >= 100.5;
     };

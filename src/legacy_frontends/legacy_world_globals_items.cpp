@@ -24,9 +24,7 @@
 #include "domains/items/item_location.h"
 #include "domains/items/iteminfo_query.h"
 #include "domains/iuse/iuse.h"
-#include "domains/map/map.h"
 #include "domains/creatures/monster.h"
-#include "domains/npc/npc.h"
 #include "legacy_frontends/output.h"
 #include "domains/items/pickup.h"
 #include "sim/world/world_runtime.h"
@@ -44,7 +42,7 @@ zone_items populate_items( const tripoint_bub_ms &src_bub )
 namespace auto_pickup
 {
 std::list<std::pair<item_location, int>> select_items(
-    const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+        const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
 {
     return select_items( g->runtime().current_map(), from, location );
 }
@@ -203,7 +201,8 @@ std::string info( const item &item_self, bool showtext, std::vector<iteminfo> &i
 
 std::string info( const item &item_self, bool showtext, std::vector<iteminfo> &iteminfo, int batch )
 {
-    return info( item_self, iteminfo, showtext ? &iteminfo_query::all : &iteminfo_query::notext, batch );
+    return info( item_self, iteminfo, showtext ? &iteminfo_query::all : &iteminfo_query::notext,
+                 batch );
 }
 
 std::string info( const item &item_self, std::vector<iteminfo> &info,

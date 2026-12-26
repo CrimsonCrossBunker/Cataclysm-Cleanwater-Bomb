@@ -11,7 +11,7 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/coordinates.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units_fwd.h"
@@ -168,8 +168,6 @@ item_location sterilize_cbm( Character &you );
 item_location change_sprite( Character &you );
 /** Unload item menu **/
 std::pair<item_location, bool> unload( Character &you );
-item::reload_option select_ammo( Character &you, const item_location &loc, bool prompt = false,
-                                 bool empty = true );
 /*@}*/
 
 } // namespace inv

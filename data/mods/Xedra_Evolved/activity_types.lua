@@ -146,7 +146,7 @@ end, 1)
 content.add(content.ActivityType {
     id = "ACT_KEYPAD_ENTRY",
     verb = ccb.content.text("pressing keys"),
-    based_on = "speed",
+    based_on = "time",
     can_resume = false,
     interruptable = false,
     interruptable_with_keyboard = false,

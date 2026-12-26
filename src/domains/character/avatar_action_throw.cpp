@@ -69,6 +69,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -255,7 +256,7 @@ static bool validate_plthrow_preconditions( Character &you, bool &in_mech )
     if( you.is_mounted() ) {
         monster *mons = you.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            if( !mons->check_mech_powered() ) {
+            if( !ccb::domains::creatures::check_mech_powered( *mons ) ) {
                 ccb::sim::messages::push( you.world(), m_bad,
                                           _( "Your %s refuses to move as its batteries have been drained." ),
                                           mons->get_name() );

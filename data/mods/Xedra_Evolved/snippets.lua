@@ -509,11 +509,11 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "XE_NIGHT_MESSAGES_CLEAR_1" }
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
     category:text(ccb.content.text("Winged shadows cross the ground, but when you look into the sky you can't see any movement or shapes."))
     category:text(ccb.content.text("There is a bright red star with a dark heart that looks like a pupil, staring down on you from the sky above.  Is that star in the sky every night?  Is it coming closer to the planet?"))
     category:text(ccb.content.text("A helicopter passes by overhead.  All its running lights have been blacked out and you suspect the rotors have been muffled.  If it hadn't passed right over you, you'd have never known it was there."))
@@ -526,10 +526,10 @@ end
 
 do
     local category = ccb.content.SnippetCategory { id = "XE_NIGHT_MESSAGES_CLOUDY_1" }
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
-    category:text(ccb.content.text("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
+    category:text(ccb.content.text_without_extraction("<XE_NIGHT_MESSAGES_GENERAL_1>"))
     category:text(ccb.content.text("A single raindrop falls on your exposed skin.  You look up, but no further droplets fall."))
     category:text(ccb.content.text("Something above the clouds glows, creating a hazy patch of light.  It stays in place for a few moments before speeding away to the <random_direction>."))
     category:text(ccb.content.text("You see the vague outlines of a humanoid figure in the distance.  As soon as you catch sight of it, there is a blur of motion and it vanishes."))

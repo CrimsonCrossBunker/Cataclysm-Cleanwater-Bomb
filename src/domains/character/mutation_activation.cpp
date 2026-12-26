@@ -11,7 +11,8 @@
 #include <memory>
 #include <unordered_map>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_combat_tech.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/systems/cata_utility.h"
@@ -122,7 +123,8 @@ void ccb::domains::character::recalculate_size( Character &char_self )
     char_self.mind().path_settings->size = char_self.body_state().size_class;
 }
 
-void ccb::domains::character::mutation_effect( Character &char_self,  const trait_id &mut, const bool worn_destroyed_override )
+void ccb::domains::character::mutation_effect( Character &char_self,  const trait_id &mut,
+        const bool worn_destroyed_override )
 {
     map *const here = ( char_self.world() != nullptr &&
                         char_self.world()->active_map_context() != nullptr )
@@ -167,9 +169,9 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
         // initial check for rigid items to pull off, doesn't matter what else the item has you can only wear one rigid item
         if( branch.conflicts_with_item_rigid( armor ) ) {
             char_self.add_msg_player_or_npc( m_bad,
-                                   _( "Your %s is pushed off!" ),
-                                   _( "<npcname>'s %s is pushed off!" ),
-                                   armor.tname() );
+                                             _( "Your %s is pushed off!" ),
+                                             _( "<npcname>'s %s is pushed off!" ),
+                                             armor.tname() );
             if( here != nullptr ) {
                 here->add_item_or_charges( char_self.pos_bub( *here ), armor );
             }
@@ -197,17 +199,17 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
         }
         if( !worn_destroyed_override && branch.destroys_gear ) {
             char_self.add_msg_player_or_npc( m_bad,
-                                   _( "Your %s is destroyed!" ),
-                                   _( "<npcname>'s %s is destroyed!" ),
-                                   armor.tname() );
+                                             _( "Your %s is destroyed!" ),
+                                             _( "<npcname>'s %s is destroyed!" ),
+                                             armor.tname() );
             if( here != nullptr ) {
                 ccb::domains::items::spill_contents( armor, here, char_self.pos_bub( *here ) );
             }
         } else {
             char_self.add_msg_player_or_npc( m_bad,
-                                   _( "Your %s is pushed off!" ),
-                                   _( "<npcname>'s %s is pushed off!" ),
-                                   armor.tname() );
+                                             _( "Your %s is pushed off!" ),
+                                             _( "<npcname>'s %s is pushed off!" ),
+                                             armor.tname() );
             if( here != nullptr ) {
                 here->add_item_or_charges( char_self.pos_bub( *here ), armor );
             }
@@ -270,12 +272,14 @@ bool Character::has_active_mutation( const trait_id &b ) const
     return iter != body_state_.cached_mutations.end() && iter->second.powered;
 }
 
-time_duration Character::get_cost_timer( const trait_id &mut ) const
+time_duration ccb::domains::character::get_cost_timer( const Character &char_self,
+        const trait_id &mut )
 {
-    const auto iter = body_state_.cached_mutations.find( mut );
-    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations( *this );
+    const auto iter = char_self.body_state().cached_mutations.find( mut );
+    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations(
+            char_self );
     const auto all_iter = std::find( all_mut.begin(), all_mut.end(), mut );
-    if( iter != body_state_.cached_mutations.end() ) {
+    if( iter != char_self.body_state().cached_mutations.end() ) {
         return iter->second.charge;
     } else if( all_iter == all_mut.end() ) {
         // dont have the mutation personally and can't find it in enchantments (this shouldn't happen)
@@ -285,10 +289,12 @@ time_duration Character::get_cost_timer( const trait_id &mut ) const
     return 0_turns;
 }
 
-void ccb::domains::character::set_cost_timer( Character &char_self,  const trait_id &mut, time_duration set )
+void ccb::domains::character::set_cost_timer( Character &char_self,  const trait_id &mut,
+        time_duration set )
 {
     const auto iter = char_self.body_state().cached_mutations.find( mut );
-    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations( char_self );
+    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations(
+            char_self );
     const auto all_iter = std::find( all_mut.begin(), all_mut.end(), mut );
     if( iter != char_self.body_state().cached_mutations.end() ) {
         iter->second.charge = set;
@@ -299,12 +305,15 @@ void ccb::domains::character::set_cost_timer( Character &char_self,  const trait
     }
 }
 
-void ccb::domains::character::mod_cost_timer( Character &char_self,  const trait_id &mut, time_duration mod )
+void ccb::domains::character::mod_cost_timer( Character &char_self,  const trait_id &mut,
+        time_duration mod )
 {
-    ccb::domains::character::set_cost_timer( char_self,  mut, char_self.get_cost_timer( mut ) + mod );
+    ccb::domains::character::set_cost_timer( char_self,  mut,
+            ccb::domains::character::get_cost_timer( char_self,  mut ) + mod );
 }
 
-bool ccb::domains::character::is_category_allowed( const Character &char_self,  const std::vector<mutation_category_id> &category )
+bool ccb::domains::character::is_category_allowed( const Character &char_self,
+        const std::vector<mutation_category_id> &category )
 {
     bool allowed = false;
     bool restricted = false;
@@ -327,7 +336,8 @@ bool ccb::domains::character::is_category_allowed( const Character &char_self,  
 
 }
 
-bool ccb::domains::character::is_category_allowed( const Character &char_self,  const mutation_category_id &category )
+bool ccb::domains::character::is_category_allowed( const Character &char_self,
+        const mutation_category_id &category )
 {
     bool allowed = false;
     bool restricted = false;
@@ -377,7 +387,8 @@ bool ccb::domains::character::can_use_heal_item( const Character &char_self,  co
     return can_use;
 }
 
-bool ccb::domains::character::can_install_cbm_on_bp( const Character &char_self,  const std::vector<bodypart_id> &bps )
+bool ccb::domains::character::can_install_cbm_on_bp( const Character &char_self,
+        const std::vector<bodypart_id> &bps )
 {
     bool can_install = true;
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
@@ -399,7 +410,8 @@ void Character::activate_mutation( const trait_id &mut )
     }
 }
 
-namespace {
+namespace
+{
 
 void activate_tree_communion_mutation( Character &char_self, map &here,
                                        Character::trait_data &tdata )
@@ -426,7 +438,8 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
     }
 
     if( char_self.has_flag( json_flag_TREE_COMMUNION_PLUS ) ) {
-        char_self.add_msg_if_player( _( "You close your eyes and reach out to the spirits of the forest." ) );
+        char_self.add_msg_if_player(
+            _( "You close your eyes and reach out to the spirits of the forest." ) );
     } else if( char_self.has_flag( json_flag_ROOTS2 ) || char_self.has_flag( json_flag_ROOTS3 ) ||
                char_self.has_flag( json_flag_CHLOROMORPH ) ) {
         char_self.add_msg_if_player( _( "You reach out to the trees with your roots." ) );
@@ -534,12 +547,13 @@ bool trigger_activated_mutation_effect( Character &char_self, map *here, const t
             : nullptr;
         if( !slime ) {
             // Oops, no room to divide!
-            char_self.add_msg_if_player( m_bad, _( "You focus, but are too hemmed in to birth a new slime microbian!" ) );
+            char_self.add_msg_if_player( m_bad,
+                                         _( "You focus, but are too hemmed in to birth a new slime microbian!" ) );
             tdata.powered = false;
             return false;
         }
         char_self.add_msg_if_player( m_good,
-                           _( "You focus, and with a pleasant splitting feeling, birth a new slime microbian!" ) );
+                                     _( "You focus, and with a pleasant splitting feeling, birth a new slime microbian!" ) );
         slime->friendly = -1;
         char_self.add_msg_if_player( m_good, SNIPPET.random_from_category( "slime_generate",
                                      char_self.world() ).value_or(
@@ -587,10 +601,10 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
     int cost = mdata.cost;
     // You can take yourself halfway to Near Death levels of hunger/thirst.
     // Sleepiness can go to Exhausted.
-    if( !char_self.can_power_mutation( mut ) ) {
+    if( !ccb::domains::character::can_power_mutation( char_self,  mut ) ) {
         // Insufficient Foo to *maintain* operation is handled in player::suffer
         char_self.add_msg_if_player( m_warning, _( "You feel like using your %s would kill you!" ),
-                           char_self.mutation_name( mut ) );
+                                     char_self.mutation_name( mut ) );
         return;
     }
 
@@ -643,7 +657,7 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
     }
     ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
     "on_mutation_activated", {
-        { "character", static_cast<const Character *>( (&char_self) ) },
+        { "character", static_cast<const Character *>( ( &char_self ) ) },
         { "mutation", ccb::sim::scripting::DomainCallbackId{ "mutation", mut.str() } }
     } );
     const auto current = char_self.body_state().cached_mutations.find( mut );
@@ -655,7 +669,8 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
     if( mdata.transform ) {
         const cata::value_ptr<mut_transform> trans = mdata.transform;
         char_self.mod_moves( - trans->moves );
-        ccb::domains::character::switch_mutations( char_self,  mut, trans->target, trans->active, trans->safe );
+        ccb::domains::character::switch_mutations( char_self,  mut, trans->target, trans->active,
+                trans->safe );
 
         if( !mdata.transform->msg_transform.empty() ) {
             char_self.add_msg_if_player( m_neutral, mdata.transform->msg_transform );
@@ -713,7 +728,8 @@ void Character::deactivate_mutation( const trait_id &mut )
 
 trait_id ccb::domains::character::trait_by_invlet( const Character &char_self,  const int ch )
 {
-    for( const std::pair<const trait_id, Character::trait_data> &mut : char_self.body_state().cached_mutations ) {
+    for( const std::pair<const trait_id, Character::trait_data> &mut :
+         char_self.body_state().cached_mutations ) {
         if( mut.second.key == ch ) {
             return mut.first;
         }

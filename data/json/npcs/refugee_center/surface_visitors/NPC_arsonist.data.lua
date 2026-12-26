@@ -102,7 +102,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "talk_flag_TALK_ARSONIST_SUPPLIED" } }),
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },

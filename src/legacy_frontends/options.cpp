@@ -19,6 +19,13 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/options_helpers.h"
+#if defined(SDL_SOUND)
+    #include "legacy_frontends/audio/sdlsound.h"
+#endif
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 
 #if defined(__ANDROID__)
     #include <jni.h>
@@ -163,7 +170,7 @@ static std::vector<options_manager::id_and_option> legacy_build_soundpacks_list(
 {
     std::vector<options_manager::id_and_option> result;
     search_resource_into( SOUNDPACKS, result,
-                          std::vector<cata_path>{ PATH_INFO::user_sound(), PATH_INFO::data_sound() },
+                          std::vector<cata_path> { PATH_INFO::user_sound(), PATH_INFO::data_sound() },
                           "soundpack", PATH_INFO::soundpack_conf() );
     if( result.empty() ) {
         result.emplace_back( "Menu_Sound_Test", to_translation( "Menu_Sound_Test" ) );
@@ -298,6 +305,8 @@ void register_legacy_frontend_option_pages( options_manager &mgr )
 #if defined(TILES) && defined(USE_SDL3) && ( defined(__linux__) || defined(_WIN32) ) && !defined(__ANDROID__)
     if( std::thread::hardware_concurrency() >= 4 ) {
         mgr.set_int_option_default( "VISION_PREPARATION_WORKERS", 4 );
+        mgr.set_int_option_default( "RENDER_PREPARATION_WORKERS", 4 );
+        mgr.set_int_option_default( "AI_REACHABILITY_WORKERS", 2 );
     }
 #endif
     mgr.add_options_graphics();
@@ -307,12 +316,24 @@ void register_legacy_frontend_option_pages( options_manager &mgr )
 void post_load_legacy_options( options_manager &mgr )
 {
 #if defined(SDL_SOUND)
-    sounds::sound_enabled = mgr.get_option<bool>( "SOUND_ENABLED" );
+    sync_sound_enabled_state( mgr.get_option<bool>( "SOUND_ENABLED" ) );
 #else
     ( void )mgr;
 #endif
 #if defined(__ANDROID__)
     android_apply_system_ui_mode();
+#endif
+}
+
+void on_cache_update_legacy_options( const options_manager &mgr )
+{
+#if defined(TILES)
+    ccb::frame_clock::sync_from_options( mgr );
+    const bool overlay_on = mgr.has_option( "PERF_OVERLAY" ) &&
+                            mgr.get_option<bool>( "PERF_OVERLAY" );
+    ccb::frame_profiler::profiler().set_overlay_enabled( overlay_on );
+#else
+    ( void )mgr;
 #endif
 }
 
@@ -328,5 +349,6 @@ void register_legacy_options_hooks( options_manager &mgr ) noexcept
 {
     mgr.set_frontend_hooks( &legacy_build_soundpacks_list,
                             &register_legacy_frontend_option_pages,
-                            &post_load_legacy_options );
+                            &post_load_legacy_options,
+                            &on_cache_update_legacy_options );
 }

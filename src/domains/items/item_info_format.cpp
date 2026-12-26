@@ -1,4 +1,4 @@
-#include "item.h"
+#include "domains/items/item_types.h"
 
 #include <cstddef>
 #include <string>

@@ -49,6 +49,22 @@ struct mod_tileset_ascii_definition {
     bool bold = false;
 };
 
+struct mod_tileset_state_modifier_tile {
+    std::string state_id;
+    std::optional<int> fg;
+    std::optional<int> offset_x;
+    std::optional<int> offset_y;
+};
+
+struct mod_tileset_state_modifier_group {
+    std::string id;
+    bool override_lower = false;
+    bool use_offset = true;
+    std::vector<std::string> whitelist;
+    std::vector<std::string> blacklist;
+    std::vector<mod_tileset_state_modifier_tile> tiles;
+};
+
 struct mod_tileset_atlas_definition {
     std::string file;
     int sprite_width = 0;
@@ -63,6 +79,9 @@ struct mod_tileset_atlas_definition {
     int transparency_b = -1;
     std::vector<mod_tileset_tile_definition> tiles;
     std::vector<mod_tileset_ascii_definition> ascii;
+    std::vector<mod_tileset_state_modifier_group> state_modifiers;
+    std::vector<std::string> global_warp_whitelist;
+    std::vector<std::string> global_warp_blacklist;
 };
 
 struct mod_tileset_overlay_ordering {

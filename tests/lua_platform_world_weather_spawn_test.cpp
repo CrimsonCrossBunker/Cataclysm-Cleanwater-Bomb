@@ -1,4 +1,5 @@
 #include "lua_platform_world_test_helpers.h"
+#include "domains/creatures/monster.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "domains/character/pimpl.h"

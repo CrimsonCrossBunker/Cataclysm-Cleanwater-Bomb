@@ -2,7 +2,6 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,7 +24,6 @@
 #include "domains/character/character_martial_arts.h"
 #include "domains/character/character_types.h"
 #include "domains/character/effect.h"
-#include "domains/character/pimpl.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
 #include "domains/items/flag.h"
@@ -46,6 +44,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/stats/modifier_stack.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 class map;
 class vehicle;
@@ -106,7 +105,7 @@ void ccb::domains::character::init_new_character( Character &char_self )
         }
     }
 
-    const profession *prof = char_self.get_profession();
+    const profession *prof = ccb::domains::character::get_profession( char_self );
     if( prof && prof->has_platform_start_handler() ) {
         ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_character_start_handler(
             "profession", prof->ident().str(), prof->platform_start_mod(),
@@ -200,7 +199,7 @@ void Character::mod_stat( const std::string &stat, float modifier )
     } else if( stat == "int" ) {
         ccb::domains::character::mod_int_bonus( *this,  modifier );
     } else if( stat == "healthy" ) {
-        mod_livestyle( modifier );
+        ccb::domains::character::mod_livestyle( *this,  modifier );
     } else if( stat == "sensitive" ) {
         ccb::domains::character::mod_sensitive( *this,  static_cast<int>( modifier ) );
     } else if( stat == "sensitive_mod" ) {
@@ -290,10 +289,15 @@ int ccb::domains::character::swim_speed( const Character &char_self )
     return ret;
 }
 
+bool ccb::domains::character::has_leg_support( const Character &char_self )
+{
+    return enough_working_legs( char_self ) ||
+           char_self.inventory_state().weapon.has_flag( flag_CRUTCHES );
+}
+
 bool Character::is_on_ground() const
 {
-    return ( !ccb::domains::character::enough_working_legs( *this ) &&
-             !inventory_.weapon.has_flag( flag_CRUTCHES ) ) ||
+    return !ccb::domains::character::has_leg_support( *this ) ||
            has_effect( effect_downed ) || is_prone();
 }
 
@@ -314,7 +318,7 @@ void Character::normalize()
     ccb::domains::character::recalc_hp( *this );
     set_all_parts_temp_conv( BODYTEMP_NORM );
     set_stamina( get_stamina_max() );
-    metabolism_.oxygen = get_oxygen_max();
+    metabolism_.oxygen = ccb::domains::character::get_oxygen_max( *this );
 }
 
 
@@ -450,7 +454,7 @@ void apply_reset_stats_traits_and_conditions( Character &who )
 
 void apply_reset_stats_dodge_modifiers( Character &who )
 {
-    who.mod_dodge_bonus( who.mabuff_dodge_bonus() );
+    who.mod_dodge_bonus( ccb::domains::character::mabuff_dodge_bonus( who ) );
     if( who.has_trait( trait_WHISKERS ) &&
         !ccb::domains::character::natural_attack_restricted_on( who, bodypart_id( "mouth" ) ) ) {
         who.mod_dodge_bonus( 1 );
@@ -496,20 +500,29 @@ void Character::reset_stats()
     progression_.martial_arts_data->ma_static_effects( *this );
 
     // Effects
-    for( const auto &maps : *effects ) {
-        for( const auto &i : maps.second ) {
-            const effect &it = i.second;
-            const bool reduced = resists_effect( it );
-            const std::string source_id = "reset_stats:effect:" + maps.first.str() + ":" + i.first.id().str();
-            const std::string label = it.disp_name();
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::str, source_id, label,
-                    it.get_mod( "STR", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::dex, source_id, label,
-                    it.get_mod( "DEX", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::per, source_id, label,
-                    it.get_mod( "PER", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::intel, source_id, label,
-                    it.get_mod( "INT", reduced ) );
+    if( has_any_effects() ) {
+        for( const auto &maps : *effects ) {
+            for( const auto &i : maps.second ) {
+                const effect &it = i.second;
+                const bool reduced = resists_effect( it );
+                const int mod_str = it.get_mod( "STR", reduced );
+                const int mod_dex = it.get_mod( "DEX", reduced );
+                const int mod_per = it.get_mod( "PER", reduced );
+                const int mod_int = it.get_mod( "INT", reduced );
+                if( ( mod_str | mod_dex | mod_per | mod_int ) == 0 ) {
+                    continue;
+                }
+                const std::string source_id = "reset_stats:effect:" + maps.first.str() + ":" + i.first.id().str();
+                const std::string label = it.disp_name();
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::str, source_id, label,
+                        mod_str );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::dex, source_id, label,
+                        mod_dex );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::per, source_id, label,
+                        mod_per );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::intel, source_id, label,
+                        mod_int );
+            }
         }
     }
 
@@ -541,7 +554,7 @@ void Character::reset()
 {
     ccb::domains::character::reset_bonuses_preserving_hardcoded( *this );
     reset_stats();
-    recalc_speed_bonus();
+    ccb::domains::character::recalc_speed_bonus( *this );
 }
 
 
@@ -552,7 +565,8 @@ bool ccb::domains::character::can_lift( const Character &char_self,  item &obj )
     int str = ccb::domains::character::get_lift_str( char_self );
     if( char_self.body_state().mounted_creature ) {
         auto *const mons = char_self.body_state().mounted_creature.get();
-        str = mons->mech_str_addition() == 0 ? str : mons->mech_str_addition();
+        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str :
+              ccb::domains::creatures::mech_str_addition( *mons );
     }
     const int npc_str = ccb::domains::character::get_lift_assist( char_self );
     return str + npc_str >= ccb::domains::items::lift_strength( obj );
@@ -564,7 +578,8 @@ bool ccb::domains::character::can_lift( const Character &char_self,  vehicle &ve
     int str = ccb::domains::character::get_lift_str( char_self );
     if( char_self.body_state().mounted_creature ) {
         auto *const mons = char_self.body_state().mounted_creature.get();
-        str = mons->mech_str_addition() == 0 ? str : mons->mech_str_addition();
+        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str :
+              ccb::domains::creatures::mech_str_addition( *mons );
     }
     const int npc_str = ccb::domains::character::get_lift_assist( char_self );
     return str + npc_str >= ccb::domains::vehicles::kinematics::lift_strength( veh,  here );

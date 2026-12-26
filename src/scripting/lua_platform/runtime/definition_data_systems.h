@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "domains/systems/enums.h"
+#include "domains/crafting/requirements.h"
 #include "scripting/lua_platform/lua_platform_content.h"
 #include "scripting/lua_platform/lua_platform_content_text.h"
 

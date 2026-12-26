@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -94,7 +97,7 @@ std::optional<game_handle_error> validate_vehicle_relocation_source(
     Character &you = ( here.world() != nullptr ? here.world()->u() : world->u() );
     if( you.get_grab_type() == object_type::VEHICLE ) {
         const optional_vpart_position grabbed_vehicle = here.veh_at(
-                you.pos_bub() + you.body_state().grab_point );
+                    you.pos_bub() + you.body_state().grab_point );
         if( grabbed_vehicle && &grabbed_vehicle->vehicle() == &entry ) {
             return game_handle_error{
                 "unsupported_state",

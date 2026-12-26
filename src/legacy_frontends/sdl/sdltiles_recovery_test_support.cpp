@@ -102,7 +102,7 @@ std::unique_ptr<cata_tiles> renderer_recovery_test_support::make_test_tiles(
     const std::shared_ptr<const tileset> &ts )
 {
     std::unique_ptr<cata_tiles> tiles = std::make_unique<cata_tiles>( renderer, geometry, ts_cache );
-    tiles->tileset_ptr = ts;
+    tiles->store_tileset_ptr( ts );
     tiles->set_draw_scale( 16 );
     return tiles;
 }
@@ -197,7 +197,8 @@ bool renderer_recovery_test_support::setup_renderer( const std::string &driver )
     test_fixture_saved = {
         TERMINAL_WIDTH, TERMINAL_HEIGHT, fontwidth, fontheight, scaling_factor,
         WindowWidth, WindowHeight, DrawableWidth, DrawableHeight, pixel_format, direct3d_mode,
-        needupdate, recovery_redraw_pending, cata_cursesport::curses_render_epoch
+        needupdate, recovery_redraw_pending,
+        cata_cursesport::curses_render_epoch.load( std::memory_order_acquire )
     };
     recovery_redraw_pending = false;
 
@@ -240,11 +241,11 @@ bool renderer_recovery_test_support::install_character_preview_targets()
     if( tilecontext ) {
         return false;
     }
-    tilecontext = std::make_unique<cata_tiles>( renderer, geometry, ts_cache );
+    store_tilecontext_safe( std::make_shared<cata_tiles>( renderer, geometry, ts_cache ) );
     tilecontext->char_preview_work_tex = CreateTexture( renderer, SDL_PIXELFORMAT_ARGB8888,
-        SDL_TEXTUREACCESS_TARGET, 8, 8 );
+                                         SDL_TEXTUREACCESS_TARGET, 8, 8 );
     tilecontext->char_preview_tex = CreateTexture( renderer, SDL_PIXELFORMAT_ARGB8888,
-        SDL_TEXTUREACCESS_TARGET, 4, 4 );
+                                    SDL_TEXTUREACCESS_TARGET, 4, 4 );
     return tilecontext->char_preview_work_tex && tilecontext->char_preview_tex;
 }
 
@@ -260,7 +261,7 @@ bool renderer_recovery_test_support::tile_preparation_used_workers()
 
 void renderer_recovery_test_support::remove_character_preview_context()
 {
-    tilecontext.reset();
+    store_tilecontext_safe( nullptr );
 }
 
 void renderer_recovery_test_support::teardown_software_renderer()
@@ -301,7 +302,8 @@ void renderer_recovery_test_support::teardown_software_renderer()
     recovery_redraw_pending = test_fixture_saved.recovery_redraw_pending;
     test_drawable_override_w = -1;
     test_drawable_override_h = -1;
-    cata_cursesport::curses_render_epoch = test_fixture_saved.curses_render_epoch;
+    cata_cursesport::curses_render_epoch.store(
+        test_fixture_saved.curses_render_epoch, std::memory_order_release );
 
     if( test_fixture_acquired_video ) {
         SDL_QuitSubSystem( SDL_INIT_VIDEO );
@@ -404,8 +406,8 @@ std::shared_ptr<const tileset> renderer_recovery_test_support::upload_test_bundl
 point renderer_recovery_test_support::character_preview_size( const Character &ch, int scale )
 {
     auto ts = std::const_pointer_cast<tileset>( install_synthetic_bundle(
-            "character_preview_test", "color_pixel_sepia_light",
-            renderer_coordinator.instance_generation(), renderer_coordinator.textures_generation() ) );
+                  "character_preview_test", "color_pixel_sepia_light",
+                  renderer_coordinator.instance_generation(), renderer_coordinator.textures_generation() ) );
     ts->tile_width = 1;
     ts->tile_height = 1;
     tile_type player_tile;
@@ -413,7 +415,7 @@ point renderer_recovery_test_support::character_preview_size( const Character &c
     ts->create_tile_type( "player_male", tile_type( player_tile ) );
     ts->create_tile_type( "player_female", tile_type( player_tile ) );
     cata_tiles preview( renderer, geometry, ts_cache );
-    preview.tileset_ptr = ts;
+    preview.store_tileset_ptr( ts );
     point size;
     preview.render_character_preview( ch, scale, size.x, size.y );
     return size;
@@ -625,7 +627,7 @@ std::optional<point> renderer_recovery_test_support::map_cell_at_window_point(
     context.coordinate_input_received = true;
     context.coordinate = point( buffer_point.x, buffer_point.y );
     const std::optional<tripoint_bub_ms> mapped = context.get_coordinates(
-            capture_win, center, true );
+                capture_win, center, true );
     return mapped ? std::optional<point>( mapped->xy().raw() ) : std::nullopt;
 }
 

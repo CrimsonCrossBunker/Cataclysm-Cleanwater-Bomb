@@ -28,7 +28,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"
@@ -67,34 +66,35 @@ int Character::get_lifestyle() const
     int over_factor = std::round( std::max( 0.0f,
                                             5 * ( bmi - character_weight_category::obese ) ) );
     int under_factor = std::round( std::max( 0.0f,
-        50 * ( character_weight_category::normal - bmi ) ) );
+                                   50 * ( character_weight_category::normal - bmi ) ) );
     return std::max( metabolism_.lifestyle - ( over_factor + under_factor ), -200 );
 }
 
-int Character::get_daily_health() const
+int ccb::domains::character::get_daily_health( const Character &char_self )
 {
-    return metabolism_.daily_health;
+    return char_self.metabolism().daily_health;
 }
 
-int Character::get_health_tally() const
+int ccb::domains::character::get_health_tally( const Character &char_self )
 {
-    return metabolism_.health_tally;
+    return char_self.metabolism().health_tally;
 }
 
-void Character::set_lifestyle( int nhealthy )
+void ccb::domains::character::set_lifestyle( Character &char_self,  int nhealthy )
 {
-    metabolism_.lifestyle = nhealthy;
+    char_self.metabolism().lifestyle = nhealthy;
 }
-void Character::mod_livestyle( int nhealthy )
+void ccb::domains::character::mod_livestyle( Character &char_self,  int nhealthy )
 {
-    metabolism_.lifestyle += enchantment_cache->modify_value( enchant_vals::mod::HEALTHY_RATE, nhealthy );
+    char_self.metabolism().lifestyle += char_self.enchantment_cache->modify_value(
+                                            enchant_vals::mod::HEALTHY_RATE, nhealthy );
     // Clamp lifestyle between [-200, 200]
-    metabolism_.lifestyle = std::max( metabolism_.lifestyle, -200 );
-    metabolism_.lifestyle = std::min( metabolism_.lifestyle, 200 );
+    char_self.metabolism().lifestyle = std::max( char_self.metabolism().lifestyle, -200 );
+    char_self.metabolism().lifestyle = std::min( char_self.metabolism().lifestyle, 200 );
 }
-void Character::set_daily_health( int nhealthy_mod )
+void ccb::domains::character::set_daily_health( Character &char_self,  int nhealthy_mod )
 {
-    metabolism_.daily_health = nhealthy_mod;
+    char_self.metabolism().daily_health = nhealthy_mod;
 }
 void Character::mod_daily_health( int nhealthy_mod, int cap )
 {
@@ -132,9 +132,9 @@ void Character::mod_daily_health( int nhealthy_mod, int cap )
     metabolism_.daily_health = std::max( metabolism_.daily_health, low_cap );
 }
 
-void Character::mod_health_tally( int mod )
+void ccb::domains::character::mod_health_tally( Character &char_self,  int mod )
 {
-    metabolism_.health_tally += mod;
+    char_self.metabolism().health_tally += mod;
 }
 
 int Character::get_stored_kcal() const
@@ -142,9 +142,9 @@ int Character::get_stored_kcal() const
     return metabolism_.stored_calories / 1000;
 }
 
-int Character::kcal_speed_penalty() const
+int ccb::domains::character::kcal_speed_penalty( const Character &char_self )
 {
-    if( !ccb::domains::character::needs_food( *this ) ) {
+    if( !ccb::domains::character::needs_food( char_self ) ) {
         return 0;
     }
     static const std::vector<std::pair<float, float>> starv_thresholds = { {
@@ -154,18 +154,20 @@ int Character::kcal_speed_penalty() const
             std::make_pair( character_weight_category::normal, 0.0f )
         }
     };
-    if( get_kcal_percent() > 0.95f ) {
+    if( char_self.get_kcal_percent() > 0.95f ) {
         return 0;
     } else {
-        return std::round( multi_lerp( starv_thresholds, get_bmi_fat() ) );
+        return std::round( multi_lerp( starv_thresholds, char_self.get_bmi_fat() ) );
     }
 }
 
 std::string ccb::domains::character::debug_weary_info( const Character &char_self )
 {
     int amt = char_self.metabolism().activity_history.weariness();
-    std::string max_act = ccb::domains::character::activity_level_str( char_self,  ccb::domains::character::maximum_exertion_level( char_self ) );
-    float move_mult = ccb::domains::character::exertion_adjusted_move_multiplier( char_self,  EXTRA_EXERCISE );
+    std::string max_act = ccb::domains::character::activity_level_str( char_self,
+                          ccb::domains::character::maximum_exertion_level( char_self ) );
+    float move_mult = ccb::domains::character::exertion_adjusted_move_multiplier( char_self,
+                      EXTRA_EXERCISE );
 
     int bmr = ccb::domains::character::base_bmr( char_self );
     std::string weary_internals = char_self.metabolism().activity_history.debug_weary_info();
@@ -174,11 +176,12 @@ std::string ccb::domains::character::debug_weary_info( const Character &char_sel
     int current = ccb::domains::character::weariness_level( char_self );
     int morale = char_self.get_morale_level();
     int weight = units::to_gram<int>( ccb::domains::character::bodyweight( char_self ) );
-    float bmi = char_self.get_bmi();
+    float bmi = ccb::domains::character::get_bmi( char_self );
 
     return string_format( "Weariness: %d Max Full Exert: %s Mult: %g\n BMR: %d CARDIO FITNESS: %d\n %s Thresh: %d At: %d\n Kcal: %d/%d Sleepiness: %d Morale: %d Wgt: %d (BMI %.1f)",
                           amt, max_act, move_mult, bmr, cardio_mult, weary_internals, thresh, current,
-                          char_self.get_stored_kcal(), char_self.get_healthy_kcal(), char_self.metabolism().sleepiness, morale, weight, bmi );
+                          char_self.get_stored_kcal(), char_self.get_healthy_kcal(), char_self.metabolism().sleepiness,
+                          morale, weight, bmi );
 }
 
 void Character::mod_stored_kcal( int nkcal, const bool ignore_weariness )
@@ -188,7 +191,8 @@ void Character::mod_stored_kcal( int nkcal, const bool ignore_weariness )
     }
 }
 
-void ccb::domains::character::mod_stored_calories( Character &char_self,  int ncal, const bool ignore_weariness )
+void ccb::domains::character::mod_stored_calories( Character &char_self,  int ncal,
+        const bool ignore_weariness )
 {
     int nkcal = ncal / 1000;
     if( nkcal > 0 ) {
@@ -201,7 +205,8 @@ void ccb::domains::character::mod_stored_calories( Character &char_self,  int nc
         char_self.metabolism().activity_history.calorie_adjust( ncal );
     }
     if( ncal < 0 || std::numeric_limits<int>::max() - ncal > char_self.metabolism().stored_calories ) {
-        ccb::domains::character::set_stored_calories( char_self,  char_self.metabolism().stored_calories + ncal );
+        ccb::domains::character::set_stored_calories( char_self,
+                char_self.metabolism().stored_calories + ncal );
     }
 }
 
@@ -227,7 +232,8 @@ void ccb::domains::character::set_stored_calories( Character &char_self,  int ca
 
 int Character::get_healthy_kcal() const
 {
-    float healthy_weight = ccb::domains::character::get_cached_organic_size( *this ) * 5.0f * std::pow( height() / 100.0f, 2 );
+    float healthy_weight = ccb::domains::character::get_cached_organic_size( *this ) * 5.0f * std::pow(
+                               height() / 100.0f, 2 );
     return std::floor( KCAL_PER_KG * healthy_weight );
 }
 
@@ -280,7 +286,7 @@ int Character::get_thirst() const
 int Character::get_instant_thirst() const
 {
     return metabolism_.thirst - std::max( units::to_milliliter<int>
-                              ( metabolism_.stomach.get_water() / 10 ), 0 );
+                                          ( metabolism_.stomach.get_water() / 10 ), 0 );
 }
 
 void Character::mod_thirst( int nthirst )
@@ -307,9 +313,9 @@ void Character::mod_sleepiness( int nsleepiness )
     set_sleepiness( metabolism_.sleepiness + nsleepiness );
 }
 
-void Character::mod_sleep_deprivation( int nsleep_deprivation )
+void ccb::domains::character::mod_sleep_deprivation( Character &char_self,  int nsleep_deprivation )
 {
-    set_sleep_deprivation( metabolism_.sleep_deprivation + nsleep_deprivation );
+    char_self.set_sleep_deprivation( char_self.metabolism().sleep_deprivation + nsleep_deprivation );
 }
 
 void Character::set_sleepiness( int nsleepiness )
@@ -328,38 +334,39 @@ void Character::set_sleepiness( sleepiness_levels nsleepiness )
 
 void Character::set_sleep_deprivation( int nsleep_deprivation )
 {
-    metabolism_.sleep_deprivation = std::min( static_cast< int >( SLEEP_DEPRIVATION_MASSIVE ), std::max( 0,
-        nsleep_deprivation ) );
+    metabolism_.sleep_deprivation = std::min( static_cast< int >( SLEEP_DEPRIVATION_MASSIVE ),
+                                    std::max( 0,
+                                            nsleep_deprivation ) );
 }
 
-time_duration Character::get_daily_sleep() const
+time_duration ccb::domains::character::get_daily_sleep( const Character &char_self )
 {
-    return metabolism_.daily_sleep;
+    return char_self.metabolism().daily_sleep;
 }
 
-void Character::mod_daily_sleep( time_duration mod )
+void ccb::domains::character::mod_daily_sleep( Character &char_self,  time_duration mod )
 {
-    metabolism_.daily_sleep += mod;
+    char_self.metabolism().daily_sleep += mod;
 }
 
-void Character::reset_daily_sleep()
+void ccb::domains::character::reset_daily_sleep( Character &char_self )
 {
-    metabolism_.daily_sleep = 0_turns;
+    char_self.metabolism().daily_sleep = 0_turns;
 }
 
-time_duration Character::get_continuous_sleep() const
+time_duration ccb::domains::character::get_continuous_sleep( const Character &char_self )
 {
-    return metabolism_.continuous_sleep;
+    return char_self.metabolism().continuous_sleep;
 }
 
-void Character::mod_continuous_sleep( time_duration mod )
+void ccb::domains::character::mod_continuous_sleep( Character &char_self,  time_duration mod )
 {
-    metabolism_.continuous_sleep += mod;
+    char_self.metabolism().continuous_sleep += mod;
 }
 
-void Character::reset_continuous_sleep()
+void ccb::domains::character::reset_continuous_sleep( Character &char_self )
 {
-    metabolism_.continuous_sleep = 0_turns;
+    char_self.metabolism().continuous_sleep = 0_turns;
 }
 
 int Character::get_sleepiness() const
@@ -374,20 +381,20 @@ int Character::get_sleep_deprivation() const
 
 
 
-float Character::get_bmi() const
+float ccb::domains::character::get_bmi( const Character &char_self )
 {
-    return get_bmi_lean() + get_bmi_fat();
+    return ccb::domains::character::get_bmi_lean( char_self ) + char_self.get_bmi_fat();
 }
 
-float Character::get_bmi_lean() const
+float ccb::domains::character::get_bmi_lean( const Character &char_self )
 {
     //strength BMIs decrease to zero as you starve (muscle atrophy)
     // CCB: scale lean BMI with a smaller strength contribution than upstream.
-    if( get_bmi_fat() < character_weight_category::normal ) {
-        const stat_mod wpen = ccb::domains::character::get_weight_penalty( *this );
-        return 14.0f + ( get_str_base() / 4.0f ) - wpen.strength;
+    if( char_self.get_bmi_fat() < character_weight_category::normal ) {
+        const stat_mod wpen = ccb::domains::character::get_weight_penalty( char_self );
+        return 14.0f + ( char_self.get_str_base() / 4.0f ) - wpen.strength;
     }
-    return 14.0f + ( get_str_base() / 4.0f );
+    return 14.0f + ( char_self.get_str_base() / 4.0f );
 }
 
 float Character::get_bmi_fat() const
@@ -404,7 +411,8 @@ bool ccb::domains::character::has_calorie_deficit( const Character &char_self )
 units::mass ccb::domains::character::bodyweight( const Character &char_self )
 {
     return std::max( 1_gram, char_self.enchantment_cache->modify_value( enchant_vals::mod::WEIGHT,
-            ccb::domains::character::bodyweight_fat( char_self ) + ccb::domains::character::bodyweight_lean( char_self ) ) );
+                     ccb::domains::character::bodyweight_fat( char_self ) + ccb::domains::character::bodyweight_lean(
+                         char_self ) ) );
 }
 
 units::mass ccb::domains::character::bodyweight_fat( const Character &char_self )
@@ -418,14 +426,16 @@ units::mass ccb::domains::character::bodyweight_lean( const Character &char_self
     //this is multiplied by our total hit size from mutated body parts (or lack of parts thereof)
     //for example a tail with a hit size of 10 means our lean mass is 10% greater
     //or if we chop off our arms and legs to get bionic replacements, we're down to about 42% of our original lean mass
-    return ccb::domains::character::get_cached_organic_size( char_self ) * units::from_kilogram( char_self.get_bmi_lean() * std::pow(
-                char_self.height() / 100.0f,
-                2 ) );
+    return ccb::domains::character::get_cached_organic_size( char_self ) * units::from_kilogram(
+               ccb::domains::character::get_bmi_lean( char_self ) * std::pow(
+                   char_self.height() / 100.0f,
+                   2 ) );
 }
 
 float ccb::domains::character::fat_ratio( const Character &char_self )
 {
-    return ccb::domains::character::bodyweight_fat( char_self ) / ccb::domains::character::bodyweight( char_self );
+    return ccb::domains::character::bodyweight_fat( char_self ) / ccb::domains::character::bodyweight(
+               char_self );
 }
 
 int Character::ugliness() const

@@ -279,16 +279,18 @@ void Character::on_damage_of_type( const effect_source &source, int adjusted_dam
 
 
 
-void Character::apply_wound( bodypart_id bp, wound_type_id wd )
+void ccb::domains::character::apply_wound( Character &char_self,  bodypart_id bp, wound_type_id wd )
 {
     if( bodypart::is_thermal_wound( wd ) ) {
-        ccb::domains::character::apply_thermal_burn( *this, bp, wd == wound_thermal_burn );
+        ccb::domains::character::apply_thermal_burn( char_self, bp, wd == wound_thermal_burn );
         return;
     }
 
-    bodypart &body_bp = body.at( bp.id() );
-    body_bp.add_or_worsen_wound( *this, wd );
-    mind_.morale->on_stat_change( "perceived_pain", get_perceived_pain() );
+    bodypart *body_bp = char_self.get_part( bp );
+    if( body_bp != nullptr ) {
+        body_bp->add_or_worsen_wound( char_self, wd );
+    }
+    char_self.mind().morale->on_stat_change( "perceived_pain", char_self.get_perceived_pain() );
 }
 
 void Character::update_wounds( time_duration time_passed )

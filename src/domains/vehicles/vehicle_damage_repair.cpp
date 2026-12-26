@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
@@ -68,6 +69,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -80,9 +84,10 @@ static const damage_type_id damage_pure( "pure" );
  * (i.e., any spot with multiple frames) will be completely destroyed, as that
  * was the collision point.
  */
-void ccb::domains::vehicles::collision::damage_all_parts( vehicle &veh_self,  float hp_percent_loss_min, float hp_percent_loss_max,
-                                float percent_of_parts_to_affect, point_rel_ms damage_origin,
-                                float damage_size )
+void ccb::domains::vehicles::collision::damage_all_parts( vehicle &veh_self,
+        float hp_percent_loss_min, float hp_percent_loss_max,
+        float percent_of_parts_to_affect, point_rel_ms damage_origin,
+        float damage_size )
 {
     for( vehicle_part &part : veh_self.parts ) {
         if( part.is_broken() || part.removed ) {
@@ -123,11 +128,13 @@ void ccb::domains::vehicles::collision::damage_all_parts( vehicle &veh_self,  fl
     }
 }
 
-void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m, float hp_percent_loss_min, float hp_percent_loss_max,
-                     float percent_of_parts_to_affect, point_rel_ms damage_origin, float damage_size )
+void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m,
+        float hp_percent_loss_min, float hp_percent_loss_max,
+        float percent_of_parts_to_affect, point_rel_ms damage_origin, float damage_size )
 {
-    ccb::domains::vehicles::collision::damage_all_parts( veh_self,  hp_percent_loss_min, hp_percent_loss_max,
-                      percent_of_parts_to_affect, damage_origin, damage_size );
+    ccb::domains::vehicles::collision::damage_all_parts( veh_self,  hp_percent_loss_min,
+            hp_percent_loss_max,
+            percent_of_parts_to_affect, damage_origin, damage_size );
 
     std::unique_ptr<RemovePartHandler> handler_ptr;
     for( int p = static_cast<int>( veh_self.parts.size() ) - 1; p >= 0; p-- ) {
@@ -169,10 +176,12 @@ void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m, float
     }
 }
 
-void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &here, vehicle_part &vp, int strain )
+void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &here,
+        vehicle_part &vp, int strain )
 {
     const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : veh_self.world();
-    if( veh_self.uses_road_transmission() && ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp ) &&
+    if( veh_self.uses_road_transmission() &&
+        ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp ) &&
         vp.info().engine_info->rated_rpm > 0 ) {
         if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self, vp ) ||
             !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self, here, vp ) ) {
@@ -194,7 +203,8 @@ void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &he
                 }
                 ccb::domains::vehicles::collision::damage_direct( veh_self, here, vp, dmg );
             }
-        } else if( veh_self.engine_load > 0.95 && rpm > continuous && ccb::sim::random::chance( wr, 3600 ) ) {
+        } else if( veh_self.engine_load > 0.95 && rpm > continuous &&
+                   ccb::sim::random::chance( wr, 3600 ) ) {
             if( driver != nullptr ) {
                 driver->add_msg_if_player( m_warning,
                                            _( "Sustained high RPM and load are wearing the %s's engine.  "
@@ -211,7 +221,9 @@ void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &he
         return;
     }
     strain = std::min( 25, strain );
-    if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && !ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) && ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) &&
+    if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) &&
+        !ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) &&
+        ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) &&
         ccb::sim::random::range( here.world(),  1, 100 ) < strain ) {
         const int dmg = ccb::sim::random::range( here.world(),  0, strain * 4 );
         ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp, dmg );
@@ -223,7 +235,8 @@ void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &he
     }
 }
 
-int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, int p, int dmg, const damage_type_id &type, bool aimed )
+int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, int p, int dmg,
+        const damage_type_id &type, bool aimed )
 {
     if( dmg < 1 ) {
         return dmg;
@@ -305,15 +318,17 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
                 overhead ? dmg : std::max( 0, dmg - protection ), type );
         return ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_armor, dmg, type );
     } else {
-        const int damage_dealt = ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_armor, dmg, type );
+        const int damage_dealt = ccb::domains::vehicles::collision::damage_direct( veh_self,  here,
+                                 vp_armor, dmg, type );
         ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target,
                 overhead ? dmg : std::max( 0, dmg - protection ), type );
         return damage_dealt;
     }
 }
 
-void ccb::domains::vehicles::collision::damage_all( vehicle &veh_self,  map &here, int dmg1, int dmg2, const damage_type_id &type,
-                          const point_rel_ms &impact )
+void ccb::domains::vehicles::collision::damage_all( vehicle &veh_self,  map &here, int dmg1,
+        int dmg2, const damage_type_id &type,
+        const point_rel_ms &impact )
 {
     if( dmg2 < dmg1 ) {
         std::swap( dmg1, dmg2 );
@@ -490,7 +505,8 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self, map &here, 
         } else if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
             add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
                                     veh_self.name, vp.name() );
-            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here, vp ) );
+            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here,
+                                      vp ) );
             ccb::domains::vehicles::topology::remove_remote_part( veh_self, here, vp );
         } else {
             add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is destroyed!" ),
@@ -507,7 +523,8 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self, map &here, 
     return dmg;
 }
 
-bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &here, vehicle_part &vp, const damage_type_id &type )
+bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &here,
+        vehicle_part &vp, const damage_type_id &type )
 {
     const itype_id &ft = vp.fuel_current();
     if( ft.is_null() ) {
@@ -542,7 +559,8 @@ bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &h
     return false;
 }
 
-int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &here, vehicle_part &vp, int dmg, const damage_type_id &type )
+int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &here,
+        vehicle_part &vp, int dmg, const damage_type_id &type )
 {
     if( vp.removed ) {
         return dmg; // part is already dead
@@ -555,6 +573,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     if( veh_self.is_autodriving ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
     }
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
     ccb::domains::maps::memory_cache_dec_set_dirty( here,  vppos, true );
     if( vp.is_broken() ) {
         return ccb::domains::vehicles::collision::break_off( veh_self,  here, vp, dmg );
@@ -579,6 +598,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     }
     int overkill_dmg = dmg - vp.hp();
     if( veh_self.mod_hp( vp, -dmg ) ) {
+        veh_self.enchantment_cache_dirty = true;
         if( veh_self.is_flyable() && !veh_self.rotors.empty() && !vpi.has_flag( VPFLAG_SIMPLE_PART ) ) {
             // If we break a part, we can no longer fly the vehicle.
             ccb::domains::vehicles::kinematics::set_flyable( veh_self,  false );
@@ -594,6 +614,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
             here.add_item_or_charges( vppos, e );
         }
         vp.items.clear();
+        veh_self.cargo_light_cache_dirty = true;
 
         ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
         veh_self.coeff_air_changed = true;
@@ -644,7 +665,8 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     return std::max( overkill_dmg, 0 );
 }
 
-void ccb::domains::vehicles::fuel::leak_fuel( const vehicle &veh_self,  map &here, vehicle_part &pt )
+void ccb::domains::vehicles::fuel::leak_fuel( const vehicle &veh_self,  map &here,
+        vehicle_part &pt )
 {
     // only liquid fuels from non-empty tanks can leak out onto map tiles
     if( !pt.is_tank() || pt.ammo_remaining( ) <= 0 ) {
@@ -652,7 +674,8 @@ void ccb::domains::vehicles::fuel::leak_fuel( const vehicle &veh_self,  map &her
     }
 
     // leak in random directions but prefer closest tiles and avoid walls or other obstacles
-    std::vector < tripoint_bub_ms > tiles = closest_points_first( veh_self.bub_part_pos( here, pt ), 1 );
+    std::vector < tripoint_bub_ms > tiles = closest_points_first( veh_self.bub_part_pos( here, pt ),
+                                            1 );
     tiles.erase( std::remove_if( tiles.begin(), tiles.end(), [&here]( const tripoint_bub_ms & e ) {
         return !here.passable( e );
     } ), tiles.end() );

@@ -46,6 +46,9 @@
 #include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -74,7 +77,7 @@ bool Character::can_mount( const monster &critter ) const
     return critter.has_flag( mon_flag_PET_MOUNTABLE ) && critter.friendly == -1 &&
            !critter.has_effect( effect_controlled ) && !critter.has_effect( effect_ridden ) &&
            critter.get_size() >= ( get_size() + 1 ) &&
-           critter.get_load_weight( this ) <= critter.weight_capacity();
+           ccb::domains::creatures::get_load_weight( critter,  this ) <= critter.weight_capacity();
 }
 
 namespace
@@ -145,8 +148,9 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
     }
     if( !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         add_entry( pet_menu_choice::manage_equipment, true, 'E', _( "Manage animal equipment" ) );
-        add_entry( pet_menu_choice::transfer_items, z.get_pet_storage() != nullptr, 'I',
-                   z.get_pet_storage() != nullptr ? _( "Transfer items" ) :
+        add_entry( pet_menu_choice::transfer_items,
+                   ccb::domains::creatures::get_pet_storage( z ) != nullptr, 'I',
+                   ccb::domains::creatures::get_pet_storage( z ) != nullptr ? _( "Transfer items" ) :
                    _( "Transfer items (equip storage first)" ) );
     }
     add_entry( pet_menu_choice::attack, true, 'A', _( "Attack" ) );
@@ -184,7 +188,7 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
         add_entry( pet_menu_choice::milk, true, 'm',
                    string_format( _( "Milk the %s" ), pet_name ) );
     }
-    if( z.shearable() ) {
+    if( ccb::domains::creatures::shearable( z ) ) {
         bool available = true;
         if( season_of_year( z.world(), calendar::now( z.world() ) ) == WINTER ) {
             add_entry( pet_menu_choice::shear, false, 'S',
@@ -238,7 +242,8 @@ void append_pet_mount_and_mech_entries( monster &z, Character &player_character,
         } else if( z.get_size() <= player_character.get_size() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
                        string_format( _( "The %s is too small to carry your weight" ), pet_name ) );
-        } else if( z.get_load_weight( &player_character ) > z.weight_capacity() ) {
+        } else if( ccb::domains::creatures::get_load_weight( z,
+                   &player_character ) > z.weight_capacity() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
                        string_format( _( "You and the equipment are too heavy for the %s" ),
                                       pet_name ) );
@@ -389,11 +394,11 @@ void handle_pet_care_or_combat_choice(
     switch( static_cast<pet_menu_choice>( choice ) ) {
         case pet_menu_choice::play_with_pet: {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    z.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "monexamine::play_with_pet",
-                        string_format( _( "Spend a few minutes to play with your %s?" ), pet_name ),
-                        false ) );
+                        z.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "monexamine::play_with_pet",
+                            string_format( _( "Spend a few minutes to play with your %s?" ), pet_name ),
+                            false ) );
             if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
                 selected_entry = "play_with_pet";
                 play_with( z );
@@ -402,11 +407,11 @@ void handle_pet_care_or_combat_choice(
         }
         case pet_menu_choice::cull_pet: {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    z.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "monexamine::cull_pet",
-                        string_format( _( "Really slaughter your %s?" ), pet_name ),
-                        false ) );
+                        z.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "monexamine::cull_pet",
+                            string_format( _( "Really slaughter your %s?" ), pet_name ),
+                            false ) );
             if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
                 notify_pet_menu_entry( z.world(), menu_payload, "cull_pet" );
                 cull( z );
@@ -458,10 +463,10 @@ void handle_pet_care_or_combat_choice(
             break;
         case pet_menu_choice::attack: {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    z.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "monexamine::pet_attack",
-                        _( "You may be attacked!  Proceed?" ), false ) );
+                        z.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "monexamine::pet_attack",
+                            _( "You may be attacked!  Proceed?" ), false ) );
             if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
                 notify_pet_menu_entry( z.world(), menu_payload, "attack" );
                 const ccb::sim::WorldRuntime *const rt = z.world();
@@ -562,10 +567,10 @@ bool monexamine::mech_hack( monster &z )
     itype_id card_type = itype_id_military;
     if( player_character.has_amount( card_type, 1 ) ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                rt,
-                ccb::protocol::ChoiceSpec::confirm(
-                    "monexamine::mech_hack",
-                    _( "Swipe your ID card into the mech's security port?" ), false ) );
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "monexamine::mech_hack",
+                        _( "Swipe your ID card into the mech's security port?" ), false ) );
         if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
             player_character.mod_moves( -100 );
             z.make_pet( player_character );
@@ -582,12 +587,13 @@ bool monexamine::mech_hack( monster &z )
     return false;
 }
 
-static int prompt_for_amount( ccb::sim::WorldRuntime *const world, const char *const msg, const int max )
+static int prompt_for_amount( ccb::sim::WorldRuntime *const world, const char *const msg,
+                              const int max )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::integer_input(
-                "monexamine::prompt_for_amount", string_format( msg, max ), true, max ) );
+                world,
+                ccb::protocol::ChoiceSpec::integer_input(
+                    "monexamine::prompt_for_amount", string_format( msg, max ), true, max ) );
     if( ans != nullptr && !ans->cancelled && ans->int_value ) {
         return clamp( *ans->int_value, 0, max );
     }
@@ -629,8 +635,8 @@ bool monexamine::pay_bot( monster &z )
                 z.add_effect( effect_paid, time_bought, true );
                 z.friendly = -1;
                 const std::string msg = string_format(
-                    _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
-                    z.get_name(), to_string( rt, z.get_effect_dur( effect_pet ) ) );
+                                            _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
+                                            z.get_name(), to_string( rt, z.get_effect_dur( effect_pet ) ) );
                 ccb::sim::messages::push( player_character.world(),  m_info, "%s", msg );
                 return true;
             }
@@ -683,10 +689,10 @@ bool monexamine::mfriend_menu( monster &z )
             break;
         case attack: {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    z.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "monexamine::mfriend_attack",
-                        _( "You may be attacked!  Proceed?" ), false ) );
+                        z.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "monexamine::mfriend_attack",
+                            _( "You may be attacked!  Proceed?" ), false ) );
             if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
                 const ccb::sim::WorldRuntime *const rt = z.world();
                 cata_assert( rt != nullptr && rt->primary_character() != nullptr );
@@ -694,13 +700,12 @@ bool monexamine::mfriend_menu( monster &z )
             }
             break;
         }
-        case talk_to:
-            {
-                const ccb::sim::WorldRuntime *const rt = z.world();
-                cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-                ccb::domains::character::talk_to( rt->u(), talker::create( z ) );
-            }
-            break;
+        case talk_to: {
+            const ccb::sim::WorldRuntime *const rt = z.world();
+            cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+            ccb::domains::character::talk_to( rt->u(), talker::create( z ) );
+        }
+        break;
         case stop_bleeding:
             bandage_animal( z );
             break;

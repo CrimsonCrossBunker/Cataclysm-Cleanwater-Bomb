@@ -105,6 +105,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "m1911_10",
     copy_from = "gun_base_10mm_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "m1911",
     name = ccb.content.text("Colt Delta Elite pistol"),
     description = ccb.content.text("A semi-automatic pistol chambered in 10mm.  It accepts Colt Delta Elite magazines."),
@@ -139,6 +140,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "witness_10",
     copy_from = "gun_base_10mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "cz75",
     name = ccb.content.text("EAA Witness pistol"),
     description = ccb.content.text("A semi-automatic pistol chambered in 10mm and accepting EAA Witness magazines."),
@@ -172,6 +174,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "p220_10",
     copy_from = "gun_base_10mm_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "p226_357sig",
     name = ccb.content.text("SIG pistol"),
     description = ccb.content.text("A semi-automatic pistol chambered in 10mm and accepting SIG magazines."),

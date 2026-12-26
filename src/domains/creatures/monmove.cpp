@@ -66,6 +66,9 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace ccb::internal::monmove_split
 {
@@ -181,7 +184,7 @@ static bool can_monster_enter_vehicle_tile( const monster &mon, map &here,
             return false;
         }
         if( blocking_door >= 0 ) {
-            return !moving && mon.can_climb_vehicle_window( here, p );
+            return !moving && ccb::domains::creatures::can_climb_vehicle_window( mon,  here, p );
         }
         if( moving && !mon.flies() && entry_part < 0 && vp_dst.standing_part() ) {
             return false;
@@ -190,9 +193,10 @@ static bool can_monster_enter_vehicle_tile( const monster &mon, map &here,
     return true;
 }
 
-bool monster::can_climb_vehicle_window( const map &here, const tripoint_bub_ms &p ) const
+bool ccb::domains::creatures::can_climb_vehicle_window( const monster &mon,  const map &here,
+        const tripoint_bub_ms &p )
 {
-    if( !get_pathfinding_settings().allow_climb_vehicle_windows || !here.passable_ter_furn( p ) ) {
+    if( !mon.get_pathfinding_settings().allow_climb_vehicle_windows || !here.passable_ter_furn( p ) ) {
         return false;
     }
     const optional_vpart_position vehicle_tile = here.veh_at( p );
@@ -233,7 +237,8 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
         return false;
     }
 
-    if( ( !tile.passable_skip_fields() && !can_climb_vehicle_window( *here, p ) ) ||
+    if( ( !tile.passable_skip_fields() &&
+          !ccb::domains::creatures::can_climb_vehicle_window( *this,  *here, p ) ) ||
         tile.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
         ( has_impassable_fields && !immune_to_impassable_fields() ) ) {
         if( digging() ) {
@@ -475,21 +480,24 @@ float monster::rate_target_impl( Creature &c, float best, bool smart, bool alrea
  * Returns true if the given square presents a possibility of drowning for the monster: it's deep water, it's liquid,
  * the monster can drown, and there is no boardable vehicle part present.
  */
-bool monster::is_aquatic_danger( const tripoint_bub_ms &at_pos ) const
+bool ccb::domains::creatures::is_aquatic_danger( const monster &mon,
+        const tripoint_bub_ms &at_pos )
 {
-    map &here = target_map( *this );
+    map &here = target_map( mon );
     return here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, at_pos ) &&
            here.has_flag( ter_furn_flag::TFLAG_LIQUID, at_pos ) &&
-           can_drown() && !here.veh_at( at_pos ).part_with_feature( "BOARDABLE", false );
+           mon.can_drown() && !here.veh_at( at_pos ).part_with_feature( "BOARDABLE", false );
 }
 
-bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
+bool ccb::domains::creatures::die_if_drowning( monster &mon,  const tripoint_bub_ms &at_pos,
+        const int chance )
 {
-    map &here = target_map( *this );
+    map &here = target_map( mon );
 
-    if( is_aquatic_danger( at_pos ) && ccb::sim::random::chance( here.world(),  chance ) ) {
-        add_msg_if_player_sees( here.world(), at_pos, _( "The %s drowns!" ), name() );
-        die( &here, nullptr );
+    if( ccb::domains::creatures::is_aquatic_danger( mon, at_pos ) &&
+        ccb::sim::random::chance( here.world(),  chance ) ) {
+        add_msg_if_player_sees( here.world(), at_pos, _( "The %s drowns!" ), mon.name() );
+        mon.die( &here, nullptr );
         return true;
     }
     return false;
@@ -582,20 +590,23 @@ int monster::turns_to_reach( const point_bub_ms &p )
             // the doors intact.
             return 999;
         } else if( i == 0 ) {
-            turns += static_cast<double>( calc_movecost( here, pos_bub(), next ) ) / get_speed();
+            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, pos_bub(),
+                                          next ) ) / get_speed();
         } else {
-            turns += static_cast<double>( calc_movecost( here, path[i - 1], next ) ) / get_speed();
+            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, path[i - 1],
+                                          next ) ) / get_speed();
         }
     }
 
     return static_cast<int>( turns + .9 ); // Halve (to get turns) and round up
 }
 
-void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
-                             const tripoint_bub_ms &nearby_destination )
+void ccb::domains::creatures::shove_vehicle( monster &mon,
+        const tripoint_bub_ms &remote_destination,
+        const tripoint_bub_ms &nearby_destination )
 {
-    map &here = target_map( *this );
-    if( !this->has_flag( mon_flag_PUSH_VEH ) || is_hallucination() ) {
+    map &here = target_map( mon );
+    if( !mon.has_flag( mon_flag_PUSH_VEH ) || mon.is_hallucination() ) {
         return;
     }
     optional_vpart_position vp = here.veh_at( nearby_destination );
@@ -609,7 +620,7 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
     int shove_velocity = 0;
     float shove_damage_min = 0.00F;
     float shove_damage_max = 0.00F;
-    switch( this->get_size() ) {
+    switch( mon.get_size() ) {
         case creature_size::tiny:
         case creature_size::small:
             break;
@@ -647,13 +658,13 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
         return;
     }
     //~ %1$s - monster name, %2$s - vehicle name
-    add_msg_if_player_sees( world(), this->pos_bub(), m_bad,
+    add_msg_if_player_sees( mon.world(), mon.pos_bub(), m_bad,
                             _( "%1$s shoves %2$s out of their way!" ),
-                            this->disp_name(),
+                            mon.disp_name(),
                             veh.disp_name() );
     int shove_moves = shove_veh_mass_moves_factor * veh_mass / 10_kilogram;
     shove_moves = std::max( shove_moves, shove_moves_minimal );
-    this->mod_moves( -shove_moves );
+    mon.mod_moves( -shove_moves );
     const tripoint_rel_ms destination_delta( remote_destination - nearby_destination );
     const tripoint_rel_ms shove_destination( clamp( destination_delta.x(), -1, 1 ),
             clamp( destination_delta.y(), -1, 1 ),
@@ -668,4 +679,21 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
     }
     veh.move = tileray( destination_delta.xy() );
     ccb::domains::vehicles::collision::smash( veh,  here, shove_damage_min, shove_damage_max, 0.10F );
+}
+
+bool monster::can_pathfind() const
+{
+    return pathfinding_cd <= calendar::now( world() );
+}
+
+void monster::reset_pathfinding_cd()
+{
+    pathfinding_cd = calendar::now( world() );
+    pathfinding_backoff = 2_seconds;
+}
+
+void monster::increment_pathfinding_cd()
+{
+    pathfinding_cd = calendar::now( world() ) + pathfinding_backoff;
+    pathfinding_backoff = std::min( pathfinding_backoff * 2, 10_seconds );
 }

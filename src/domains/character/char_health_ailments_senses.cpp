@@ -39,7 +39,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"
@@ -294,10 +293,10 @@ void Character::vomit()
     const units::volume stomach_contents_before_vomit = metabolism_.stomach.contains();
     if( stomach_contents_before_vomit != 0_ml ) {
         // Remove all joy from previously eaten food and apply the penalty
-        rem_morale( morale_food_good );
-        rem_morale( morale_food_hot );
+        ccb::domains::character::rem_morale( *this,  morale_food_good );
+        ccb::domains::character::rem_morale( *this,  morale_food_hot );
         // bears must suffer too
-        rem_morale( morale_honey );
+        ccb::domains::character::rem_morale( *this,  morale_honey );
         // 1.5 times longer
         add_morale( morale_vomited, -2 * units::to_milliliter( stomach_contents_before_vomit / 50 ), -40,
                     90_minutes, 45_minutes, false );
@@ -371,7 +370,8 @@ weighted_int_list<mutation_category_id> ccb::domains::character::get_vitamin_wei
 int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vitamin_id &vitamin,
         int amount )
 {
-    const double multiplier = char_self.vitamin_rate( vitamin ) * 100 / 1_days;
+    const double multiplier = ccb::domains::character::vitamin_rate( char_self,
+                              vitamin ) * 100 / 1_days;
     return std::lround( amount * multiplier );
 }
 
@@ -487,22 +487,22 @@ bool ccb::domains::character::can_hear( const Character &char_self,  const tripo
         return true;
     }
     const int dist = rl_dist( source, char_self.pos_bub() );
-    const float volume_multiplier = char_self.hearing_ability();
+    const float volume_multiplier = ccb::domains::character::hearing_ability( char_self );
     const int sound_attn = ( char_self.world() != nullptr && char_self.world()->weather() != nullptr ) ?
                            char_self.world()->weather()->weather_id->sound_attn : 0;
     return ( volume - sound_attn ) * volume_multiplier >= dist;
 }
 
-float Character::hearing_ability() const
+float ccb::domains::character::hearing_ability( const Character &char_self )
 {
     float volume_multiplier = 1.0f;
 
-    volume_multiplier = enchantment_cache->modify_value( enchant_vals::mod::HEARING_MULT,
+    volume_multiplier = char_self.enchantment_cache->modify_value( enchant_vals::mod::HEARING_MULT,
                         volume_multiplier );
 
-    if( has_effect( effect_deaf ) ) {
+    if( char_self.has_effect( effect_deaf ) ) {
         // Scale linearly up to 30 minutes
-        volume_multiplier *= ( 30_minutes - get_effect_dur( effect_deaf ) ) / 30_minutes;
+        volume_multiplier *= ( 30_minutes - char_self.get_effect_dur( effect_deaf ) ) / 30_minutes;
     }
 
     return volume_multiplier;
@@ -531,8 +531,8 @@ void ccb::domains::character::environmental_revert_effect( Character &char_self 
     char_self.set_hunger( 0 );
     char_self.set_thirst( 0 );
     char_self.set_sleepiness( 0 );
-    char_self.set_lifestyle( 0 );
-    char_self.set_daily_health( 0 );
+    ccb::domains::character::set_lifestyle( char_self,  0 );
+    ccb::domains::character::set_daily_health( char_self,  0 );
     char_self.set_stim( 0 );
     char_self.set_pain( 0 );
     char_self.set_painkiller( 0 );

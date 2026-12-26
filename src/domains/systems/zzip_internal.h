@@ -27,20 +27,21 @@ struct zzip::compressed_entry {
 };
 
 struct zzip::context {
-    context( ZSTD_CCtx *cctx, ZSTD_DCtx *dctx )
-        : cctx{ cctx }, dctx{ dctx }
+    context( ZSTD_CCtx *cctx, ZSTD_DCtx *dctx, std::shared_ptr<void> lease = {} )
+        : cctx{ cctx }, dctx{ dctx }, lease_{ std::move( lease ) }
     {}
     ZSTD_CCtx *cctx;
     ZSTD_DCtx *dctx;
+    std::shared_ptr<void> lease_;
 };
 
 namespace zzip_detail
 {
 
 struct zzip_flexbuffer_storage : flexbuffer_storage {
-    std::shared_ptr<mmap_file> mmap_handle_;
+    std::shared_ptr<const mmap_file> mmap_handle_;
 
-    explicit zzip_flexbuffer_storage( std::shared_ptr<mmap_file> mmap_handle )
+    explicit zzip_flexbuffer_storage( std::shared_ptr<const mmap_file> mmap_handle )
         : mmap_handle_{ std::move( mmap_handle ) } {
     }
 
@@ -91,7 +92,8 @@ inline constexpr unsigned int kEntryChecksumMagic = 1;
 inline constexpr unsigned int kFooterChecksumMagic = 15;
 
 inline constexpr size_t kFooterChecksumContentSize = 2 * sizeof( uint64_t );
-inline constexpr size_t kFooterChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE + kFooterChecksumContentSize;
+inline constexpr size_t kFooterChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE +
+        kFooterChecksumContentSize;
 inline constexpr size_t kEntryChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE + sizeof( uint64_t );
 inline constexpr size_t kDefaultFooterSize = 1024;
 
@@ -180,11 +182,11 @@ struct zzip_footer {
     }
 };
 
-std::pair<uint64_t, uint64_t> read_footer_len_and_checksum( void *base, size_t len );
+std::pair<uint64_t, uint64_t> read_footer_len_and_checksum( const void *base, size_t len );
 bool write_footer_len_and_checksum( void *base, uint64_t frame_len, uint64_t footer_len,
                                     uint64_t footer_checksum );
-std::pair<void *, size_t> read_and_skip_entry_metadata(
-    void *entry_base,
+std::pair<const void *, size_t> read_and_skip_entry_metadata(
+    const void *entry_base,
     size_t entry_len,
     std::optional<std::string> *filename_out = nullptr,
     std::optional<uint64_t> *checksum_out = nullptr );

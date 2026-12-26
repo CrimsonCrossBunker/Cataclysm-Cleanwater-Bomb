@@ -37,6 +37,7 @@ class IGameplayBridgePort
 void show_gameplay_progress_popup( const std::string &wait_message );
 void reset_gameplay_wait_popup();
 void show_gameplay_wait_overlay( const std::string &wait_message );
+bool is_gameplay_wait_popup_active() noexcept;
 ScreenDims2D gameplay_terrain_window_dims();
 bool has_gameplay_pixel_minimap();
 void refresh_gameplay_pixel_minimap( bool clear_before_refresh );

@@ -56,6 +56,7 @@
 #include "domains/character/player_control.h"
 
 #include "domains/character/character_attire_internal.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_incorporeal( "incorporeal" );
@@ -568,7 +569,7 @@ bool ccb::domains::character::wear_transferred_item( Character &char_self,  item
     if( !char_self.can_wear( prepared ).success() ) {
         return false;
     }
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.inventory_state().worn.wear_item( char_self, prepared, false, true, true, false,
             &source );

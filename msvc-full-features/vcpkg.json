@@ -1,6 +1,6 @@
 {
-  "name": "cdda-vcpkg-dependencies",
-  "version-string": "0.J",
+  "name": "ccb-vcpkg-dependencies",
+  "version-string": "CCB",
   "dependencies": [],
   "features": {
     "sdl3": {

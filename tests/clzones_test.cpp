@@ -243,7 +243,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
                           false, true, zone_abs, zone_abs );
     cart->zones_dirty = true;
     zone_data *first = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), first_data,
-        &here );
+                       &here );
     REQUIRE( first != nullptr );
 
     bool returned_pointer_is_current = false;
@@ -257,7 +257,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
     zone_data second_data( "Second", zone_type_LOOT_FOOD, faction_your_followers,
                            false, true, zone_abs, zone_abs );
     zone_data *second = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), second_data,
-        &here );
+                        &here );
     REQUIRE( second != nullptr );
 
     REQUIRE( zm.remove( *first, &here ) );
@@ -310,7 +310,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
     edited->set_enabled( zm, false );
     CHECK_FALSE( edited->get_enabled() );
 
-    ccb::domains::vehicles::topology::shift_parts( *(cart),  here, point_rel_ms( 1, 0 ) );
+    ccb::domains::vehicles::topology::shift_parts( *( cart ),  here, point_rel_ms( 1, 0 ) );
     zm.cache_vzones( &here );
 
     zone_data *shifted = nullptr;
@@ -362,7 +362,7 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
     zone_data new_zone( "Outside reality bubble", zone_type_LOOT_FOOD,
                         faction_your_followers, false, true, zone_abs, zone_abs );
     zone_data *created = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), new_zone,
-        other_map.cast_to_map() );
+                         other_map.cast_to_map() );
     REQUIRE( created != nullptr );
     created->set_enabled( zm, false );
     CHECK_FALSE( created->get_enabled() );
@@ -757,7 +757,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
         int inserted = 0;
         for( int i = 0; i < max_item_in_square; ++i ) {
             item *added = here.add_item_or_charges_ret_loc( dest_pos, item( itype_test_rod_14cm ),
-                false ).get_item();
+                          false ).get_item();
             if( added == nullptr ) {
                 break;
             }
@@ -780,12 +780,13 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
 
     bool pickup_failure = false;
     bool spillable_skipped = false;
-    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here, src_pos );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here,
+                                     src_pos );
     zone_sorting::unload_sort_options opts = zone_sorting::set_unload_options( dummy, src_abs,
-        false );
+            false );
     std::vector<item_location> other_activity;
     CHECK_FALSE( zone_sorting::has_items_to_sort( dummy, src_abs, opts, other_activity, items,
-            &pickup_failure, &spillable_skipped ) );
+                 &pickup_failure, &spillable_skipped ) );
 }
 
 // Activity must terminate even when every destination is count-full.
@@ -1024,7 +1025,7 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
     zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     // Run the sort activity
     dummy.assign_activity( zone_sort_activity_actor() );
@@ -1086,7 +1087,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1149,7 +1150,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
     zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1205,7 +1206,7 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
     zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
-            here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
+             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
 
     dummy.assign_activity( zone_sort_activity_actor() );
     process_activity( dummy );
@@ -1446,7 +1447,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
 
     const int at_source = count_items_or_charges( src_pos, itype_test_apple, cargo );
     const int at_destination = count_items_or_charges( dest_pos, itype_test_apple,
-        std::nullopt );
+                               std::nullopt );
     CHECK( at_source + at_destination == 1 );
     CHECK( !dummy.mind().activity );
 }
@@ -2282,7 +2283,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -2427,7 +2428,8 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
     // Verify drag_str_req_at produces meaningful values on grass
     {
         // With just the cart's own mass, drag should be easy
-        const int easy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos );
+        const int easy_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *( cart ),  here,
+                             dest_pos );
         CAPTURE( easy_req );
         CHECK( easy_req <= arm_str );
 
@@ -2435,7 +2437,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         int threshold_kg = -1;
         for( int extra_kg = 10; extra_kg <= 300; extra_kg += 10 ) {
             units::mass proj = cart->total_mass( here ) + extra_kg * 1_kilogram;
-            int req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, proj );
+            int req = ccb::domains::vehicles::kinematics::drag_str_req_at( *( cart ),  here, dest_pos, proj );
             if( req > arm_str ) {
                 threshold_kg = extra_kg;
                 break;
@@ -2445,7 +2447,8 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         REQUIRE( threshold_kg > 0 );
 
         units::mass heavy = cart->total_mass( here ) + 200_kilogram;
-        const int hard_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, dest_pos, heavy );
+        const int hard_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *( cart ),  here,
+                             dest_pos, heavy );
         CAPTURE( hard_req );
         REQUIRE( hard_req > arm_str );
     }
@@ -2457,7 +2460,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
         REQUIRE( worst.has_value() );
         if( worst ) {
             int req_at_worst = ccb::domains::vehicles::kinematics::drag_str_req_at( *cart,  here, *worst,
-                cart->total_mass( here ) + 200_kilogram );
+                               cart->total_mass( here ) + 200_kilogram );
             CAPTURE( req_at_worst );
             CAPTURE( worst->x() );
             CAPTURE( worst->y() );
@@ -2565,7 +2568,8 @@ TEST_CASE( "route_with_grab_strength_gating",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, start_pos + tripoint::south );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *( cart ),  here,
+                         start_pos + tripoint::south );
     CAPTURE( drag_req );
     CAPTURE( ccb::domains::character::get_arm_str( dummy ) );
     REQUIRE( drag_req > ccb::domains::character::get_arm_str( dummy ) );
@@ -2628,7 +2632,8 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     dummy.set_str_base( 4 );
     dummy.set_str_bonus( 0 );
 
-    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(cart),  here, cart_pos );
+    const int drag_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *( cart ),  here,
+                         cart_pos );
     CAPTURE( drag_req );
     CAPTURE( ccb::domains::character::get_arm_str( dummy ) );
     REQUIRE( drag_req > ccb::domains::character::get_arm_str( dummy ) );
@@ -2741,7 +2746,7 @@ TEST_CASE( "cancel_activity_clears_auto_resume_for_multi_type",
     // Simulate what cancel_activity_query does when the player presses '.'
     // and confirms: cancel_activity() followed by resume_backlog_activity().
     dummy.cancel_activity();
-    dummy.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( dummy );
 
     // The activity must stay cancelled -- not silently restored.
     CHECK( !dummy.mind().activity );
@@ -2769,13 +2774,13 @@ TEST_CASE( "cancel_non_resumable_sub_blocks_parent_auto_resume",
 
     // Sub-activity with can_resume=false (ACT_CHOP_PLANKS).
     dummy.mind().activity = player_activity(
-                         chop_planks_activity_actor( 100 ) );
+                                chop_planks_activity_actor( 100 ) );
     REQUIRE( !dummy.mind().activity.can_resume() );
     REQUIRE( dummy.mind().backlog.front().auto_resume );
 
     // cancel + resume -- mirrors cancel_activity_query().
     dummy.cancel_activity();
-    dummy.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( dummy );
 
     CHECK( !dummy.mind().activity );
 }
@@ -3026,7 +3031,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
             }
             if( dummy.mind().destination_point ) {
                 dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-                if( dummy.has_destination_activity() ) {
+                if( ccb::domains::character::has_destination_activity( dummy ) ) {
                     ccb::domains::character::start_destination_activity( dummy );
                 } else {
                     ccb::domains::character::clear_destination( dummy );
@@ -3202,7 +3207,7 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -3317,7 +3322,7 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
     bool pickup_failure = false;
 
     bool result = zone_sorting::has_items_to_sort( dummy, start_abs, zone_unload_options,
-        other_activity_items, items, &pickup_failure );
+                  other_activity_items, items, &pickup_failure );
 
     CHECK_FALSE( result );
 }
@@ -3375,7 +3380,7 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -3906,7 +3911,7 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -3955,8 +3960,10 @@ static bool load_cart_to_drag_edge( avatar &dummy, map &here, vehicle &cart,
             return false;
         }
         const units::mass mass = cart.total_mass( here );
-        const int req_one = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst, mass + 10_kilogram );
-        const int req_two = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst, mass + 20_kilogram );
+        const int req_one = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst,
+                            mass + 10_kilogram );
+        const int req_two = ccb::domains::vehicles::kinematics::drag_str_req_at( cart,  here, *worst,
+                            mass + 20_kilogram );
         if( req_one <= arm_str && req_two > arm_str ) {
             return true;
         }
@@ -4152,7 +4159,7 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
         dummy.mind().activity.do_turn( dummy );
 
         const int at_source = count_items_or_charges( src_pos, itype_test_heavy_boulder,
-            std::nullopt );
+                              std::nullopt );
         const int carried = count_carried( dummy, itype_test_heavy_boulder );
         CAPTURE( at_source );
         CAPTURE( carried );
@@ -4174,7 +4181,7 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
         dummy.mind().activity.do_turn( dummy );
 
         const int at_source = count_items_or_charges( src_pos, itype_test_heavy_boulder,
-            std::nullopt );
+                              std::nullopt );
         CAPTURE( at_source );
         CHECK( at_source < boulders - 1 );
     }
@@ -4585,8 +4592,8 @@ TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
     CHECK( you.mind().backlog.front().id() == ACT_MOVE_LOOT );
     CHECK( you.mind().backlog.front().auto_resume );
     you.mind().activity.actor->finish( you.mind().activity, you );
-    CHECK( ccb::domains::items::gunmods( *(stored) ).empty() );
-    you.resume_backlog_activity();
+    CHECK( ccb::domains::items::gunmods( *( stored ) ).empty() );
+    ccb::domains::character::resume_backlog_activity( you );
     REQUIRE( you.mind().activity.id() == ACT_MOVE_LOOT );
     // With no remaining sortable items, the resumed parent restores the view.
     ccb::domains::character::player_session( you ).zone_sort_viewport.active = true;

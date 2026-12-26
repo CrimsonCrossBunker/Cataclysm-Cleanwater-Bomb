@@ -279,10 +279,10 @@ static void append_creature_and_world_monitor_targets( std::vector<monitor_targe
             }
         },
         {
-            "Active EOC queue depth", "", nullptr,
+            "Active Lua turn task depth", "", nullptr,
             []( std::string_view )
             {
-                return snap::world_active_eoc_depth();
+                return snap::world_lua_turn_task_depth();
             }
         },
         {

@@ -2,7 +2,6 @@
 #include "domains/game/world_ops.h"
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/character/character_attire.h"
@@ -65,6 +64,10 @@
 #include "domains/worldgen/weather.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );
@@ -198,7 +201,7 @@ monster *place_critter_around( ccb::sim::WorldRuntime &wr, const shared_ptr_fast
     mon->spawn( *where );
     if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
-        mon->initialize_weather_exposure();
+        ccb::domains::creatures::initialize_weather_exposure( *mon );
         return mon.get();
     }
     return nullptr;
@@ -227,14 +230,14 @@ monster *place_critter_within( ccb::sim::WorldRuntime &wr, const shared_ptr_fast
 {
     mon->bind_world( &wr );
     const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon,
-        range );
+            range );
     if( !where ) {
         return nullptr;
     }
     mon->spawn( *where );
     if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
-        mon->initialize_weather_exposure();
+        ccb::domains::creatures::initialize_weather_exposure( *mon );
         return mon.get();
     }
     return nullptr;
@@ -249,7 +252,7 @@ monster *place_critter_at_or_within( ccb::sim::WorldRuntime &wr,
     tripoint_range<tripoint_bub_ms> center_range = points_in_radius( center, 0 );
 
     std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon, here,
-        center_range );
+                                           center_range );
 
     if( !where ) {
         where = choose_where_to_place_monster( wr, *mon, here, range );

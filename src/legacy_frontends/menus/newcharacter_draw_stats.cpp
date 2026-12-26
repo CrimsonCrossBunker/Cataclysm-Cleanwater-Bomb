@@ -1,4 +1,8 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
@@ -25,7 +29,7 @@ void draw_character_stats( const Character &who, bool draw_effective_stats,
                 effective_stat_color = c_light_red;
             }
             cataimgui::draw_colored_text( colorize( string_format( "%s (%s)",
-                    effective_stat, base_stat ), effective_stat_color ), c_light_gray );
+                                                    effective_stat, base_stat ), effective_stat_color ), c_light_gray );
         } else {
             cataimgui::draw_colored_text( string_format( "%d", base_stat ), c_light_gray );
         }
@@ -38,7 +42,7 @@ void draw_character_stats( const Character &who, bool draw_effective_stats,
         const int stat_count = static_cast<int>( character_stat::DUMMY_STAT );
         for( int i = 0; i < stat_count; i++ ) {
             cataimgui::draw_colored_text( string_format( "%s:",
-                get_character_stat_name( i ) ), c_light_gray );
+                                          get_character_stat_name( i ) ), c_light_gray );
         }
         ImGui::NewLine();
         ImGui::TableNextColumn();
@@ -129,7 +133,8 @@ void draw_character_proficiencies( const Character &who )
 {
     // Load in proficiencies from profession and hobbies
     std::vector<proficiency_id> prof_proficiencies = who.identity().prof->proficiencies();
-    const std::vector<proficiency_id> &known_proficiencies = who.progression()._proficiencies->known_profs();
+    const std::vector<proficiency_id> &known_proficiencies =
+        who.progression()._proficiencies->known_profs();
     prof_proficiencies.insert( prof_proficiencies.end(), known_proficiencies.begin(),
                                known_proficiencies.end() );
     for( const profession *profession : who.identity().hobbies ) {
@@ -156,7 +161,8 @@ void draw_character_proficiencies( const Character &who )
 void draw_character_traits( const Character &who )
 {
     cataimgui::draw_colored_text( _( "Traits:" ), COL_HEADER );
-    trait_group::Trait_list traits_list = who.get_mutations_variants( false );
+    trait_group::Trait_list traits_list = ccb::domains::character::get_mutations_variants( who,
+                                          false );
     std::sort( traits_list.begin(), traits_list.end(), trait_var_display_sort );
     for( const trait_and_var &character_trait : traits_list ) {
         const nc_color trait_color = character_trait.trait->get_display_color();
@@ -172,13 +178,14 @@ static std::string stat_str_details( avatar &u )
            + string_format( _( "\nCarry weight: %.1f %s" ), convert_weight( u.weight_capacity() ),
                             weight_units() )
            + string_format( _( "\nResistance to knock down effect when hit: %.1f" ), u.stability_roll() )
-           + string_format( _( "\nIntimidation skill: %i" ), u.intimidation() )
-           + string_format( _( "\nMaximum oxygen: %i" ), u.get_oxygen_max() )
+           + string_format( _( "\nIntimidation skill: %i" ), ccb::domains::character::intimidation( u ) )
+           + string_format( _( "\nMaximum oxygen: %i" ), ccb::domains::character::get_oxygen_max( u ) )
            + string_format( _( "\nShout volume: %i" ), ccb::domains::character::get_shout_volume( u ) )
            + string_format( _( "\nLifting strength: %i" ), ccb::domains::character::get_lift_str( u ) )
            + string_format( _( "\nMove cost while swimming: %i" ), ccb::domains::character::swim_speed( u ) )
            + colorize(
-               string_format( _( "\nBash damage bonus: %.1f" ), ccb::domains::character::bonus_damage( u, false ) ),
+               string_format( _( "\nBash damage bonus: %.1f" ), ccb::domains::character::bonus_damage( u,
+                              false ) ),
                COL_STAT_BONUS )
            + _( "\n\nAffects:" )
            + colorize(
@@ -368,12 +375,12 @@ const mutation_variant *variant_trait_selection_menu( const trait_id &cur_trait 
 {
     // Because the keys will change on each loop if I clear the entries, and
     // if I don't clear the entries, the menu bugs out
-    static std::array<int, 60> keys = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                                        'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
-                                        'n', 'o', 'p',/*q */'r', 's', 't',/*u */'v', 'w', 'x', 'y', 'z',
-                                        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
-                                        'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'
-                                      };
+    static constexpr std::array<int, 60> keys = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+                                                  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
+                                                  'n', 'o', 'p',/*q */'r', 's', 't',/*u */'v', 'w', 'x', 'y', 'z',
+                                                  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+                                                  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'
+                                                };
     uilist menu;
     const mutation_variant *ret = nullptr;
     avatar &pc = get_avatar();
@@ -414,6 +421,29 @@ const mutation_variant *variant_trait_selection_menu( const trait_id &cur_trait 
     menu.title = _( "Which trait?" );
     menu.desc_enabled = true;
     menu.allow_cancel = false;
+    class variant_preview_callback : public uilist_callback
+    {
+            trait_id cur_trait;
+            const std::vector<const mutation_variant *> &variants;
+        public:
+            variant_preview_callback( const trait_id &t,
+                                      const std::vector<const mutation_variant *> &vars )
+                : cur_trait( t ), variants( vars ) {}
+            void select( uilist *m ) override {
+                if( m == nullptr || m->selected <= 0 ||
+                    m->selected > static_cast<int>( variants.size() ) ) {
+                    cc_uistate.preview_variant_override.reset();
+                    return;
+                }
+                cc_uistate.preview_variant_override =
+                    preview_trait_override{ cur_trait, variants[m->selected - 1]->id };
+            }
+    };
+    variant_preview_callback preview_cb( cur_trait, variants );
+    menu.callback = &preview_cb;
+    on_out_of_scope clear_variant_preview( []() {
+        cc_uistate.preview_variant_override.reset();
+    } );
     int idx;
     do {
         menu.entries.clear();
@@ -447,7 +477,8 @@ void draw_profession_header( const avatar &u )
     const profession &selected_profession = sorted_profs[selected_profession_index].obj();
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
+        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() :
+                                        nullptr;
         const std::string origin = get_origin( selected_profession.src, mman );
         if( !origin.empty() ) {
             draw_colored_text_wrap( origin, COL_NOTE_MINOR );

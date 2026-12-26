@@ -4,6 +4,8 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -17,9 +19,14 @@ map &target_map( ccb::sim::WorldRuntime *const wr, const Character &who )
     return map_wr->current_map();
 }
 
-void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
-                      const std::string &msg, const PopupFlags /*flags*/ = PF_NONE )
+void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &source,
+                      const std::string &msg, const PopupFlags flags = PF_NONE )
 {
+    if( world != nullptr && world->can_invoke_interactive_choice() ) {
+        ( void )world->invoke_interactive_choice(
+            ccb::protocol::ChoiceSpec::notice( source, msg, msg, static_cast<int>( flags ) ) );
+        return;
+    }
     ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 
@@ -29,9 +36,9 @@ std::optional<int> query_indexed_option( ccb::sim::WorldRuntime *const wr,
         const bool allow_cancel = true )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr,
-            ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ),
-                allow_cancel ) );
+                wr,
+                ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ),
+                        allow_cancel ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
         return std::nullopt;
     }
@@ -88,10 +95,24 @@ static int npc_select_menu( ccb::sim::WorldRuntime *const wr,
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( npc_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
-        options.push_back( { std::to_string( i ), npc_list[i]->name_and_activity(), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = npc_list[i]->name_and_activity();
+        opt.enabled = true;
+        const tripoint_abs_ms pos = npc_list[i]->pos_abs();
+        opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        options.push_back( std::move( opt ) );
     }
     if( npc_count > 1 && everyone ) {
-        options.push_back( { "everyone", _( "Everyone" ), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = "everyone";
+        opt.label = _( "Everyone" );
+        opt.enabled = true;
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            const tripoint_abs_ms pos = wr->player().pos_abs();
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const std::optional<int> idx = query_indexed_option(
                                        wr, "npctalk::npc_select_menu", "npc_select", prompt,
@@ -118,11 +139,24 @@ static int creature_select_menu( ccb::sim::WorldRuntime *const wr,
     options.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
         const Creature *elem = talker_list[i];
-        const std::string label = elem->display_name_and_activity();
-        options.push_back( { std::to_string( i ), label, true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = elem->display_name_and_activity();
+        opt.enabled = true;
+        const tripoint_abs_ms pos = elem->pos_abs();
+        opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        options.push_back( std::move( opt ) );
     }
     if( npc_count > 1 && everyone ) {
-        options.push_back( { "everyone", _( "Everyone" ), true } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = "everyone";
+        opt.label = _( "Everyone" );
+        opt.enabled = true;
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            const tripoint_abs_ms pos = wr->player().pos_abs();
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const std::optional<int> idx = query_indexed_option(
                                        wr, "npctalk::creature_select_menu", "creature_select", prompt,
@@ -193,6 +227,40 @@ static int npc_activities_menu( ccb::sim::WorldRuntime *const wr )
 namespace ccb::domains::game
 {
 
+static bool run_chat_activities( ccb::sim::WorldRuntime &wr, const game_chat_context &ctx )
+{
+    const int activity = npc_activities_menu( &wr );
+    if( activity < 0 ) {
+        return false;
+    }
+    std::vector<int> npcs_selected;
+    if( ctx.available_for_activities.size() == 1 ) {
+        npcs_selected.push_back( 0 );
+    } else {
+        std::vector<npc *> sorted_npcs( ctx.available_for_activities.begin(),
+                                        ctx.available_for_activities.end() );
+        std::sort( sorted_npcs.begin(), sorted_npcs.end(), []( const npc * a, const npc * b ) {
+            return localized_compare( a->get_name(), b->get_name() );
+        } );
+        std::vector<Character *> clist( sorted_npcs.begin(), sorted_npcs.end() );
+        npcs_selected = npcs_select_menu( clist, _( "Who should we assign?" ), nullptr );
+    }
+    apply_game_chat_activity( activity, ctx.available_for_activities, npcs_selected );
+    return true;
+}
+
+static bool prompt_chat_text( ccb::sim::WorldRuntime &wr, const std::string &choice_id,
+                              const std::string &prompt, std::string &out )
+{
+    const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::text_input( choice_id, prompt ) );
+    if( res && !res->cancelled ) {
+        out = res->text_value;
+    }
+    return false;
+}
+
 void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
 {
     game_chat_context ctx;
@@ -231,32 +299,18 @@ void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
             is_order = false;
             message = _( "loudly." );
             break;
-        case NPC_CHAT_SENTENCE: {
-            const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                    &wr,
-                    ccb::protocol::ChoiceSpec::text_input(
-                        "npctalk::yell_sentence", _( "Enter a sentence to yell" ) ) );
-            if( res && !res->cancelled ) {
-                yell_msg = res->text_value;
-            }
-            is_order = false;
+        case NPC_CHAT_SENTENCE:
+            is_order = prompt_chat_text( wr, "npctalk::yell_sentence",
+                                         _( "Enter a sentence to yell" ), yell_msg );
             break;
-        }
-        case NPC_CHAT_EMOTE: {
-            const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                    &wr,
-                    ccb::protocol::ChoiceSpec::text_input(
-                        "npctalk::emote",
-                        _( "What do you want to emote?  (This will have no in-game effect!)" ) ) );
-            if( res && !res->cancelled ) {
-                emote_msg = res->text_value;
-            }
-            is_order = false;
+        case NPC_CHAT_EMOTE:
+            is_order = prompt_chat_text( wr, "npctalk::emote",
+                                         _( "What do you want to emote?  (This will have no in-game effect!)" ),
+                                         emote_msg );
             break;
-        }
         case NPC_CHAT_START_SEMINAR: {
             const std::string t = training_select_menu( wr.player(),
-                _( "What would you like to teach?" ) );
+                                  _( "What would you like to teach?" ) );
             if( t.empty() ) {
                 return;
             }
@@ -277,14 +331,14 @@ void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
                 return;
             }
             const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-                    &wr,
-                    ccb::protocol::ChoiceSpec::target_coord(
-                        "npctalk::move_to_pos", _( "Choose destination:" ) ) );
+                        &wr,
+                        ccb::protocol::ChoiceSpec::target_coord(
+                            "npctalk::move_to_pos", _( "Choose destination:" ) ) );
             if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
                 return;
             }
             const tripoint_bub_ms pos = wr.current_map().get_bub( tripoint_abs_ms(
-                pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
+                                            pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
             if( !apply_game_chat_move_to_pos( wr, ctx.followers, npcselect, pos, yell_msg ) ) {
                 return;
             }
@@ -314,26 +368,11 @@ void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW:
             apply_game_chat_vehicle_order( wr, menu_ret );
             break;
-        case NPC_CHAT_ACTIVITIES: {
-            const int activity = npc_activities_menu( &wr );
-            if( activity < 0 ) {
+        case NPC_CHAT_ACTIVITIES:
+            if( !run_chat_activities( wr, ctx ) ) {
                 return;
             }
-            std::vector<int> npcs_selected;
-            if( ctx.available_for_activities.size() == 1 ) {
-                npcs_selected.push_back( 0 );
-            } else {
-                std::vector<npc *> sorted_npcs( ctx.available_for_activities.begin(),
-                                                ctx.available_for_activities.end() );
-                std::sort( sorted_npcs.begin(), sorted_npcs.end(), []( const npc * a, const npc * b ) {
-                    return localized_compare( a->get_name(), b->get_name() );
-                } );
-                std::vector<Character *> clist( sorted_npcs.begin(), sorted_npcs.end() );
-                npcs_selected = npcs_select_menu( clist, _( "Who should we assign?" ), nullptr );
-            }
-            apply_game_chat_activity( activity, ctx.available_for_activities, npcs_selected );
             break;
-        }
         default:
             return;
     }
@@ -347,7 +386,8 @@ namespace ccb::internal::dialogue_split
 
 std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *const world,
                                    const std::vector<std::string> &names,
-                                   const std::string &prompt, const std::vector<bool> &enabled )
+                                   const std::string &prompt, const std::vector<bool> &enabled,
+                                   const std::vector<tripoint_abs_ms> &locations )
 {
     std::vector<int> picked;
     if( names.empty() ) {
@@ -358,12 +398,20 @@ std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *const world,
     options.reserve( npc_count );
     for( int i = 0; i < npc_count; ++i ) {
         const bool is_enabled = enabled.empty() || enabled[i];
-        options.push_back( { std::to_string( i ), names[i], is_enabled } );
+        ccb::protocol::ChoiceOption opt;
+        opt.id = std::to_string( i );
+        opt.label = names[i];
+        opt.enabled = is_enabled;
+        if( static_cast<std::size_t>( i ) < locations.size() ) {
+            const tripoint_abs_ms &pos = locations[i];
+            opt.location = ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+        }
+        options.push_back( std::move( opt ) );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_many(
-                "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_many(
+                    "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
     if( !ans || ans->cancelled ) {
         return picked;
     }
@@ -415,25 +463,25 @@ std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *const 
             abs_center.x(), abs_center.y(), abs_center.z()
         };
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                wr, std::move( spec ) );
+                    wr, std::move( spec ) );
         if( ans && !ans->cancelled && ans->target_coord ) {
             return here.get_bub( tripoint_abs_ms(
-                ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+                                     ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
         }
     } else if( type == "line_of_sight" ) {
         const tripoint_abs_ms origin = ( avatar_char.world() != nullptr ? avatar_char.world()->u() :
                                          avatar_char ).pos_abs();
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
                                              "ranged::dialogue_los", message,
-                                             { { "range", std::to_string( range ), true } } );
+        { { "range", std::to_string( range ), true } } );
         spec.suggested_target = ccb::protocol::world_coord{
             origin.x(), origin.y(), origin.z()
         };
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                wr, std::move( spec ) );
+                    wr, std::move( spec ) );
         if( ans && !ans->cancelled && ans->target_coord ) {
             return here.get_bub( tripoint_abs_ms(
-                ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+                                     ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
         }
     } else {
         debugmsg( string_format( "Invalid selection type: %s", type ) );
@@ -453,7 +501,7 @@ std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *const 
         target_pos.x(), target_pos.y(), target_pos.z()
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, std::move( spec ) );
+                wr, std::move( spec ) );
     if( ans && !ans->cancelled && ans->target_coord ) {
         return tripoint_abs_omt( ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
     }
@@ -465,7 +513,7 @@ std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *const 
 {
     const std::string prompt = !params.label.empty() ? params.label : params.description;
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
+                wr, ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
     if( !ans || ans->cancelled ) {
         return std::nullopt;
     }
@@ -517,9 +565,9 @@ drop_locations prompt_inv_multipick_map_items( ccb::sim::WorldRuntime *const wor
         options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr,
-            ccb::protocol::ChoiceSpec::select_many(
-                "npctalk::multipick_map_items", title, std::move( options ) ) );
+                wr,
+                ccb::protocol::ChoiceSpec::select_many(
+                    "npctalk::multipick_map_items", title, std::move( options ) ) );
     if( ans && !ans->cancelled ) {
         for( const int idx : ans->selected_indices ) {
             if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {

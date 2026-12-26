@@ -19,7 +19,6 @@
 #include <tuple>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -45,7 +44,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
@@ -63,6 +61,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -161,8 +161,17 @@ int action_time( const Character &p, const item &gun )
     if( !gun.is_gun() ) {
         return 0;
     }
-    if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
+    if( ccb::domains::items::is_manual_bolt_action( gun ) ||
+        ccb::domains::items::requires_manual_hammer_cock( gun ) ) {
         return 0;
+    }
+    if( ccb::domains::items::is_double_action_shot( gun ) ) {
+        float operation_time = ccb::domains::items::supports_chamber( gun ) ? 10.f : 15.f;
+        const float operation_skill =
+            std::min( p.get_skill_level( skill_gun ) + p.get_skill_level( gun.type->gun->skill_used ),
+                      10.f );
+        operation_time *= 1.f - ( 0.05f * operation_skill );
+        return static_cast<int>( operation_time );
     }
     if( gun.has_flag( json_flag_BOLT_ACTION ) ) {
         float operation_time = 160.f;

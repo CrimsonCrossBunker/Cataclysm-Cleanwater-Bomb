@@ -61,6 +61,7 @@
 #include "domains/character/player_control.h"
 
 #include "domains/character/character_attire_internal.h"
+#include "domains/character/character.h"
 
 void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
                                    const std::set<sub_bodypart_id> &sub_parts, const Character &person ) const
@@ -97,7 +98,8 @@ void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
             covered = ccb::domains::items::covers( armor,  bp );
         } else {
             info.specific_sublimb = true;
-            const std::vector<sub_bodypart_id> splist = ccb::domains::items::get_covered_sub_body_parts( armor );
+            const std::vector<sub_bodypart_id> splist = ccb::domains::items::get_covered_sub_body_parts(
+                        armor );
             if( std::find( splist.begin(), splist.end(), *sub_parts.begin() ) != splist.end() ) {
                 covered = true;
             }
@@ -111,11 +113,13 @@ void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
                 //~ name of a clothing/armor item, indicating it has pockets providing hand warmth
                 info.worn_names.push_back( string_format( _( "%s (pockets)" ), armor.tname() ) );
             }
-            if( bp == body_part_head && armor.has_flag( flag_HOOD ) && ccb::domains::character::can_use_hood( person ) ) {
+            if( bp == body_part_head && armor.has_flag( flag_HOOD ) &&
+                ccb::domains::character::can_use_hood( person ) ) {
                 //~ name of a clothing/armor item, indicating it has a hood providing head warmth
                 info.worn_names.push_back( string_format( _( "%s (hood)" ), armor.tname() ) );
             }
-            if( bp == body_part_mouth && armor.has_flag( flag_COLLAR ) && ccb::domains::character::can_use_collar( person ) ) {
+            if( bp == body_part_mouth && armor.has_flag( flag_COLLAR ) &&
+                ccb::domains::character::can_use_collar( person ) ) {
                 // collars don't cover or encumber, but do conditionally provide warmth
                 //~ name of a clothing/armor item, indicating it has a collar providing mouth warmth
                 info.worn_names.push_back( string_format( _( "%s (collar)" ), armor.tname() ) );
@@ -200,13 +204,13 @@ void outfit::bodypart_exposure( std::map<bodypart_id, float> &bp_exposure,
 static bool is_empty_stackable_container_stack( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 1 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
 }
 
 static bool is_empty_stackable_container( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 0 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
 }
 
 static item_location single_container_from_stack( item_location &loc )
@@ -230,7 +234,8 @@ static int fill_empty_stackable_containers( item_location loc, const item &newit
         if( contained_copy.count_by_charges() ) {
             contained_copy.charges = 1;
         }
-        ret_val<void> can_contain = ccb::domains::items::can_contain( *(loc),  contained_copy, false, false,
+        ret_val<void> can_contain = ccb::domains::items::can_contain( *( loc ),  contained_copy, false,
+                                    false,
                                     ignore_settings, false, item_location(), 10000000_ml, allow_nested );
         if( !can_contain.success() ) {
             break;
@@ -248,8 +253,9 @@ static int fill_empty_stackable_containers( item_location loc, const item &newit
         if( !target ) {
             break;
         }
-        const int added = ccb::domains::items::fill_with( *(target),  newit, charges_to_insert, unseal_pockets,
-                                             allow_sealed, ignore_settings, into_bottom, allow_nested, &guy );
+        const int added = ccb::domains::items::fill_with( *( target ),  newit, charges_to_insert,
+                          unseal_pockets,
+                          allow_sealed, ignore_settings, into_bottom, allow_nested, &guy );
         if( added <= 0 ) {
             break;
         }
@@ -294,7 +300,8 @@ static std::vector<pocket_data_with_parent> get_child_pocket_with_parent(
 
         for( const item *contained : pocket->all_items_top() ) {
             const item_location poc_loc = item_location( it, const_cast<item *>( contained ) );
-            for( const item_pocket *pocket_nest : ccb::domains::items::get_container_pockets( *(contained) ) ) {
+            for( const item_pocket *pocket_nest : ccb::domains::items::get_container_pockets( *
+                    ( contained ) ) ) {
                 std::vector<pocket_data_with_parent> child =
                     get_child_pocket_with_parent( pocket_nest, poc_loc, nested_level + 1, filter );
                 ret.insert( ret.end(), child.begin(), child.end() );
@@ -316,7 +323,8 @@ static std::vector<pocket_with_constraint> get_all_pockets_with_constraints_recu
         pwcs.emplace_back( pocket, pocket_constraint( pocket ) );
     }
     for( const item *contained : pocket->all_items_top() ) {
-        for( const item_pocket *inner_pocket : ccb::domains::items::get_pockets( *(contained),  check_pocket_tree ) ) {
+        for( const item_pocket *inner_pocket : ccb::domains::items::get_pockets( *( contained ),
+                check_pocket_tree ) ) {
             std::vector<pocket_with_constraint> children = get_all_pockets_with_constraints_recursive(
                         inner_pocket,
                         include_pocket,
@@ -336,14 +344,16 @@ static void get_all_pockets_with_constraints_in_loc_recursive( const item_locati
         const std::function<bool( const item_pocket & )> &check_pocket_tree,
         std::vector<pocket_with_constraint> &insert_in )
 {
-    for( const item_pocket *pocket : ccb::domains::items::get_pockets( *(loc),  check_pocket_tree ) ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_pockets( *( loc ),
+            check_pocket_tree ) ) {
         std::vector<pocket_with_constraint> children = get_all_pockets_with_constraints_recursive( pocket,
                 include_pocket, check_pocket_tree );
         insert_in.insert( insert_in.end(), children.begin(), children.end() );
     }
 }
 
-std::vector<pocket_with_constraint> ccb::domains::character::get_all_pockets_with_constraints( Character &char_self, 
+std::vector<pocket_with_constraint> ccb::domains::character::get_all_pockets_with_constraints(
+    Character &char_self,
     const std::function<bool( const item_pocket & )> &include_pocket,
     const std::function<bool( const item_pocket & )> &check_pocket_tree
 )
@@ -363,7 +373,8 @@ std::vector<pocket_with_constraint> ccb::domains::character::get_all_pockets_wit
     return ret;
 }
 
-std::vector<pocket_data_with_parent> ccb::domains::character::get_all_pocket_with_parent( Character &char_self, 
+std::vector<pocket_data_with_parent> ccb::domains::character::get_all_pocket_with_parent(
+    Character &char_self,
     const std::function<bool( const item_pocket * )> &filter,
     const std::function<bool( const pocket_data_with_parent &a, const pocket_data_with_parent &b )>
     *sort_func )
@@ -380,7 +391,7 @@ std::vector<pocket_data_with_parent> ccb::domains::character::get_all_pocket_wit
     if( carried_item != item_location::nowhere ) {
         locs.emplace_back( carried_item );
     }
-    for( item_location &worn_loc : ccb::domains::character::top_items_loc( char_self  ) ) {
+    for( item_location &worn_loc : ccb::domains::character::top_items_loc( char_self ) ) {
         if( worn_loc != item_location::nowhere ) {
             locs.emplace_back( worn_loc );
         }
@@ -390,7 +401,7 @@ std::vector<pocket_data_with_parent> ccb::domains::character::get_all_pocket_wit
         if( attire_is_stackable_container_with_contents( *loc ) ) {
             continue;
         }
-        for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( *(loc) ) ) {
+        for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( *( loc ) ) ) {
             std::vector<pocket_data_with_parent> child =
                 get_child_pocket_with_parent( pocket, loc, 0, filter );
             ret.insert( ret.end(), child.begin(), child.end() );
@@ -408,7 +419,8 @@ static std::optional<size_t> container_pocket_index( const item_location &loc,
     if( !loc || pocket == nullptr ) {
         return std::nullopt;
     }
-    const std::vector<const item_pocket *> pockets = ccb::domains::items::get_container_pockets( *(loc) );
+    const std::vector<const item_pocket *> pockets = ccb::domains::items::get_container_pockets( *
+            ( loc ) );
     for( size_t index = 0; index < pockets.size(); index++ ) {
         if( pockets[index] == pocket ) {
             return index;
@@ -434,7 +446,7 @@ static item_pocket *pocket_for_fill_target( const pocket_data_with_parent &pocke
     if( !split ) {
         return nullptr;
     }
-    std::vector<item_pocket *> split_pockets = ccb::domains::items::get_container_pockets( *(split) );
+    std::vector<item_pocket *> split_pockets = ccb::domains::items::get_container_pockets( *( split ) );
     if( *pocket_index >= split_pockets.size() ) {
         return nullptr;
     }
@@ -450,18 +462,21 @@ void outfit::add_stash( Character &guy, const item &newit, int &remaining_charge
         // Crawl all pockets regardless of priority
         // Crawl First : wielded item
         item_location carried_item = guy.get_wielded_item();
-        if( carried_item && !ccb::domains::items::has_pocket_type( *(carried_item),  pocket_type::MAGAZINE ) &&
+        if( carried_item &&
+            !ccb::domains::items::has_pocket_type( *( carried_item ),  pocket_type::MAGAZINE ) &&
             attire_is_stackable_container_with_contents( *carried_item ) ) {
             // Stackable container stacks with contents should not collect contents while wielded.
-        } else if( carried_item && !ccb::domains::items::has_pocket_type( *(carried_item),  pocket_type::MAGAZINE ) &&
+        } else if( carried_item &&
+                   !ccb::domains::items::has_pocket_type( *( carried_item ),  pocket_type::MAGAZINE ) &&
                    is_empty_stackable_container( carried_item ) ) {
             int used_charges = fill_empty_stackable_containers( carried_item, newit, remaining_charges,
                                guy, /*unseal_pockets=*/false, /*allow_sealed=*/false, /*ignore_settings=*/false,
                                /*into_bottom*/false, /*allow_nested*/true );
             remaining_charges -= used_charges;
-        } else if( carried_item && !ccb::domains::items::has_pocket_type( *(carried_item),  pocket_type::MAGAZINE ) &&
-                   ccb::domains::items::can_contain_partial( *(carried_item),  newit ).success() ) {
-            int used_charges = ccb::domains::items::fill_with( *(carried_item),  newit, remaining_charges,
+        } else if( carried_item &&
+                   !ccb::domains::items::has_pocket_type( *( carried_item ),  pocket_type::MAGAZINE ) &&
+                   ccb::domains::items::can_contain_partial( *( carried_item ),  newit ).success() ) {
+            int used_charges = ccb::domains::items::fill_with( *( carried_item ),  newit, remaining_charges,
                                /*unseal_pockets=*/false, /*allow_sealed=*/false, /*ignore_settings=*/false,
                                /*into_bottom*/false, /*allow_nested*/true, &guy );
             remaining_charges -= used_charges;
@@ -484,7 +499,8 @@ void outfit::add_stash( Character &guy, const item &newit, int &remaining_charge
     &sort_f = [&temp_it]( const pocket_data_with_parent & a, const pocket_data_with_parent & b ) {
         return b.pocket_ptr->better_pocket( *a.pocket_ptr, temp_it, false );
     };
-    pockets_with_parent = ccb::domains::character::get_all_pocket_with_parent( guy,  pocket_filter, &sort_f );
+    pockets_with_parent = ccb::domains::character::get_all_pocket_with_parent( guy,  pocket_filter,
+                          &sort_f );
 
     const int amount = remaining_charges;
     int num_contained = 0;
@@ -588,7 +604,7 @@ const item &outfit::i_at( int position ) const
 std::string outfit::get_armor_display( bodypart_id bp ) const
 {
     for( auto it = worn.rbegin(); it != worn.rend(); ++it ) {
-        if( ccb::domains::items::covers( *(it),  bp ) ) {
+        if( ccb::domains::items::covers( *( it ),  bp ) ) {
             return it->tname( 1 );
         }
     }
@@ -635,7 +651,8 @@ float outfit::clothing_wetness_mult( const bodypart_id &bp, bool permeability_ch
     for( const item &i : worn ) {
         if( ccb::domains::items::covers( i,  bp ) ) {
             const float item_coverage = static_cast<float>( ccb::domains::items::get_coverage( i,  bp ) ) / 100;
-            const float item_breathability = static_cast<float>( ccb::domains::items::breathability( i,  bp ) ) / 100;
+            const float item_breathability = static_cast<float>( ccb::domains::items::breathability( i,
+                                             bp ) ) / 100;
 
             // breathability of naked skin + breathability of item
             const float breathability = ( 1.0 - item_coverage ) + item_coverage * item_breathability;

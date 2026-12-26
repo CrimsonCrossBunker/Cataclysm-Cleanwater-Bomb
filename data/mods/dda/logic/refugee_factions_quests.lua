@@ -467,8 +467,8 @@ local function can_ls_travel(actor)
         and not is_driving(actor)
 end
 
-local function enter_labyrinth_from_safehouse(actor, entry_notice)
-    H.notice(entry_notice, actor)
+local function enter_labyrinth_from_safehouse(actor, entry_spec)
+    H.notice(entry_spec.msg, actor)
     local before = H.find_location(actor, {})
     if before then
         H.set_var(actor, "player_location_safehouse_before_labyrinth", before)
@@ -482,8 +482,8 @@ local function enter_labyrinth_from_safehouse(actor, entry_notice)
     end
 end
 
-local function return_to_safehouse_from_labyrinth(actor, exit_notice, safehouse_hook)
-    H.notice(exit_notice, actor)
+local function return_to_safehouse_from_labyrinth(actor, exit_spec, safehouse_hook)
+    H.notice(exit_spec.msg, actor)
     local dr = services.relocation.travel_to_dimension("netherum_labyrinth_safehouse", { npc_travel_radius = 0, npc_travel_filter = "none" })
     if dr and dr.ok and dr.value and dr.value.accepted then
         H.msg("Your surroundings warp and fold into a familiar place.", "good", actor)
@@ -508,7 +508,7 @@ hooks.define {
             H.msg("You feel a prickle at the edge of your senses.", "neutral", actor)
             return false
         end
-        enter_labyrinth_from_safehouse(actor, "Zwoink.")
+        enter_labyrinth_from_safehouse(actor, { msg = "Zwoink." })
         local hall = H.find_location(actor, {
             om_sel = { terrain = "labyrinth_hall" },
             om_opts = { special_id = "labyrinthine_structure_boiler" },
@@ -542,7 +542,7 @@ hooks.define {
             H.msg("You feel a prickle at the edge of your senses.", "neutral", actor)
             return false
         end
-        return_to_safehouse_from_labyrinth(actor, "Zworunk.  The ground shakes for a moment.", "dda:portal_storm.ls_safehouse_update_boiler")
+        return_to_safehouse_from_labyrinth(actor, { msg = "Zworunk.  The ground shakes for a moment." }, "dda:portal_storm.ls_safehouse_update_boiler")
         return true
     end,
 }

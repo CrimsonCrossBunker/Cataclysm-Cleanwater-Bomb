@@ -43,6 +43,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );
 static const activity_id ACT_WORKOUT_HARD( "ACT_WORKOUT_HARD" );
@@ -84,8 +85,10 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     // free training requires all limbs intact, but specialized workout machines
     // train upper or lower parts of body only and may permit workout with
     // broken limbs as long as they are not involved by the machine
-    bool hand_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_ARMS, location );
-    bool leg_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_LEGS, location );
+    bool hand_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_ARMS,
+                          location );
+    bool leg_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_LEGS,
+                         location );
 
     if( hand_equipment && ( who.is_limb_broken( body_part_arm_l ) ||
                             who.is_limb_broken( body_part_arm_r ) ) ) {
@@ -320,7 +323,8 @@ bool craft_activity_actor::suppresses_practice_sync() const
 {
     return server_owned && !view_only && input_needed != "repeat" &&
            !( craft_item &&
-              ccb::domains::items::get_craft_results( *(craft_item) ).stage >= craft_completion_stage::byproducts );
+              ccb::domains::items::get_craft_results( *( craft_item ) ).stage >=
+              craft_completion_stage::byproducts );
 }
 
 std::optional<int> craft_activity_actor::explicit_progress_counter( const map &/*here*/ ) const

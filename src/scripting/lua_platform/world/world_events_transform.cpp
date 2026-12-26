@@ -3,6 +3,7 @@
 #include "sim/world/world_sim_ops.h"
 #include "domains/systems/timed_event.h"
 #include "domains/systems/calendar.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -125,9 +126,10 @@ void require_world_linked_item_offsets_fit(
     const std::string_view api_name )
 {
     items.visit_items( [&]( item * value, item * ) {
-        if( ccb::domains::items::has_link_data( *(value) ) && !ccb::domains::items::has_no_links( *(value) ) &&
-            ccb::domains::items::link( *(value) ).t_abs_pos != tripoint_abs_ms::invalid ) {
-            const tripoint_abs_ms &target = ccb::domains::items::link( *(value) ).t_abs_pos;
+        if( ccb::domains::items::has_link_data( *( value ) ) &&
+            !ccb::domains::items::has_no_links( *( value ) ) &&
+            ccb::domains::items::link( *( value ) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            const tripoint_abs_ms &target = ccb::domains::items::link( *( value ) ).t_abs_pos;
             // Wide coordinate calculations must retain all 64 bits before native conversion.
             // NOLINTNEXTLINE(cata-combine-locals-into-point)
             const std::int64_t x = static_cast<std::int64_t>( target.x() ) + offset.x();
@@ -149,10 +151,11 @@ void translate_world_linked_items(
     visitable &items, const tripoint_rel_ms &offset )
 {
     items.visit_items( [&]( item * value, item * ) {
-        if( ccb::domains::items::has_link_data( *(value) ) && !ccb::domains::items::has_no_links( *(value) ) &&
-            ccb::domains::items::link( *(value) ).t_abs_pos != tripoint_abs_ms::invalid ) {
-            ccb::domains::items::link( *(value) ).t_abs_pos += offset;
-            ccb::domains::items::link( *(value) ).s_bub_pos = tripoint_bub_ms::invalid;
+        if( ccb::domains::items::has_link_data( *( value ) ) &&
+            !ccb::domains::items::has_no_links( *( value ) ) &&
+            ccb::domains::items::link( *( value ) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            ccb::domains::items::link( *( value ) ).t_abs_pos += offset;
+            ccb::domains::items::link( *( value ) ).s_bub_pos = tripoint_bub_ms::invalid;
             value->set_var( eoc_cable_relocation_turn_var, -1 );
         }
         return VisitResponse::NEXT;
@@ -511,8 +514,8 @@ sol::table schedule_world_location_copy(
     }
     if( rt->sim_ops() != nullptr ) {
         rt->sim_ops()->copy_translocator(
-            { source.x(), source.y(), source.z() },
-            { destination.x(), destination.y(), destination.z() } );
+        { source.x(), source.y(), source.z() },
+        { destination.x(), destination.y(), destination.z() } );
     }
     if( map *bubble = resolve_bubble_map( rt ) ) {
         bubble->invalidate_map_cache( destination.z() );

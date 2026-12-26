@@ -99,6 +99,7 @@ ccb.content.define_mapgen {
                         { group = "dishes_utility", probability = 40 },
                         { group = "dishes_dining", probability = 15 },
                         { group = "kitchen_appliances", probability = 15 },
+                        { item = "food_dryer_cabinet", probability = 6 },
                         { group = "silverware", probability = 15 },
                         { group = "dinnerware", probability = 15 },
                     },
@@ -429,6 +430,7 @@ ccb.content.define_mapgen {
             },
             { group = "FERAL_HUMANS", x = { 32, 34 }, y = { 43, 44 }, chance = 80 },
         },
+        furniture_placements = { { id = "f_grain_dryer", x = 40, y = 28 } },
         vehicle_glyphs = {
             ["Ü"] = { id = "farm_vehicles", chance = 50, rotation = 180 },
             ["Ú"] = { id = "parkinglotbasic", chance = 15, rotation = 90 },
@@ -574,6 +576,7 @@ ccb.content.define_mapgen {
                         { group = "dishes_utility", probability = 40 },
                         { group = "dishes_dining", probability = 15 },
                         { group = "kitchen_appliances", probability = 15 },
+                        { item = "food_dryer_cabinet", probability = 6 },
                         { group = "silverware", probability = 15 },
                         { group = "dinnerware", probability = 15 },
                     },
@@ -905,6 +908,7 @@ ccb.content.define_mapgen {
             },
             { group = "FERAL_HUMANS", x = { 32, 34 }, y = { 43, 44 }, chance = 100 },
         },
+        furniture_placements = { { id = "f_grain_dryer", x = 40, y = 28 } },
         corpse_placements = { { group = "FERAL_HUMANS", x = 7, y = 42 } },
         vehicle_glyphs = {
             ["Ü"] = { id = "farm_vehicles", chance = 50, rotation = 180 },

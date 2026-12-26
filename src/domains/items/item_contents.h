@@ -374,6 +374,12 @@ class item_contents
         /** Engage bulk-fill mode on all pockets. See item_pocket::begin_bulk_fill. */
         void begin_bulk_fill();
         void end_bulk_fill();
+        bool is_bulk_filling() const {
+            return bulk_filling_;
+        }
+        bool has_added_pockets() const {
+            return !additional_pockets.empty();
+        }
         /** Clear all items from magazine type pockets. */
         void clear_magazines();
         void clear_pockets_if( const std::function<bool( item_pocket const & )> &filter );
@@ -502,6 +508,7 @@ class item_contents
 
         /** An abstraction for how many 'spaces' of this item have been used attaching additional pockets. */
         int additional_pockets_space_used = 0; // NOLINT(cata-serialize)
+        bool bulk_filling_ = false; // NOLINT(cata-serialize)
 
         struct item_contents_helper;
 

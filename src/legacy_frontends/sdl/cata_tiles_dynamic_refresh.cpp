@@ -1,143 +1,104 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/cata_tiles_internal.h"
-#include "legacy_frontends/sdl/cata_tiles_subtile.h"
 
-#include <optional>
+#include <algorithm>
 #include <string>
-#include <string_view>
 
-#include "avatar.h"
-#include "domains/character/character.h"
-#include "domains/character/player_session_state.h"
-#include "domains/creatures/mtype.h"
-#include "domains/items/item_crafting_ops.h"
-#include "domains/items/itype.h"
-#include "domains/map/field.h"
-#include "domains/map/map.h"
-#include "domains/map/map_items_ops.h"
-#include "domains/map/map_memory.h"
-#include "domains/map/maptile_fwd.h"
-#include "domains/systems/profiling.h"
-#include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/vehicles/vehicle_interaction_ops.h"
-#include "domains/vehicles/vpart_position.h"
 #include "game.h"
-#include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
-void cata_tiles::refresh_dynamic_draw_cache( const tripoint_bub_ms &center, const int draw_min_z,
-        const int min_row, const int max_row )
+void cata_tiles::apply_smooth_terrain_camera(
+    const tripoint_bub_ms &center, const tripoint_abs_ms &center_abs,
+    const int width, const int height, const point &dest,
+    const double subtile_dx, const double subtile_dy )
 {
-    CATA_PROFILE_SCOPE_NAMED( "tiles.dynamic_cache_refresh" );
-    map &here = get_map();
-    const avatar &you = get_avatar();
-    for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
-        for( int row = min_row; row < max_row; ++row ) {
-            draw_points_cache_t::row_vec *points = draw_points_cache_.tiles[zlevel].find( row );
-            if( !points ) {
-                continue;
-            }
-            for( const std::size_t index : points->sprite_indices() ) {
-                refresh_dynamic_tile_entry( here, you, ( *points )[index] );
-            }
-        }
-    }
-}
-
-void cata_tiles::refresh_dynamic_tile_entry( map &here, const avatar & /*you*/,
-        tile_render_info &tri )
-{
-    tile_render_info::sprite *const var = &std::get<tile_render_info::sprite>( tri.var );
-    if( !var->invisible[0] ) {
-        const field &f = here.field_at( tri.view.pos );
-        const field_type_id disp_fld = f.displayed_field_type();
-        var->set_field_content( disp_fld ? disp_fld : fd_null,
-                                disp_fld ? f.displayed_intensity() : 0 );
-        if( ccb::domains::maps::sees_some_items( here, tri.view.pos, get_player_character() ) ) {
-            const maptile &tile = here.maptile_at( tri.view.pos );
-            const int count = static_cast<int>( tile.get_item_count() );
-            if( count > 0 ) {
-                const item &itm = tile.get_uppermost_item();
-                const mtype *const mon = ccb::domains::items::get_mtype( itm );
-                var->set_item_content(
-                    itm.typeId(),
-                    mon ? mon->id : mtype_id::NULL_ID(),
-                    ccb::domains::items::has_itype_variant( itm ) ?
-                    ccb::domains::items::itype_variant( itm ).id : std::string{},
-                    count, true, itm.get_color_grading_mask() );
-            } else {
-                var->set_item_content( itype_id::NULL_ID(), mtype_id::NULL_ID(),
-                                       std::string{}, count, true );
-            }
-        } else {
-            var->set_item_content( itype_id::NULL_ID(), mtype_id::NULL_ID(),
-                                   std::string{}, 0, false );
-        }
-    }
-
-    const auto ov = vpart_override.find( tri.view.pos );
-    if( ov != vpart_override.end() && std::get<0>( ov->second ) ) {
-        const char part_mod = std::get<1>( ov->second );
-        var->set_vpart_content( std::get<0>( ov->second ),
-                                part_mod == 1 ? open_ : part_mod == 2 ? broken : 0,
-                                angle_to_dir4( std::get<2>( ov->second ) - 270_degrees ),
-                                std::string{}, std::string{}, std::get<3>( ov->second ) != 0,
-                                std::nullopt );
+    if( !tileset_ptr ) {
         return;
     }
-    if( !var->invisible[0] ) {
-        const optional_vpart_position ovp = here.veh_at( tri.view.pos );
-        if( ovp ) {
-            const vehicle &veh = ovp->vehicle();
-            if( veh.is_subtile() ) {
-                capture_subtile_vpart( ovp, tri, var, get_vpart_tint( veh, ovp->mount_pos3() ) );
-                if( !var->vpart_content.is_null() ) {
-                    return;
-                }
-            } else {
-                const vpart_display vd =
-                    ccb::domains::vehicles::interaction::get_display_of_tile( veh, ovp->mount_pos3() );
-                if( !vd.id.is_null() ) {
-                    var->set_vpart_content(
-                        vd.id, vd.is_open ? open_ : vd.is_broken ? broken : 0,
-                        angle_to_dir4( veh.face.dir() - 270_degrees ),
-                        vd.variant.id, vd.carried_furn, vd.has_cargo,
-                        get_vpart_tint( veh, ovp->mount_pos3() ) );
-                    return;
-                }
-            }
+    const int base_tw = tileset_ptr->get_tile_width();
+    const int base_th = tileset_ptr->get_tile_height();
+    const int pixelscale = tileset_ptr->get_tile_pixelscale();
+    const smooth_zoom_step zoom_step = advance_smooth_terrain_zoom( base_tw, base_th, pixelscale );
+    if( zoom_step.just_finished ) {
+        set_draw_scale( zoom_step.target_scale );
+        if( width > 0 && height > 0 && tile_width > 0 && tile_height > 0 ) {
+            TERRAIN_WINDOW_WIDTH = width / tile_width;
+            TERRAIN_WINDOW_HEIGHT = height / tile_height;
+            POSX = TERRAIN_WINDOW_WIDTH / 2;
+            POSY = TERRAIN_WINDOW_HEIGHT / 2;
         }
-    } else {
-        const memorized_tile &t = get_vpart_memory_at( here.get_abs( tri.view.pos ) );
-        std::string_view tid = t.get_dec_id();
-        if( !tid.empty() ) {
-            std::string_view tvar;
-            const size_t sep = tid.find( vehicles::variant_separator );
-            if( sep != std::string::npos ) {
-                tvar = tid.substr( sep + 1 );
-                tid = tid.substr( 0, sep );
-            }
-            var->set_vpart_content(
-                vpart_id( std::string( tid ) ), t.get_dec_subtile(),
-                t.get_dec_rotation(), std::string( tvar ), std::string{}, false, std::nullopt );
-            capture_memorized_subtile_vparts( t, tri, var );
-            return;
+        publish_viewport_geometry( dest, width, height );
+        if( g ) {
+            g->mark_main_ui_adaptor_resize();
+            g->invalidate_main_ui_adaptor();
+        }
+        ccb::sim::session::request_snapshot_refresh_from_ui();
+    } else if( zoom_step.animating ) {
+        set_draw_scale_exact( zoom_step.scale );
+    }
+
+    if( width > 0 && height > 0 && tile_width > 0 && tile_height > 0 ) {
+        const bool iso = is_isometric();
+        const bool zoom_changing = zoom_step.animating || zoom_step.just_finished;
+        const int final_tw = zoom_changing
+                             ? std::max( 1, base_tw * pixelscale * zoom_step.target_scale / 16 )
+                             : std::max( 1, tile_width );
+        const int final_th = zoom_changing
+                             ? std::max( 1, base_th * pixelscale * zoom_step.target_scale / 16 )
+                             : std::max( 1, tile_height );
+        const point cur_s = iso ? get_window_base_tile_counts( point( width, height ) ) : point::zero;
+        const point final_s = iso ? get_window_base_tile_counts(
+                                  point( width, height ), point( final_tw, final_th ), true ) : point::zero;
+        const point center_colrow = center.xy().raw() - o;
+        const point cur_c = iso
+                            ? point( divide_round_down( ( cur_s.x / 2 - 1 ) * tile_width, 2 ) + tile_width / 2,
+                                     divide_round_down( ( cur_s.y / 2 + 1 ) * tile_width, 4 ) - tile_height / 2 )
+                            : point( center_colrow.x * tile_width + tile_width / 2,
+                                     center_colrow.y * tile_height + tile_height / 2 );
+        const int final_posx = ( width / final_tw ) / 2;
+        const int final_posy = ( height / final_th ) / 2;
+        const point final_c = iso
+                              ? point( divide_round_down( ( final_s.x / 2 - 1 ) * final_tw, 2 ) + final_tw / 2,
+                                       divide_round_down( ( final_s.y / 2 + 1 ) * final_tw, 4 ) - final_th / 2 )
+                              : point( final_posx * final_tw + final_tw / 2,
+                                       final_posy * final_th + final_th / 2 );
+        if( zoom_step.animating ) {
+            const double start_mult = static_cast<double>( pixelscale ) * zoom_step.start_scale / 16.0;
+            const int start_tw = std::max( 1, static_cast<int>( std::lround( base_tw * start_mult ) ) );
+            const int start_th = std::max( 1, static_cast<int>( std::lround( base_th * start_mult ) ) );
+            const point start_s = iso ? get_window_base_tile_counts(
+                                      point( width, height ), point( start_tw, start_th ), true ) : point::zero;
+            const point start_c = iso
+                                  ? point( divide_round_down( ( start_s.x / 2 - 1 ) * start_tw, 2 ) + start_tw / 2,
+                                           divide_round_down( ( start_s.y / 2 + 1 ) * start_tw, 4 ) - start_th / 2 )
+                                  : point( center_colrow.x * start_tw + start_tw / 2,
+                                           center_colrow.y * start_th + start_th / 2 );
+            op += compute_smooth_terrain_zoom_center_offset( zoom_step, cur_c, final_c, &start_c );
+        } else if( cur_c != final_c ) {
+            op += final_c - cur_c;
         }
     }
-    var->set_vpart_content( vpart_id::NULL_ID(), 0, 0, std::string{}, std::string{}, false,
-                            std::nullopt );
+    op += advance_smooth_terrain_pan_exact(
+              center_abs, subtile_dx, subtile_dy, tile_width, tile_height, is_isometric() );
+    smooth_entities_begin_frame( smooth_terrain_last_frame_info(),
+                                 tile_width, tile_height, is_isometric() );
 }
 
-void cata_tiles::draw_active_map_animations( const avatar &you, const tripoint_bub_ms &center,
+void cata_tiles::draw_active_map_animations( const render_world_snapshot &snap,
+        const tripoint_bub_ms &center,
         std::multimap<point, formatted_text> &overlay_strings )
 {
     if( !in_animation ) {
-        if( you.mind().view_offset != tripoint_rel_ms::zero && !you.body_state().in_vehicle ) {
+        if( snap.header.view_offset != tripoint_rel_ms::zero && !snap.header.in_vehicle ) {
             draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
-                                 tripoint_bub_ms( g->ter_view_p.xy(), center.z() ), 0, 0,
+                                 tripoint_bub_ms( snap.header.ter_view_p.xy(), center.z() ), 0, 0,
                                  lit_level::LIT, false );
         }
         return;
@@ -170,6 +131,20 @@ void cata_tiles::draw_active_map_animations( const avatar &you, const tripoint_b
     if( do_draw_weather ) {
         draw_weather_frame();
         void_weather();
+    } else if( snap.weather_overlay && !snap.weather_overlay->vdrops.empty() ) {
+        for( const auto &vdrop : snap.weather_overlay->vdrops ) {
+            point p( vdrop.first, vdrop.second );
+            if( !is_isometric() ) {
+                const std::optional<point> temp = tile_to_player( p );
+                if( !temp.has_value() ) {
+                    continue;
+                }
+                p = temp.value();
+            }
+            draw_from_id_string( snap.weather_overlay->anim_name, TILE_CATEGORY::WEATHER,
+                                 empty_string, tripoint_bub_ms( point_bub_ms( p ), 0 ),
+                                 0, 0, lit_level::LIT, nv_goggles_activated );
+        }
     }
     if( do_draw_sct ) {
         draw_sct_frame( overlay_strings );
@@ -198,21 +173,24 @@ void cata_tiles::draw_active_map_animations( const avatar &you, const tripoint_b
     }
 }
 
-void cata_tiles::draw_post_layer_animations( const avatar &you, const tripoint_bub_ms &center,
+void cata_tiles::draw_post_layer_animations( const render_world_snapshot &snap,
+        const tripoint_bub_ms &center,
         const half_open_rectangle<point> &top_any_tile_range,
         std::multimap<point, formatted_text> &overlay_strings )
 {
     const point half_tile( tile_width / 2, 0 );
-    if( !monster_override.empty() ) {
+    const auto &mon_ov = snap.monster_overrides();
+    if( !mon_ov.empty() ) {
         for( int row = top_any_tile_range.p_min.y; row < top_any_tile_range.p_max.y; ++row ) {
-            draw_points_cache_t::row_vec *points = draw_points_cache_.tiles[center.z()].find( row );
+            const draw_points_cache_t::row_vec *points =
+                snap.draw_points_cache.tiles[center.z()].find( row );
             if( !points ) {
                 continue;
             }
             for( const std::size_t index : points->sprite_indices() ) {
                 const tile_render_info &p = ( *points )[index];
-                const auto mon_override = monster_override.find( p.view.pos );
-                if( mon_override == monster_override.end() ) {
+                const auto mon_override = mon_ov.find( p.view.pos );
+                if( mon_override == mon_ov.end() ) {
                     continue;
                 }
                 const int count = std::get<1>( mon_override->second );
@@ -229,36 +207,25 @@ void cata_tiles::draw_post_layer_animations( const avatar &you, const tripoint_b
         }
     }
 
-    void_radiation_override();
-    void_terrain_override();
-    void_furniture_override();
-    void_graffiti_override();
-    void_trap_override();
-    void_field_override();
-    void_item_override();
-    void_vpart_override();
-    void_monster_override();
-
     in_animation = do_draw_explosion || do_draw_custom_explosion || has_explosion_light_anim() ||
                    has_bullet_anim() || do_draw_bullet || do_draw_hit || do_draw_line ||
                    do_draw_cursor || do_draw_highlight || do_draw_weather || do_draw_sct ||
                    do_draw_zones || do_draw_async_anim || has_sct() || has_highlight();
     draw_footsteps_frame( center );
-    draw_active_map_animations( you, center, overlay_strings );
+    draw_active_map_animations( snap, center, overlay_strings );
 
-    if( you.body_state().controlling_vehicle ) {
-        const std::optional<tripoint_rel_ms> indicator_offset = g->get_veh_dir_indicator_location( true );
-        if( indicator_offset ) {
-            draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
-                                 tripoint_bub_ms( you.pos_bub().xy(), center.z() ) + indicator_offset->xy(),
-                                 0, 0, lit_level::LIT, false );
-        }
+    if( snap.header.controlling_vehicle && snap.header.veh_dir_indicator ) {
+        draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
+                             tripoint_bub_ms( snap.header.observer_pos.xy(), center.z() ) +
+                             snap.header.veh_dir_indicator->xy(),
+                             0, 0, lit_level::LIT, false );
     }
     if( gamepad::is_active() ) {
         const gamepad::direction dir = gamepad::get_left_stick_direction();
         if( dir != gamepad::direction::NONE ) {
             const tripoint offset = gamepad::direction_to_offset( dir );
-            const tripoint_bub_ms indicator_pos = you.pos_bub() + tripoint_rel_ms( offset.x, offset.y, 0 );
+            const tripoint_bub_ms indicator_pos =
+                snap.header.observer_pos + tripoint_rel_ms( offset.x, offset.y, 0 );
             draw_from_id_string( "cursor", TILE_CATEGORY::NONE, empty_string,
                                  tripoint_bub_ms( indicator_pos.xy(), center.z() ),
                                  0, 0, lit_level::LIT, false );

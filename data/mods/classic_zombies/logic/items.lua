@@ -25,6 +25,6 @@ end)
 
 do
     local item = ccb.content.Item { id = "calculator_watch", copy_from = "calculator_watch" }
-    item:on_use("item_use_ddotd_calculator_watch", "Use the calculator")
+    item:on_use("item_use_ddotd_calculator_watch", ccb.content.text("Use the calculator"))
     ccb.content.replace(item)
 end

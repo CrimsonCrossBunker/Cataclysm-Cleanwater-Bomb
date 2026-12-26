@@ -8,11 +8,11 @@ end)
 
 local thermal_descriptions = {}
 for size, description in ipairs({
-    { "tiny", ".", "You see a tiny figure radiating heat." },
-    { "small", ",", "You see a small figure radiating heat." },
-    { "medium", "o", "You see a medium figure radiating heat." },
-    { "large", "O", "You see a large figure radiating heat." },
-    { "huge", "&", "You see a huge figure radiating heat." },
+    { "tiny", ".", content.text("You see a tiny figure radiating heat.") },
+    { "small", ",", content.text("You see a small figure radiating heat.") },
+    { "medium", "o", content.text("You see a medium figure radiating heat.") },
+    { "large", "O", content.text("You see a large figure radiating heat.") },
+    { "huge", "&", content.text("You see a huge figure radiating heat.") },
 }) do
     local handler = "enchantment_thermal_target_" .. description[1]
     ccb.runtime.handler(handler, function(ctx)
@@ -21,7 +21,7 @@ for size, description in ipairs({
     thermal_descriptions[size] = {
         id = "infrared_creature_" .. description[1],
         symbol = description[2],
-        text = content.text(description[3]),
+        text = description[3],
         condition_handler = handler,
         target_inputs = { size = true },
     }

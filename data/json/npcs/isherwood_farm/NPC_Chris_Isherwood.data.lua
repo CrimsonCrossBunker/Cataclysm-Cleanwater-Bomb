@@ -121,7 +121,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.transfer_items("bag_canvas", 20), actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1_GET_WALL_BAGS", { success = true }) },
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.wears("speaker", "badge_marshal")),
         },
@@ -265,11 +265,11 @@ ccb.content.define_dialogue_topic {
             actions = { actions.offer_mission("MISSION_ISHERWOOD_CHRIS_1") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -320,7 +320,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_LAND",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_3"),
         },
@@ -346,11 +346,11 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_CHRIS_JOINS",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -411,7 +411,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_TAKE_LISA",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
@@ -455,11 +455,11 @@ ccb.content.define_dialogue_topic {
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_been_to_migos" } }), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "chris_planned_for_bomb" } })) }),
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -483,11 +483,11 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_THE_ISHERWOODS",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -507,7 +507,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_THE_ISHERWOODS",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
@@ -530,7 +530,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_THE_ISHERWOODS",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
@@ -590,11 +590,11 @@ ccb.content.define_dialogue_topic {
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_been_to_migos" } }), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "chris_planned_for_bomb" } })) }),
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -855,11 +855,11 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_THE_ISHERWOODS",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ISHERWOOD_CHRIS_TOPICS",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

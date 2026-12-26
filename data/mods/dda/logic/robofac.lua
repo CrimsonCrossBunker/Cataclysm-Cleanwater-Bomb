@@ -23,10 +23,12 @@ local function has_lens_interface(actor)
         and H.has_worn_flag(actor, "DEAF")
 end
 
-local LENS_OK_MSG =
-    "You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nTargeting HUD:    ONLINE."
-local LENS_PAT_OK_MSG =
-    "You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nPat's Frequency:  ONLINE.\nTargeting HUD:    ONLINE."
+local LENS_OK_MSG = {
+    msg = "You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nTargeting HUD:    ONLINE.",
+}
+local LENS_PAT_OK_MSG = {
+    msg = "You flick on your LENS system.\n\"HELLO CEP#03\".\nVisual systems:   ONLINE.\nRadio systems:    ONLINE.\nPat's Frequency:  ONLINE.\nTargeting HUD:    ONLINE.",
+}
 
 hooks.define {
     id = "dda:robofac.activate_robofac_lens_helmet",
@@ -35,7 +37,7 @@ hooks.define {
     run = function(p)
         local actor = H.resolve_actor(p)
         if has_lens_interface(actor) then
-            return transform_with_msg(p, "robofac_lens_helmet_on", LENS_OK_MSG)
+            return transform_with_msg(p, "robofac_lens_helmet_on", LENS_OK_MSG.msg)
         end
         H.msg("ERROR: NO LENS SYSTEM DETECTED", "neutral", actor, H.resolve_item(p))
         return false
@@ -49,7 +51,7 @@ hooks.define {
     run = function(p)
         local actor = H.resolve_actor(p)
         if has_lens_interface(actor) then
-            return transform_with_msg(p, "robofac_lens_helmet_pat_on", LENS_PAT_OK_MSG)
+            return transform_with_msg(p, "robofac_lens_helmet_pat_on", LENS_PAT_OK_MSG.msg)
         end
         H.msg("ERROR: NO LENS SYSTEM DETECTED", "neutral", actor, H.resolve_item(p))
         return false
@@ -63,7 +65,7 @@ hooks.define {
     run = function(p)
         local actor = H.resolve_actor(p)
         if H.has_bionic(actor, "bio_robofac_xmarm") then
-            return transform_with_msg(p, "integrated_bio_robofac_xmarm_on", "You activate your Hub 01 XM-ARM system.")
+            return transform_with_msg(p, "integrated_bio_robofac_xmarm_on", ({ msg = "You activate your Hub 01 XM-ARM system." }).msg)
         end
         H.msg("ERROR: NO XM-ARM INTERFACE DETECTED", "neutral", actor, H.resolve_item(p))
         return false
@@ -81,7 +83,7 @@ hooks.define {
         local has_arm = H.has_worn_flag(actor, "ROBOFAC_ARM")
         local has_leg = H.has_worn_flag(actor, "ROBOFAC_LEG")
         if has_back and has_arm and has_leg then
-            return transform_with_msg(p, "integrated_bio_robofac_xmback_on", "You activate your Hub 01 XM-BACK system.")
+            return transform_with_msg(p, "integrated_bio_robofac_xmback_on", ({ msg = "You activate your Hub 01 XM-BACK system." }).msg)
         end
         if not has_back then
             H.msg("ERROR: NO XM-BACK INTERFACE DETECTED", "neutral", actor, item_handle)
@@ -103,7 +105,7 @@ hooks.define {
     run = function(p)
         local actor = H.resolve_actor(p)
         if H.has_bionic(actor, "bio_robofac_xmleg") then
-            return transform_with_msg(p, "integrated_bio_robofac_xmleg_on", "You activate your Hub 01 XM-LEG system.")
+            return transform_with_msg(p, "integrated_bio_robofac_xmleg_on", ({ msg = "You activate your Hub 01 XM-LEG system." }).msg)
         end
         H.msg("ERROR: NO XM-LEG INTERFACE DETECTED", "neutral", actor, H.resolve_item(p))
         return false

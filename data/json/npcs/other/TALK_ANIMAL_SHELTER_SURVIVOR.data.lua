@@ -71,7 +71,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.all({ predicates.negate(predicates.assigned_missions(1, 1)), predicates.negate(predicates.assigned_missions(2)) }),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -148,7 +148,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.purchase_pet("mon_cat", { cost = 2500, pacified = true }), actions.add_effect("interlocutor", "sold_pet", { turns = 86400 }) },
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

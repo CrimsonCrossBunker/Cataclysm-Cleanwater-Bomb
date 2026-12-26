@@ -26,12 +26,14 @@
 #include "domains/systems/calendar.h"
 #include "domains/character/character_turn.h"
 #include "domains/map/current_map.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/character/player_control.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/creatures/monster_ai_tier.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
@@ -77,6 +79,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 class Creature;
 #include "domains/game/do_turn_internal.h"
@@ -135,6 +139,7 @@ double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
 void prepare_monster_motion_batches( ccb::sim::WorldRuntime &wr, map &primary,
                                      const ccb::sim::session::IMpSessionHooks *hooks,
                                      const bool regional, const std::size_t worker_count,
+                                     const ccb::domains::creatures::MonsterTierTurnContext *tier_ctx,
                                      std::list<monster_path_batch> &path_batches,
                                      std::list<monster_scent_batch> &scent_batches )
 {
@@ -155,6 +160,13 @@ void prepare_monster_motion_batches( ccb::sim::WorldRuntime &wr, map &primary,
         for( const monster &critter : ccb::domains::game::all_monsters( wr ) ) {
             if( critter.is_dead() || !terrain.inbounds( critter.pos_abs() ) ) {
                 continue;
+            }
+            if( tier_ctx != nullptr && &terrain == &primary ) {
+                const auto tier = ccb::domains::creatures::classify_monster_ai_tier(
+                                      *tier_ctx, wr, terrain, critter );
+                if( !ccb::domains::creatures::should_run_ai_this_turn( *tier_ctx, critter, tier ) ) {
+                    continue;
+                }
             }
             if( regional ) {
                 const tripoint_abs_sm critter_sm = critter.pos_abs_sm();
@@ -306,7 +318,7 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
                                   monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
                                   std::string &mon_slow_log, monster_motion_metrics &metrics )
 {
-    const auto measure = []( double &total, auto &&operation ) {
+    const auto measure = []( double & total, auto &&operation ) {
         const auto start = std::chrono::steady_clock::now();
         operation();
         total += elapsed_ms_since( start );
@@ -411,6 +423,35 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
     }
 }
 
+bool defer_or_wake_monster_tier(
+    const ccb::domains::creatures::MonsterTierTurnContext *const tier_ctx,
+    ccb::sim::WorldRuntime &wr, const map &primary, const map &m, monster &critter )
+{
+    if( tier_ctx == nullptr || &m != &primary ) {
+        if( critter.ai_deferred_turns() > 0 ) {
+            critter.tick_deferred_special_cooldowns( critter.ai_deferred_turns() );
+            critter.set_ai_deferred_turns( 0 );
+        }
+        return false;
+    }
+    const auto tier = ccb::domains::creatures::classify_monster_ai_tier(
+                          *tier_ctx, wr, m, critter );
+    if( !ccb::domains::creatures::should_run_ai_this_turn( *tier_ctx, critter, tier ) ) {
+        if( critter.get_moves() < 0 ) {
+            critter.set_moves( std::min( 0, critter.get_moves() + critter.get_speed() ) );
+        }
+        if( critter.ai_deferred_turns() < 255 ) {
+            critter.set_ai_deferred_turns( critter.ai_deferred_turns() + 1 );
+        }
+        return true;
+    }
+    if( critter.ai_deferred_turns() > 0 ) {
+        critter.tick_deferred_special_cooldowns( critter.ai_deferred_turns() );
+        critter.set_ai_deferred_turns( 0 );
+    }
+    return false;
+}
+
 } // namespace
 
 namespace do_turn_detail
@@ -438,9 +479,14 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
     const auto motion_started = std::chrono::steady_clock::now();
     monster_motion_metrics metrics;
     const std::size_t worker_count = monster_path_batch::worker_count();
+    std::optional<ccb::domains::creatures::MonsterTierTurnContext> tier_ctx;
+    if( !regional && !has_creature_do_turn && !has_monster_do_turn ) {
+        tier_ctx.emplace( ccb::domains::creatures::build_monster_tier_context( wr, u, primary ) );
+    }
     std::list<monster_path_batch> path_batches;
     std::list<monster_scent_batch> scent_batches;
-    prepare_monster_motion_batches( wr, primary, hooks, regional, worker_count, path_batches,
+    prepare_monster_motion_batches( wr, primary, hooks, regional, worker_count,
+                                    tier_ctx ? &*tier_ctx : nullptr, path_batches,
                                     scent_batches );
     const auto motion_prepared = std::chrono::steady_clock::now();
     for( monster &critter : ccb::domains::game::all_monsters( wr ) ) {
@@ -454,6 +500,9 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
             continue;
         }
         map &m = *owner;
+        if( defer_or_wake_monster_tier( tier_ctx ? &*tier_ctx : nullptr, wr, primary, m, critter ) ) {
+            continue;
+        }
         std::optional<swap_map> context;
         if( &m != &primary ) {
             context.emplace( m );
@@ -480,7 +529,13 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
     ccb::domains::game::despawn_nonlocal_monsters( wr );
 
     // Now, do active NPCs.
+    ccb::domains::npcs::NpcTurnPerceptionScope perception_scope( wr, primary );
+    ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( &wr );
     for( npc &guy : ccb::domains::game::all_npcs( wr ) ) {
+        if( perception_cache != nullptr ) {
+            perception_cache->refresh_if_needed( wr, primary );
+        }
         const tripoint_abs_sm guy_sm = guy.pos_abs_sm();
         map *const owner = regional
                            ? hooks->loaded_map_at_sm(
@@ -495,7 +550,14 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
         if( &m != &primary ) {
             context.emplace( m );
         }
+        const std::uint64_t val_rev_before = guy.values_revision();
+        const std::uint64_t script_rev_before = guy.identity().lua_character_state.revision();
         process_single_npc_turn( wr, m, guy, regional, has_creature_do_turn, has_npc_do_turn );
+        const bool world_mut_possible =
+            has_creature_do_turn || has_npc_do_turn ||
+            guy.values_revision() != val_rev_before ||
+            guy.identity().lua_character_state.revision() != script_rev_before;
+        perception_scope.sync_after_npc_turn( wr, m, guy, world_mut_possible );
     }
     ccb::domains::game::cleanup_dead( wr );
 }

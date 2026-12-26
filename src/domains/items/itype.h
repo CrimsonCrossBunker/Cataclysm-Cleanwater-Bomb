@@ -29,7 +29,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/global_vars.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_transformation.h"
 #include "domains/iuse/iuse.h" // use_function

@@ -1,8 +1,11 @@
 #include "map_internal.h"
+#include "domains/creatures/monster.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
@@ -21,7 +24,8 @@ static const ter_str_id ter_t_tree_willow_harvested( "t_tree_willow_harvested" )
 static const ter_str_id ter_t_tree_young( "t_tree_young" );
 
 
-void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, const tripoint_abs_ms &pnt )
+void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it,
+        const tripoint_abs_ms &pnt )
 {
     if( !it.is_corpse() ) {
         debugmsg( "Tried to decay a non-corpse item %s. Aborted", it.tname() );
@@ -81,7 +85,8 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
 void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
         const tripoint_bub_ms &pnt )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     if( creatures != nullptr && creatures->creature_at( pnt ) != nullptr ) {
         return;
     }
@@ -93,19 +98,52 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
     }
 
     if( ccb::sim::random::range( map_self.world(),  0, 100 ) < comest->rot_spawn.rot_spawn_chance ) {
+        ccb::sim::scripting::IDomainScriptPort &script_port =
+            ccb::sim::scripting::domain_script_port( map_self.world() );
+        const bool has_egg_hook = script_port.has_native_hook( "on_egg_hatch" ) &&
+                                  map_self.world() != nullptr &&
+                                  map_self.world()->sim_ops() != nullptr;
+        std::vector<const Creature *> offspring;
+        const auto spawn_immediate = [&]( const mtype_id & id, const int count ) {
+            const ccb::protocol::world_coord origin{ pnt.x(), pnt.y(), pnt.z() };
+            for( int i = 0; i < count; ++i ) {
+                auto *placed = map_self.world()->sim_ops()->place_critter_around(
+                                   id.str(), origin, 3 );
+                if( placed != nullptr ) {
+                    offspring.push_back( placed );
+                } else {
+                    map_self.add_spawn( id, 1, tripoint_bub_ms( pnt ) );
+                }
+            }
+        };
         if( !mgroup.is_null() ) {
             std::vector<MonsterGroupResult> spawn_details = MonsterGroupManager::GetResultFromGroup( mgroup,
                     nullptr, nullptr, false, nullptr, false, map_self.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
-                map_self.add_spawn( mgr, tripoint_bub_ms( pnt ) );
+                if( has_egg_hook ) {
+                    spawn_immediate( mgr.id, std::max( 1, mgr.pack_size ) );
+                } else {
+                    map_self.add_spawn( mgr, tripoint_bub_ms( pnt ) );
+                }
             }
         }
         if( !monster.is_null() ) {
-            map_self.add_spawn( monster, ccb::sim::random::range( map_self.world(),
-                                comest->rot_spawn.rot_spawn_monster_amount.first,
-                                comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
+            const int count = ccb::sim::random::range( map_self.world(),
+                              comest->rot_spawn.rot_spawn_monster_amount.first,
+                              comest->rot_spawn.rot_spawn_monster_amount.second );
+            if( has_egg_hook ) {
+                spawn_immediate( monster, count );
+            } else {
+                map_self.add_spawn( monster, count, tripoint_bub_ms( pnt ) );
+            }
         }
-        const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() : nullptr;
+        if( has_egg_hook && !offspring.empty() ) {
+            script_port.dispatch_egg_hatch(
+                item, offspring,
+                ccb::sim::scripting::to_domain_point3( map_self.get_abs( pnt ) ) );
+        }
+        const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() :
+                                          nullptr;
         if( player_view != nullptr && player_view->sees( map_self, pnt ) ) {
             if( item.is_seed() ) {
                 ccb::sim::messages::push( map_self.world(),  m_warning,
@@ -119,7 +157,8 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
 }
 
 
-void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p, const time_point &since )
+void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p,
+                                       const time_point &since )
 {
     const trap &tr = map_self.tr_at( p );
     if( !tr.is_funnel() ) {
@@ -195,7 +234,7 @@ void ccb::domains::maps::rad_scorch( map &map_self,  const tripoint_bub_ms &p,
 
 
 void ccb::domains::maps::decay_cosmetic_fields( map &map_self,  const tripoint_bub_ms &p,
-                                 const time_duration &time_since_last_actualize )
+        const time_duration &time_since_last_actualize )
 {
     for( auto &pr : map_self.field_at( p ) ) {
         field_entry &fd = pr.second;

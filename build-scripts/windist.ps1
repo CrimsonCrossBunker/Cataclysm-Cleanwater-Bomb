@@ -74,4 +74,4 @@ ForEach ($dir in $pruneDataDirs) {
 		Remove-Item -LiteralPath $dir -Recurse -Force
 	}
 }
-Compress-Archive -Force -Path bindist/* -DestinationPath "cataclysmdda-0.J.zip"
+Compress-Archive -Force -Path bindist/* -DestinationPath "Cataclysm-Cleanwater-Bomb.zip"

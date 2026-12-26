@@ -56,6 +56,8 @@ class om_noise_layer_forest : public om_noise_layer
         }
 
         float noise_at( const point_om_omt &local_omt_pos ) const override;
+        float noise_at_with_floor( const point_om_omt &local_omt_pos, float adjustment,
+                                   float min_adjusted_threshold ) const;
 };
 
 class om_noise_layer_floodplain : public om_noise_layer

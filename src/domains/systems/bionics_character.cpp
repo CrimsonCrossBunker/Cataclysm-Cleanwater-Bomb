@@ -17,7 +17,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
@@ -49,7 +48,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -78,6 +76,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/items/inventory.h"
+#include "domains/character/character.h"
 
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
 static const json_character_flag json_flag_BIONIC_POWER_SOURCE( "BIONIC_POWER_SOURCE" );
@@ -469,7 +469,7 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     for( const proficiency_id &lost : removed_bionic.id->proficiencies ) {
-        lose_proficiency( lost );
+        ccb::domains::character::lose_proficiency( *this,  lost );
         if( !character_reference ) {
             return;
         }

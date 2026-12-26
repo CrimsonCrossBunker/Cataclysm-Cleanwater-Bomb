@@ -36,6 +36,7 @@
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
 #include "domains/character/character.h"
 #include "domains/character/player_control.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -244,14 +245,14 @@ sol::table missions_snapshot( sol::this_state lua, const Character &player,
                                           player.get_active_missions() :
                                           std::vector<mission *>();
     const std::vector<mission *> completed = track_missions ?
-            player.get_completed_missions() :
+            ccb::domains::character::get_completed_missions( player ) :
             std::vector<mission *>();
     const std::vector<mission *> failed = track_missions ?
-                                          player.get_failed_missions() :
+                                          ccb::domains::character::get_failed_missions( player ) :
                                           std::vector<mission *>();
     const std::size_t total = active.size() + completed.size() + failed.size();
     const mission *selected = track_missions ?
-                              player.get_active_mission() : nullptr;
+                              ccb::domains::character::get_active_mission( player ) : nullptr;
     sol::state_view state( lua );
     sol::table items = state.create_table();
     std::size_t returned = 0;

@@ -6,10 +6,10 @@
 
 namespace behavior
 {
-static sequential_t default_sequential;
-static fallback_t default_fallback;
-static sequential_until_done_t default_until_done;
-static utility_t default_utility;
+static const sequential_t default_sequential;
+static const fallback_t default_fallback;
+static const sequential_until_done_t default_until_done;
+static const utility_t default_utility;
 
 std::unordered_map<std::string, const strategy_t *> strategy_map = {{
         { "sequential", &default_sequential },
@@ -24,7 +24,7 @@ using namespace behavior;
 
 // A standard behavior strategy, execute runnable children in order unless one fails.
 behavior_return sequential_t::evaluate( const oracle_t *subject,
-                                        const std::vector<const node_t *> children ) const
+                                        const std::vector<const node_t *> &children ) const
 {
     for( const node_t *child : children ) {
         behavior_return outcome = child->tick( subject );
@@ -37,7 +37,7 @@ behavior_return sequential_t::evaluate( const oracle_t *subject,
 
 // A standard behavior strategy, execute runnable children in order until one succeeds.
 behavior_return fallback_t::evaluate( const oracle_t *subject,
-                                      const std::vector<const node_t *> children ) const
+                                      const std::vector<const node_t *> &children ) const
 {
     for( const node_t *child : children ) {
         behavior_return outcome = child->tick( subject );
@@ -50,7 +50,7 @@ behavior_return fallback_t::evaluate( const oracle_t *subject,
 
 // A non-standard behavior strategy, execute runnable children in order unconditionally.
 behavior_return sequential_until_done_t::evaluate( const oracle_t *subject,
-        const std::vector<const node_t *> children ) const
+        const std::vector<const node_t *> &children ) const
 {
     for( const node_t *child : children ) {
         behavior_return outcome = child->tick( subject );
@@ -63,7 +63,7 @@ behavior_return sequential_until_done_t::evaluate( const oracle_t *subject,
 
 // Evaluate all children and select the running one with the highest score.
 behavior_return utility_t::evaluate( const oracle_t *subject,
-                                     const std::vector<const node_t *> children ) const
+                                     const std::vector<const node_t *> &children ) const
 {
     behavior_return best = { status_t::failure, nullptr, 0.0f };
     bool any_success = false;

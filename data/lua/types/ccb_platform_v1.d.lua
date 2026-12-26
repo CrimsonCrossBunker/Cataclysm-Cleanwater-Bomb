@@ -9902,6 +9902,11 @@ function CcbPlatformContent.Item(options) end
 ---@field bolt_cycle_noise_volume? integer Volume of the bolt-cycling / chambering sound.
 ---@field bolt_cycle_sound? string Soundpack SFX variant name under "fire_gun" played when cycling the bolt.
 ---@field bolt_release_sound? string Soundpack SFX variant name under "fire_gun" played when releasing a locked-open bolt. Defaults to "bolt_release".
+---@field hammer_cock_time? integer Base moves required to manually cock the hammer (0 uses action default: 60 semi-auto, 75 revolver).
+---@field hammer_cock_noise? string|LocalizedText Sound description emitted when manually cocking the hammer. Defaults to "click.".
+---@field hammer_cock_noise_volume? integer Hearing volume of manually cocking the hammer. Defaults to 4.
+---@field hammer_cock_sound? string Soundpack SFX variant name under "fire_gun" played when manually cocking the hammer. Defaults to "hammer_cock".
+---@field da_dispersion_penalty? integer Dispersion penalty for double-action trigger pulls (0 uses action default: 55 semi-auto, 90 revolver).
 ---@field barrel_volume? string
 ---@field barrel_length? string
 ---@field built_in_mods? string[]
@@ -12780,10 +12785,120 @@ function CcbPlatformRuntime.on(event_name, handler_id) end
 ---@class CcbNativeHookOptions
 ---@field priority? integer Native signed-int execution priority; defaults to zero. Higher priorities run first across Mods. Equal priorities retain Mod-load and subscription order.
 
+---@class CcbMonsterUpgradedHookPayload
+---@field hook 'on_monster_upgraded'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field monster GameHandle Live upgraded monster handle; in-place native upgrade preserves `services.variables`.
+---@field from_type GameId GameId<monster> before this upgrade step.
+---@field to_type GameId GameId<monster> after this upgrade step.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Copied absolute map-square coordinates; use services.coords.tripoint_abs_ms to construct a coordinate value for world services.
+---@field reason 'age_grow'|'half_life' Native upgrade trigger category.
+
+---@class CcbMonsterDropEntry
+---@field item GameId|string Item GameId<item> or valid item type id string.
+---@field amount integer Positive integer quantity (1..10000).
+---@field drop_at_actor? boolean Optional butchery placement hint; true drops at actor tile instead of corpse tile.
+
+---@class CcbMonsterDeathHookPayload
+---@field hook 'on_mon_death'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field monster GameHandle Dying monster identity (dead handle).
+---@field killer? GameHandle Optional killer Creature handle.
+---@field corpse? GameHandle Live corpse item handle when a corpse was produced.
+---@field monster_vars table<string, any> Snapshot copy of the dying monster's native variables (up to 256 entries).
+
+---@class CcbMonsterMilkHookPayload
+---@field hook 'on_monster_milk'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field character GameHandle Character performing the milking action.
+---@field monster GameHandle Milked monster handle.
+---@field item GameId GameId<item> milked item type.
+---@field amount integer Total units milked in this activity.
+---@field remaining integer Remaining milk ammo units on the monster.
+
+---@class CcbMonsterRefillUddersHookPayload
+---@field hook 'on_monster_refill_udders'
+---@field cancellable boolean Always true for this intercept hook.
+---@field monster GameHandle Monster whose udders are being checked.
+---@field item GameId GameId<item> milk ammo type.
+---@field current_amount integer Current milk ammo count.
+---@field default_amount integer Species default starting ammo count.
+---@field amount integer Planned refill target amount (chained across subscribers).
+---@field cooldown_turns integer Planned cooldown in turns (chained across subscribers).
+
+---@class CcbMonsterRefillUddersHookResult
+---@field allow? boolean Set false to skip refilling this check.
+---@field amount? integer Override refill target amount (0..10000).
+---@field cooldown_turns? integer Override refill cooldown in turns (0..315360000).
+---@field stop? boolean Set true to stop calling lower-priority subscribers.
+
+---@class CcbMonsterShearHookPayload
+---@field hook 'on_monster_shear'
+---@field cancellable boolean Always true for this intercept hook.
+---@field character GameHandle Character finishing the shearing activity.
+---@field monster GameHandle Monster being sheared.
+---@field drops CcbMonsterDropEntry[] Planned shearing drops (chained across subscribers).
+---@field cooldown_turns integer Planned sheared cooldown in turns (0 disables effect).
+
+---@class CcbMonsterShearHookResult
+---@field allow? boolean Set false to cancel spawning drops and cooldown.
+---@field drops? CcbMonsterDropEntry[] Replace the full list of drops (up to 128 entries).
+---@field cooldown_turns? integer Override sheared cooldown in turns (0..315360000).
+---@field stop? boolean Set true to stop calling lower-priority subscribers.
+
+---@class CcbButcheryHarvestHookPayload
+---@field hook 'on_butchery_harvest'
+---@field cancellable boolean Always true for this intercept hook.
+---@field character GameHandle Character completing the butchery action.
+---@field corpse GameHandle Live corpse item handle (readable via `services.items.get_var`).
+---@field monster_type GameId GameId<monster> of the butchered corpse.
+---@field action 'BLEED'|'QUICK'|'FULL'|'FIELD_DRESS'|'SKIN'|'QUARTER'|'DISMEMBER'|'DISSECT'
+---@field products CcbMonsterDropEntry[] Planned harvest products (chained across subscribers).
+
+---@class CcbButcheryHarvestHookResult
+---@field allow? boolean Set false to suppress all harvest products.
+---@field products? CcbMonsterDropEntry[] Replace the full list of products (up to 128 entries).
+---@field stop? boolean Set true to stop calling lower-priority subscribers.
+
+---@class CcbMonsterBeforeReproduceHookPayload
+---@field hook 'on_monster_before_reproduce'
+---@field cancellable boolean Always true for this intercept hook.
+---@field monster GameHandle Reproducing parent monster handle.
+---@field due_time TimePoint Scheduled due time for this reproduction cycle.
+---@field season 'spring'|'summer'|'autumn'|'winter' Season at `due_time`.
+---@field season_match boolean Whether native seasonal restrictions matched.
+---@field native_will_spawn boolean Native reproduction roll outcome before hooks.
+---@field count integer Planned spawn count (chained across subscribers).
+---@field next_interval_turns integer Planned turns until the next cycle (chained across subscribers).
+
+---@class CcbMonsterBeforeReproduceHookResult
+---@field allow? boolean Override whether this cycle spawns (can override season/roll).
+---@field count? integer Override spawn count (0..100).
+---@field next_interval_turns? integer Override turns added to `due_time` (1..315360000).
+---@field stop? boolean Set true to stop calling lower-priority subscribers.
+
+---@class CcbMonsterReproduceHookPayload
+---@field hook 'on_monster_reproduce'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field monster GameHandle Parent monster handle.
+---@field offspring GameHandle[] Live handles of newly placed offspring monsters.
+---@field eggs GameHandle[] Live handles of newly placed egg items.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Parent absolute map-square coordinates.
+---@field due_time TimePoint Due time of the cycle that produced these offspring/eggs.
+
+---@class CcbEggHatchHookPayload
+---@field hook 'on_egg_hatch'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field egg GameHandle Hatched egg item handle (readable via `services.items.get_var`).
+---@field offspring GameHandle[] Live handles of newly hatched monsters.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Hatch absolute map-square coordinates.
+
 ---@param hook_name string Native synchronous hook name from the checked hook catalog.
 ---@param handler_id string Named Platform handler.
 ---@param options? CcbNativeHookOptions Optional ordering within this hook; handler payload versions are independent.
 ---Each dispatch snapshots its subscriber order; registrations made by callbacks begin on later dispatches.
+---`on_monster_upgraded` receives CcbMonsterUpgradedHookPayload synchronously after each native upgrade step
+---(including `grow_at_age` and `half_life`), while preserving the monster's native `services.variables`.
 function CcbPlatformRuntime.hook(hook_name, handler_id, options) end
 
 ---Render a low-level Lua-owned topic inside the native NPC dialogue window.
@@ -13266,8 +13381,18 @@ function CcbPlatformTasks.cancel(task_id) end
 ---@field title? string Nonempty title, at most 256 bytes.
 ---@field width? integer Logical pixel width, 1..2048; default 960.
 ---@field height? integer Logical pixel height, 1..2048; default 720.
+---@field fps? integer Target frame rate, integer 15..120; default 60 (~16ms frame pacing).
 ---@field allow_quit? boolean Allow the native close control and QUIT action; default true. Otherwise the callback must provide a close button.
 ---@field music? string Existing audio file relative to the owning Mod. Canonical paths must remain inside that Mod; temporary music is restored on exit.
+
+---@class PlatformCanvasMouseState
+---@field x number Mouse X position in canvas logical pixels (origin/scale adjusted).
+---@field y number Mouse Y position in canvas logical pixels (origin/scale adjusted).
+---@field inside boolean Whether the cursor is inside [0, width) x [0, height).
+---@field left_down boolean Whether the left mouse button is held while the canvas is focused.
+---@field left_pressed boolean Edge-triggered left mouse click inside the canvas on this frame.
+---@field right_down boolean Whether the right mouse button is held while the canvas is focused.
+---@field right_pressed boolean Edge-triggered right mouse click inside the canvas on this frame.
 
 do
 ---@class PlatformCanvasContext
@@ -13282,6 +13407,22 @@ local PlatformCanvasContext = {}
 function PlatformCanvasContext:is_open() end
 
 function PlatformCanvasContext:close() end
+
+---Check whether a normalized key name is currently held down while the canvas is focused.
+---Supported names (case-insensitive): w/a/s/d, up/down/left/right, space, enter, escape, tab, shift, ctrl, e, r, q, f, 1..9. Unknown names safely return false.
+---@param key string
+---@return boolean down
+function PlatformCanvasContext:key_down(key) end
+
+---Check whether a normalized key name transitioned to pressed on this frame (edge-triggered).
+---Supported names match key_down. Unknown names safely return false.
+---@param key string
+---@return boolean pressed
+function PlatformCanvasContext:key_pressed(key) end
+
+---Return a detached snapshot table of mouse state mapped to canvas logical pixel coordinates.
+---@return PlatformCanvasMouseState mouse
+function PlatformCanvasContext:mouse() end
 
 ---Primitives share a 4096-operation limit per frame and are clipped to the canvas. Coordinates are finite, within +/-8192; sizes within 0..8192. Colors use finite 0..1 RGBA.
 ---@param x number
@@ -21037,6 +21178,70 @@ function CcbMonstersApi.modify_disposition(monster, deltas) end
 ---@param temporary_drop_items? boolean Whether the temporary summon drops items/corpse on death.
 ---@return CcbResult
 function CcbMonstersApi.set_summon(monster, lifespan, summoner, temporary_drop_items) end
+
+---Read an instance ammo counter (e.g. milk reserve) on a live monster.
+---@param monster GameHandle Exact live monster.
+---@param item_id GameId GameId<item> ammo key.
+---@return CcbResult result `value` contains `item`, `exists`, and `amount`.
+function CcbMonstersApi.get_ammo(monster, item_id) end
+
+---Write an instance ammo counter (0 or positive integer) on a live monster.
+---@param monster GameHandle Exact live monster.
+---@param item_id GameId GameId<item> ammo key.
+---@param amount integer Non-negative integer quantity.
+---@return CcbResult result `value` contains `item`, `before`, `after`, and `changed`.
+function CcbMonstersApi.set_ammo(monster, item_id, amount) end
+
+---Read a copy of all instance ammo counters on a live monster.
+---@param monster GameHandle Exact live monster.
+---@return CcbResult result `value` maps item id strings to integer counts.
+function CcbMonstersApi.get_all_ammo(monster) end
+
+---Convert a live monster into a permanent pet, optionally tracking and firing `on_monster_tame` for `actor`.
+---@param monster GameHandle Exact live monster.
+---@param actor? GameHandle Optional Character handle for pet tracking and taming callbacks.
+---@return CcbResult result `value` contains `friendly`, `pet`, and `tracked`.
+function CcbMonstersApi.make_pet(monster, actor) end
+
+---Read instance reproduction state and species reproduction defaults for a live monster.
+---@param monster GameHandle Exact live monster.
+---@return CcbResult result `value` contains `reproduces`, `baby_timer`, `type_reproduces`, `type_baby_count`, and `type_baby_timer_turns`.
+function CcbMonstersApi.get_reproduction(monster) end
+
+---Set or clear the instance `baby_timer` on a live monster.
+---@param monster GameHandle Exact live monster.
+---@param time? TimePoint Next reproduction due time; omit or pass nil to clear.
+---@return CcbResult result `value` contains `before`, `after`, and `cleared`.
+function CcbMonstersApi.set_baby_timer(monster, time) end
+
+---Enable or disable instance reproduction on a live monster (initializes `baby_timer` when enabling if unset).
+---@param monster GameHandle Exact live monster.
+---@param reproduces boolean Instance reproduction flag.
+---@return CcbResult result `value` contains `before`, `after`, and `changed`.
+function CcbMonstersApi.set_reproduces(monster, reproduces) end
+
+---Read instance upgrade/growth state and species growth defaults for a live monster.
+---@param monster GameHandle Exact live monster.
+---@return CcbResult result `value` contains `upgrades`, `can_upgrade`, `upgrade_time`, `current_day`, `type_age_grow`, `type_half_life`, and `upgrade_into`.
+function CcbMonstersApi.get_upgrade_state(monster) end
+
+---Set the absolute target upgrade day (`upgrade_time`) on a live monster.
+---@param monster GameHandle Exact live monster.
+---@param day integer Absolute day number relative to calendar turn zero.
+---@return CcbResult result `value` contains `before`, `after`, and `current_day`.
+function CcbMonstersApi.set_upgrade_time(monster, day) end
+
+---Set the target upgrade day on a live monster relative to the current day.
+---@param monster GameHandle Exact live monster.
+---@param days integer Days from now (0..1000000).
+---@return CcbResult result `value` contains `before`, `after`, and `current_day`.
+function CcbMonstersApi.set_upgrade_in_days(monster, days) end
+
+---Run native upgrade evaluation (`try_upgrade`) on a live monster immediately.
+---@param monster GameHandle Exact live monster.
+---@param pin_time? boolean Pin initial upgrade offset to today; defaults to true.
+---@return CcbResult result `value` contains `before_type`, `after_type`, `upgraded`, `upgrade_time`, and `alive`.
+function CcbMonstersApi.try_upgrade(monster, pin_time) end
 
 ---@param origin TripointCoord Absolute map-square center.
 ---@param species GameId|GameId[] Single GameId<species> or dense array of species IDs.

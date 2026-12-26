@@ -14,6 +14,7 @@
 #include "avatar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "item.h"
@@ -121,7 +122,7 @@ bool advanced_inventory_pane::is_filtered( const item &it ) const
 
 /** converts a raw list of items to "stacks" - items that are not count_by_charges that otherwise stack go into one stack */
 static std::vector<std::vector<item_location>> item_list_to_stack(
-    const item_location &parent, std::list<item *> item_list )
+            const item_location &parent, std::list<item *> item_list )
 {
     std::vector<std::vector<item_location>> ret;
     for( auto iter_outer = item_list.begin(); iter_outer != item_list.end(); ++iter_outer ) {
@@ -153,7 +154,7 @@ std::vector<advanced_inv_listitem> outfit::get_AIM_inventory( size_t &item_index
 
             // dont show if the content are liquids
             if( !it_stack.empty() && it_stack.front()->made_of_from_type( phase_id::LIQUID ) &&
-                !ccb::domains::items::is_frozen_liquid( *(it_stack.front()) ) ) {
+                !ccb::domains::items::is_frozen_liquid( *( it_stack.front() ) ) ) {
                 continue;
             }
 
@@ -174,7 +175,7 @@ static std::vector<advanced_inv_listitem> get_character_AIM_inventory( Character
     size_t item_index = 0;
 
     std::vector<advanced_inv_listitem> items = you.inventory_state().worn.get_AIM_inventory(
-        item_index, you, pane, square );
+                item_index, you, pane, square );
 
     item_location weapon = you.get_wielded_item();
     if( weapon && weapon->is_container() ) {
@@ -183,7 +184,7 @@ static std::vector<advanced_inv_listitem> get_character_AIM_inventory( Character
 
             // dont show if the content are liquids
             if( !it_stack.empty() && it_stack.front()->made_of_from_type( phase_id::LIQUID ) &&
-                !ccb::domains::items::is_frozen_liquid( *(it_stack.front()) ) ) {
+                !ccb::domains::items::is_frozen_liquid( *( it_stack.front() ) ) ) {
                 continue;
             }
 
@@ -266,9 +267,9 @@ static void append_aim_stacks( const advanced_inventory_pane &pane, map &m,
 }
 
 static void append_container_aim_items( const advanced_inventory_pane &pane,
-                                      const item_location &container,
-                                      advanced_inv_area &square,
-                                      std::vector<advanced_inv_listitem> &items )
+                                        const item_location &container,
+                                        advanced_inv_area &square,
+                                        std::vector<advanced_inv_listitem> &items )
 {
     if( !container || ccb::domains::items::is_container_empty( *( container ) ) ) {
         return;
@@ -504,7 +505,7 @@ units::volume advanced_inventory_pane::free_volume( const advanced_inv_area &squ
         if( !container ) {
             return 0_ml;
         }
-        return ccb::domains::items::get_remaining_volume( *(container) );
+        return ccb::domains::items::get_remaining_volume( *( container ) );
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
         return ccb::domains::character::free_space( get_player_character() );
     } else if( in_vehicle() ) {
@@ -526,9 +527,9 @@ units::mass advanced_inventory_pane::free_weight_capacity() const
         if( !container ) {
             return 0_gram;
         }
-        return ccb::domains::items::get_remaining_weight_capacity( *(container) );
+        return ccb::domains::items::get_remaining_weight_capacity( *( container ) );
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
-        return get_player_character().free_weight_capacity();
+        return ccb::domains::character::free_weight_capacity( get_player_character() );
     } else {
         return units::mass::max();
     }

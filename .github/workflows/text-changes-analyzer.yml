@@ -70,7 +70,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/base.pot
-          key: base-pot-v1-${{ steps.get-commit-hash.outputs.base_commit }}-${{ hashFiles('tools/lua_api/extract_translations.py', 'lang/update_pot.sh', 'lang/extract_json_strings.py', 'lang/string_extractor/**', 'lang/unicode_check.py') }}
+          key: base-pot-v1-${{ steps.get-commit-hash.outputs.base_commit }}-${{ hashFiles('tools/lua_api/extract_translations.py', 'tools/lua_api/extract_translations_rules.py', 'lang/update_pot.sh', 'lang/extract_json_strings.py', 'lang/string_extractor/**', 'lang/unicode_check.py') }}
       - name: "Checkout base commit"
         if: steps.base-pot-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,12 +86,14 @@ jobs:
           git fetch origin pull/${{ github.event.pull_request.number }}/head:pr-head
           git checkout pr-head -- \
             tools/lua_api/extract_translations.py \
+            tools/lua_api/extract_translations_rules.py \
             lang/update_pot.sh \
             lang/extract_json_strings.py \
             lang/string_extractor \
             lang/unicode_check.py
           git diff --no-ext-diff --quiet pr-head -- \
             tools/lua_api/extract_translations.py \
+            tools/lua_api/extract_translations_rules.py \
             lang/update_pot.sh \
             lang/extract_json_strings.py \
             lang/string_extractor \

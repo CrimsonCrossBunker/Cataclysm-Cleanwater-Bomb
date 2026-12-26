@@ -36,13 +36,14 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 
 bool ma_requirements::buff_requirements_satisfied( const Character &u ) const
 {
     const auto having_buff = [&u]( const mabuff_id & buff_id ) {
-        return u.has_mabuff( buff_id );
+        return ccb::domains::character::has_mabuff( u,  buff_id );
     };
 
     if( std::any_of( forbid_buffs_any.begin(), forbid_buffs_any.end(), having_buff ) ) {
@@ -78,7 +79,8 @@ bool ma_requirements::is_valid_character( const Character &u ) const
     bool is_armed = u.is_armed();
     bool forced_unarmed = u.progression().martial_arts_data->selected_force_unarmed();
     bool weapon_ok = melee_allowed && weapon && is_valid_weapon( *weapon );
-    bool style_weapon = weapon && u.progression().martial_arts_data->selected_has_weapon( weapon->typeId() );
+    bool style_weapon = weapon &&
+                        u.progression().martial_arts_data->selected_has_weapon( weapon->typeId() );
     bool all_weapons = u.progression().martial_arts_data->selected_allow_all_weapons();
 
     bool melee_ok = weapon_ok && ( style_weapon || all_weapons );

@@ -1,12 +1,17 @@
 #include "map_internal.h"
+#include "domains/map/clzones.h"
+#include "domains/map/power_network.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 static const damage_type_id damage_bash( "bash" );
 
 
@@ -216,7 +221,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
     ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
     // Check whether local player sees the collision, and log a message if so
-    const Character *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    const Character *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() :
+                                 nullptr;
     const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
     const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
     if( you != nullptr && ( you->sees( map_self, part1_pos ) || you->sees( map_self, part2_pos ) ) ) {
@@ -225,8 +231,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
         //~ %3$s: second vehicle display name (with "the")
         //~ %4$s: second part name
         ccb::sim::messages::push( you->world(),  m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
-                 veh.name, vp1.info().name(),
-                 veh2.disp_name(), vp2.info().name() );
+                                  veh.name, vp1.info().name(),
+                                  veh2.disp_name(), vp2.info().name() );
     }
 
     float dmg;
@@ -241,6 +247,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
         veh.vertical_velocity = 0;
     }
 
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh, true );
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh2, true );
     return apply_vehicle_collision_damage( map_self, veh, veh2, collisions, dmg * 0.5f, dmg * 0.5f );
 }
 
@@ -294,19 +302,25 @@ void ccb::domains::maps::register_vehicle_zone( map &map_self,  vehicle *veh )
 {
     level_cache &ch = map_self.get_cache( veh->sm_pos.z() );
     ch.zone_vehicles.insert( veh );
+    if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+        map_self.world()->zones()->mark_vzones_dirty();
+    }
 }
 
 
 bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_data &zone )
 {
     vehicle *owner = zone.get_vehicle_owner().get();
-    for( const wrapped_vehicle &wrapped : const_cast<map *>( (&map_self) )->get_vehicles() ) {
+    for( const wrapped_vehicle &wrapped : const_cast<map *>( ( &map_self ) )->get_vehicles() ) {
         if( wrapped.v == nullptr || ( owner != nullptr && wrapped.v != owner ) ) {
             continue;
         }
         for( auto it = wrapped.v->loot_zones.begin(); it != wrapped.v->loot_zones.end(); ++it ) {
             if( &zone == &it->second ) {
                 wrapped.v->loot_zones.erase( it );
+                if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+                    map_self.world()->zones()->mark_vzones_dirty();
+                }
                 return true;
             }
         }
@@ -322,6 +336,9 @@ bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_dat
         for( auto it = bounds.first; it != bounds.second; it++ ) {
             if( &zone == &( it->second ) ) {
                 veh.loot_zones.erase( it );
+                if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+                    map_self.world()->zones()->mark_vzones_dirty();
+                }
                 return true;
             }
         }
@@ -330,7 +347,8 @@ bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_dat
 }
 
 
-std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &map_self,  const Creature &z, int max_range )
+std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &map_self,
+        const Creature &z, int max_range )
 {
     const tripoint_bub_ms zpos( z.pos_bub() );
     std::set<tripoint_bub_ms> priority;
@@ -419,7 +437,8 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *play
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;
@@ -520,6 +539,8 @@ void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, Character 
         for( const vehicle *elem : ch2.vehicle_list ) {
             if( elem == &veh ) {
                 ch2.vehicle_list.erase( &veh );
+                ch2.active_vehicle_list.erase( &veh );
+                ch2.weather_gen_vehicles.erase( &veh );
                 ch2.zone_vehicles.erase( &veh );
                 break;
             }
@@ -625,6 +646,16 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
     }
 
     veh.zones_dirty = true; // invalidate zone positions
+    map_self.cache_state().appliance_power_dirty = true;
+    if( ccb::sim::WorldRuntime *const rt = map_self.world() ) {
+        if( rt->power_networks() != nullptr ) {
+            rt->power_networks()->mark_topology_dirty();
+        }
+        if( !veh.loot_zones.empty() && rt->zones() != nullptr ) {
+            rt->zones()->mark_vzones_dirty();
+        }
+    }
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh, true );
 
     for( int vsmz : smzs ) {
         ccb::domains::maps::on_vehicle_moved( map_self, dst.z() + vsmz );

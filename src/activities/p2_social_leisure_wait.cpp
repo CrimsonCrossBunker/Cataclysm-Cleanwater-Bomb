@@ -1,5 +1,8 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_wait_service.h"
 
 #include <cmath>
 #include <functional>
@@ -21,7 +24,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -207,7 +209,7 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                                                   translation() ).translated() );
             }
             ccb::sim::messages::push( who.world(),  m_good, _( "That was a pleasant conversation with %s." ),
-                     valid_socialize_partner->disp_name() );
+                                      valid_socialize_partner->disp_name() );
             // 50% chance of increasing 1 npc opinion value each social chat after 6hr
             if( !valid_socialize_partner->has_effect( effect_socialized_recently ) &&
                 valid_socialize_partner->opinion_values_raised <= 10 ) {
@@ -283,10 +285,10 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                 // Surface notable context to the player.
                 if( mood_modifier >= 1.5f && value_change > 0 ) {
                     ccb::sim::messages::push( who.world(),  m_good,
-                             _( "The comfortable surroundings make the conversation especially pleasant." ) );
+                                              _( "The comfortable surroundings make the conversation especially pleasant." ) );
                 } else if( mood_modifier <= 0.5f && value_change > 0 ) {
                     ccb::sim::messages::push( who.world(),  m_warning,
-                             _( "The difficult circumstances make it hard to bond." ) );
+                                              _( "The difficult circumstances make it hard to bond." ) );
                 }
                 valid_socialize_partner->add_effect( effect_socialized_recently, 6_hours );
             }
@@ -337,7 +339,7 @@ void training_activity_actor::train_skill( Character &who, skill_id trained_skil
     // Student intelligence and social skill is secondary.
     int student_quality = ( who.get_int() + ( who.get_skill_level( skill_speech ) * 2 ) ) * 4;
     int teaching_effectiveness = std::min( 200, std::max( 10,
-        ( teacher_quality * 2 + student_quality ) / 2 ) );
+                                           ( teacher_quality * 2 + student_quality ) / 2 ) );
     who.practice( trained_skill, teaching_effectiveness, old_skill_level + 2 );
     int new_skill_level = who.get_knowledge_level( trained_skill );
     if( old_skill_level != new_skill_level ) {
@@ -501,7 +503,7 @@ void generic_entertainment_activity_actor::do_turn( player_activity &act, Charac
             const bool needs_power = ccb::domains::items::needs_charges_to_use( game_item );
             const bool fail = needs_power
                               && ccb::domains::items::consume_tool_uses( game_item,  1, target_map( who ),
-                                  tripoint_bub_ms::zero, &who ) == 0;
+                                      tripoint_bub_ms::zero, &who ) == 0;
             if( fail ) {
                 act.moves_left = 0;
                 who.add_msg_if_player( m_info, _( "The %s runs out of batteries." ), game_item.tname() );

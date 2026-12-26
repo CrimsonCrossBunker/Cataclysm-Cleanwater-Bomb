@@ -10,7 +10,8 @@
 #include <string_view>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
@@ -43,6 +44,8 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const fault_id fault_broken_window( "fault_broken_window" );
 
@@ -191,7 +194,7 @@ bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
                  std::find( affected_tiles.cbegin(), affected_tiles.cend(), pvl ) == std::end( affected_tiles ) );
     };
     const std::optional<tripoint_bub_ms> pos = random_point( wr, m.points_in_radius( p, 2 ),
-        valid_location );
+            valid_location );
     if( !pos.has_value() ) {
         // can't pushback any creatures anywhere, that means the door can't close.
         return false;
@@ -536,12 +539,14 @@ bool doors::finish_open( map &here, Character &who, const tripoint_bub_ms &targe
     }
     vehicle &veh = vp->vehicle();
     const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) ) != &veh;
-    const int current_part = ccb::domains::vehicles::interaction::next_part_to_open( veh, vp->part_index() );
+    const int current_part = ccb::domains::vehicles::interaction::next_part_to_open( veh,
+                             vp->part_index() );
     // Never dereference a saved part index before proving it still names the
     // live openable part at this target. Removed/reordered/locked parts fail.
     if( current_part < 0 || current_part != started.vehicle_part ||
         outside != ( started.result == open_tile_result::OPEN_VEHICLE_ALL ) ||
-        ( outside && ccb::domains::vehicles::interaction::next_part_to_open( veh, vp->part_index(), true ) < 0 ) ) {
+        ( outside &&
+          ccb::domains::vehicles::interaction::next_part_to_open( veh, vp->part_index(), true ) < 0 ) ) {
         return false;
     }
     who.add_msg_if_player( _( "You open the %1$s's %2$s." ), veh.name,
@@ -615,9 +620,11 @@ bool doors::lock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         const optional_vpart_position &veh_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = veh_here &&
                                     &vp->vehicle() == &veh_here->vehicle();
-        const int lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *veh, vpart, !inside_vehicle );
+        const int lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *veh, vpart,
+                             !inside_vehicle );
         const int inside_lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *veh, vpart );
-        const int already_locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart );
+        const int already_locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh,
+                                        vpart );
 
         if( lockable >= 0 ) {
             if( const Character *const ch = who.as_character() ) {
@@ -693,9 +700,12 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
                 m, who, *veh, lockp, locked_door_vp ) ) {
             return true;
         }
-        const int already_unlocked_part = ccb::domains::vehicles::interaction::next_part_to_lock( *veh, vpart );
-        const int inside_unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart );
-        const int unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart, !inside_vehicle );
+        const int already_unlocked_part = ccb::domains::vehicles::interaction::next_part_to_lock( *veh,
+                                          vpart );
+        const int inside_unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh,
+                                      vpart );
+        const int unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart,
+                               !inside_vehicle );
 
         if( unlockable >= 0 ) {
             if( const Character *const ch = who.as_character();
@@ -751,7 +761,8 @@ bool doors::can_unlock_door( const map &m, const Creature &who, const tripoint_b
         const bool inside_vehicle = vp_here &&
                                     &vp->vehicle() == &vp_here->vehicle();
         const int vpart = vp->part_index();
-        unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart, !inside_vehicle );
+        unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *veh, vpart,
+                     !inside_vehicle );
         if( unlockable < 0 &&
             ccb::internal::gates_subtile::has_key_unlockable_door_at( m, *veh, lockp, who ) ) {
             return true;

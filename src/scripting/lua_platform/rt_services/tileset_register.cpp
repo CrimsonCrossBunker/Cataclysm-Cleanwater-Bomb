@@ -357,6 +357,132 @@ mod_tileset_ascii_definition platform_tileset_ascii(
     return result;
 }
 
+std::vector<std::string> read_platform_tileset_string_array(
+    const sol::table &descriptor, const std::string_view key,
+    const std::string_view description )
+{
+    std::vector<std::string> result;
+    const sol::object raw = descriptor.raw_get<sol::object>( std::string( key ) );
+    if( !raw.valid() || raw.get_type() == sol::type::nil ) {
+        return result;
+    }
+    if( raw.get_type() != sol::type::table ) {
+        throw std::invalid_argument( std::string( description ) + " must be an array table" );
+    }
+    const sol::table arr = raw.as<sol::table>();
+    const std::size_t count = require_dense_array( arr, description, 0, 256 );
+    result.reserve( count );
+    for( std::size_t index = 1; index <= count; ++index ) {
+        const sol::object item = arr.raw_get<sol::object>( index );
+        if( item.get_type() != sol::type::string ) {
+            throw std::invalid_argument( std::string( description ) + " must contain strings" );
+        }
+        result.push_back( item.as<std::string>() );
+    }
+    return result;
+}
+
+mod_tileset_state_modifier_tile platform_tileset_state_modifier_tile(
+    const sol::table &descriptor )
+{
+    validate_platform_tileset_descriptor_keys(
+        descriptor, { "id", "fg", "offset_x", "offset_y" },
+        "Lua-first tileset state modifier tile" );
+    mod_tileset_state_modifier_tile tile;
+    const sol::object raw_id = descriptor.raw_get<sol::object>( "id" );
+    if( raw_id.get_type() != sol::type::string || raw_id.as<std::string>().empty() ) {
+        throw std::invalid_argument(
+            "Lua-first tileset state modifier tile requires a non-empty string id" );
+    }
+    tile.state_id = raw_id.as<std::string>();
+    const sol::object raw_fg = descriptor.raw_get<sol::object>( "fg" );
+    if( raw_fg.valid() && raw_fg.get_type() != sol::type::nil ) {
+        if( !raw_fg.is<lua_Integer>() ) {
+            throw std::invalid_argument(
+                "Lua-first tileset state modifier tile fg must be an integer or nil" );
+        }
+        const std::int64_t fg_val = raw_fg.as<std::int64_t>();
+        if( fg_val < 0 || fg_val > std::numeric_limits<int>::max() ) {
+            throw std::invalid_argument(
+                "Lua-first tileset state modifier tile fg is outside its supported range" );
+        }
+        tile.fg = static_cast<int>( fg_val );
+    }
+    const sol::object raw_ox = descriptor.raw_get<sol::object>( "offset_x" );
+    if( raw_ox.valid() && raw_ox.get_type() != sol::type::nil ) {
+        tile.offset_x = static_cast<int>( platform_tileset_integer(
+                                              descriptor, "offset_x", 0, -4096, 4096 ) );
+    }
+    const sol::object raw_oy = descriptor.raw_get<sol::object>( "offset_y" );
+    if( raw_oy.valid() && raw_oy.get_type() != sol::type::nil ) {
+        tile.offset_y = static_cast<int>( platform_tileset_integer(
+                                              descriptor, "offset_y", 0, -4096, 4096 ) );
+    }
+    return tile;
+}
+
+std::vector<mod_tileset_state_modifier_group> read_platform_tileset_state_modifiers(
+    const sol::table &descriptor )
+{
+    std::vector<mod_tileset_state_modifier_group> result;
+    const sol::object raw = descriptor.raw_get<sol::object>( "state_modifiers" );
+    if( !raw.valid() || raw.get_type() == sol::type::nil ) {
+        return result;
+    }
+    if( raw.get_type() != sol::type::table ) {
+        throw std::invalid_argument(
+            "Lua-first tileset state_modifiers must be an array table" );
+    }
+    const sol::table groups = raw.as<sol::table>();
+    const std::size_t count = require_dense_array(
+                                  groups, "Lua-first tileset state_modifiers", 0, 256 );
+    result.reserve( count );
+    for( std::size_t i = 1; i <= count; ++i ) {
+        const sol::object raw_group = groups.raw_get<sol::object>( i );
+        if( raw_group.get_type() != sol::type::table ) {
+            throw std::invalid_argument(
+                "Lua-first tileset state_modifiers entries must be tables" );
+        }
+        const sol::table tbl = raw_group.as<sol::table>();
+        validate_platform_tileset_descriptor_keys(
+            tbl, { "id", "override", "use_offset", "whitelist", "blacklist", "tiles" },
+            "Lua-first tileset state modifier group" );
+        mod_tileset_state_modifier_group group;
+        const sol::object raw_id = tbl.raw_get<sol::object>( "id" );
+        if( raw_id.get_type() != sol::type::string || raw_id.as<std::string>().empty() ) {
+            throw std::invalid_argument(
+                "Lua-first tileset state modifier group requires a non-empty string id" );
+        }
+        group.id = raw_id.as<std::string>();
+        group.override_lower = platform_tileset_boolean( tbl, "override", false );
+        group.use_offset = platform_tileset_boolean( tbl, "use_offset", true );
+        group.whitelist = read_platform_tileset_string_array(
+                              tbl, "whitelist", "Lua-first tileset state modifier whitelist" );
+        group.blacklist = read_platform_tileset_string_array(
+                              tbl, "blacklist", "Lua-first tileset state modifier blacklist" );
+        const sol::object raw_tiles = tbl.raw_get<sol::object>( "tiles" );
+        if( raw_tiles.get_type() != sol::type::table ) {
+            throw std::invalid_argument(
+                "Lua-first tileset state modifier group requires a tiles array" );
+        }
+        const sol::table tiles = raw_tiles.as<sol::table>();
+        const std::size_t tile_count = require_dense_array(
+                                           tiles, "Lua-first tileset state modifier tiles", 0, 256 );
+        group.tiles.reserve( tile_count );
+        for( std::size_t j = 1; j <= tile_count; ++j ) {
+            const sol::object raw_tile = tiles.raw_get<sol::object>( j );
+            if( raw_tile.get_type() != sol::type::table ) {
+                throw std::invalid_argument(
+                    "Lua-first tileset state modifier tiles must contain tables" );
+            }
+            group.tiles.push_back(
+                platform_tileset_state_modifier_tile( raw_tile.as<sol::table>() ) );
+        }
+        result.push_back( std::move( group ) );
+    }
+    return result;
+}
+
 mod_tileset_atlas_definition platform_tileset_atlas(
     const sol::table &descriptor )
 {
@@ -365,7 +491,8 @@ mod_tileset_atlas_definition platform_tileset_atlas(
         "file", "sprite_width", "sprite_height", "sprite_offset_x",
         "sprite_offset_y", "sprite_offset_x_retracted",
         "sprite_offset_y_retracted", "pixelscale", "transparency", "tiles",
-        "ascii"
+        "ascii", "state_modifiers", "global_warp_whitelist",
+        "global_warp_blacklist"
     },
     "Lua-first tileset atlas" );
     mod_tileset_atlas_definition result;
@@ -383,21 +510,21 @@ mod_tileset_atlas_definition platform_tileset_atlas(
     result.sprite_width = static_cast<int>( platform_tileset_integer(
             descriptor, "sprite_width", 0, 0, 4096 ) );
     result.sprite_height = static_cast<int>( platform_tileset_integer(
-            descriptor, "sprite_height", 0, 0, 4096 ) );
+                               descriptor, "sprite_height", 0, 0, 4096 ) );
     if( ( result.sprite_width == 0 ) != ( result.sprite_height == 0 ) ) {
         throw std::invalid_argument(
             "Lua-first tileset sprite_width and sprite_height must be provided together" );
     }
     result.sprite_offset_x = static_cast<int>( platform_tileset_integer(
-            descriptor, "sprite_offset_x", 0, -4096, 4096 ) );
+                                 descriptor, "sprite_offset_x", 0, -4096, 4096 ) );
     result.sprite_offset_y = static_cast<int>( platform_tileset_integer(
-            descriptor, "sprite_offset_y", 0, -4096, 4096 ) );
+                                 descriptor, "sprite_offset_y", 0, -4096, 4096 ) );
     result.sprite_offset_x_retracted = static_cast<int>( platform_tileset_integer(
-            descriptor, "sprite_offset_x_retracted", result.sprite_offset_x,
-            -4096, 4096 ) );
+                                           descriptor, "sprite_offset_x_retracted", result.sprite_offset_x,
+                                           -4096, 4096 ) );
     result.sprite_offset_y_retracted = static_cast<int>( platform_tileset_integer(
-            descriptor, "sprite_offset_y_retracted", result.sprite_offset_y,
-            -4096, 4096 ) );
+                                           descriptor, "sprite_offset_y_retracted", result.sprite_offset_y,
+                                           -4096, 4096 ) );
     result.pixelscale = static_cast<float>( platform_tileset_number(
             descriptor, "pixelscale", 1.0, 0.0001, 64.0 ) );
     const sol::object transparency = descriptor.raw_get<sol::object>( "transparency" );
@@ -410,11 +537,11 @@ mod_tileset_atlas_definition platform_tileset_atlas(
         validate_platform_tileset_descriptor_keys(
             color, { "r", "g", "b" }, "Lua-first tileset transparency" );
         result.transparency_r = static_cast<int>( platform_tileset_integer(
-                color, "r", -1, -1, 255 ) );
+                                    color, "r", -1, -1, 255 ) );
         result.transparency_g = static_cast<int>( platform_tileset_integer(
-                color, "g", -1, -1, 255 ) );
+                                    color, "g", -1, -1, 255 ) );
         result.transparency_b = static_cast<int>( platform_tileset_integer(
-                color, "b", -1, -1, 255 ) );
+                                    color, "b", -1, -1, 255 ) );
         const bool disabled = result.transparency_r == -1 &&
                               result.transparency_g == -1 &&
                               result.transparency_b == -1;
@@ -464,9 +591,16 @@ mod_tileset_atlas_definition platform_tileset_atlas(
                 platform_tileset_ascii( raw_entry.as<sol::table>() ) );
         }
     }
-    if( result.tiles.empty() && result.ascii.empty() ) {
+    result.state_modifiers = read_platform_tileset_state_modifiers( descriptor );
+    result.global_warp_whitelist = read_platform_tileset_string_array(
+                                       descriptor, "global_warp_whitelist",
+                                       "Lua-first tileset global_warp_whitelist" );
+    result.global_warp_blacklist = read_platform_tileset_string_array(
+                                       descriptor, "global_warp_blacklist",
+                                       "Lua-first tileset global_warp_blacklist" );
+    if( result.tiles.empty() && result.ascii.empty() && result.state_modifiers.empty() ) {
         throw std::invalid_argument(
-            "Lua-first tileset atlas requires tiles or ascii mappings" );
+            "Lua-first tileset atlas requires tiles, ascii, or state_modifiers mappings" );
     }
     return result;
 }

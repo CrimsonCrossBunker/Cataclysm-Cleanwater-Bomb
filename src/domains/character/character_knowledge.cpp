@@ -32,7 +32,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
@@ -79,9 +78,10 @@ static const trait_id trait_PROF_DICEMASTER( "PROF_DICEMASTER" );
 static const trait_id trait_SAPIOVORE( "SAPIOVORE" );
 static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
 
-std::vector<matype_id> Character::known_styles( bool teachable_only ) const
+std::vector<matype_id> ccb::domains::character::known_styles( const Character &char_self,
+        bool teachable_only )
 {
-    return progression_.martial_arts_data->get_known_styles( teachable_only );
+    return char_self.progression().martial_arts_data->get_known_styles( teachable_only );
 }
 
 bool Character::has_identified( const itype_id &item_id ) const
@@ -122,8 +122,9 @@ void Character::identify( const item &item )
     }
     //It feels wrong to use a pointer to *this, but I can't find any other player pointers in this method.
     if( ccb::domains::character::book_fun_for( *this,  book, *this ) != 0 ) {
-        add_msg_if_player( m_info, _( "Reading this book affects your morale by %d." ), ccb::domains::character::book_fun_for( *this,  book,
-                           *this ) );
+        add_msg_if_player( m_info, _( "Reading this book affects your morale by %d." ),
+                           ccb::domains::character::book_fun_for( *this,  book,
+                                   *this ) );
     }
 
     if( book.type->use_methods.count( "MA_MANUAL" ) ) {
@@ -177,7 +178,8 @@ bool Character::has_martialart( const matype_id &m ) const
     return progression_.martial_arts_data->has_martialart( m );
 }
 
-void ccb::domains::character::handle_skill_warning( Character &char_self,  const skill_id &id, bool force_warning )
+void ccb::domains::character::handle_skill_warning( Character &char_self,  const skill_id &id,
+        bool force_warning )
 {
     // Reminder frequency must not alter the authoritative gameplay RNG.
     if( ( char_self.world() != nullptr &&
@@ -195,10 +197,11 @@ void ccb::domains::character::handle_skill_warning( Character &char_self,  const
     }
 }
 
-std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
+std::vector<skill_id> ccb::domains::character::skills_offered_to( const Character &char_self,
+        const Character *you )
 {
     std::vector<skill_id> ret;
-    for( const auto &pair : *progression_._skills ) {
+    for( const auto &pair : *char_self.progression()._skills ) {
         const skill_id &id = pair.first;
         if( id->is_teachable() && pair.second.level() > 0 &&
             ( !you || you->get_knowledge_level( id ) < pair.second.level() ) ) {
@@ -208,24 +211,27 @@ std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
     return ret;
 }
 
-std::vector<matype_id> Character::styles_offered_to( const Character *you ) const
+std::vector<matype_id> ccb::domains::character::styles_offered_to( const Character &char_self,
+        const Character *you )
 {
     if( you ) {
-        return you->progression().martial_arts_data->get_unknown_styles( *progression_.martial_arts_data, true );
+        return you->progression().martial_arts_data->get_unknown_styles(
+                   *char_self.progression().martial_arts_data, true );
     }
-    return progression_.martial_arts_data->get_known_styles( true );
+    return char_self.progression().martial_arts_data->get_known_styles( true );
 }
 
-std::vector<spell_id> Character::spells_offered_to( const Character *you ) const
+std::vector<spell_id> ccb::domains::character::spells_offered_to( const Character &char_self,
+        const Character *you )
 {
     std::vector<spell_id> teachable;
-    for( const spell_id &sp : progression_.magic->spells() ) {
-        const spell &teacher_spell = progression_.magic->get_spell( sp );
+    for( const spell_id &sp : char_self.progression().magic->spells() ) {
+        const spell &teacher_spell = char_self.progression().magic->get_spell( sp );
         if( sp->teachable && ( !you || you->progression().magic->can_learn_spell( *you, sp ) ) ) {
             if( you && you->progression().magic->knows_spell( sp ) ) {
                 const spell &student_spell = you->progression().magic->get_spell( sp );
                 if( student_spell.is_max_level( *you ) ||
-                    student_spell.get_level( you->world() ) >= teacher_spell.get_level( world() ) ) {
+                    student_spell.get_level( you->world() ) >= teacher_spell.get_level( char_self.world() ) ) {
                     continue;
                 }
             }
@@ -251,7 +257,8 @@ SkillLevelMap ccb::domains::character::get_all_skills( const Character &char_sel
 {
     SkillLevelMap skills = *char_self.progression()._skills;
     for( std::pair<const skill_id, SkillLevel> &sk : skills ) {
-        sk.second.level( std::round( char_self.enchantment_cache->modify_value( sk.first, sk.second.level() ) ) );
+        sk.second.level( std::round( char_self.enchantment_cache->modify_value( sk.first,
+                                     sk.second.level() ) ) );
     }
     return skills;
 }
@@ -269,7 +276,8 @@ SkillLevel &Character::get_skill_level_object( const skill_id &ident )
 float Character::get_skill_level( const skill_id &ident ) const
 {
     return enchantment_cache->modify_value( ident,
-                                            progression_._skills->get_skill_level( ident ) + progression_._skills->get_progress_level( ident ) );
+                                            progression_._skills->get_skill_level( ident ) + progression_._skills->get_progress_level(
+                                                    ident ) );
 }
 
 float Character::get_skill_level( const skill_id &ident, const item &context ) const
@@ -284,9 +292,11 @@ int Character::get_knowledge_level( const skill_id &ident ) const
     return progression_._skills->get_knowledge_level( ident );
 }
 
-float ccb::domains::character::get_knowledge_plus_progress( const Character &char_self,  const skill_id &ident )
+float ccb::domains::character::get_knowledge_plus_progress( const Character &char_self,
+        const skill_id &ident )
 {
-    return char_self.progression()._skills->get_knowledge_level( ident ) + char_self.progression()._skills->get_knowledge_progress_level( ident );
+    return char_self.progression()._skills->get_knowledge_level( ident ) +
+           char_self.progression()._skills->get_knowledge_progress_level( ident );
 }
 
 int Character::get_knowledge_level( const skill_id &ident, const item &context ) const
@@ -294,14 +304,18 @@ int Character::get_knowledge_level( const skill_id &ident, const item &context )
     return progression_._skills->get_knowledge_level( ident, context );
 }
 
-float ccb::domains::character::get_average_skill_level( const Character &char_self,  const skill_id &ident )
+float ccb::domains::character::get_average_skill_level( const Character &char_self,
+        const skill_id &ident )
 {
-    return ( char_self.get_skill_level( ident ) + ccb::domains::character::get_knowledge_plus_progress( char_self,  ident ) ) / 2;
+    return ( char_self.get_skill_level( ident ) + ccb::domains::character::get_knowledge_plus_progress(
+                 char_self,  ident ) ) / 2;
 }
 
-float ccb::domains::character::get_greater_skill_or_knowledge_level( const Character &char_self,  const skill_id &ident )
+float ccb::domains::character::get_greater_skill_or_knowledge_level( const Character &char_self,
+        const skill_id &ident )
 {
-    return char_self.get_skill_level( ident ) > ccb::domains::character::get_knowledge_plus_progress( char_self,  ident ) ? char_self.get_skill_level(
+    return char_self.get_skill_level( ident ) > ccb::domains::character::get_knowledge_plus_progress(
+               char_self,  ident ) ? char_self.get_skill_level(
                ident ) : ccb::domains::character::get_knowledge_plus_progress( char_self,  ident );
 }
 
@@ -310,7 +324,8 @@ void Character::set_skill_level( const skill_id &ident, const int level )
     get_skill_level_object( ident ).level( level );
 }
 
-void ccb::domains::character::mod_skill_level( Character &char_self,  const skill_id &ident, const int delta )
+void ccb::domains::character::mod_skill_level( Character &char_self,  const skill_id &ident,
+        const int delta )
 {
     char_self.progression()._skills->mod_skill_level( ident, delta );
 }
@@ -319,7 +334,8 @@ void Character::set_knowledge_level( const skill_id &ident, const int level )
     get_skill_level_object( ident ).knowledgeLevel( level );
 }
 
-void ccb::domains::character::mod_knowledge_level( Character &char_self,  const skill_id &ident, const int delta )
+void ccb::domains::character::mod_knowledge_level( Character &char_self,  const skill_id &ident,
+        const int delta )
 {
     char_self.progression()._skills->mod_knowledge_level( ident, delta );
 }
@@ -381,7 +397,8 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
             continue;
         }
 
-        const int rust_resist = char_self.enchantment_cache->get_value_add( enchant_vals::mod::SKILL_RUST_RESIST );
+        const int rust_resist = char_self.enchantment_cache->get_value_add(
+                                    enchant_vals::mod::SKILL_RUST_RESIST );
         const float rust_resist_mult = 1.0f + char_self.enchantment_cache->get_value_multiply(
                                            enchant_vals::mod::SKILL_RUST_RESIST );
         if( skill_level_obj.rust( calendar::now( char_self.world() ), rust_resist, rust_resist_mult ) ) {
@@ -429,7 +446,8 @@ bool ccb::domains::character::knows_trap( const Character &char_self,  const tri
     return char_self.progression().known_traps.count( p ) > 0;
 }
 
-void ccb::domains::character::add_known_trap( Character &char_self,  const tripoint_bub_ms &pos, const trap &t )
+void ccb::domains::character::add_known_trap( Character &char_self,  const tripoint_bub_ms &pos,
+        const trap &t )
 {
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
@@ -448,7 +466,8 @@ int ccb::domains::character::persuade_skill( const Character &char_self )
     /** @EFFECT_INT slightly increases talking skill */
     /** @EFFECT_PER slightly increases talking skill */
     /** @EFFECT_SPEECH increases talking skill */
-    float ret = char_self.get_int() + char_self.get_per() + char_self.get_skill_level( skill_speech ) * 3;
+    float ret = char_self.get_int() + char_self.get_per() + char_self.get_skill_level(
+                    skill_speech ) * 3;
     ret = char_self.enchantment_cache->modify_value( enchant_vals::mod::SOCIAL_PERSUADE, ret );
     return round( ret );
 }
@@ -458,12 +477,14 @@ int ccb::domains::character::lie_skill( const Character &char_self )
     /** @EFFECT_INT slightly increases talking skill */
     /** @EFFECT_PER slightly increases talking skill */
     /** @EFFECT_SPEECH increases talking skill */
-    float ret = char_self.get_int() + char_self.get_per() + char_self.get_skill_level( skill_speech ) * 3;
+    float ret = char_self.get_int() + char_self.get_per() + char_self.get_skill_level(
+                    skill_speech ) * 3;
     ret = char_self.enchantment_cache->modify_value( enchant_vals::mod::SOCIAL_LIE, ret );
     return round( ret );
 }
 
-book_mastery ccb::domains::character::get_book_mastery( const Character &char_self,  const item &book )
+book_mastery ccb::domains::character::get_book_mastery( const Character &char_self,
+        const item &book )
 {
     if( !book.is_book() || !char_self.has_identified( book.typeId() ) ) {
         return book_mastery::CANT_DETERMINE;
@@ -496,7 +517,8 @@ bool ccb::domains::character::fun_to_read( const Character &char_self,  const it
     return ccb::domains::character::book_fun_for( char_self,  book, char_self ) > 0;
 }
 
-int ccb::domains::character::book_fun_for( const Character & /*char_self*/, const item &book, const Character &p )
+int ccb::domains::character::book_fun_for( const Character & /*char_self*/, const item &book,
+        const Character &p )
 {
     int fun_bonus = book.type->book->fun;
     if( !book.is_book() ) {
@@ -523,14 +545,16 @@ int ccb::domains::character::book_fun_for( const Character & /*char_self*/, cons
         }
     }
 
-    if( fun_bonus > 1 && ccb::domains::items::get_chapters( book ) > 0 && ccb::domains::items::get_remaining_chapters( book,  p ) == 0 ) {
+    if( fun_bonus > 1 && ccb::domains::items::get_chapters( book ) > 0 &&
+        ccb::domains::items::get_remaining_chapters( book,  p ) == 0 ) {
         fun_bonus /= 2;
     }
 
     return fun_bonus;
 }
 
-read_condition_result ccb::domains::character::check_read_condition( const Character &char_self,  const item &book )
+read_condition_result ccb::domains::character::check_read_condition( const Character &char_self,
+        const item &book )
 {
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
@@ -545,7 +569,9 @@ read_condition_result ccb::domains::character::check_read_condition( const Chara
             result |= read_condition_result::DRIVING;
         }
 
-        if( !ccb::domains::character::fun_to_read( char_self,  book ) && !ccb::domains::character::has_morale_to_read( char_self ) && char_self.has_identified( book.typeId() ) ) {
+        if( !ccb::domains::character::fun_to_read( char_self,  book ) &&
+            !ccb::domains::character::has_morale_to_read( char_self ) &&
+            char_self.has_identified( book.typeId() ) ) {
             result |= read_condition_result::MORALE_LOW;
         }
 
@@ -578,7 +604,8 @@ read_condition_result ccb::domains::character::check_read_condition( const Chara
     return result;
 }
 
-const Character *ccb::domains::character::get_book_reader( const Character &char_self,  const item &book,
+const Character *ccb::domains::character::get_book_reader( const Character &char_self,
+        const item &book,
         std::vector<std::string> &reasons )
 {
     const ccb::sim::WorldRuntime *const wr = char_self.world();
@@ -612,7 +639,8 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
         // Low morale still permits skimming
         reasons.emplace_back( player_reader ?
                               _( "What's the point of studying?  (Your morale is too low!)" )  :
-                              string_format( _( "What's the point of studying?  (%s's morale is too low!)" ), char_self.disp_name() ) );
+                              string_format( _( "What's the point of studying?  (%s's morale is too low!)" ),
+                                             char_self.disp_name() ) );
         return nullptr;
     }
     if( condition & read_condition_result::CANT_UNDERSTAND ) {
@@ -639,7 +667,7 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
         reasons.emplace_back( _( "It's too dark to read!" ) );
         return nullptr;
     } else {
-        return (&char_self);
+        return ( &char_self );
     }
 
     if( ! player_reader ) {
@@ -659,7 +687,7 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
 
     for( const Character *elem : candidates ) {
         // Check for disqualifying factors:
-        condition = ccb::domains::character::check_read_condition( *(elem),  book );
+        condition = ccb::domains::character::check_read_condition( *( elem ),  book );
         if( condition & read_condition_result::ILLITERATE ) {
             reasons.push_back( string_format( _( "%s can't make sense of the text." ),
                                               elem->disp_name() ) );
@@ -683,7 +711,7 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
         } else if( condition & read_condition_result::BLIND ) {
             reasons.push_back( string_format( _( "%s is blind." ), elem->disp_name() ) );
         } else {
-            time_duration proj_time = char_self.time_to_read( book, *elem );
+            time_duration proj_time = ccb::domains::character::time_to_read( char_self,  book, *elem );
             if( proj_time < time_taken ) {
                 reader = elem;
                 time_taken = proj_time;
@@ -694,8 +722,9 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
     return reader;
 }
 
-time_duration Character::time_to_read( const item &book, const Character &reader,
-                                       const Character *learner ) const
+time_duration ccb::domains::character::time_to_read( const Character &char_self,  const item &book,
+        const Character &reader,
+        const Character *learner )
 {
     const auto &type = book.type->book;
     const skill_id &skill = type->skill;
@@ -703,21 +732,23 @@ time_duration Character::time_to_read( const item &book, const Character &reader
     // Reading speed is assumed to be how well you learn from books (as opposed to hands-on experience)
     const bool try_understand = ccb::domains::character::fun_to_read( reader,  book ) ||
                                 reader.get_knowledge_level( skill ) < type->level;
-    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ), ccb::domains::character::read_speed( *this ) ) : ccb::domains::character::read_speed( *this );
+    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ),
+                        ccb::domains::character::read_speed( char_self ) ) : ccb::domains::character::read_speed(
+                            char_self );
     if( learner ) {
-        reading_speed = std::max( reading_speed, ccb::domains::character::read_speed( *(learner) ) );
+        reading_speed = std::max( reading_speed, ccb::domains::character::read_speed( *( learner ) ) );
     }
 
     time_duration retval = type->time * reading_speed / 100;
     const bool ignore_light = book.has_flag( flag_CAN_USE_IN_DARK );
-    retval *= std::min( fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
+    retval *= std::min( char_self.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
                         reader.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) );
 
-    const int effective_int = std::min( { get_int(), reader.get_int(), learner ? learner->get_int() : INT_MAX } );
+    const int effective_int = std::min( { char_self.get_int(), reader.get_int(), learner ? learner->get_int() : INT_MAX } );
     if( type->intel > effective_int && !reader.has_trait( trait_PROF_DICEMASTER ) ) {
         retval += type->time * ( time_duration::from_seconds( type->intel - effective_int ) / 1_minutes );
     }
-    if( !has_identified( book.typeId() ) ) {
+    if( !char_self.has_identified( book.typeId() ) ) {
         //skimming
         retval /= 10;
     }

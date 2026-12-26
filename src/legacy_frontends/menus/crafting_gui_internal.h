@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "domains/character/char_crafting_ops.h"
-#include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/crafting/crafting.h"
 #include "domains/crafting/recipe.h"
@@ -30,6 +29,7 @@
 #include "legacy_frontends/menus/crafting_gui.h"
 #include "legacy_frontends/menus/crafting_gui_helpers.h"
 #include "legacy_frontends/output.h"
+#include "core/character_fwd.h"
 
 class item;
 class uilist;
@@ -211,25 +211,10 @@ class crafting_ui_impl : public cataimgui::window
         std::unique_ptr<recipe_result_info_cache> result_info;
         std::unique_ptr<scoped_provider_quality_cache> quality_cache;
         std::unique_ptr<scoped_crafting_inventory_cache> inventory_cache;
-        void reset_quality_cache() {
-            quality_cache.reset();
-            inventory_cache.reset();
-            inventory_cache = std::make_unique<scoped_crafting_inventory_cache>(
-                                  inventory_override ? *inventory_override : crafter->crafting_inventory() );
-            quality_cache = std::make_unique<scoped_provider_quality_cache>(
-                                inventory_override ? *inventory_override : crafter->crafting_inventory() );
-        }
+        void reset_quality_cache();
         std::map<std::pair<const recipe *, int>, crafting_component_groups> component_cache;
         std::map<std::pair<const recipe *, int>, int64_t> expected_time_cache;
-        int64_t expected_time( const recipe &rec, int batch_size ) {
-            const auto key = std::make_pair( &rec, batch_size );
-            auto found = expected_time_cache.find( key );
-            if( found == expected_time_cache.end() ) {
-                found = expected_time_cache.emplace( key,
-                                                     ccb::domains::character::expected_time_to_craft( *( crafter ), rec, batch_size ) ).first;
-            }
-            return found->second;
-        }
+        int64_t expected_time( const recipe &rec, int batch_size );
 
         // --- Info panel expansion & keyboard navigation state ---
         crafting_info_panel_state info_panel;

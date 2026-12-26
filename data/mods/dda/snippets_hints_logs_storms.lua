@@ -203,8 +203,7 @@ return function(add_snippets)
         ccb.content.text("fuck you"),
     })
     add_snippets("<swear>", {
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("<freaking>"),
+        ccb.content.text_without_extraction("<freaking>"),
     })
     add_snippets("<shitty>", {
         ccb.content.text("shitty"),
@@ -566,7 +565,7 @@ return function(add_snippets)
     })
     add_snippets("<balthazar_camp>", {
         ccb.content.text("<balthazar_prefix> <balthazar_location> <balthazar_affix>"),
-        ccb.content.text("<balthazar_boring>"),
+        ccb.content.text_without_extraction("<balthazar_boring>"),
     })
     add_snippets("<balthazar_prefix>", {
         ccb.content.text("Black"),

@@ -1,6 +1,10 @@
 #include "legacy_frontends/tileset_bridge.h"
 
+#include "domains/systems/cached_options.h"
+
 #if defined(TILES)
+    #include <memory>
+
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/screen_shake.h"
     #include "legacy_frontends/sdl/sdltiles.h"
@@ -18,6 +22,15 @@ bool is_tileset_build_enabled()
 {
 #if defined(TILES)
     return true;
+#else
+    return false;
+#endif
+}
+
+bool is_tileset_render_active()
+{
+#if defined(TILES)
+    return use_tiles && static_cast<bool>( tilecontext );
 #else
     return false;
 #endif
@@ -50,24 +63,25 @@ std::string find_bullet_sprite_id_bridge( const std::string &item_type_id,
         const std::string &ammo_type_id )
 {
 #if defined(TILES)
-    if( !tilecontext ) {
+    const std::shared_ptr<cata_tiles> ctx = load_tilecontext_safe();
+    if( !ctx ) {
         return {};
     }
     if( !item_type_id.empty() ) {
-        std::string resolved = tilecontext->find_bullet_sprite_id(
+        std::string resolved = ctx->find_bullet_sprite_id(
                                    "animation_bullet_" + item_type_id, TILE_CATEGORY::BULLET );
         if( !resolved.empty() ) {
             return resolved;
         }
         if( is_thrown ) {
-            resolved = tilecontext->find_bullet_sprite_id( item_type_id, TILE_CATEGORY::ITEM );
+            resolved = ctx->find_bullet_sprite_id( item_type_id, TILE_CATEGORY::ITEM );
             if( !resolved.empty() ) {
                 return resolved;
             }
         }
     }
     if( !ammo_type_id.empty() ) {
-        std::string resolved = tilecontext->find_bullet_sprite_id(
+        std::string resolved = ctx->find_bullet_sprite_id(
                                    "animation_bullet_" + ammo_type_id, TILE_CATEGORY::BULLET );
         if( !resolved.empty() ) {
             return resolved;
@@ -85,8 +99,8 @@ std::string find_bullet_sprite_id_bridge( const std::string &item_type_id,
 void mark_tileset_draw_cache_dirty_bridge()
 {
 #if defined(TILES)
-    if( tilecontext ) {
-        tilecontext->set_draw_cache_dirty();
+    if( const std::shared_ptr<cata_tiles> ctx = load_tilecontext_safe() ) {
+        ctx->set_draw_cache_dirty();
     }
 #endif
 }
@@ -126,6 +140,15 @@ bool expire_tileset_hit_animations_bridge()
 {
 #if defined(TILES)
     return tilecontext && tilecontext->expire_hit_animations();
+#else
+    return false;
+#endif
+}
+
+bool has_tileset_pending_hit_or_async_anim_bridge()
+{
+#if defined(TILES)
+    return tilecontext && tilecontext->has_pending_hit_or_async_anim();
 #else
     return false;
 #endif

@@ -45,6 +45,10 @@ ccb.content.define_mutable_overmap_special {
             locations = { "subterranean_empty" },
         },
         {
+            point = { 0, 2, -2 },
+            locations = { "subterranean_empty" },
+        },
+        {
             point = { -1, 1, -2 },
             locations = { "subterranean_empty" },
         },
@@ -75,6 +79,12 @@ ccb.content.define_mutable_overmap_special {
         shaft_east = { overmap = "mine_shaft_middle_east_north" },
         tunnels_west = { overmap = "mine_shaft_lower_north" },
         tunnels_east = { overmap = "mine_shaft_lower_east_north" },
+        shaft_sub_station = {
+            overmap = "mine_shaft_lower_sub_station_north",
+            connections = {
+                south = { connection = "subway_tunnel" },
+            },
+        },
         tunnel_entrance = { overmap = "mine_tunnel_ew", west = "tunnel_to_tunnel" },
         tee = {
             overmap = "mine_tunnel_nes",
@@ -132,6 +142,10 @@ ccb.content.define_mutable_overmap_special {
                     {
                         overmap = "tunnels_east",
                         pos = { 1, 1, -2 },
+                    },
+                    {
+                        overmap = "shaft_sub_station",
+                        pos = { 0, 2, -2 },
                     },
                     {
                         overmap = "tunnel_entrance",

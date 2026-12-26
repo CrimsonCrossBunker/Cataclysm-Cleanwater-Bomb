@@ -103,9 +103,9 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_not_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
                 }
             }
@@ -117,10 +117,11 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == false );
-                    CHECK( u.get_completed_missions().front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION1 );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION1 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }
@@ -137,9 +138,9 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_not_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
                 }
             }
@@ -151,9 +152,9 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_not_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
                 }
             }
@@ -175,11 +176,11 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_not_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( !u.get_active_mission()->is_complete( guy_id ) );
+                    CHECK( !ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
                 }
             }
@@ -191,14 +192,15 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_active_mission()->is_complete( guy_id ) );
-                    u.get_active_mission()->wrap_up();
-                    CHECK( u.get_completed_missions().empty() == false );
-                    CHECK( u.get_completed_missions().front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION1 );
+                    CHECK( ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
+                    ccb::domains::character::get_active_mission( u )->wrap_up();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION1 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }
@@ -215,11 +217,11 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_not_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( !u.get_active_mission()->is_complete( guy_id ) );
+                    CHECK( !ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
                 }
             }
@@ -231,14 +233,15 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                 } ) );
                 THEN( "mission_complete" ) {
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_completed_missions().empty() == true );
-                    u.get_active_mission()->process();
-                    CHECK( u.get_completed_missions().empty() == true );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
+                    ccb::domains::character::get_active_mission( u )->process();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     CHECK( u.has_morale( morale_feeling_good ) == 0 );
-                    CHECK( u.get_active_mission()->is_complete( guy_id ) );
-                    u.get_active_mission()->wrap_up();
-                    CHECK( u.get_completed_missions().empty() == false );
-                    CHECK( u.get_completed_missions().front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION2 );
+                    CHECK( ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
+                    ccb::domains::character::get_active_mission( u )->wrap_up();
+                    CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION2 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }
@@ -348,15 +351,15 @@ TEST_CASE( "npc_characters_keep_independent_mission_ledgers", "[mission][multipl
     ccb::domains::character::on_mission_finished( host,  *remote_task );
     CHECK( host.get_active_missions() == std::vector<mission *> { host_task } );
     CHECK( remote.get_active_missions() == std::vector<mission *> { remote_task } );
-    CHECK( host.get_completed_missions().empty() );
-    CHECK( host.get_active_mission() == host_task );
-    CHECK( remote.get_active_mission() == remote_task );
+    CHECK( ccb::domains::character::get_completed_missions( host ).empty() );
+    CHECK( ccb::domains::character::get_active_mission( host ) == host_task );
+    CHECK( ccb::domains::character::get_active_mission( remote ) == remote_task );
     CHECK( ccb::domains::character::has_mission_id( remote,  mission_TEST_MISSION_GENERIC_REWARD ) );
 
     ccb::domains::character::reset_all_missions( remote );
     CHECK( remote.get_active_missions().empty() );
-    CHECK( remote.get_active_mission() == nullptr );
-    CHECK( host.get_active_mission() == host_task );
+    CHECK( ccb::domains::character::get_active_mission( remote ) == nullptr );
+    CHECK( ccb::domains::character::get_active_mission( host ) == host_task );
 }
 
 TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
@@ -386,8 +389,8 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     CHECK( restored.getID() == remote.getID() );
     CHECK( restored.get_active_missions() == std::vector<mission *> { task } );
-    CHECK( restored.get_active_mission() == task );
-    CHECK( restored.get_completed_missions().empty() );
+    CHECK( ccb::domains::character::get_active_mission( restored ) == task );
+    CHECK( ccb::domains::character::get_completed_missions( restored ).empty() );
     CHECK( rng_get_engine() == rng_before );
     CHECK( host.get_active_missions().empty() );
 
@@ -398,7 +401,7 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
     remote.serialize( empty_out );
     restored.deserialize( json_loader::from_string( empty_save.str() ).get_object() );
     CHECK( restored.get_active_missions().empty() );
-    CHECK( restored.get_active_mission() == nullptr );
+    CHECK( ccb::domains::character::get_active_mission( restored ) == nullptr );
 }
 
 TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][multiplayer]" )
@@ -426,18 +429,18 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
     stored_owner.serialize( out );
     task->fail( owner );
     REQUIRE( task->has_failed() );
-    REQUIRE( host.get_failed_missions().empty() );
+    REQUIRE( ccb::domains::character::get_failed_missions( host ).empty() );
 
     npc restored;
     restored.bind_world( host.world() );
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     ccb::domains::character::on_mission_finished( restored,  *task );
     CHECK( restored.get_active_missions().empty() );
-    CHECK( restored.get_active_mission() == nullptr );
-    CHECK( restored.get_failed_missions() == std::vector<mission *> { task } );
+    CHECK( ccb::domains::character::get_active_mission( restored ) == nullptr );
+    CHECK( ccb::domains::character::get_failed_missions( restored ) == std::vector<mission *> { task } );
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    CHECK( restored.get_failed_missions() == std::vector<mission *> { task } );
-    CHECK( host.get_failed_missions().empty() );
+    CHECK( ccb::domains::character::get_failed_missions( restored ) == std::vector<mission *> { task } );
+    CHECK( ccb::domains::character::get_failed_missions( host ).empty() );
 }
 
 TEST_CASE( "portable_character_import_cannot_replace_world_mission_ownership",
@@ -469,7 +472,7 @@ TEST_CASE( "portable_character_import_cannot_replace_world_mission_ownership",
     remote.load_player_state( json_loader::from_string( imported.str() ).get_object() );
     CHECK( remote.getID() != host.getID() );
     CHECK( remote.get_active_missions() == std::vector<mission *> { remote_task } );
-    CHECK( remote.get_active_mission() == remote_task );
+    CHECK( ccb::domains::character::get_active_mission( remote ) == remote_task );
     CHECK( host.get_active_missions() == std::vector<mission *> { host_task } );
 }
 
@@ -500,18 +503,18 @@ TEST_CASE( "mission_goal_and_completion_effects_use_the_assigned_character",
     task->wrap_up( host );
     task->fail( host );
     REQUIRE( task->in_progress() );
-    REQUIRE( remote.get_active_mission() == task );
-    CHECK( host.get_completed_missions().empty() );
+    REQUIRE( ccb::domains::character::get_active_mission( remote ) == task );
+    CHECK( ccb::domains::character::get_completed_missions( host ).empty() );
     task->wrap_up( remote );
     CHECK( task->has_succeeded() );
-    CHECK( remote.get_completed_missions() == std::vector<mission *> { task } );
+    CHECK( ccb::domains::character::get_completed_missions( remote ) == std::vector<mission *> { task } );
     CHECK( remote.has_morale( morale_feeling_good ) == 10 );
     CHECK( host.has_morale( morale_feeling_good ) == 0 );
     task->wrap_up( remote );
     task->fail( remote );
     CHECK( task->has_succeeded() );
-    CHECK( remote.get_completed_missions().size() == 1 );
-    CHECK( remote.get_failed_missions().empty() );
+    CHECK( ccb::domains::character::get_completed_missions( remote ).size() == 1 );
+    CHECK( ccb::domains::character::get_failed_missions( remote ).empty() );
     CHECK( remote.has_morale( morale_feeling_good ) == 10 );
 }
 

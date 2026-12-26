@@ -59,6 +59,16 @@ class Font
         void OutputChar( const SDL_Renderer_Ptr &renderer, const std::string &ch, const point &p,
                          unsigned char color, float opacity = 1.0f );
 
+        /// Pre-render and upload atlas glyphs for @p chars into the glyph cache.
+        virtual void prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
+                                     const std::vector<std::string> &chars ) {
+            ( void )renderer;
+            ( void )chars;
+        }
+
+        /// Pre-warm printable ASCII and box-drawing glyphs used by gameplay HUDs.
+        void prewarm_ascii( const SDL_Renderer_Ptr &renderer );
+
         /// Drop any GPU-side glyph textures owned by this font. Subclasses
         /// override to clear their own atlases or caches. Path and metadata
         /// kept so the font can be rebuilt against a fresh renderer.
@@ -103,6 +113,8 @@ class CachedTTFFont : public Font
         void queue_char( text_batch &batch, const SDL_Renderer_Ptr &renderer,
                          const std::string &ch, const point &p,
                          unsigned char color, float opacity = 1.0f ) override;
+        void prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
+                             const std::vector<std::string> &chars ) override;
         void release_gpu_resources() override;
 
         /// Entries in the glyph atlas; one per distinct string, whatever its colors.
@@ -144,6 +156,9 @@ class CachedTTFFont : public Font
         // false when that failed, leaving no page behind so a later glyph
         // retries it
         bool ensure_page( const SDL_Renderer_Ptr &renderer, int page, int w, int h );
+        // allocate and upload a complete RGBA32 atlas page texture atomically
+        bool upload_new_page( const SDL_Renderer_Ptr &renderer, int w, int h,
+                              const SDL_Surface_Ptr &surface );
 
         TTF_Font_Ptr font;
         std::unordered_map<std::string, glyph_entry> glyphs;
@@ -210,6 +225,8 @@ class FontFallbackList : public Font
         void queue_char( text_batch &batch, const SDL_Renderer_Ptr &renderer,
                          const std::string &ch, const point &p,
                          unsigned char color, float opacity = 1.0f ) override;
+        void prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
+                             const std::vector<std::string> &chars ) override;
         void release_gpu_resources() override;
         void rebuild_for_renderer( const SDL_Renderer_Ptr &renderer ) override;
     protected:

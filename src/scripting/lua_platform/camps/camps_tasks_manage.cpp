@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/camps/camps_internal.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -274,9 +275,9 @@ sol::table create_platform_task(
                                       task, camp_handle, manager_handle, worker_handle,
                                       runtime, world_generation );
     return make_game_value_result( state, sol::make_object( state,
-            snapshot_platform_task( state, task, camp_handle,
-                                    manager_handle, worker_handle, runtime,
-                                    world_generation, token ) ) );
+                                   snapshot_platform_task( state, task, camp_handle,
+                                           manager_handle, worker_handle, runtime,
+                                           world_generation, token ) ) );
 }
 
 sol::table get_platform_task(
@@ -288,17 +289,17 @@ sol::table get_platform_task(
     sol::state_view state( lua );
     resolved_platform_task resolved;
     if( const std::optional<game_handle_error> error = resolve_platform_task(
-            token, camp_handle, manager_handle, worker_handle, runtime,
-            world_generation, resolved ) ) {
+                token, camp_handle, manager_handle, worker_handle, runtime,
+                world_generation, resolved ) ) {
         return make_game_error_result( state, *error );
     }
     const camp_task_token current = make_camp_task_token(
                                         resolved.task, camp_handle, manager_handle,
                                         worker_handle, runtime, world_generation );
     return make_game_value_result( state, sol::make_object( state,
-            snapshot_platform_task( state, resolved.task,
-                                    camp_handle, manager_handle, worker_handle,
-                                    runtime, world_generation, current ) ) );
+                                   snapshot_platform_task( state, resolved.task,
+                                           camp_handle, manager_handle, worker_handle,
+                                           runtime, world_generation, current ) ) );
 }
 
 sol::table page_platform_tasks(

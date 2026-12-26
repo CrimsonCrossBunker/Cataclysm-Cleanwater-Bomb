@@ -117,6 +117,8 @@ class client
         static bool want_text_input();
         // Return the nearest vertically scrollable ImGui window at a display-buffer position.
         static ImGuiID vertical_scroll_window_at( float x, float y );
+        // True if the hovered ImGui root window opted into Android touch scrolling.
+        static bool is_touch_scrollable_window_at( float x, float y );
         // Move a captured scroll window by a finger-space delta.
         static bool scroll_window_y( ImGuiID window_id, float finger_delta_y );
         // Cancel the active widget without changing the hovered window.
@@ -213,6 +215,7 @@ class window
     protected:
         bool force_to_back = false;
         bool hide_ui = false;
+        bool touch_scrollable = false;
         bool is_open;
         std::string id;
         int window_flags;

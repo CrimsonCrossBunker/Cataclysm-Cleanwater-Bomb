@@ -31,6 +31,8 @@ namespace ccb::domains::registries
 {
 struct staged_mission_actions_buffer;
 struct activity_type_catalog_state;
+struct auto_note_settings_state;
+struct auto_pickup_settings_state;
 struct bionic_migrations_state;
 struct mutation_group_catalog_state;
 struct damage_order_catalog_state;
@@ -44,9 +46,12 @@ struct effect_migration_catalog_state;
 struct monster_whitelist_filter_state;
 struct connect_group_catalog_state;
 struct map_extras_catalog_state;
+struct na_atlas_prewarm_state;
+struct overmap_migration_catalog_state;
 struct recipe_deferred_json_state;
 struct requirement_catalog_state;
 struct tname_segment_cache_state;
+struct mod_migrations_state;
 } // namespace ccb::domains::registries
 
 namespace ccb::internal::dev_bridge_split
@@ -54,11 +59,19 @@ namespace ccb::internal::dev_bridge_split
 struct bridge_state;
 } // namespace ccb::internal::dev_bridge_split
 
+namespace ccb::internal::live_zeus_split
+{
+struct adapter_state;
+} // namespace ccb::internal::live_zeus_split
+
 namespace cata::lua_platform::loader_detail
 {
+struct bytecode_cache_store;
 struct loader_session_state;
 struct static_fb_cache_store;
 } // namespace cata::lua_platform::loader_detail
+
+class player_difficulty;
 
 namespace ccb::sim
 {
@@ -210,7 +223,7 @@ class DynamicDataLoader
          */
         /*@{*/
         void load_mod_data_from_path( const cata_path &path, const std::string &src,
-                                     const lua_data_loader &load_ordered_lua = {} );
+                                      const lua_data_loader &load_ordered_lua = {} );
         /**
          * Load directories located within the given path if they are named after a currently loaded mod id.
          * @param path a folder.
@@ -323,11 +336,12 @@ class DynamicDataLoader
         std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> staged_mission_actions_;
         std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> lua_loader_session_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
+        std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> bytecode_cache_store_;
         std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> static_fb_cache_store_;
         std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> dev_bridge_state_;
         std::uint64_t zone_type_revision_ = 1;
-        std::tuple<
-            std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
+        std::tuple <
+        std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
             std::shared_ptr<ccb::domains::registries::bionic_migrations_state>,
             std::shared_ptr<ccb::domains::registries::mutation_group_catalog_state>,
             std::shared_ptr<ccb::domains::registries::damage_order_catalog_state>,
@@ -341,10 +355,20 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::monster_whitelist_filter_state>,
             std::shared_ptr<ccb::domains::registries::connect_group_catalog_state>,
             std::shared_ptr<ccb::domains::registries::map_extras_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::overmap_migration_catalog_state>,
             std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
             std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
-            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
-        > domain_catalog_states_;
+            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>,
+            std::shared_ptr<ccb::domains::registries::mod_migrations_state>,
+            std::shared_ptr<player_difficulty>
+            > domain_catalog_states_;
+        // Persistent across DynamicDataLoader::unload_data() reloads.
+        std::tuple <
+        std::shared_ptr<ccb::domains::registries::auto_pickup_settings_state>,
+            std::shared_ptr<ccb::domains::registries::auto_note_settings_state>,
+            std::shared_ptr<ccb::domains::registries::na_atlas_prewarm_state>,
+            std::shared_ptr<ccb::internal::live_zeus_split::adapter_state>
+            > persistent_domain_states_;
 
     public:
         template<typename State>
@@ -358,6 +382,18 @@ class DynamicDataLoader
         template<typename State>
         State *find_domain_state() const noexcept {
             return std::get<std::shared_ptr<State>>( domain_catalog_states_ ).get();
+        }
+        template<typename State>
+        State &persistent_domain_state() {
+            auto &slot = std::get<std::shared_ptr<State>>( persistent_domain_states_ );
+            if( !slot ) {
+                slot = std::make_shared<State>();
+            }
+            return *slot;
+        }
+        template<typename State>
+        State *find_persistent_domain_state() const noexcept {
+            return std::get<std::shared_ptr<State>>( persistent_domain_states_ ).get();
         }
         const std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> &
         staged_mission_actions_buffer_ptr() const noexcept {
@@ -374,6 +410,14 @@ class DynamicDataLoader
         void set_lua_loader_session_ptr(
             std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> state ) noexcept {
             lua_loader_session_ = std::move( state );
+        }
+        const std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> &
+        bytecode_cache_store_ptr() const noexcept {
+            return bytecode_cache_store_;
+        }
+        void set_bytecode_cache_store_ptr(
+            std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> store ) noexcept {
+            bytecode_cache_store_ = std::move( store );
         }
         const std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> &
         static_fb_cache_store_ptr() const noexcept {

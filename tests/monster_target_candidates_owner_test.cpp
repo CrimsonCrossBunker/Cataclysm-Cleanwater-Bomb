@@ -23,6 +23,7 @@
 #include "domains/creatures/monfaction.h"
 #include "domains/creatures/mtype.h"
 #include "player_helpers.h"
+#include "domains/creatures/monster_ops.h"
 
 TEST_CASE( "monster_candidate_owner_tracks_move_swap_remove_and_add",
            "[monster][target_candidates_owner]" )
@@ -111,14 +112,14 @@ TEST_CASE( "monster_group_bash_matches_uncached_rays", "[monster][group_bash]" )
                         }
                         if( helper ) {
                             const double distance = rl_dist( candidate, target );
-                            for( const auto &damage : helper->bash_skill() ) {
+                            for( const auto &damage : ccb::domains::creatures::bash_skill( *helper ) ) {
                                 expected[damage.first] += damage.second / distance;
                             }
                         }
                     }
                     previous = p;
                 }
-                CHECK( basher.group_bash_skill( target ) == expected );
+                CHECK( ccb::domains::creatures::group_bash_skill( basher,  target ) == expected );
             }
         }
     }

@@ -2,7 +2,9 @@
 #include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <set>
@@ -307,7 +309,16 @@ void update_mapgen::remove( const update_mapgen_function_json *p )
 
 void calculate_mapgen_weights()
 {
+    static const bool profile_startup = std::getenv( "CCB_STARTUP_PROFILE" ) != nullptr;
+    using clock = std::chrono::steady_clock;
+    const auto elapsed_since = []( const clock::time_point t ) {
+        return std::chrono::duration<double, std::milli>( clock::now() - t ).count();
+    };
+    const clock::time_point t_oter = profile_startup ? clock::now() : clock::time_point{};
     oter_mapgen.setup();
+    const double ms_oter = profile_startup ? elapsed_since( t_oter ) : 0.0;
+
+    const clock::time_point t_nested = profile_startup ? clock::now() : clock::time_point{};
     for( auto &pr : nested_mapgens ) {
         for( const std::pair<std::shared_ptr<mapgen_function_json_nested>, int> &ptr :
              pr.second.funcs() ) {
@@ -315,12 +326,18 @@ void calculate_mapgen_weights()
             ccb::sim::session::pump_input_events();
         }
     }
+    const double ms_nested = profile_startup ? elapsed_since( t_nested ) : 0.0;
+
+    const clock::time_point t_update = profile_startup ? clock::now() : clock::time_point{};
     for( auto &pr : update_mapgens ) {
         for( const auto &ptr : pr.second.funcs() ) {
             ptr->setup();
             ccb::sim::session::pump_input_events();
         }
     }
+    const double ms_update = profile_startup ? elapsed_since( t_update ) : 0.0;
+
+    const clock::time_point t_params = profile_startup ? clock::now() : clock::time_point{};
     oter_mapgen.finalize_parameters();
     for( auto &pr : nested_mapgens ) {
         for( const std::pair<std::shared_ptr<mapgen_function_json_nested>, int> &ptr :
@@ -334,6 +351,13 @@ void calculate_mapgen_weights()
             ptr->finalize_parameters();
             ccb::sim::session::pump_input_events();
         }
+    }
+    if( profile_startup ) {
+        const double ms_params = elapsed_since( t_params );
+        DebugLog( D_INFO, D_MAIN )
+                << "[startup_profile] Finalizing/Mapgen weights subphases: oter_setup="
+                << ms_oter << "ms nested_setup=" << ms_nested << "ms update_setup=" << ms_update
+                << "ms finalize_params=" << ms_params << "ms";
     }
 }
 

@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
@@ -48,7 +47,6 @@
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
@@ -73,6 +71,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const itype_id itype_pickaxe( "pickaxe" );
@@ -82,47 +83,51 @@ static const json_character_flag json_flag_WATCH( "WATCH" );
 static const trait_id trait_BURROW( "BURROW" );
 static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
 
-bool Character::has_alarm_clock() const
+bool ccb::domains::character::has_alarm_clock( const Character &char_self )
 {
-    if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_ALARMCLOCK, true ) ) {
+    if( ccb::domains::character::cache_has_item_with_flag( char_self,  flag_ALARMCLOCK, true ) ) {
         return true;
     }
-    if( world() != nullptr && world()->active_map_context() != nullptr ) {
-        const map &here = active_map();
-        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        const map &here = char_self.active_map();
+        const optional_vpart_position &vp = here.veh_at( char_self.pos_bub( here ) );
         if( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) {
             return true;
         }
     }
-    return has_flag( json_flag_ALARMCLOCK );
+    return char_self.has_flag( json_flag_ALARMCLOCK );
 }
 
-bool Character::has_watch() const
+bool ccb::domains::character::has_watch( const Character &char_self )
 {
-    if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_WATCH, true ) ) {
+    if( ccb::domains::character::cache_has_item_with_flag( char_self,  flag_WATCH, true ) ) {
         return true;
     }
-    if( world() != nullptr && world()->active_map_context() != nullptr ) {
-        const map &here = active_map();
-        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        const map &here = char_self.active_map();
+        const optional_vpart_position &vp = here.veh_at( char_self.pos_bub( here ) );
         if( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) {
             return true;
         }
     }
-    return has_flag( json_flag_WATCH );
+    return char_self.has_flag( json_flag_WATCH );
 }
 
-bool ccb::domains::character::can_stash( Character &char_self,  const item &it, bool ignore_pkt_settings )
+bool ccb::domains::character::can_stash( Character &char_self,  const item &it,
+        bool ignore_pkt_settings )
 {
-    return ccb::domains::character::best_pocket( char_self,  it, nullptr, ignore_pkt_settings ).second != nullptr;
+    return ccb::domains::character::best_pocket( char_self,  it, nullptr,
+            ignore_pkt_settings ).second != nullptr;
 }
 
-bool ccb::domains::character::can_stash( Character &char_self,  const item &it, int &copies_remaining, bool ignore_pkt_settings )
+bool ccb::domains::character::can_stash( Character &char_self,  const item &it,
+        int &copies_remaining, bool ignore_pkt_settings )
 {
     bool stashed_any = false;
 
     for( item_location loc : ccb::domains::character::top_items_loc( char_self ) ) {
-        if( ccb::domains::items::can_contain( *(loc),  it, copies_remaining, false, false, ignore_pkt_settings ).success() ) {
+        if( ccb::domains::items::can_contain( *( loc ),  it, copies_remaining, false, false,
+                                              ignore_pkt_settings ).success() ) {
             stashed_any = true;
         }
         if( copies_remaining <= 0 ) {
@@ -132,17 +137,20 @@ bool ccb::domains::character::can_stash( Character &char_self,  const item &it, 
     return stashed_any;
 }
 
-bool ccb::domains::character::can_stash_partial( Character &char_self,  const item &it, int &copies_remaining, bool ignore_pkt_settings )
+bool ccb::domains::character::can_stash_partial( Character &char_self,  const item &it,
+        int &copies_remaining, bool ignore_pkt_settings )
 {
     item copy = it;
     if( it.count_by_charges() ) {
         copy.charges = 1;
     }
 
-    return ccb::domains::character::can_stash( char_self,  copy, copies_remaining, ignore_pkt_settings );
+    return ccb::domains::character::can_stash( char_self,  copy, copies_remaining,
+            ignore_pkt_settings );
 }
 
-bool ccb::domains::character::can_stash_partial( Character &char_self,  const item &it, bool ignore_pkt_settings )
+bool ccb::domains::character::can_stash_partial( Character &char_self,  const item &it,
+        bool ignore_pkt_settings )
 {
     item copy = it;
     if( it.count_by_charges() ) {
@@ -159,17 +167,20 @@ void ccb::domains::character::flag_encumbrance( Character &char_self )
 
 void ccb::domains::character::check_item_encumbrance_flag( Character &char_self )
 {
-    if( char_self.inventory_state().worn.check_item_encumbrance_flag( char_self.body_state().check_encumbrance ) ) {
+    if( char_self.inventory_state().worn.check_item_encumbrance_flag(
+            char_self.body_state().check_encumbrance ) ) {
         char_self.calc_encumbrance();
     }
 }
 
-bool ccb::domains::character::natural_attack_restricted_on( const Character &char_self,  const bodypart_id &bp )
+bool ccb::domains::character::natural_attack_restricted_on( const Character &char_self,
+        const bodypart_id &bp )
 {
     return char_self.inventory_state().worn.natural_attack_restricted_on( bp );
 }
 
-bool ccb::domains::character::natural_attack_restricted_on( const Character &char_self,  const sub_bodypart_id &bp )
+bool ccb::domains::character::natural_attack_restricted_on( const Character &char_self,
+        const sub_bodypart_id &bp )
 {
     return char_self.inventory_state().worn.natural_attack_restricted_on( bp );
 }
@@ -193,7 +204,8 @@ std::vector<const item *> ccb::domains::character::get_pseudo_items( const Chara
 
 std::vector<item> ccb::domains::character::crafting_pseudo_items( const Character &char_self )
 {
-    const std::vector<const item *> pseudo_items = ccb::domains::character::get_pseudo_items( char_self );
+    const std::vector<const item *> pseudo_items = ccb::domains::character::get_pseudo_items(
+                char_self );
     std::vector<item> ret;
     ret.reserve( pseudo_items.size() + 2 );
     for( const item *pseudo : pseudo_items ) {
@@ -206,7 +218,8 @@ std::vector<item> ccb::domains::character::crafting_pseudo_items( const Characte
     return ret;
 }
 
-std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality_sources( const Character &char_self, 
+std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality_sources(
+    const Character &char_self,
     const quality_id &qual, int level )
 {
     std::vector<intrinsic_quality_source> ret;
@@ -218,8 +231,8 @@ std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality
         // not the bionic is on.
         for( const item *pseudo : bio.get_available_pseudo_items( false ) ) {
             // Crafter-aware, or a charged quality resolves through the avatar.
-            const int supplied = provider_quality_level( *pseudo, qual, (&char_self),
-                false );
+            const int supplied = provider_quality_level( *pseudo, qual, ( &char_self ),
+                                 false );
             if( supplied >= level ) {
                 intrinsic_quality_source src;
                 src.owner = intrinsic_quality_source::owner_kind::bionic;
@@ -233,8 +246,8 @@ std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality
         }
         const item weapon = bio.get_weapon();
         if( !weapon.is_null() ) {
-            const int supplied = provider_quality_level( weapon, qual, (&char_self),
-                false );
+            const int supplied = provider_quality_level( weapon, qual, ( &char_self ),
+                                 false );
             if( supplied >= level ) {
                 intrinsic_quality_source src;
                 src.owner = intrinsic_quality_source::owner_kind::bionic;
@@ -299,9 +312,10 @@ std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality
     return ret;
 }
 
-std::list<item> ccb::domains::character::remove_worn_items_with( Character &char_self,  const std::function<bool( item & )> &filter )
+std::list<item> ccb::domains::character::remove_worn_items_with( Character &char_self,
+        const std::function<bool( item & )> &filter )
 {
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     return char_self.inventory_state().worn.remove_worn_items_with( filter, char_self );
 }
@@ -312,7 +326,8 @@ void ccb::domains::character::clear_worn( Character &char_self )
     char_self.inventory_state().inv_search_caches.clear();
 }
 
-std::list<item *> ccb::domains::character::get_dependent_worn_items( Character &char_self,  const item &it )
+std::list<item *> ccb::domains::character::get_dependent_worn_items( Character &char_self,
+        const item &it )
 {
     std::list<item *> dependent;
 
@@ -336,7 +351,8 @@ units::mass Character::weight_carried() const
     if( inventory_.cached_weight_carried ) {
         return *inventory_.cached_weight_carried;
     }
-    inventory_.cached_weight_carried = ccb::domains::character::weight_carried_with_tweaks( *this,  item_tweaks() );
+    inventory_.cached_weight_carried = ccb::domains::character::weight_carried_with_tweaks( *this,
+                                       item_tweaks() );
     return *inventory_.cached_weight_carried;
 }
 
@@ -345,7 +361,8 @@ void Character::invalidate_weight_carried_cache()
     inventory_.cached_weight_carried = std::nullopt;
 }
 
-units::mass ccb::domains::character::weight_carried_with_tweaks( const Character &char_self,  const std::vector<std::pair<item_location, int>>
+units::mass ccb::domains::character::weight_carried_with_tweaks( const Character &char_self,
+        const std::vector<std::pair<item_location, int>>
         &locations )
 {
     std::map<const item *, int> dropping;
@@ -355,11 +372,12 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
     return ccb::domains::character::weight_carried_with_tweaks( char_self,  Character::item_tweaks( { dropping } ) );
 }
 
-units::mass ccb::domains::character::weight_carried_with_tweaks( const Character &char_self,  const Character::item_tweaks &tweaks )
+units::mass ccb::domains::character::weight_carried_with_tweaks( const Character &char_self,
+        const Character::item_tweaks &tweaks )
 {
     const std::map<const item *, int> empty;
     const std::map<const item *, int> &without = tweaks.without_items ? *tweaks.without_items :
-        empty;
+            empty;
 
     // Worn items
     units::mass ret = char_self.inventory_state().worn.weight_carried_with_tweaks( without );
@@ -368,7 +386,8 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
     units::mass weaponweight = 0_gram;
     if( !without.count( &char_self.inventory_state().weapon ) ) {
         weaponweight += char_self.inventory_state().weapon.weight();
-        for( const item *i : ccb::domains::items::all_items_ptr( char_self.inventory_state().weapon,  pocket_type::CONTAINER ) ) {
+        for( const item *i : ccb::domains::items::all_items_ptr( char_self.inventory_state().weapon,
+                pocket_type::CONTAINER ) ) {
             if( i->count_by_charges() ) {
                 weaponweight -= get_selected_stack_weight( i, without );
             } else if( without.count( i ) ) {
@@ -376,7 +395,8 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
             }
         }
     } else if( char_self.inventory_state().weapon.count_by_charges() ) {
-        weaponweight += char_self.inventory_state().weapon.weight() - get_selected_stack_weight( &char_self.inventory_state().weapon, without );
+        weaponweight += char_self.inventory_state().weapon.weight() - get_selected_stack_weight(
+                            &char_self.inventory_state().weapon, without );
     }
 
     // Exclude wielded item if using lifting tool
@@ -397,7 +417,8 @@ bool Character::can_pickVolume( const item &it, bool, const item *avoid,
                                 const bool ignore_pkt_settings ) const
 {
     if( ( avoid == nullptr || &inventory_.weapon != avoid ) &&
-        ccb::domains::items::can_contain( inventory_.weapon,  it, false, false, ignore_pkt_settings ).success() ) {
+        ccb::domains::items::can_contain( inventory_.weapon,  it, false, false,
+                                          ignore_pkt_settings ).success() ) {
         return true;
     }
     if( inventory_.worn.can_pickVolume( it, ignore_pkt_settings ) ) {
@@ -406,8 +427,9 @@ bool Character::can_pickVolume( const item &it, bool, const item *avoid,
     return false;
 }
 
-bool ccb::domains::character::can_pickVolume_partial( const Character &char_self,  const item &it, bool, const item *avoid,
-                                        const bool ignore_pkt_settings, const bool ignore_non_container_pocket )
+bool ccb::domains::character::can_pickVolume_partial( const Character &char_self,  const item &it,
+        bool, const item *avoid,
+        const bool ignore_pkt_settings, const bool ignore_non_container_pocket )
 {
     item copy = it;
     if( it.count_by_charges() ) {
@@ -415,24 +437,29 @@ bool ccb::domains::character::can_pickVolume_partial( const Character &char_self
     }
 
     if( ( avoid == nullptr || &char_self.inventory_state().weapon != avoid ) &&
-        ccb::domains::items::can_contain( char_self.inventory_state().weapon,  copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
-                          ).success() ) {
+        ccb::domains::items::can_contain( char_self.inventory_state().weapon,  copy, false, false,
+                                          ignore_pkt_settings, ignore_non_container_pocket
+                                        ).success() ) {
         return true;
     }
 
-    return char_self.inventory_state().worn.can_pickVolume( copy, ignore_pkt_settings, ignore_non_container_pocket );
+    return char_self.inventory_state().worn.can_pickVolume( copy, ignore_pkt_settings,
+            ignore_non_container_pocket );
 }
 
-bool ccb::domains::character::can_pickWeight( const Character &char_self,  const item &it, bool safe )
+bool ccb::domains::character::can_pickWeight( const Character &char_self,  const item &it,
+        bool safe )
 {
     if( !safe ) {
-        return ( char_self.weight_carried() + it.weight() <= ccb::domains::character::max_pickup_capacity( char_self ) );
+        return ( char_self.weight_carried() + it.weight() <= ccb::domains::character::max_pickup_capacity(
+                     char_self ) );
     } else {
         return ( char_self.weight_carried() + it.weight() <= char_self.weight_capacity() );
     }
 }
 
-bool ccb::domains::character::can_pickWeight_partial( const Character &char_self,  const item &it, bool safe )
+bool ccb::domains::character::can_pickWeight_partial( const Character &char_self,  const item &it,
+        bool safe )
 {
     item copy = it;
     if( it.count_by_charges() ) {
@@ -444,7 +471,8 @@ bool ccb::domains::character::can_pickWeight_partial( const Character &char_self
 
 bool ccb::domains::character::has_worn_module_with_flag( Character &char_self,  const flag_id &f )
 {
-    std::vector<item_location> flag_items = ccb::domains::character::cache_get_items_with( char_self,  f );
+    std::vector<item_location> flag_items = ccb::domains::character::cache_get_items_with( char_self,
+                                            f );
     bool has_flag = std::any_of( flag_items.begin(), flag_items.end(),
     [&char_self]( item_location & i ) {
         return ccb::domains::character::is_worn_module( char_self,  *i );
@@ -462,7 +490,7 @@ void Character::calc_encumbrance( const item &new_item )
     std::map<bodypart_id, encumbrance_data> enc;
     inventory_.worn.item_encumb( enc, new_item, *this );
     ccb::domains::character::mut_cbm_encumb( *this,  enc );
-    calc_bmi_encumb( enc );
+    ccb::domains::character::calc_bmi_encumb( *this,  enc );
 
     for( const std::pair<const bodypart_id, encumbrance_data> &elem : enc ) {
         set_part_encumbrance_data( elem.first, elem.second );
@@ -507,7 +535,8 @@ int layer_details::layer( const int encumbrance, bool conflicts )
     return total - current;
 }
 
-body_part_set ccb::domains::character::exclusive_flag_coverage( const Character &char_self,  const flag_id &flag )
+body_part_set ccb::domains::character::exclusive_flag_coverage( const Character &char_self,
+        const flag_id &flag )
 {
     body_part_set ret;
     ret.fill( char_self.get_all_body_parts() );
@@ -519,7 +548,8 @@ bool ccb::domains::character::has_mission_item( const Character &char_self,  int
     return mission_id != -1 && char_self.has_item_with( Character::has_mission_item_filter{ mission_id } );
 }
 
-bool ccb::domains::character::covered_with_flag( const Character &char_self,  const flag_id &f, const body_part_set &parts )
+bool ccb::domains::character::covered_with_flag( const Character &char_self,  const flag_id &f,
+        const body_part_set &parts )
 {
     if( parts.none() ) {
         return true;
@@ -528,54 +558,61 @@ bool ccb::domains::character::covered_with_flag( const Character &char_self,  co
     return char_self.inventory_state().worn.covered_with_flag( f, parts );
 }
 
-bool ccb::domains::character::is_waterproof( const Character &char_self,  const body_part_set &parts )
+bool ccb::domains::character::is_waterproof( const Character &char_self,
+        const body_part_set &parts )
 {
     return ccb::domains::character::covered_with_flag( char_self,  flag_WATERPROOF, parts );
 }
 
-units::volume ccb::domains::character::free_space( const Character &char_self,  const std::function<bool( const item_pocket & )>
-                                     &include_pocket,
-                                     const std::function<bool( const item_pocket & )> &check_pocket_tree )
+units::volume ccb::domains::character::free_space( const Character &char_self,
+        const std::function<bool( const item_pocket & )>
+        &include_pocket,
+        const std::function<bool( const item_pocket & )> &check_pocket_tree )
 {
     units::volume expansion =
         0_ml; // discarded, currently don't care if the character's held item would need to get bigger
-    return ccb::domains::items::get_remaining_volume_recursive( char_self.inventory_state().weapon,  include_pocket, check_pocket_tree, expansion )
+    return ccb::domains::items::get_remaining_volume_recursive( char_self.inventory_state().weapon,
+            include_pocket, check_pocket_tree, expansion )
            + char_self.inventory_state().worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
 }
 
-units::mass Character::free_weight_capacity() const
+units::mass ccb::domains::character::free_weight_capacity( const Character &char_self )
 {
     units::mass weight_capacity = 0_gram;
-    weight_capacity += ccb::domains::items::get_remaining_weight_capacity( inventory_.weapon );
-    weight_capacity += inventory_.worn.free_weight_capacity();
+    weight_capacity += ccb::domains::items::get_remaining_weight_capacity(
+                           char_self.inventory_state().weapon );
+    weight_capacity += char_self.inventory_state().worn.free_weight_capacity();
     return weight_capacity;
 }
 
-units::volume ccb::domains::character::volume_capacity( const Character &char_self,  const std::function<bool( const item_pocket & )>
+units::volume ccb::domains::character::volume_capacity( const Character &char_self,
+        const std::function<bool( const item_pocket & )>
         &include_pocket )
 {
     units::volume volume_capacity = 0_ml;
-    volume_capacity += ccb::domains::items::get_volume_capacity( char_self.inventory_state().weapon,  include_pocket );
+    volume_capacity += ccb::domains::items::get_volume_capacity( char_self.inventory_state().weapon,
+                       include_pocket );
     volume_capacity += char_self.inventory_state().worn.volume_capacity( include_pocket );
     return volume_capacity;
 }
 
-units::volume ccb::domains::character::volume_capacity_recursive( const Character &char_self, 
-    const std::function<bool( const item_pocket & )> &include_pocket,
-    const std::function<bool( const item_pocket & )> &check_pocket_tree )
+units::volume ccb::domains::character::volume_capacity_recursive( const Character &char_self,
+        const std::function<bool( const item_pocket & )> &include_pocket,
+        const std::function<bool( const item_pocket & )> &check_pocket_tree )
 {
     units::volume volume_capacity = 0_ml;
     // discard, currently don't care if inventory has to grow in overall volume
     units::volume expansion = 0_ml;
-    volume_capacity += ccb::domains::items::get_volume_capacity_recursive( char_self.inventory_state().weapon,  include_pocket,
-        check_pocket_tree,
-        expansion
-                                                           );
+    volume_capacity += ccb::domains::items::get_volume_capacity_recursive(
+                           char_self.inventory_state().weapon,  include_pocket,
+                           check_pocket_tree,
+                           expansion
+                       );
     for( const item &it : char_self.inventory_state().worn.worn_items() ) {
         volume_capacity += ccb::domains::items::get_volume_capacity_recursive( it,  include_pocket,
-            check_pocket_tree,
-            expansion
-                                                           );
+                           check_pocket_tree,
+                           expansion
+                                                                             );
     }
     return volume_capacity;
 }
@@ -593,7 +630,7 @@ units::volume Character::volume_carried() const
 std::optional<std::list<item>::iterator> Character::wear_item( const item &to_wear,
         bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet )
 {
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
     const auto ret = can_wear( to_wear );
     if( !ret.success() ) {
@@ -603,13 +640,15 @@ std::optional<std::list<item>::iterator> Character::wear_item( const item &to_we
         return std::nullopt;
     }
 
-    if( world() != nullptr && ( to_wear.runtime_state().world != world() || !to_wear.uid().is_valid() ) ) {
+    if( world() != nullptr && ( to_wear.runtime_state().world != world() ||
+                                !to_wear.uid().is_valid() ) ) {
         item bound_to_wear( to_wear );
         ccb::domains::items::bind_item_world( bound_to_wear, world() );
         return inventory_.worn.wear_item( *this, bound_to_wear, interactive, do_calc_encumbrance,
                                           do_sort_items, quiet );
     }
-    return inventory_.worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items, quiet );
+    return inventory_.worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items,
+                                      quiet );
 }
 
 int Character::amount_worn( const itype_id &id ) const

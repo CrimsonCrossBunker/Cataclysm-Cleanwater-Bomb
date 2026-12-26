@@ -11,7 +11,11 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -50,6 +54,8 @@
 #include "domains/iuse/iuse_actor.h"
 #include "session/multiplayer/mp_unload.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -158,7 +164,7 @@ static bool client_activate_item_impl( ccb::sim::WorldRuntime &rt, const item_lo
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-                    ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
+                ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return true;
         }
@@ -261,7 +267,7 @@ std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bion
     }
     if( !supports_owned_bionic_action( bio, action ) ) {
         ccb::sim::messages::push( &rt, m_info,
-                 _( "This bionic action is not supported in multiplayer yet." ) );
+                                  _( "This bionic action is not supported in multiplayer yet." ) );
         return false;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );

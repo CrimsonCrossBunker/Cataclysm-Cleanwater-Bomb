@@ -127,6 +127,38 @@ return t
     REQUIRE( platform::execute_console( "console-bounds",
                                         "return recursive_console(), recursive_reload()", output, error ) );
     CHECK( output == "false\nfalse" );
+    REQUIRE( platform::execute_console( "console-bounds", R"lua(
+print("hello", 42, true, nil)
+print("line2")
+return { ok = true, nested = { x = 1, y = 2 } }
+)lua", output, error ) );
+    CHECK( output.find( "hello\t42\ttrue\tnil\nline2\n--- return ---\n" ) == 0 );
+    CHECK( output.find( "[\"ok\"] = true" ) != std::string::npos );
+    CHECK( output.find( "[\"nested\"] = {" ) != std::string::npos );
+    CHECK( output.find( "[\"x\"] = 1" ) != std::string::npos );
+    CHECK( output.find( "[\"y\"] = 2" ) != std::string::npos );
+
+    REQUIRE( platform::execute_console( "console-bounds", "print('only stdout')", output, error ) );
+    CHECK( output == "only stdout" );
+
+    REQUIRE_FALSE( platform::execute_console( "console-bounds",
+                   "print('before error')\nerror('boom')", output, error ) );
+    CHECK( output.empty() );
+    CHECK( error.find( "boom" ) != std::string::npos );
+    CHECK( error.find( "stack traceback:" ) != std::string::npos );
+    CHECK( error.find( "before error" ) != std::string::npos );
+
+    const std::vector<platform::mod_runtime_stats> stats = platform::collect_runtime_stats();
+    REQUIRE( stats.size() == 1 );
+    CHECK( stats[0].mod_id == "console-bounds" );
+    CHECK( stats[0].lua_memory_bytes > 0 );
+    std::size_t before_bytes = 0;
+    std::size_t after_bytes = 0;
+    CHECK( platform::run_lua_gc( "console-bounds", false, before_bytes, after_bytes, error ) );
+    CHECK( before_bytes > 0 );
+    CHECK( platform::run_lua_gc( "*", true, before_bytes, after_bytes, error ) );
+    CHECK_FALSE( platform::run_lua_gc( "no-such-mod", true, before_bytes, after_bytes, error ) );
+
     REQUIRE( platform::execute_console( "console-bounds", "return 42", output, error ) );
     CHECK( output == "42" );
 }

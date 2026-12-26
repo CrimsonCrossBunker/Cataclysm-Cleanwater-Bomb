@@ -356,6 +356,11 @@ std::vector<native_menu_entry> collect_native_hook_menu_entries(
     return {};
 }
 
+bool has_mapgen_postprocess_for( std::string_view, int )
+{
+    return false;
+}
+
 void dispatch_mapgen_postprocess( mapgendata & )
 {
 }
@@ -370,6 +375,10 @@ void process_character_turn_tasks( Character & )
 }
 
 void clear_character_turn_tasks( Character & )
+{
+}
+
+void runtime_forget_character_recurring_cache( const Character & )
 {
 }
 

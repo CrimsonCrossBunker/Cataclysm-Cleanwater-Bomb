@@ -25,7 +25,6 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "domains/systems/debug.h"
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"

@@ -15,8 +15,6 @@
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/map/pathfinding.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class map;
 enum class ter_furn_flag : int;

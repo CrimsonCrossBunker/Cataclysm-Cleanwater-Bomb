@@ -44,6 +44,8 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 #include "domains/map/map_extras_internal.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const furn_str_id furn_f_cattails( "f_cattails" );
 static const furn_str_id furn_f_lilypad( "f_lilypad" );

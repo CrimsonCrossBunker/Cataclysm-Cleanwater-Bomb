@@ -84,7 +84,7 @@ local function any_om_near(actor, list, radius)
     return false
 end
 
-local function remove_burn_effect(actor, eff_id, clear_msg)
+local function remove_burn_effect(actor, eff_id, clear_spec)
     local has_any = false
     for _, bp in ipairs(BURN_PARTS) do
         if core.effect_intensity(actor, eff_id, bp) >= 1 then
@@ -98,7 +98,7 @@ local function remove_burn_effect(actor, eff_id, clear_msg)
     for _, bp in ipairs(BURN_PARTS) do
         core.remove_effect(actor, eff_id, bp)
     end
-    core.msg(clear_msg, "good", actor)
+    core.msg(clear_spec.msg, "good", actor)
     return true
 end
 
@@ -340,7 +340,7 @@ hooks.define({
         return remove_burn_effect(
             core.resolve_actor(p),
             "effect_holy_place_burn",
-            "You are now far enough from the holy place.  You no longer feel like you're burning up."
+            { msg = "You are now far enough from the holy place.  You no longer feel like you're burning up." }
         )
     end,
 })
@@ -385,7 +385,7 @@ hooks.define({
         return remove_burn_effect(
             core.resolve_actor(p),
             "effect_vast_water_burn",
-            "You are now far enough from the vast water.  You no longer feel like you're melting."
+            { msg = "You are now far enough from the vast water.  You no longer feel like you're melting." }
         )
     end,
 })

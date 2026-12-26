@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/creatures/monster.h"
 
 namespace char_creation
 {
@@ -21,7 +22,7 @@ void draw_profession_details()
                 req_names.emplace_back( req->name().translated() );
             }
             draw_colored_text_wrap( string_format( n_gettext( _( "Completed \"%s\"\n" ), _( "Completed: %s\n" ),
-                    req_names.size() ), enumerate_as_string( req_names ) ),
+                                                   req_names.size() ), enumerate_as_string( req_names ) ),
                                     COL_NOTE_MINOR );
         } else { // fail, can't pick so display ret_val's reason
             draw_colored_text_wrap( can_pick_prof.str(), c_red );
@@ -286,7 +287,8 @@ void draw_scenario_details( const avatar &u )
     std::string assembled;
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
+        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() :
+                                        nullptr;
         const std::string origin = get_origin( current_scenario->src, mman );
         if( !origin.empty() ) {
             draw_colored_text_wrap( origin, COL_NOTE_MINOR );
@@ -437,7 +439,8 @@ void draw_age( const Character &you )
 {
     draw_action_button( _( "Age:" ), "CHANGE_AGE" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( ccb::domains::character::age_string( you,  get_scenario()->start_of_game() ), c_light_gray );
+    cataimgui::draw_colored_text( ccb::domains::character::age_string( you,
+                                  get_scenario()->start_of_game() ), c_light_gray );
 }
 
 void draw_blood( const Character &you )
@@ -452,7 +455,8 @@ void draw_scenario_profession( const avatar &you )
 {
     draw_colored_text_wrap( string_format( _( "Scenario: %s  Profession: %s" ),
                                            colorize( get_scenario()->gender_appropriate_name( you.get_gender() ), c_light_gray ),
-                                           colorize( you.identity().prof->gender_appropriate_name( you.get_gender() ), c_light_gray ) ), c_white );
+                                           colorize( you.identity().prof->gender_appropriate_name( you.get_gender() ), c_light_gray ) ),
+                            c_white );
 }
 
 void draw_time_cataclysm_start()
@@ -473,9 +477,9 @@ void draw_time_game_start()
 void draw_location( avatar &you )
 {
     std::string random_start_location_text = string_format( n_gettext(
-            "<color_red>* Random location *</color> (<color_white>%d</color> variant)",
-            "<color_red>* Random location *</color> (<color_white>%d</color> variants)",
-            get_scenario()->start_location_targets_count() ), get_scenario()->start_location_targets_count() );
+                "<color_red>* Random location *</color> (<color_white>%d</color> variant)",
+                "<color_red>* Random location *</color> (<color_white>%d</color> variants)",
+                get_scenario()->start_location_targets_count() ), get_scenario()->start_location_targets_count() );
 
     if( get_scenario()->start_location_targets_count() == 1 ) {
         random_start_location_text = get_scenario()->start_location().obj().name();
@@ -495,8 +499,8 @@ void draw_location( avatar &you )
     } else {
         // ::find will return empty location if id was not found. Debug msg will be printed too.
         cataimgui::draw_colored_text( string_format( n_gettext( "%s (%d variant)", "%s (%d variants)",
-                you.identity().start_location.obj().targets_count() ),
-                you.identity().start_location.obj().name(), you.identity().start_location.obj().targets_count() ),
+                                      you.identity().start_location.obj().targets_count() ),
+                                      you.identity().start_location.obj().name(), you.identity().start_location.obj().targets_count() ),
                                       you.identity().random_start_location ? c_red : c_white );
     }
 }

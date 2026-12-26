@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -90,9 +91,17 @@ class submap_prefetcher
         void pause();
         void resume();
 
+        // Block prefetch reads ONLY for `archive_or_quad_path` while an async writer
+        // owns writes to that path; other segments continue prefetching. Returns a
+        // thread-safe callback that unblocks `archive_or_quad_path` (safe even after
+        // this submap_prefetcher has been destroyed).
+        std::function<void()> block_archive_path( const std::filesystem::path &path );
+        void unblock_archive_path( const std::filesystem::path &path );
+        bool is_archive_blocked( const std::filesystem::path &path ) const;
+
     private:
         struct impl;
-        std::unique_ptr<impl> impl_;
+        std::shared_ptr<impl> impl_;
 };
 
 // Scoped pause: blocks the prefetch worker (and forces it to release its cached

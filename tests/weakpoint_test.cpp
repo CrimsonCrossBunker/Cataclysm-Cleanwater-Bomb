@@ -105,7 +105,7 @@ static void reset_proficiencies( Character &dummy, const proficiency_id &prof )
 {
     ccb::domains::character::set_focus( dummy,  100 );
     dummy.add_proficiency( prof, true );
-    dummy.lose_proficiency( prof, true );
+    ccb::domains::character::lose_proficiency( dummy,  prof, true );
 }
 
 TEST_CASE( "weakpoint_basic", "[monster][weakpoint]" )

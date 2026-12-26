@@ -14,7 +14,6 @@
 !/.github/
 !/.gitignore
 !/.gitmessage
-!/.tx/
 !/.vscode/
 /.vscode/**
 !/.vscode/settings.json
@@ -142,7 +141,7 @@ Thumbs.db
 cscope.*
 tags
 
-# Translation files (pulled from Transifex at CI time)
+# Translation files (pulled from Crowdin at CI time)
 /lang/po/*.po
 
 # Generated translation source

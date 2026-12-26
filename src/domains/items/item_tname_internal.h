@@ -6,7 +6,6 @@
 
 #include "item.h" // IWYU pragma: export
 #include "domains/items/item_tname.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 
 namespace ccb::sim
 {

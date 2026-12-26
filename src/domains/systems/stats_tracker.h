@@ -5,8 +5,6 @@
 #include <iosfwd>
 #include <memory>
 #include <optional>
-#include <set>
-#include <type_traits>
 
 #include "core/world_services_fwd.h"
 #include <unordered_map>
@@ -17,6 +15,7 @@
 #include "domains/systems/cata_variant.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_subscriber.h"
+#include "domains/systems/stats_watcher_set.h"
 #include "domains/systems/string_id.h"
 
 class JsonObject;
@@ -135,38 +134,7 @@ class event_multiset_watcher : public base_watcher
 };
 
 template<typename Watcher>
-class watcher_set
-{
-        static_assert( std::is_base_of_v<base_watcher, Watcher>,
-                       "Watcher must be derived from base_watcher" );
-    public:
-        void insert( Watcher *watcher ) {
-            watchers_.insert( watcher );
-        }
-
-        bool erase( base_watcher *watcher ) {
-            return watchers_.erase( watcher );
-        }
-
-        template<typename Class, typename... FnArgs, typename... Args>
-        void send_to_all( void ( Class::*mem_fn )( FnArgs... ), Args &&... args ) const {
-            static_assert( std::is_base_of_v<Class, Watcher>,
-                           "Watcher must be derived from Class" );
-            // Sending an event to a watcher can cause it to be erased, so we
-            // need to always ensure we have the next iterator prepared in
-            // advance.
-            auto current = watchers_.begin();
-
-            while( current != watchers_.end() ) {
-                auto next = current;
-                ++next;
-                ( static_cast<Watcher *>( *current )->*mem_fn )( args... );
-                current = next;
-            }
-        }
-    private:
-        std::set<base_watcher *> watchers_;
-};
+using watcher_set = stats_watcher_set<Watcher, base_watcher>;
 
 class stats_tracker_state
 {

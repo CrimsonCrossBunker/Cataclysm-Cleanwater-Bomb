@@ -7,7 +7,7 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/map/coords_fwd.h"
-#include "domains/creatures/monster.h"
+#include "core/monster_fwd.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
 
@@ -28,12 +28,8 @@ class talker_monster_const: public const_talker_cloner<talker_monster_const>
         monster const *get_const_monster() const override {
             return me_mon_const;
         }
-        Creature const *get_const_creature() const override {
-            return me_mon_const;
-        }
-        ccb::sim::WorldRuntime *world() const noexcept override {
-            return me_mon_const != nullptr ? me_mon_const->world() : nullptr;
-        }
+        Creature const *get_const_creature() const override;
+        ccb::sim::WorldRuntime *world() const noexcept override;
 
         // identity and location
         std::string disp_name() const override;
@@ -97,9 +93,7 @@ class talker_monster: public talker_monster_const, public talker_cloner<talker_m
         monster *get_monster() override {
             return me_mon;
         }
-        Creature *get_creature() override {
-            return me_mon;
-        }
+        Creature *get_creature() override;
 
         // effects and values
         void add_effect( const efftype_id &new_effect, const time_duration &dur,

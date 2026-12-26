@@ -2,6 +2,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const flag_id json_flag_MARLOSS( "MARLOSS" );
 static const trait_id trait_SAPROPHAGE( "SAPROPHAGE" );

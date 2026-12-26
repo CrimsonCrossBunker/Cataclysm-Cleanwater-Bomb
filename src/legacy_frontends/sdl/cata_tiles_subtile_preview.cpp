@@ -150,8 +150,10 @@ void draw_subtile_preview_overlays(
         const point part_ctr(
             ctr.x + static_cast<int>( std::lround( q_sub.x() * step_w ) ),
             ctr.y + static_cast<int>( std::lround( q_sub.y() * step_h ) ) );
-        const int fp_w = std::max( cell_w, static_cast<int>( std::lround( std::max( 1, esz.y ) * step_w ) ) );
-        const int fp_h = std::max( cell_h, static_cast<int>( std::lround( std::max( 1, esz.x ) * step_h ) ) );
+        const int fp_w = std::max( cell_w, static_cast<int>( std::lround( std::max( 1,
+                                   esz.y ) * step_w ) ) );
+        const int fp_h = std::max( cell_h, static_cast<int>( std::lround( std::max( 1,
+                                   esz.x ) * step_h ) ) );
         const SDL_Rect fp_rect{ part_ctr.x - fp_w / 2, part_ctr.y - fp_h / 2, fp_w, fp_h };
         SetRenderDrawColor( renderer, 80, 210, 255, 210 );
         RenderDrawRect( renderer, &fp_rect );
@@ -247,7 +249,7 @@ std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
     if( !bounds.contains( coord_px ) ) {
         return std::nullopt;
     }
-    const int saved_zoom = g->get_zoom();
+    const int saved_zoom = current_draw_scale_;
     on_out_of_scope restore_scale( [this, saved_zoom]() {
         set_draw_scale( saved_zoom );
     } );

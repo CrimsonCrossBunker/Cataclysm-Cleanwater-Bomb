@@ -2,10 +2,6 @@
 #ifndef CATA_SRC_ACTIVITIES_REPAIR_ACTIVITY_INTERNAL_H
 #define CATA_SRC_ACTIVITIES_REPAIR_ACTIVITY_INTERNAL_H
 
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class Character;
 class Creature;

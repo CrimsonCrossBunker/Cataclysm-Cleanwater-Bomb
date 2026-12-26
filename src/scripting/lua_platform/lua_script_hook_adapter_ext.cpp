@@ -266,6 +266,12 @@ void LuaDomainScriptPortAdapter::on_turn()
     cata::lua_platform::on_turn();
 }
 
+bool LuaDomainScriptPortAdapter::has_mapgen_postprocess_for( const std::string_view terrain_id,
+        const int zlevel ) const
+{
+    return cata::lua_platform::has_mapgen_postprocess_for( terrain_id, zlevel );
+}
+
 void LuaDomainScriptPortAdapter::dispatch_mapgen_postprocess( mapgendata &data )
 {
     cata::lua_platform::dispatch_mapgen_postprocess( data );

@@ -21,6 +21,7 @@ void clear_temporary_music();
 void stop_music();
 void update_music_volume();
 void load_soundset();
+void sync_sound_enabled_state( bool enabled ) noexcept;
 extern bool sound_init_success;
 
 namespace sfx

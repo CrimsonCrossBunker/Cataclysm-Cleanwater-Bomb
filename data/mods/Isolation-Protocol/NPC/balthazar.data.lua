@@ -147,8 +147,8 @@ ccb.content.define_dialogue_topic {
     id = "ISO_BALTHAZAR_COMBAT_ASSISTANCE",
     line = {
         when = predicates.handler("dlg_cond_iso_balthazar_combat_assistance_line_iso_balthazar_aid_value"),
-        yes = ccb.content.text("<BALTHAZAR_COMBAT_ASSISTANCE_GRANTED>"),
-        no = ccb.content.text("<BALTHAZAR_COMBAT_ASSISTANCE_DENIED>"),
+        yes = ccb.content.text_without_extraction("<BALTHAZAR_COMBAT_ASSISTANCE_GRANTED>"),
+        no = ccb.content.text_without_extraction("<BALTHAZAR_COMBAT_ASSISTANCE_DENIED>"),
     },
     replies = {
         {

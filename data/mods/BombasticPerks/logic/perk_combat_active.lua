@@ -13,12 +13,12 @@ local EMPATH_SPECS = {
 }
 
 local RESONANCE_MESSAGES = {
-    [0] = "The artifact barely hums at all (resonance 0-250).",
-    [251] = "The artifact hums gently (resonance 251-750).",
-    [751] = "The artifact hums with a steady pulsing (resonance 751-1500).",
-    [1501] = "The artifact hums strongly and your skin tingles (resonance 1501-2500).",
-    [2501] = "The artifact hums loudly enough that it's almost vibrating (resonance 2501-5000)",
-    [5001] = "The artifact's hum drowns out all other sounds for a moment (resonance 5001+)",
+    [0] = { msg = "The artifact barely hums at all (resonance 0-250)." },
+    [251] = { msg = "The artifact hums gently (resonance 251-750)." },
+    [751] = { msg = "The artifact hums with a steady pulsing (resonance 751-1500)." },
+    [1501] = { msg = "The artifact hums strongly and your skin tingles (resonance 1501-2500)." },
+    [2501] = { msg = "The artifact hums loudly enough that it's almost vibrating (resonance 2501-5000)" },
+    [5001] = { msg = "The artifact's hum drowns out all other sounds for a moment (resonance 5001+)" },
 }
 
 local DUCK_RESET_MODES = {
@@ -244,7 +244,7 @@ hooks.define {
         helpers.msg("Your actual resonance is <context_val:your_total_resonance>.", "debug", actor, ctx_vars)
         local tier_msg = RESONANCE_MESSAGES[item_resonance]
         if tier_msg then
-            helpers.msg(tier_msg, "neutral", actor)
+            helpers.msg(tier_msg.msg, "neutral", actor)
         end
         return true
     end,

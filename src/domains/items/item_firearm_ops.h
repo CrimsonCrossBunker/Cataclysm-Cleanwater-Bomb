@@ -242,6 +242,14 @@ bool load_round_into_chamber( item &gun, const itype_id &ammo_id );
 bool feed_chamber_from_magazine( item &gun, map *here, const tripoint_bub_ms &pos,
                                  Character *carrier );
 int bolt_cycle_moves( const Character &who, const item &gun );
+bool is_hammer_cocked( const item &gun );
+void set_hammer_cocked( item &gun, bool cocked );
+bool is_single_action_mode( const item &gun );
+bool is_double_action_shot( const item &gun );
+bool requires_manual_hammer_cock( const item &gun );
+bool uses_auto_cock_hammer( const item &gun );
+int hammer_cock_moves( const Character &who, const item &gun );
+int da_dispersion_penalty( const item &gun, const Character *shooter = nullptr );
 std::string format_chamber_ammo_display( const item &gun, int mag_ammo, int mag_cap,
         const std::string &ammo_label );
 } // namespace ccb::domains::items

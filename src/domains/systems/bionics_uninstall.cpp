@@ -16,7 +16,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/character/avatar_action.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
@@ -73,6 +74,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_operating( "operating" );
@@ -86,7 +89,8 @@ static const json_character_flag json_flag_MANUAL_CBM_INSTALLATION( "MANUAL_CBM_
 static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
 static const trait_id trait_DEBUG_BIONICS( "DEBUG_BIONICS" );
 
-void ccb::domains::character::roll_critical_bionics_failure( Character &char_self,  const bodypart_id &bp )
+void ccb::domains::character::roll_critical_bionics_failure( Character &char_self,
+        const bodypart_id &bp )
 {
     const bodypart_id bp_to_hurt = bp->main_part;
     if( ccb::sim::random::chance( char_self.world(),  char_self.get_part_hp_cur( bp_to_hurt ) / 4 ) ) {
@@ -94,7 +98,8 @@ void ccb::domains::character::roll_critical_bionics_failure( Character &char_sel
     }
 }
 
-void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  int difficulty, int success, float adjusted_skill )
+void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  int difficulty,
+        int success, float adjusted_skill )
 {
     // "success" should be passed in as a negative integer representing how far off we
     // were for a successful removal.  We use this to determine consequences for failing.
@@ -105,7 +110,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     // difficulties), only minor consequences occur.  At low skill levels, severe consequences
     // are more likely.
     const int failure_level = static_cast<int>( std::sqrt( success * 4.0 * difficulty /
-        adjusted_skill ) );
+                              adjusted_skill ) );
     const int fail_type = std::min( 5, failure_level );
 
     if( fail_type <= 0 ) {
@@ -155,8 +160,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                     ccb::domains::character::roll_critical_bionics_failure( char_self,  bp );
 
                     char_self.add_msg_player_or_npc( m_bad, _( "Your %s is severely damaged." ),
-                                           _( "<npcname>'s %s is severely damaged." ),
-                                           body_part_name_accusative( bp ) );
+                                                     _( "<npcname>'s %s is severely damaged." ),
+                                                     body_part_name_accusative( bp ) );
                 }
             }
             break;
@@ -164,7 +169,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
 
 }
 
-void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  monster &installer, Character &patient, int difficulty,
+void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  monster &installer,
+        Character &patient, int difficulty,
         int success, float adjusted_skill )
 {
     const map *const here = ( char_self.world() != nullptr &&
@@ -180,7 +186,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     // difficulties), only minor consequences occur.  At low skill levels, severe consequences
     // are more likely.
     const int failure_level = static_cast<int>( std::sqrt( success * 4.0 * difficulty /
-        adjusted_skill ) );
+                              adjusted_skill ) );
     const int fail_type = std::min( 5, failure_level );
 
     bool u_see = here != nullptr && char_self.sees( *here, patient );
@@ -264,8 +270,9 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     }
 }
 
-bool ccb::domains::character::can_uninstall_bionic( const Character &char_self,  const bionic &bio, Character &installer, bool autodoc,
-                                      int skill_level )
+bool ccb::domains::character::can_uninstall_bionic( const Character &char_self,  const bionic &bio,
+        Character &installer, bool autodoc,
+        int skill_level )
 {
 
     // if malfunctioning bionics doesn't have associated item it gets a difficulty of 12
@@ -341,7 +348,7 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
 
     // removal of bionics adds +2 difficulty over installation
     int chance_of_success = bionic_success_chance( autodoc, skill_level, difficulty + 2,
-        installer );
+                            installer );
 
     if( chance_of_success >= 100 ) {
         if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
@@ -362,8 +369,9 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     return true;
 }
 
-bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, Character &installer, bool autodoc,
-                                  int skill_level )
+bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio,
+        Character &installer, bool autodoc,
+        int skill_level )
 {
     const safe_reference<Creature> patient_reference = char_self.get_safe_reference();
     const safe_reference<Creature> installer_reference = installer.get_safe_reference();
@@ -426,8 +434,8 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         return static_cast<bool>( patient_reference );
     }
     char_self.assign_activity( bionic_operation_activity_actor(
-                                       false, success, autodoc, pl_skill,
-                                       difficulty, target_id, target_uid ) );
+                                   false, success, autodoc, pl_skill,
+                                   difficulty, target_id, target_uid ) );
     if( !patient_reference ) {
         return false;
     }
@@ -494,7 +502,7 @@ bool remove_dependent_bionics_on_uninstall( Character &char_self,
             continue;
         }
         ccb::sim::messages::push( char_self.world(),  m_neutral, _( "%s removed with %s." ),
-                 dependent_id->name.translated(), bio_id->name.translated() );
+                                  dependent_id->name.translated(), bio_id->name.translated() );
         if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
             char_self.world()->events()->send<event_type::removes_cbm>( char_self.getID(), dependent_id );
         }
@@ -525,7 +533,8 @@ bool remove_dependent_bionics_on_uninstall( Character &char_self,
 
 } // namespace
 
-void ccb::domains::character::perform_uninstall( Character &char_self,  const bionic &bio, int difficulty, int success, int pl_skill )
+void ccb::domains::character::perform_uninstall( Character &char_self,  const bionic &bio,
+        int difficulty, int success, int pl_skill )
 {
     const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_uid bio_uid = bio.get_uid();
@@ -589,7 +598,8 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         const float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
                                      static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) /
                                      static_cast<float>( 10.0 ) );
-        ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success, adjusted_skill );
+        ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success,
+                adjusted_skill );
     }
     if( character_reference && char_self.world() != nullptr &&
         char_self.world()->active_map_context() != nullptr ) {
@@ -598,8 +608,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
     }
 }
 
-bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, monster &installer, Character &patient,
-                                  float adjusted_skill )
+bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio,
+        monster &installer, Character &patient,
+        float adjusted_skill )
 {
     if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
         return false;
@@ -676,7 +687,8 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
             here.add_item( patient.pos_bub(), cbm );
         }
     } else {
-        ccb::domains::character::bionics_uninstall_failure( char_self,  installer, patient, difficulty, success, adjusted_skill );
+        ccb::domains::character::bionics_uninstall_failure( char_self,  installer, patient, difficulty,
+                success, adjusted_skill );
     }
 
     return false;

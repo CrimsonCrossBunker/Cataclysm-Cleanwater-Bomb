@@ -1,4 +1,7 @@
 #include "npc_talk_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/dialogue/dialogue_internal.h"
+#include "sim/world/choice_session.h"
 
 static const mission_type_id mission_TEST_MISSION_FIND_ITEM( "TEST_MISSION_FIND_ITEM" );
 static const mission_type_id mission_TEST_MISSION_GENERIC_REWARD( "TEST_MISSION_GENERIC_REWARD" );
@@ -163,7 +166,7 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
                 }
             } else {
                 REQUIRE( unassigned_snapshot );
-                who.remove_active_mission( *task );
+                ccb::domains::character::remove_active_mission( who,  *task );
                 get_missions().add_existing( *unassigned_snapshot );
                 provider.chatbin.missions = { get_missions().find( unassigned_snapshot->get_id(), true ) };
             }
@@ -351,7 +354,7 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     } );
     auto speaker = std::make_unique<npc>();
     speaker->normalize();
-    ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
+    ccb::domains::character::setID( *( speaker ),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
     mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
@@ -439,5 +442,51 @@ TEST_CASE( "dialogue_total_kills_belongs_to_its_speaker", "[npc_talk][multiplaye
     parse_tags( remote_text, speaker, host );
     CHECK( local_text == "9" );
     CHECK( remote_text == "2" );
+}
+
+TEST_CASE( "npc_notify_or_popup_uses_notice_choice_when_interactive", "[npc_talk][popup]" )
+{
+    clear_avatar();
+    avatar &host = get_avatar();
+    REQUIRE( host.world() != nullptr );
+
+    std::vector<ccb::protocol::ChoiceSpec> seen;
+    {
+        ccb::sim::ScopedInteractiveChoiceHandler bind(
+            *host.world(),
+        [&seen]( const ccb::protocol::ChoiceSpec & spec ) {
+            seen.push_back( spec );
+            ccb::protocol::ChoiceAnswer ans;
+            ans.choice_id = spec.choice_id;
+            ans.confirmed = true;
+            return ans;
+        },
+        false );
+        ccb::internal::dialogue_split::notify_or_popup_dialogue(
+            host.world(), "npctalk::receive_item", "Smokes gives you 25 Merch.", PF_GET_KEY );
+        ccb::internal::dialogue_split::notify_or_popup_funcs(
+            host.world(), "npctalk_funcs::give_equipment", "No equipment to give." );
+    }
+    REQUIRE( seen.size() == 2 );
+    CHECK( seen[0].kind == ccb::protocol::ChoiceKind::notice );
+    CHECK( seen[0].choice_id == "npctalk::receive_item" );
+    CHECK( seen[0].prompt_fallback == "Smokes gives you 25 Merch." );
+    CHECK( seen[0].default_int == static_cast<int>( PF_GET_KEY ) );
+    CHECK( seen[1].kind == ccb::protocol::ChoiceKind::notice );
+    CHECK( seen[1].choice_id == "npctalk_funcs::give_equipment" );
+    CHECK( seen[1].prompt_fallback == "No equipment to give." );
+    CHECK_FALSE( seen[1].default_int.has_value() );
+
+    ccb::sim::messages::clear( host.world() );
+    ccb::internal::dialogue_split::notify_or_popup_dialogue(
+        host.world(), "npctalk::receive_item", "Fallback dialogue msg.", PF_NONE );
+    ccb::internal::dialogue_split::notify_or_popup_funcs(
+        host.world(), "npctalk_funcs::give_equipment", "Fallback funcs msg." );
+    std::string combined;
+    for( const auto &msg : ccb::sim::messages::recent( host.world(), 10 ) ) {
+        combined += msg.second + "\n";
+    }
+    CHECK( combined.find( "Fallback dialogue msg." ) != std::string::npos );
+    CHECK( combined.find( "Fallback funcs msg." ) != std::string::npos );
 }
 

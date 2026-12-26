@@ -19,10 +19,15 @@
 #include "item.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
+#include "domains/game/sim_world.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/sdl/map_view_cache_state.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/systems/coordinates.h"
 #include "map_helpers_tests.h"
 #include "domains/map/map_memory.h"
 #include "domains/systems/options.h"
@@ -312,6 +317,72 @@ TEST_CASE( "renderer_mixed_cache_keeps_worker_indices_and_preview_counts",
         CHECK( std::none_of( annotations.begin(), annotations.end(), []( const auto & entry ) {
             return entry.second.text == "x3";
         } ) );
+    }
+}
+
+TEST_CASE( "renderer_handles_shifted_z_window_without_manual_cache_dirty",
+           "[tiles][renderer_boundary][north_america]" )
+{
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
+    clear_map_without_vision();
+    clear_avatar();
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_abs_sm saved_origin = here.get_abs_sub();
+    const on_out_of_scope restore_window( [&here, saved_origin]() {
+        here.load( saved_origin, false, false, nullptr, 0 );
+    } );
+
+    const tripoint_bub_ms ground( 50, 50, 0 );
+    you.setpos( here, ground );
+    set_time_to_day();
+    ccb::domains::character::recalc_sight_limits( you );
+
+    map_view_cache_state view_state;
+    view_state.observe( here, you.getID() );
+    view_state.dirty = false;
+    REQUIRE( here.ensure_z_in_window( tripoint_bub_ms( ground.xy(), OVERMAP_HEIGHT + 1 ) ) );
+    REQUIRE( here.z_origin() > 0 );
+    view_state.observe( here, you.getID() );
+    CHECK( view_state.dirty );
+
+    here.load( saved_origin, false, false, nullptr, 0 );
+    REQUIRE( here.z_origin() == 0 );
+
+    software_render_fixture fixture;
+    REQUIRE( fixture.available() );
+    REQUIRE( renderer_recovery_test_support::install_character_preview_targets() );
+    on_out_of_scope release_context( [] { tilecontext.reset(); } );
+    restore_on_out_of_scope restore_tilesets( TILESETS );
+    restore_on_out_of_scope restore_x( POSX );
+    restore_on_out_of_scope restore_y( POSY );
+    POSX = POSY = 8;
+    override_option preparation( "RENDER_PREPARATION_WORKERS", "0" );
+    for( const bool iso : {
+             false, true
+         } ) {
+        INFO( iso );
+        here.load( saved_origin, false, false, nullptr, 0 );
+        const std::string id = iso ? "boundary_iso_zwin" : "boundary_ortho_zwin";
+        TILESETS[id] = cata_path( cata_path::root_path::base,
+                                  iso ? "tests/data/render-boundary/iso" : "tests/data/render-boundary/ortho" );
+        tilecontext->load_tileset( id );
+        tilecontext->set_draw_scale( 16 );
+        ccb::domains::maps::build_map_cache( here, 0, true );
+        here.update_visibility_cache( 0 );
+        ( void )draw_boundary_pixels( ground );
+
+        for( const int target_z : {
+                 OVERMAP_HEIGHT + 1, -OVERMAP_DEPTH - 1
+             } ) {
+            INFO( target_z );
+            const tripoint_bub_ms view_pos( ground.xy(), target_z );
+            REQUIRE( here.ensure_z_in_window( view_pos ) );
+            ccb::domains::maps::build_map_cache( here, target_z, true );
+            here.update_visibility_cache( target_z );
+            ( void )draw_boundary_pixels( view_pos );
+        }
     }
 }
 #endif // TILES

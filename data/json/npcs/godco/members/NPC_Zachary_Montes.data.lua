@@ -205,7 +205,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "mission_meeting_zachary_willing_to_follow" } })),
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "mission_meeting_zachary_willing_to_follow" } }),
             actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") },

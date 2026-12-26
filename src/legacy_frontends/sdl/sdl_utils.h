@@ -80,6 +80,16 @@ SDL_Color curses_color_to_SDL( const nc_color &color );
 ///@returns Always a valid pointer.
 SDL_Surface_Ptr create_surface_32( int w, int h );
 
+// Helper to get a pixel's RGBA bytes from a surface at (x, y).
+// Uses SDL3 pixel format details and palette to correctly interpret pixel data.
+void get_pixel_rgba( const SDL_Surface *surface, int x, int y,
+                     Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a );
+
+// Helper to set a pixel's RGBA bytes on a surface at (x, y).
+// Uses SDL3 pixel format details and palette to correctly write pixel data.
+void set_pixel_rgba( const SDL_Surface *surface, int x, int y,
+                     Uint8 r, Uint8 g, Uint8 b, Uint8 a );
+
 SDL_Rect fit_rect_inside( const SDL_Rect &inner, const SDL_Rect &outer );
 
 /** Linearly interpolate intermediate colors between two given colors.

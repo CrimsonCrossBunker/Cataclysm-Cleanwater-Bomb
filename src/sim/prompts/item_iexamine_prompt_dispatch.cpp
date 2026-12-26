@@ -11,17 +11,28 @@ ScopedItemBanner::ScopedItemBanner( const std::string &initial_msg )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IItemPromptPort *const port = item_prompt_port() ) {
-            handle_ = port->make_item_banner( initial_msg );
+            handle_ = detail::ui_call( [&]() {
+                return port->make_item_banner( initial_msg );
+            } );
         }
     }
 }
 
-ScopedItemBanner::~ScopedItemBanner() = default;
+ScopedItemBanner::~ScopedItemBanner()
+{
+    if( handle_ ) {
+        detail::ui_call( [&]() {
+            handle_.reset();
+        } );
+    }
+}
 
 void ScopedItemBanner::set_message( const std::string &msg )
 {
     if( handle_ ) {
-        handle_->set_message( msg );
+        detail::ui_call( [&]() {
+            handle_->set_message( msg );
+        } );
     }
 }
 
@@ -31,7 +42,9 @@ bool confirm_item_yn( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->confirm_item_yn( source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_item_yn( source, msg );
+        } );
     }
     return false;
 }
@@ -43,7 +56,9 @@ bool confirm_actor_item_yn( const Character &actor, const char *const source,
         return *ans;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->confirm_actor_item_yn( actor, source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_actor_item_yn( actor, source, msg );
+        } );
     }
     return true;
 }
@@ -55,7 +70,9 @@ bool confirm_actor_yn_or_decline( const Character &actor, const char *const sour
         return *ans;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->confirm_actor_yn_or_decline( actor, source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_actor_yn_or_decline( actor, source, msg );
+        } );
     }
     return false;
 }
@@ -66,7 +83,9 @@ bool notify_item_popup( const char *const source, const std::string &msg, const 
         return true;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->notify_item_popup( source, msg, get_key );
+        return detail::ui_call( [&]() {
+            return port->notify_item_popup( source, msg, get_key );
+        } );
     }
     return true;
 }
@@ -88,7 +107,9 @@ int choose_item_menu( const char *const source, const PromptMenuConfig &config,
         return *chosen;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->choose_item_menu( source, config, options );
+        return detail::ui_call( [&]() {
+            return port->choose_item_menu( source, config, options );
+        } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -101,7 +122,9 @@ int choose_item_label( const char *const source, const std::string &title,
         return *chosen;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->choose_item_label( source, title, labels, allow_cancel );
+        return detail::ui_call( [&]() {
+            return port->choose_item_label( source, title, labels, allow_cancel );
+        } );
     }
     return detail::non_interactive_label_fallback( labels, allow_cancel );
 }
@@ -116,7 +139,9 @@ int choose_item_at_points(
         return *chosen;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->choose_item_at_points( source, title, labels, locations );
+        return detail::ui_call( [&]() {
+            return port->choose_item_at_points( source, title, labels, locations );
+        } );
     }
     return detail::non_interactive_label_fallback( labels, true );
 }
@@ -134,7 +159,9 @@ int choose_spellbook_spell(
         return *chosen;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->choose_spellbook_spell( source, title, spell_ids, options );
+        return detail::ui_call( [&]() {
+            return port->choose_spellbook_spell( source, title, spell_ids, options );
+        } );
     }
     return detail::non_interactive_menu_fallback( cfg, options );
 }
@@ -150,7 +177,9 @@ void browse_item_descriptions(
         return;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        port->browse_item_descriptions( menu_source, desc_source, title, labels, descriptions );
+        detail::ui_call( [&]() {
+            port->browse_item_descriptions( menu_source, desc_source, title, labels, descriptions );
+        } );
     }
 }
 
@@ -165,7 +194,9 @@ std::optional<int> prompt_item_int(
         return scripted;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->prompt_item_int( source, title, width, default_val, desc );
+        return detail::ui_call( [&]() {
+            return port->prompt_item_int( source, title, width, default_val, desc );
+        } );
     }
     return std::nullopt;
 }
@@ -179,7 +210,9 @@ std::optional<int> prompt_item_query_int(
         return scripted;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->prompt_item_query_int( source, title, force );
+        return detail::ui_call( [&]() {
+            return port->prompt_item_query_int( source, title, force );
+        } );
     }
     return std::nullopt;
 }
@@ -204,7 +237,9 @@ std::optional<std::string> prompt_item_string(
         cfg.identifier = identifier;
         cfg.only_digits = only_digits;
         cfg.prefer_imgui = false;
-        return port->prompt_item_string( source, cfg );
+        return detail::ui_call( [&]() {
+            return port->prompt_item_string( source, cfg );
+        } );
     }
     return std::nullopt;
 }
@@ -228,7 +263,9 @@ std::optional<std::string> prompt_item_text(
         cfg.description = desc;
         cfg.identifier = identifier;
         cfg.prefer_imgui = true;
-        return port->prompt_item_text( source, cfg );
+        return detail::ui_call( [&]() {
+            return port->prompt_item_text( source, cfg );
+        } );
     }
     return std::nullopt;
 }
@@ -260,7 +297,9 @@ std::string prompt_yes_no_always_never(
         return "NO";
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->prompt_yes_no_always_never( source, msg, force_capital_yn );
+        return detail::ui_call( [&]() {
+            return port->prompt_yes_no_always_never( source, msg, force_capital_yn );
+        } );
     }
     return "NO";
 }
@@ -287,7 +326,9 @@ std::string prompt_friends_me_cancel( const char *const source, const std::strin
         return "CANCEL";
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->prompt_friends_me_cancel( source, msg );
+        return detail::ui_call( [&]() {
+            return port->prompt_friends_me_cancel( source, msg );
+        } );
     }
     return "CANCEL";
 }
@@ -295,7 +336,9 @@ std::string prompt_friends_me_cancel( const char *const source, const std::strin
 bool is_inventory_key_bound_for_avatar( const char ch )
 {
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->is_inventory_key_bound_for_avatar( ch );
+        return detail::ui_call( [&]() {
+            return port->is_inventory_key_bound_for_avatar( ch );
+        } );
     }
     return false;
 }
@@ -306,7 +349,9 @@ int run_exosuit_interact_ui( item *const it )
         return 0;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->run_exosuit_interact_ui( it );
+        return detail::ui_call( [&]() {
+            return port->run_exosuit_interact_ui( it );
+        } );
     }
     return 0;
 }
@@ -322,7 +367,9 @@ void prompt_item_pick_nearby_into(
         return;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        port->prompt_item_pick_nearby_into( who, filter, title, radius, out_selected );
+        detail::ui_call( [&]() {
+            port->prompt_item_pick_nearby_into( who, filter, title, radius, out_selected );
+        } );
     }
 }
 
@@ -343,9 +390,11 @@ void prompt_item_multiselect_nearby_into(
         return;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        port->prompt_item_multiselect_nearby_into(
-            who, filter, make_stats, column_title, title, hint,
-            empty_hook_source, empty_msg, radius, emit_selected );
+        detail::ui_call( [&]() {
+            port->prompt_item_multiselect_nearby_into(
+                who, filter, make_stats, column_title, title, hint,
+                empty_hook_source, empty_msg, radius, emit_selected );
+        } );
     }
 }
 
@@ -361,8 +410,10 @@ void prompt_haul_items_into(
         return;
     }
     if( IItemPromptPort *const port = item_prompt_port() ) {
-        port->prompt_haul_items_into(
-            who, pos, current_selection, title, hint, emit_selected );
+        detail::ui_call( [&]() {
+            port->prompt_haul_items_into(
+                who, pos, current_selection, title, hint, emit_selected );
+        } );
     }
 }
 
@@ -376,7 +427,9 @@ bool confirm_iexamine_yn( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        return port->confirm_iexamine_yn( source, msg );
+        return detail::ui_call( [&]() {
+            return port->confirm_iexamine_yn( source, msg );
+        } );
     }
     return false;
 }
@@ -388,7 +441,9 @@ void notify_iexamine_popup( const char *const source, const std::string &msg,
         return;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        port->notify_iexamine_popup( source, msg, pf_none, warning );
+        detail::ui_call( [&]() {
+            port->notify_iexamine_popup( source, msg, pf_none, warning );
+        } );
     }
 }
 
@@ -404,7 +459,9 @@ int choose_iexamine_menu( const char *const source, const PromptMenuConfig &conf
         return *chosen;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        return port->choose_iexamine_menu( source, config, options, out_selected );
+        return detail::ui_call( [&]() {
+            return port->choose_iexamine_menu( source, config, options, out_selected );
+        } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -418,7 +475,9 @@ int choose_iexamine_label( const char *const source, const std::string &title,
         return *chosen;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        return port->choose_iexamine_label( source, title, labels, ids );
+        return detail::ui_call( [&]() {
+            return port->choose_iexamine_label( source, title, labels, ids );
+        } );
     }
     return detail::non_interactive_label_fallback( labels, true );
 }
@@ -434,7 +493,9 @@ std::optional<int> prompt_iexamine_query_int(
         return scripted;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        return port->prompt_iexamine_query_int( source, prompt, default_val, force );
+        return detail::ui_call( [&]() {
+            return port->prompt_iexamine_query_int( source, prompt, default_val, force );
+        } );
     }
     return std::nullopt;
 }
@@ -450,7 +511,9 @@ std::optional<std::string> prompt_iexamine_text(
         return scripted;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        return port->prompt_iexamine_text( source, config );
+        return detail::ui_call( [&]() {
+            return port->prompt_iexamine_text( source, config );
+        } );
     }
     return std::nullopt;
 }
@@ -478,7 +541,9 @@ void pick_mortar_projectile_into(
         return;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        port->pick_mortar_projectile_into( you, pickup_range, ammo_type_ids, out_selected );
+        detail::ui_call( [&]() {
+            port->pick_mortar_projectile_into( you, pickup_range, ammo_type_ids, out_selected );
+        } );
     }
 }
 
@@ -488,7 +553,9 @@ void run_vending_ui( Character &you, const ccb::protocol::world_coord &examp_bub
         return;
     }
     if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
-        port->run_vending_ui( you, examp_bub );
+        detail::ui_call( [&]() {
+            port->run_vending_ui( you, examp_bub );
+        } );
     }
 }
 

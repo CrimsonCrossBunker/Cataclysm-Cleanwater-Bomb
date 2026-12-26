@@ -12,7 +12,9 @@
 #include "domains/npc/faction.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/debug.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/character/skill.h"
 #include "domains/items/itype.h"
@@ -23,6 +25,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -56,6 +59,10 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/vehicle_control_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -535,6 +542,8 @@ bool execute_vehicle_engines_selection( Character &who, map &here, vehicle &targ
         part.fuel_set( itype_id( change.second->fuel ) );
         part.enabled = change.second->enabled;
     }
+    target.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle( here, target, false );
     ccb::domains::vehicles::kinematics::invalidate_mass( target );
     target.stop_engines( here );
     const int safe_speed = target.safe_velocity( here );
@@ -620,9 +629,12 @@ bool execute_vehicle_control( Character &who, map &here,
                               const vehicle_control_selection &selection, const item_location *remote_source )
 {
     vehicle *target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
+    const bool allow_locked_electronics = selection.action == "electronics" &&
+                                          selection.electronics.has_value() &&
+                                          vehicle_electronics_allowed_when_locked( *selection.electronics );
     if( !target || who.mind().activity || who.get_moves() <= 0 ||
         !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                     remote_source ) ) {
+                                     remote_source, allow_locked_electronics ) ) {
         return false;
     }
     if( selection.action == "management" ) {
@@ -669,7 +681,7 @@ bool execute_vehicle_control( Character &who, map &here,
             target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
             if( !target ||
                 !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                             remote_source ) ) {
+                                             remote_source, allow_locked_electronics ) ) {
                 return false;
             }
         }
@@ -681,7 +693,7 @@ bool execute_vehicle_control( Character &who, map &here,
         target = vehicle::find_vehicle_by_uid( here, selection.vehicle_id );
         if( !target || who.mind().activity ||
             !vehicle_control_accessible( who, here, *target, selection.position, selection.action,
-                                         remote_source ) ) {
+                                         remote_source, allow_locked_electronics ) ) {
             return false;
         }
     }

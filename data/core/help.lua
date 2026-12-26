@@ -37,7 +37,7 @@ add_help_topics {
         title = ccb.content.text("Movement"),
         calls = {
             { "paragraph", ccb.content.text("Movement is performed using the numpad, the arrow keys, or vikeys.") },
-            { "paragraph", ccb.content.text("<HELP_DRAW_DIRECTIONS>") },
+            { "paragraph", ccb.content.text_without_extraction("<HELP_DRAW_DIRECTIONS>") },
             { "paragraph", ccb.content.text("Each step will take 100 movement points (or more, depending on the terrain); you will then replenish a variable amount of movement points, depending on many factors (press <press_player_data> to see the exact amount).") },
             { "paragraph", ccb.content.text("To attempt to hit a monster with your weapon, simply move into it.") },
             { "paragraph", ccb.content.text("You may find doors, ('+'); these may be opened with <press_open> or closed with <press_close>.  Some doors are locked.  Locked doors, windows, and some other obstacles can be destroyed by smashing them (<press_smash>, then choose a direction).  Smashing down obstacles is much easier with a good weapon or a strong character.") },
@@ -241,7 +241,7 @@ add_help_topics {
         title = ccb.content.text("Vehicles and Driving"),
         calls = {
             { "paragraph", ccb.content.text("You control vehicles using the numpad, or vikeys.  Note, however, that you control the vehicle's controls, rather than controlling the vehicle directly.") },
-            { "paragraph", ccb.content.text("<HELP_DRAW_DIRECTIONS>") },
+            { "paragraph", ccb.content.text_without_extraction("<HELP_DRAW_DIRECTIONS>") },
             { "paragraph", ccb.content.text("In order to assume control of a vehicle, get to a location with working \"vehicle controls\" and a \"seat,\" then press <press_control_vehicle>.  Once you are in control, <press_UP> accelerates, <press_DOWN> slows or reverses, & <press_LEFT> & <press_RIGHT> turn left or right.  Diagonals adjust course and speed.  The gas/brake adjust the speed which the vehicle will attempt to maintain.") },
             { "paragraph", ccb.content.text("10-30 MPH, or 16-48 KPH, is a good speed for beginning drivers, who tend to fumble the controls.  As your Driving skill improves, you will fumble less and less.  To simply maintain course and speed, hit <press_pause>.") },
             { "paragraph", ccb.content.text("It's a good idea to pull the handbrake - \"s\" - when parking, just to be safe.  If you want to get out, hit the lights, turn the engine on or off, or otherwise use the vehicle controls, press <press_control_vehicle> to bring up the \"Vehicle controls\" menu, which has options for things you'd do from the driver's seat.") },
@@ -318,7 +318,7 @@ add_help_topics {
             { "paragraph", ccb.content.text("<color_brown>^>v<</color>        Library - Home to books, both entertaining and informative.") },
             { "paragraph", ccb.content.text("<color_white>^>v<</color>        Man-made buildings - The pointed side indicates the front door.") },
             { "paragraph", ccb.content.text("            There are many others out there… search for them!") },
-            { "paragraph", ccb.content.text("<DRAW_NOTE_COLORS>") },
+            { "paragraph", ccb.content.text_without_extraction("<DRAW_NOTE_COLORS>") },
         },
     },
     {

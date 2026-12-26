@@ -14,7 +14,6 @@
 #include "domains/items/item_stack.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/map_visibility.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
 #include "domains/map/submap.h"
@@ -30,12 +29,14 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/map/map.h"
 
 static const half_open_rectangle<point_bub_ms> lightmap_boundaries(
     lightmap_boundary_min, lightmap_boundary_max );
 
 
-const std::array<std::array<int, MAX_VIEW_DISTANCE + 1>, MAX_VIEW_DISTANCE + 1> &lightmap_trig_dist_2d_lut()
+const std::array < std::array < int, MAX_VIEW_DISTANCE + 1 >,
+      MAX_VIEW_DISTANCE + 1 > &lightmap_trig_dist_2d_lut()
 {
     static const auto lut = []() {
         constexpr int N = MAX_VIEW_DISTANCE + 1;
@@ -86,7 +87,8 @@ static bool light_check( const float &transparency, const float &intensity )
     return transparency > LIGHT_TRANSPARENCY_SOLID && intensity > LIGHT_AMBIENT_LOW;
 }
 
-void ccb::domains::maps::apply_light_source( map &map_self,  const tripoint_bub_ms &p, float luminance )
+void ccb::domains::maps::apply_light_source( map &map_self,  const tripoint_bub_ms &p,
+        float luminance )
 {
     level_cache &cache = map_self.get_cache( p.z() );
     auto &lm = cache.lm;
@@ -181,8 +183,9 @@ void ccb::domains::maps::apply_light_source( map &map_self,  const tripoint_bub_
 #undef CAST_LIGHT_OCTANT
 }
 
-void ccb::domains::maps::apply_directional_light( map &map_self,  const tripoint_bub_ms &p, int direction,
-                                   float luminance, const light_color_rgb &color )
+void ccb::domains::maps::apply_directional_light( map &map_self,  const tripoint_bub_ms &p,
+        int direction,
+        float luminance, const light_color_rgb &color )
 {
     const point_bub_ms p2( p.xy() );
 
@@ -231,8 +234,9 @@ void ccb::domains::maps::apply_directional_light( map &map_self,  const tripoint
 #undef CAST_DIR_OCTANT
 }
 
-void ccb::domains::maps::apply_light_arc( map &map_self,  const tripoint_bub_ms &p, const units::angle &angle, float luminance,
-                           const units::angle &wideangle, const light_color_rgb &color )
+void ccb::domains::maps::apply_light_arc( map &map_self,  const tripoint_bub_ms &p,
+        const units::angle &angle, float luminance,
+        const units::angle &wideangle, const light_color_rgb &color )
 {
     CATA_PROFILE_SCOPE();
     if( luminance <= LIGHT_SOURCE_LOCAL ) {
@@ -328,9 +332,9 @@ void ccb::domains::maps::apply_light_arc( map &map_self,  const tripoint_bub_ms 
     }
 }
 
-void ccb::domains::maps::apply_light_ray( map &map_self, 
-    cata::mdarray<bool, point_bub_ms, LIGHTMAP_CACHE_X, LIGHTMAP_CACHE_Y> &lit,
-    const tripoint_bub_ms &s, const tripoint_bub_ms &e, float luminance )
+void ccb::domains::maps::apply_light_ray( map &map_self,
+        cata::mdarray<bool, point_bub_ms, LIGHTMAP_CACHE_X, LIGHTMAP_CACHE_Y> &lit,
+        const tripoint_bub_ms &s, const tripoint_bub_ms &e, float luminance )
 {
     point a( std::abs( e.x() - s.x() ) * 2, std::abs( e.y() - s.y() ) * 2 );
     point d( ( s.x() < e.x() ) ? 1 : -1, ( s.y() < e.y() ) ? 1 : -1 );

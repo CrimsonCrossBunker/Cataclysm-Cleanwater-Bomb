@@ -90,10 +90,7 @@ jobs:
   build-translations:
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
 
   build_catatclysm:
     name: Build
@@ -152,6 +149,8 @@ jobs:
       with:
         path: msvc-full-features/vcpkg_installed
         key: vcpkg-installed-sdl3-${{ hashFiles('msvc-full-features/vcpkg.json', 'msvc-full-features/vcpkg-configuration.json', '.github/vcpkg_overlay_ports/**', '.github/vcpkg_triplets/x64-windows-static.cmake') }}-f6672d8e480ccdecddfad3fd1b838ba369ffe6cd
+        restore-keys: |
+          vcpkg-installed-sdl3-
 
     - name: Install vcpkg packages
       shell: pwsh
@@ -315,12 +314,12 @@ jobs:
         commit url: https://github.com/$env:GITHUB_REPOSITORY/commit/$env:GITHUB_SHA
         "@ | Set-Content -Path VERSION.txt
         .\build-scripts\windist.ps1
-        $zips = @(Get-ChildItem -File -Filter 'cataclysmdda-0.J.zip')
+        $zips = @(Get-ChildItem -File -Filter 'Cataclysm-Cleanwater-Bomb.zip')
         if ($zips.Count -ne 1) {
             Write-Error "Expected exactly one release zip, found $($zips.Count)"
             exit 1
         }
-        python -c "import ctypes, pathlib, zipfile; runtime = pathlib.Path('bindist/ccb_bevy_ecs_coop.dll'); assert zipfile.ZipFile('cataclysmdda-0.J.zip').read(runtime.name) == runtime.read_bytes(); assert ctypes.CDLL(str(runtime.resolve())).ccb_coop_abi_version() == 2"
+        python -c "import ctypes, pathlib, zipfile; runtime = pathlib.Path('bindist/ccb_bevy_ecs_coop.dll'); assert zipfile.ZipFile('Cataclysm-Cleanwater-Bomb.zip').read(runtime.name) == runtime.read_bytes(); assert ctypes.CDLL(str(runtime.resolve())).ccb_coop_abi_version() == 2"
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }

@@ -43,7 +43,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -57,6 +56,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "sim/world/world_runtime.h"
@@ -96,6 +96,7 @@ void vehicle::add_chat_topic( const std::string &topic )
 void vehicle::recalculate_enchantment_cache()
 {
     enchantment_cache.clear();
+    bool dynamic = !effects.empty();
 
     for( const auto &elem : effects ) {
         for( const enchantment_id &ench_id : elem.first->enchantments ) {
@@ -112,11 +113,18 @@ void vehicle::recalculate_enchantment_cache()
         }
         for( const enchantment_id &ench_id : part.info().enchantments ) {
             const enchantment &ench = ench_id.obj();
+            if( ench.is_vehicle_relevant() &&
+                ( ench.active_conditions.second == enchantment::condition::DIALOG_CONDITION ||
+                  !ench.platform_modifiers.empty() ) ) {
+                dynamic = true;
+            }
             if( ench.is_active( *this, part.enabled ) && ench.is_vehicle_relevant() ) {
                 enchantment_cache.force_add( ench, *this );
             }
         }
     }
+    has_dynamic_enchantments = dynamic;
+    enchantment_cache_dirty = false;
 }
 
 void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
@@ -157,10 +165,17 @@ void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
 
         effects[eff_id] = e;
     }
+    enchantment_cache_dirty = true;
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        ccb::domains::vehicles::sleep::wake_vehicle( world()->current_map(), *this, false );
+    }
 }
 
 void vehicle::process_effects()
 {
+    if( effects.empty() ) {
+        return;
+    }
     // id's of all effects to be removed.
     std::vector<efftype_id> rem_ids;
 
@@ -180,6 +195,9 @@ void vehicle::process_effects()
     // Actually remove effects. This should be the last thing done in process_effects().
     for( efftype_id &id : rem_ids ) {
         remove_effect( id );
+    }
+    if( !rem_ids.empty() ) {
+        enchantment_cache_dirty = true;
     }
 }
 
@@ -205,7 +223,12 @@ std::vector<std::reference_wrapper<const effect>> vehicle::get_effects() const
 
 void vehicle::remove_effect( const efftype_id &eff_id )
 {
-    effects.erase( eff_id );
+    if( effects.erase( eff_id ) > 0 ) {
+        enchantment_cache_dirty = true;
+        if( world() != nullptr && world()->active_map_context() != nullptr ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( world()->current_map(), *this, false );
+        }
+    }
 }
 
 bool vehicle::has_effect( const efftype_id &eff_id ) const

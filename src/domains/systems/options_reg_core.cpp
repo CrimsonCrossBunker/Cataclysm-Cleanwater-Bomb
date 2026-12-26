@@ -25,14 +25,15 @@ options_manager::cOpt::COPT_VALUE_TYPE get_value_type( const std::string_view sT
 {
     using CVT = options_manager::cOpt::COPT_VALUE_TYPE;
     constexpr std::array<std::pair<std::string_view, CVT>, 7> vt_map = {{
-        { "float", CVT::CVT_FLOAT },
-        { "bool", CVT::CVT_BOOL },
-        { "int", CVT::CVT_INT },
-        { "int_map", CVT::CVT_INT },
-        { "string_select", CVT::CVT_STRING },
-        { "string_input", CVT::CVT_STRING },
-        { "VOID", CVT::CVT_VOID }
-    }};
+            { "float", CVT::CVT_FLOAT },
+            { "bool", CVT::CVT_BOOL },
+            { "int", CVT::CVT_INT },
+            { "int_map", CVT::CVT_INT },
+            { "string_select", CVT::CVT_STRING },
+            { "string_input", CVT::CVT_STRING },
+            { "VOID", CVT::CVT_VOID }
+        }
+    };
     for( const auto &[key, val] : vt_map ) {
         if( key == sType ) {
             return val;
@@ -48,19 +49,24 @@ void add_headless_graphics_defaults( options_manager &mgr )
              true, options_manager::COPT_CURSES_HIDE );
     mgr.add( "TILES", "graphics", to_translation( "Choose tileset" ),
              to_translation( "Choose the tileset you want to use." ),
-             { { "UltimateCataclysm", to_translation( "UltimateCataclysm" ) } },
-             "UltimateCataclysm", options_manager::COPT_CURSES_HIDE );
+    { { "UltimateCataclysm", to_translation( "UltimateCataclysm" ) } },
+    "UltimateCataclysm", options_manager::COPT_CURSES_HIDE );
     mgr.add( "USE_DISTANT_TILES", "graphics", to_translation( "Use separate tileset for far" ),
              to_translation( "If true, when very zoomed out you will use a separate tileset." ),
              false, options_manager::COPT_CURSES_HIDE );
     mgr.add( "DISTANT_TILES", "graphics", to_translation( "Choose distant tileset" ),
              to_translation( "Choose the tileset you want to use for far zoom." ),
-             { { "UltimateCataclysm", to_translation( "UltimateCataclysm" ) } },
-             "UltimateCataclysm", options_manager::COPT_CURSES_HIDE );
+    { { "UltimateCataclysm", to_translation( "UltimateCataclysm" ) } },
+    "UltimateCataclysm", options_manager::COPT_CURSES_HIDE );
     mgr.add( "CREATURE_OVERLAY_ICONS", "graphics",
              to_translation( "Show overlay icons over creatures" ),
              to_translation( "If true, show overlay icons over creatures such as effects, move mode and whether creatures can see the player." ),
              true, options_manager::COPT_CURSES_HIDE );
+    mgr.add( "STATE_MODIFIERS", "graphics",
+             to_translation( "Character state modifiers" ),
+             to_translation( "If true, enables tileset-defined character sprite modifications based on movement state (crouching, running, etc.)." ),
+             true, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "STATE_MODIFIERS" ).setPrerequisite( "USE_TILES" );
     mgr.add( "USE_OVERMAP_TILES", "graphics", to_translation( "Use tiles to display overmap" ),
              to_translation( "If true, replaces some TTF-rendered text with tiles for overmap display." ),
              true, options_manager::COPT_CURSES_HIDE );

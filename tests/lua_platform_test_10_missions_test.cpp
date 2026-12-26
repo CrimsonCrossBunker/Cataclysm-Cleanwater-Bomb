@@ -324,7 +324,7 @@ TEST_CASE( "lua_platform_mission_abandon_matches_native_remove_first_match",
     CHECK( native_before.front() == native_second );
     for( mission *entry : native_before ) {
         if( entry->mission_id() == mission_TEST_MISSION_GOAL_CONDITION1 ) {
-            native_owner.remove_active_mission( *entry );
+            ccb::domains::character::remove_active_mission( native_owner,  *entry );
             break;
         }
     }

@@ -96,7 +96,20 @@ bool rural_special_site_suitable( const overmap &om, const overmap_special &spec
     if( !north_america::active( om.world() ) || p.z() != 0 ) {
         return true;
     }
-    const rural_tier tier = classify_rural_special( special );
+    const overmap_special_placement_cache &cache = special.placement_cache();
+    rural_tier tier = rural_tier::none;
+    bool is_farm_mutable = false;
+    if( cache.valid ) {
+        tier = cache.rural_tier == special_rural_tier::agricultural_estate ?
+               rural_tier::agricultural_estate :
+               cache.rural_tier == special_rural_tier::rural_homestead ?
+               rural_tier::rural_homestead : rural_tier::none;
+        is_farm_mutable = cache.is_farm_mutable;
+    } else {
+        tier = classify_rural_special( special );
+        const std::string &id = special.id.str();
+        is_farm_mutable = id == "Farm Mutable" || id == "Horse Farm Mutable";
+    }
     if( tier == rural_tier::none ) {
         return true;
     }
@@ -105,16 +118,24 @@ bool rural_special_site_suitable( const overmap &om, const overmap_special &spec
     if( !surface_soil_suitable_for_farming( center ) ) {
         return false;
     }
-    for( const overmap_special_locations &elem : special.required_locations() ) {
-        if( elem.p.z() != 0 ) {
-            continue;
+    const auto check_locs = [&]( const std::vector<overmap_special_locations> &locs ) {
+        for( const overmap_special_locations &elem : locs ) {
+            if( elem.p.z() != 0 ) {
+                continue;
+            }
+            const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
+            const point_abs_ms tile_center = project_to<coords::ms>( base + rp.xy().raw() ) +
+                                             point( SEEX, SEEY );
+            if( !surface_soil_suitable_for_farming( tile_center ) ) {
+                return false;
+            }
         }
-        const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
-        const point_abs_ms tile_center = project_to<coords::ms>( base + rp.xy().raw() ) +
-                                         point( SEEX, SEEY );
-        if( !surface_soil_suitable_for_farming( tile_center ) ) {
-            return false;
-        }
+        return true;
+    };
+    const bool locs_ok = cache.valid ? check_locs( cache.req_locations ) :
+                         check_locs( special.required_locations() );
+    if( !locs_ok ) {
+        return false;
     }
     const int coverage = north_america::cropland_coverage_at( center );
     const rural_neighborhood stats = scan_rural_neighborhood( om, p );
@@ -125,8 +146,7 @@ bool rural_special_site_suitable( const overmap &om, const overmap_special &spec
         if( stats.dense_wild > 44 || ( stats.cropland == 0 && stats.open < 14 ) ) {
             return false;
         }
-        const std::string &id = special.id.str();
-        if( ( id == "Farm Mutable" || id == "Horse Farm Mutable" ) &&
+        if( is_farm_mutable &&
             stats.cropland < 3 && ( coverage < 30 || stats.dense_wild > 36 ) ) {
             return false;
         }

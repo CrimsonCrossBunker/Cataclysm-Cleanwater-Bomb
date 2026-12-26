@@ -38,7 +38,6 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_simulation_regions.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
@@ -57,6 +56,9 @@
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -83,7 +85,7 @@ static void release_guest_seat( npc &guest )
     }
     map &here = guest.world()->current_map();
     const auto seat = here.veh_at( guest.pos_bub( here ) ).part_with_feature( VPFLAG_BOARDABLE,
-        false );
+                      false );
     if( seat && seat->part().passenger_id == guest.getID() ) {
         if( const auto *ops = guest.world()->session_domain_ops() ) {
             ops->unboard_vehicle_seat( here, *seat, &guest );
@@ -132,7 +134,7 @@ static bool save_remote_player( ccb::sim::WorldRuntime &rt,
         // A malformed record may contain private credentials in its parser
         // excerpt. Keep the on-screen failure actionable without exposing it.
         ccb::sim::messages::push( &rt, m_bad,
-                 _( "Could not save the multiplayer character.  Keep the world open and check the save directory." ) );
+                                  _( "Could not save the multiplayer character.  Keep the world open and check the save directory." ) );
         return false;
     }
 }
@@ -157,9 +159,9 @@ static std::optional<std::string> restore_player( ccb::sim::WorldRuntime &rt,
             } );
         }
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                &rt,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "mp::restore_player", prompt_text, std::move( options ) ) );
+                    &rt,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "mp::restore_player", prompt_text, std::move( options ) ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : -1;
         if( chosen_ret < 0 ) {

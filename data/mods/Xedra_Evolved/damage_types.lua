@@ -30,7 +30,7 @@ ccb.runtime.handler("xe_shadow_on_damage", function(payload)
     end
     if services.random.native_probability(1, 24) then
         if payload.source and value(services.creatures.snapshot(payload.source)).kind == "avatar" then
-            services.messages.add("A bit of shadowstuff settles over your eyes, blocking your vision!", "bad")
+            services.messages.add(services.translate("A bit of shadowstuff settles over your eyes, blocking your vision!"), "bad")
         end
         value(services.effects.add(target, blind, services.time.duration(10)))
     end

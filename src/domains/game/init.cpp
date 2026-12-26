@@ -140,6 +140,7 @@
 
 
 #include "domains/game/init_internal.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -195,7 +196,8 @@ void DynamicDataLoader::record_loaded_content_file( std::string_view tag,
         const std::filesystem::path &path,
         std::uint64_t size, std::int64_t mtime_ms )
 {
-    ccb::internal::init_split::mix_fingerprint_str( fingerprint_h1, fingerprint_h2, tag, path.generic_u8string() );
+    ccb::internal::init_split::mix_fingerprint_str( fingerprint_h1, fingerprint_h2, tag,
+            path.generic_u8string() );
     mix_fingerprint_bytes( fingerprint_h1, fingerprint_h2, &size, sizeof( size ) );
     mix_fingerprint_bytes( fingerprint_h1, fingerprint_h2, &mtime_ms, sizeof( mtime_ms ) );
 }
@@ -353,7 +355,9 @@ void DynamicDataLoader::initialize_core_registrations()
     add( "EXTERNAL_OPTION", &load_external_option );
     add( "option_slider", &option_slider::load_option_sliders );
     add( "json_flag", &json_flag::load_all );
-    add( "var_migration", [this]( const JsonObject & jo, std::string_view src ) { global_variables::load_migrations( bound_runtime_, jo, src ); } );
+    add( "var_migration", [this]( const JsonObject & jo, std::string_view src ) {
+        global_variables::load_migrations( bound_runtime_, jo, src );
+    } );
     add( "connect_group", &connect_group::load );
     add( "fault", &faults::load_fault );
     add( "pp_generator", &pp_generators::load );

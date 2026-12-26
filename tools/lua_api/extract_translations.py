@@ -11,6 +11,11 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .extract_translations_rules import collect_rule_edits
+else:
+    from extract_translations_rules import collect_rule_edits
+
 KEYWORDS = (
     "ccb.services.translate:1,1t",
     "ccb.services.translate:1,2c,2t",
@@ -571,20 +576,32 @@ def _vehicle_part_translation_edits(source: str) -> list[tuple[int, int, str]]:
     return edits
 
 
-def _rewrite_translation_markers(source: str) -> str | None:
+def _rewrite_translation_markers(
+    source: str, source_path: str = ""
+) -> str | None:
     """Rewrite marked literals as an xgettext-only keyword call."""
+    tokens = _lua_tokens(source)
+    tables = _dialogue_tables(tokens)
     edits = (
         _dialogue_translation_edits(source) +
         _gendered_translation_edits(source) +
         _effect_memorial_edits(source) +
         _profession_translation_edits(source) +
         _scenario_translation_edits(source) +
-        _vehicle_part_translation_edits(source)
+        _vehicle_part_translation_edits(source) +
+        collect_rule_edits(tokens, tables, source_path)
     )
     if not edits:
         return None
+    seen: set[tuple[int, int]] = set()
+    unique_edits = []
+    for start, end, replacement in edits:
+        if (start, end) in seen:
+            continue
+        seen.add((start, end))
+        unique_edits.append((start, end, replacement))
     rewritten = source
-    for start, end, replacement in sorted(edits, reverse=True):
+    for start, end, replacement in sorted(unique_edits, reverse=True):
         rewritten = rewritten[:start] + replacement + rewritten[end:]
     return rewritten
 
@@ -626,7 +643,7 @@ def extract(files: list[Path], executable: str = "xgettext") -> str:
             for index, filename in enumerate(input_files):
                 source_path = Path(filename)
                 source = source_path.read_text(encoding="utf-8")
-                rewritten = _rewrite_translation_markers(source)
+                rewritten = _rewrite_translation_markers(source, filename)
                 if rewritten is None:
                     staged_inputs.append(filename)
                     continue

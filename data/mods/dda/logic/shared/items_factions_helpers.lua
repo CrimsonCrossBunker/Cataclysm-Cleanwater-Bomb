@@ -252,12 +252,12 @@ end
 
 function M.grant_trait(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
-    if creature_or_nil(actor) and gid then services.mutations.grant(actor, gid) end
+    if creature_or_nil(actor) and gid then services.mutations.replace(actor, gid) end
 end
 
 function M.lose_trait(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
-    if creature_or_nil(actor) and gid then services.mutations.remove(actor, gid) end
+    if creature_or_nil(actor) and gid then services.mutations.erase(actor, gid) end
 end
 
 function M.has_bionic(actor, bid)
@@ -292,10 +292,13 @@ function M.bionic_power(target, which)
 end
 
 function M.has_flag(actor, flag_id)
-    local gid = M.safe_id("json_flag", flag_id)
-    if not (actor and gid) then return false end
-    if actor.kind == "item" then return ok_true(services.items.has_flag(actor, gid)) end
-    return ok_true(services.characters.has_flag(actor, gid))
+    if not (actor and type(flag_id) == "string" and flag_id ~= "") then return false end
+    if actor.kind == "item" then
+        local gid = M.safe_id("json_flag", flag_id)
+        if not gid then return false end
+        return ok_true(services.items.has_flag(actor, gid))
+    end
+    return ok_true(services.creatures.has_flag_text(actor, flag_id))
 end
 
 function M.has_worn_flag(actor, flag_id)
@@ -524,7 +527,10 @@ function M.npc_mood_write(npc, field, val, op)
     services.npcs.modify_opinion(npc, { [field] = delta })
 end
 
-function M.find_unique_npc(uid) return ok_val(services.npcs.find_unique(uid)) end
+function M.find_unique_npc(uid)
+    local snap = ok_val(services.npcs.find_unique(uid))
+    return (type(snap) == "table" and snap.handle) or snap
+end
 
 function M.has_mission(actor, mission_id)
     local gid = M.safe_id("mission", mission_id)

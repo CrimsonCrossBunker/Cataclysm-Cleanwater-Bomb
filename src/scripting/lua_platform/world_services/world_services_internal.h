@@ -41,25 +41,20 @@ extern "C" {
 
 #include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/systems/cata_path.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/creatures/creature.h" // IWYU pragma: export
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
 #include "domains/map/current_map.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_overmap.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "session/multiplayer/mp_gamestate.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/path_info.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/systems/rng.h" // IWYU pragma: export
@@ -68,7 +63,6 @@ extern "C" {
 #include "domains/map/submap.h" // IWYU pragma: export
 #include "domains/combat/teleport.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/items/visitable.h" // IWYU pragma: export
 
 namespace cata::lua_platform::world_services_detail

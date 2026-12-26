@@ -57,7 +57,7 @@ void add_world_default_time( options_manager &mgr, const std::string &page_id )
     mgr.add( "ETERNAL_SEASON", page_id, to_translation( "Eternal season" ),
              to_translation( "If true, keep the initial season for ever." ), false );
     mgr.add( "ETERNAL_TIME_OF_DAY", page_id, to_translation( "Day/night cycle" ),
-             to_translation( "Day/night cycle settings.  'Normal' sets a normal cycle.  'Eternal Day' sets eternal day.  'Eternal Night' sets eternal night." ), {
+    to_translation( "Day/night cycle settings.  'Normal' sets a normal cycle.  'Eternal Day' sets eternal day.  'Eternal Night' sets eternal night." ), {
         { "normal", to_translation( "Normal" ) },
         { "day", to_translation( "Eternal Day" ) },
         { "night", to_translation( "Eternal Night" ) }
@@ -106,7 +106,7 @@ void add_world_default_trailing( options_manager &mgr )
              to_translation( "If true, radiation causes the player to mutate." ), true );
     mgr.add_empty_line( "world_default" );
     mgr.add( "CHARACTER_POINT_POOLS", "world_default", to_translation( "Character point pools" ),
-             to_translation( "Allowed point pools for character generation." ), {
+    to_translation( "Allowed point pools for character generation." ), {
         { "any", to_translation( "Any" ) },
         { "multi_pool", to_translation( "Legacy Multipool" ) },
         { "story_teller", to_translation( "Survivor" ) }
@@ -162,7 +162,7 @@ void add_world_default_top_groups( options_manager &mgr )
 void add_debug_occlusion_group( options_manager &mgr, const std::string &page_id )
 {
     mgr.add( "PREVENT_OCCLUSION", page_id, to_translation( "Handle occlusion by high sprites" ),
-             to_translation( "Draw walls normal (Off), retracted/transparent (On), or automatically retracting/transparent near player (Auto)." ), {
+    to_translation( "Draw walls normal (Off), retracted/transparent (On), or automatically retracting/transparent near player (Auto)." ), {
         { 0, to_translation( "Off" ) },
         { 1, to_translation( "On" ) },
         { 2, to_translation( "Auto" ) }
@@ -235,7 +235,7 @@ void options_manager::add_options_performance()
 void options_manager::add_options_world_default()
 {
     add( "WORLD_END", "world_default", to_translation( "World end handling" ),
-         to_translation( "Handling of game world when last character dies." ), {
+    to_translation( "Handling of game world when last character dies." ), {
         { "reset", to_translation( "Reset" ) },
         { "delete", to_translation( "Delete" ) },
         { "query", to_translation( "Query" ) },
@@ -244,7 +244,7 @@ void options_manager::add_options_world_default()
     add( "WORLD_MAP_GENERATION", "world_default", to_translation( "Map generation" ),
          to_translation( "Choose the default surface map for a new world. North America uses real geography. "
                          "Classic random generates terrain and settlements procedurally. "
-                         "Custom regions and pregenerated maps supplied by mods take precedence." ), {
+    "Custom regions and pregenerated maps supplied by mods take precedence." ), {
         { "north_america", to_translation( "North America" ) },
         { "classic_random", to_translation( "Classic random" ) }
     }, "north_america" );
@@ -294,4 +294,12 @@ void options_manager::add_options_debug()
     add_empty_line( "debug" );
     add( "NO_ERROR_POPUP", "debug", to_translation( "No error popup" ),
          to_translation( "If enabled, debug message won't popup on the screen." ), false );
+    add_empty_line( "debug" );
+    add( "LUA_ERROR_NOTIFY", "debug", to_translation( "Lua error notification mode" ),
+         to_translation( "Controls how Lua mod errors are surfaced in-game: popup shows a deduplicated alert dialog, notice posts a sidebar warning and console badge, silent records to the Lua Errors tab only." ),
+    {
+        { "popup", to_translation( "Popup alert (deduplicated)" ) },
+        { "notice", to_translation( "Notice + console badge" ) },
+        { "silent", to_translation( "Record only" ) }
+    }, "popup" );
 }

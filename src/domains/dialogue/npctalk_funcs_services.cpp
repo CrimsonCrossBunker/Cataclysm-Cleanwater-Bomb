@@ -7,6 +7,13 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
+#include "activities/actor_defs_zone_multi.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );
@@ -45,7 +52,8 @@ void spawn_animal( npc &p, const mtype_id &mon )
 {
     ccb::sim::WorldRuntime *const rt = p.world();
     cata_assert( rt != nullptr );
-    if( monster *const mon_ptr = ccb::domains::game::place_critter_around( *rt, mon, p.pos_bub(), 1 ) ) {
+    if( monster *const mon_ptr = ccb::domains::game::place_critter_around( *rt, mon, p.pos_bub(),
+                                 1 ) ) {
         mon_ptr->friendly = -1;
         mon_ptr->add_effect( effect_pet, 1_turns, true );
     } else {
@@ -199,7 +207,7 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
 {
     std::vector<item_location> candidates;
     std::unordered_set<const item *> seen;
-    const auto collect_cbm = [&]( const item_location &loc ) {
+    const auto collect_cbm = [&]( const item_location & loc ) {
         if( loc && loc->type != nullptr && loc->type->bionic && seen.insert( loc.get_item() ).second ) {
             candidates.push_back( loc );
         }
@@ -269,7 +277,7 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
         source_item->set_owner( patron );
     }
     bionic.remove_item();
-    patient.install_bionics( it, p, false, 20, source_item );
+    ccb::domains::character::install_bionics( patient,  it, p, false, 20, source_item );
 }
 
 void talk_function::bionic_install( npc &p )

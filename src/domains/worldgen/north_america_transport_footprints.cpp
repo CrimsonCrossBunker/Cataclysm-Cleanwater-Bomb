@@ -61,7 +61,7 @@ bool intersects_approach_building_setback( const wide_bridge_span &span, point b
     return ( span.has_low_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
              span.low - span.low_approach, span.low + 2.0, left, right ) ) ||
            ( span.has_high_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
-             span.high - 2.0, span.high + span.high_approach, left, right ) );
+                   span.high - 2.0, span.high + span.high_approach, left, right ) );
 }
 
 bool has_steep_approach( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,
@@ -113,18 +113,100 @@ std::array<double, 4> span_corner_bounds( const wide_bridge_span &span, point bo
     return { min_st, max_st, min_ac, max_ac };
 }
 
+struct span_tile_bounds {
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = -1;
+    int y1 = -1;
+};
+
+span_tile_bounds compute_span_tile_bounds( const wide_bridge_span &span )
+{
+    const double low_ext = span.has_low_ramp ? span.low_approach : 0.0;
+    const double high_ext = span.has_high_ramp ? span.high_approach : 0.0;
+    const double u_lo = span.low - low_ext - road_span;
+    const double u_hi = span.high + high_ext + road_span;
+    const double v_lo = span.across_low - road_span;
+    const double v_hi = span.across_high + road_span;
+    const double uc = 0.5 * ( u_lo + u_hi );
+    const double hu = 0.5 * ( u_hi - u_lo );
+    const double vc = 0.5 * ( v_lo + v_hi );
+    const double hv = 0.5 * ( v_hi - v_lo );
+    const double ae = std::abs( span.east );
+    const double as = std::abs( span.south );
+    const double cx = uc * span.east - vc * span.south;
+    const double cy = uc * span.south + vc * span.east;
+    const double hx = hu * ae + hv * as + road_span;
+    const double hy = hu * as + hv * ae + road_span;
+    const point lo = divide_xy_round_to_minus_infinity(
+                         point( static_cast<int>( std::floor( cx - hx ) ),
+                                static_cast<int>( std::floor( cy - hy ) ) ), road_span );
+    const point hi = divide_xy_round_to_minus_infinity(
+                         point( static_cast<int>( std::ceil( cx + hx ) ),
+                                static_cast<int>( std::ceil( cy + hy ) ) ), road_span );
+    return span_tile_bounds{ lo.x, lo.y, hi.x, hi.y };
+}
+
+void mark_blocked_spans_in_bucket( const ccb::sim::WorldRuntime *const world,
+                                   const std::vector<wide_bridge_span> &spans,
+                                   point origin_raw, int width, int x0, int y0, int x1, int y1,
+                                   std::vector<unsigned char> &result )
+{
+    for( const wide_bridge_span &span : spans ) {
+        if( span.overpass || span.high < span.low ) {
+            continue;
+        }
+        const span_tile_bounds b = compute_span_tile_bounds( span );
+        const int tx0 = std::max( origin_raw.x + x0, b.x0 );
+        const int tx1 = std::min( origin_raw.x + x1 - 1, b.x1 );
+        const int ty0 = std::max( origin_raw.y + y0, b.y0 );
+        const int ty1 = std::min( origin_raw.y + y1 - 1, b.y1 );
+        if( tx0 > tx1 || ty0 > ty1 ) {
+            continue;
+        }
+        const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
+        const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );
+        for( int ty = ty0; ty <= ty1; ++ty ) {
+            const int y = ty - origin_raw.y;
+            for( int tx = tx0; tx <= tx1; ++tx ) {
+                const int x = tx - origin_raw.x;
+                const std::size_t idx = static_cast<std::size_t>( y ) * width + x;
+                if( result[idx] != 0 ) {
+                    continue;
+                }
+                const point box_min = project_to<coords::ms>( point_abs_omt( tx, ty ) ).raw();
+                const auto bounds = span_corner_bounds( span, box_min );
+                const bool overlaps_deck_or_ramp =
+                    bounds[1] > ext_lo && bounds[0] < ext_hi &&
+                    bounds[3] > span.across_low && bounds[2] < span.across_high;
+                if( overlaps_deck_or_ramp ||
+                    intersects_approach_building_setback( span, box_min ) ) {
+                    result[idx] = 1;
+                }
+            }
+        }
+    }
+    ( void )world;
+}
+
 wide_bridge_cell eval_bridge_footprint_cell( const ccb::sim::WorldRuntime *const world,
         point_abs_omt tile, bool mapped, bool arterials, bool has_road,
-        const road_cell *net_cell )
+        const road_cell *net_cell, const bridge_span_owner &spans,
+        const std::vector<span_tile_bounds> &span_bounds,
+        bool grounded_highway )
 {
     wide_bridge_cell cell{};
     const point box_min = project_to<coords::ms>( tile ).raw();
     const point center = ( project_to<coords::ms>( tile ) + point( SEEX, SEEY ) ).raw();
-    const bridge_span_owner spans = wide_bridge_spans_at( world, tile, mapped, arterials );
     int best_score = -1;
     std::vector<const wide_bridge_span *> diag_spans;
-    for( const wide_bridge_span &span : *spans ) {
-        if( span.high < span.low ) {
+    ( void )arterials;
+    for( std::size_t si = 0; si < spans->size(); ++si ) {
+        const wide_bridge_span &span = ( *spans )[si];
+        const span_tile_bounds &sb = span_bounds[si];
+        if( span.high < span.low ||
+            tile.x() < sb.x0 || tile.x() > sb.x1 ||
+            tile.y() < sb.y0 || tile.y() > sb.y1 ) {
             continue;
         }
         const auto bounds = span_corner_bounds( span, box_min );
@@ -140,7 +222,7 @@ wide_bridge_cell eval_bridge_footprint_cell( const ccb::sim::WorldRuntime *const
                                     max_across >= span.across_low - road_span &&
                                     min_across <= span.across_high + road_span &&
                                     span.ramp_distance( center ) >= 4.0;
-        if( span_underpass && !grounded_controlled_highway_at( world, tile ) ) {
+        if( span_underpass && !grounded_highway ) {
             cell.elevated_underpass = true;
         }
         const bool road_overpass = span.overpass && !span.follow_terrain &&
@@ -219,14 +301,20 @@ std::vector<wide_route> highway_connection_routes( const ccb::sim::WorldRuntime 
         point_abs_omt origin, int width, int height, bool city_streets )
 {
     std::vector<wide_route> result;
-    std::set<std::tuple<point, point, int, bool, bool>> seen;
-    const point first = divide_xy_round_to_minus_infinity( origin.raw() - point( 128, 128 ), 64 ) * 64;
+    const point first = divide_xy_round_to_minus_infinity( origin.raw() - point( 86, 86 ), 64 ) * 64;
     const point last = divide_xy_round_to_minus_infinity(
-                           origin.raw() + point( width + 128, height + 128 ), 64 ) * 64;
+                           origin.raw() + point( width + 85, height + 85 ), 64 ) * 64;
+    if( !has_any_road( first - point( 24, 24 ), last + point( 87, 87 ), 4 ) ) {
+        return result;
+    }
+    std::set<std::tuple<point, point, int, bool, bool>> seen;
     const point low = origin.raw() * road_span - point( 12, 12 );
     const point high = ( origin.raw() + point( width, height ) ) * road_span + point( 12, 12 );
     for( int y = first.y; y <= last.y; y += 64 ) {
         for( int x = first.x; x <= last.x; x += 64 ) {
+            if( !has_any_road( point( x - 24, y - 24 ), point( x + 87, y + 87 ), 4 ) ) {
+                continue;
+            }
             const bridge_span_owner plans = highway_plans_at( world, point_abs_omt( x, y ), city_streets );
             for( const wide_bridge_span &span : *plans ) {
                 for( const wide_route &route : span.connections ) {
@@ -374,19 +462,110 @@ std::vector<highway_ramp_outlet> highway_ramp_outlets( const ccb::sim::WorldRunt
     return result;
 }
 
+namespace transport_detail
+{
+namespace
+{
+void apply_bridge_bucket_span( const ccb::sim::WorldRuntime *const world,
+                               point origin_raw, int width, int height,
+                               int x0, int y0, int x1, int y1,
+                               bool mapped, bool arterials,
+                               const std::vector<unsigned char> &roads,
+                               const std::vector<road_cell> &network,
+                               const std::vector<unsigned char> &grounded_mask,
+                               const bridge_span_owner &spans,
+                               const std::vector<span_tile_bounds> &span_bounds,
+                               const wide_bridge_span &span,
+                               const span_tile_bounds &b,
+                               std::vector<wide_bridge_cell> &result )
+{
+    if( span.high < span.low ) {
+        return;
+    }
+    const int ty0 = std::max( origin_raw.y + y0, b.y0 );
+    const int ty1 = std::min( origin_raw.y + y1 - 1, b.y1 );
+    const int tx0 = std::max( origin_raw.x + x0, b.x0 );
+    const int tx1 = std::min( origin_raw.x + x1 - 1, b.x1 );
+    if( ty0 > ty1 || tx0 > tx1 || width <= 0 || height <= 0 ) {
+        return;
+    }
+    for( int ty = ty0; ty <= ty1; ++ty ) {
+        const int y = ty - origin_raw.y;
+        for( int tx = tx0; tx <= tx1; ++tx ) {
+            const int x = tx - origin_raw.x;
+            const std::size_t idx = static_cast<std::size_t>( y ) * width + x;
+            const wide_bridge_cell &cur = result[idx];
+            if( cur.present || cur.elevated_underpass || cur.overpass_ns || cur.overpass_ew ||
+                cur.block_local_ns || cur.block_local_ew || cur.covered_by_span ||
+                cur.masked_diagonal_links != 0 ) {
+                continue;
+            }
+            const road_cell *net_cell = mapped ? &network[idx] : nullptr;
+            const bool grounded = !grounded_mask.empty() ? grounded_mask[idx] != 0 :
+                                  grounded_controlled_highway_at( world, point_abs_omt( tx, ty ) );
+            result[idx] = eval_bridge_footprint_cell(
+                              world, point_abs_omt( tx, ty ), mapped, arterials,
+                              roads[idx] != 0, net_cell, spans, span_bounds, grounded );
+        }
+    }
+}
+} // namespace
+} // namespace transport_detail
+
 std::vector<wide_bridge_cell> wide_bridge_footprint( const ccb::sim::WorldRuntime *const world,
         point_abs_omt origin, int width, int height, bool mapped, bool arterials,
         const std::vector<unsigned char> &roads )
 {
-    std::vector<wide_bridge_cell> result( width * height );
+    std::vector<wide_bridge_cell> result( static_cast<std::size_t>( width ) * height );
+    if( width <= 0 || height <= 0 ) {
+        return result;
+    }
+    constexpr int side = 64;
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const point c_min = divide_xy_round_to_minus_infinity( first, side ) * side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, side ) * side;
+    struct active_bucket {
+        int cx = 0;
+        int cy = 0;
+        transport_detail::bridge_span_owner spans;
+    };
+    std::vector<active_bucket> active_buckets;
+    for( int cy = c_min.y; cy <= c_max.y; cy += side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += side ) {
+            const transport_detail::bridge_span_owner spans =
+                transport_detail::wide_bridge_spans_at(
+                    world, point_abs_omt( cx, cy ), mapped, arterials );
+            if( !spans->empty() ) {
+                active_buckets.push_back( { cx, cy, spans } );
+            }
+        }
+    }
+    if( active_buckets.empty() ) {
+        return result;
+    }
     const auto network = mapped ? road_network( world, origin, width, height, arterials ) :
                          std::vector<road_cell> {};
-    for( int y = 0; y < height; ++y ) {
-        for( int x = 0; x < width; ++x ) {
-            const road_cell *net_cell = mapped ? &network[y * width + x] : nullptr;
-            result[y * width + x] = transport_detail::eval_bridge_footprint_cell(
-                                        world, origin + point( x, y ), mapped, arterials,
-                                        roads[y * width + x] != 0, net_cell );
+    std::vector<unsigned char> grounded_mask;
+    if( world != nullptr ) {
+        transport_detail::fill_grounded_controlled_highway_rect(
+            world, origin, width, height, grounded_mask );
+    }
+    for( const active_bucket &bucket : active_buckets ) {
+        const int y0 = std::max( 0, bucket.cy - first.y );
+        const int y1 = std::min( height, bucket.cy + side - first.y );
+        const int x0 = std::max( 0, bucket.cx - first.x );
+        const int x1 = std::min( width, bucket.cx + side - first.x );
+        std::vector<transport_detail::span_tile_bounds> span_bounds;
+        span_bounds.reserve( bucket.spans->size() );
+        for( const transport_detail::wide_bridge_span &span : *bucket.spans ) {
+            span_bounds.push_back( transport_detail::compute_span_tile_bounds( span ) );
+        }
+        for( std::size_t si = 0; si < bucket.spans->size(); ++si ) {
+            transport_detail::apply_bridge_bucket_span(
+                world, first, width, height, x0, y0, x1, y1, mapped, arterials,
+                roads, network, grounded_mask, bucket.spans, span_bounds,
+                ( *bucket.spans )[si], span_bounds[si], result );
         }
     }
     return result;
@@ -399,41 +578,35 @@ std::vector<unsigned char> building_blocked_road_footprint(
     std::vector<unsigned char> result = mapped ?
                                         wide_highway_footprint( world, origin, width, height, true, false ) :
                                         std::vector<unsigned char>( width * height, 0 );
-    const std::vector<unsigned char> controlled =
-        wide_highway_footprint( world, origin, width, height, true, arterials );
+    const std::vector<unsigned char> controlled_raw =
+        transport_detail::highway_footprint_rect_raw( world, origin, width, height, true, arterials );
     for( std::size_t i = 0; i < result.size(); ++i ) {
-        if( controlled_highway_at( world, origin + point( static_cast<int>( i % width ),
-                                   static_cast<int>( i / width ) ), arterials ) ) {
-            result[i] = std::max( result[i], controlled[i] );
+        if( ( controlled_raw[i] & 0x80U ) != 0 ) {
+            result[i] = std::max( result[i], static_cast<unsigned char>( controlled_raw[i] & 0x7FU ) );
         }
     }
-    for( int y = 0; y < height; ++y ) {
-        for( int x = 0; x < width; ++x ) {
-            if( result[y * width + x] != 0 ) {
-                continue;
-            }
-            const point_abs_omt tile = origin + point( x, y );
+    if( width <= 0 || height <= 0 ) {
+        return result;
+    }
+    constexpr int side = 64;
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const point c_min = divide_xy_round_to_minus_infinity( first, side ) * side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, side ) * side;
+    for( int cy = c_min.y; cy <= c_max.y; cy += side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += side ) {
             const transport_detail::bridge_span_owner spans =
-                transport_detail::wide_bridge_spans_at( world, tile, mapped, arterials );
+                transport_detail::wide_bridge_spans_at(
+                    world, point_abs_omt( cx, cy ), mapped, arterials );
             if( spans->empty() ) {
                 continue;
             }
-            const point box_min = project_to<coords::ms>( tile ).raw();
-            for( const transport_detail::wide_bridge_span &span : *spans ) {
-                if( span.overpass || span.high < span.low ) {
-                    continue;
-                }
-                const auto bounds = transport_detail::span_corner_bounds( span, box_min );
-                const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
-                const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );
-                const bool overlaps_deck_or_ramp = bounds[1] > ext_lo && bounds[0] < ext_hi &&
-                                                   bounds[3] > span.across_low && bounds[2] < span.across_high;
-                if( overlaps_deck_or_ramp ||
-                    transport_detail::intersects_approach_building_setback( span, box_min ) ) {
-                    result[y * width + x] = 1;
-                    break;
-                }
-            }
+            const int y0 = std::max( 0, cy - first.y );
+            const int y1 = std::min( height, cy + side - first.y );
+            const int x0 = std::max( 0, cx - first.x );
+            const int x1 = std::min( width, cx + side - first.x );
+            transport_detail::mark_blocked_spans_in_bucket(
+                world, *spans, first, width, x0, y0, x1, y1, result );
         }
     }
     return result;
@@ -444,20 +617,22 @@ bool building_blocked_road_at( const ccb::sim::WorldRuntime *const world, point_
 {
     constexpr int side = 64;
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
-    const int flags = ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 );
+    const int flags = ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) |
+                      ( elevation_active( world ) ? 4 : 0 );
     const tripoint key( bucket, flags );
     transport_detail::TransportWorldCache *const cache_owner =
         transport_detail::get_transport_cache( world );
     std::shared_ptr<const std::vector<unsigned char>> cells;
     if( cache_owner != nullptr ) {
-        cells = cache_owner->building_blocked.get( key, {} );
+        cells = cache_owner->get_locked( cache_owner->building_blocked, key,
+                                         std::shared_ptr<const std::vector<unsigned char>> {} );
     }
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
                     building_blocked_road_footprint( world, point_abs_omt( bucket ), side, side,
                             mapped, city_streets ) );
         if( cache_owner != nullptr ) {
-            cache_owner->building_blocked.insert( 512, key, cells );
+            cache_owner->insert_locked( cache_owner->building_blocked, 512, key, cells );
         }
     }
     const point local = tile.raw() - bucket;

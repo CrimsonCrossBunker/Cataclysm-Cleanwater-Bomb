@@ -224,3 +224,15 @@ JsonValue json_loader::from_flexbuffer_slice( std::shared_ptr<const std::string>
     flexbuffers::Reference buffer_root = flexbuffer_root_from_storage( parsed->get_storage() );
     return JsonValue( std::move( parsed ), buffer_root, nullptr, 0 );
 }
+
+void json_loader::clear_caches()
+{
+    save_caches.clear();
+    user_cache_ptr.reset();
+    user_cache_root.clear();
+    memorial_cache_ptr.reset();
+    memorial_cache_root.clear();
+    data_cache_ptr.reset();
+    config_cache_ptr.reset();
+    base_cache_ptr.reset();
+}

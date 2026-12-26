@@ -245,8 +245,9 @@ end)
 
 ccb.runtime.handler("dlg_act_isherwood_family_duplicates_barry_travelling_home_barry", function(ctx)
     local r = services.npcs.find_unique("BARRY_MISSION")
-    if r.ok and r.value then
-        hooks.call("dda:exodii_robofac.barry_teleport_home", { actor = r.value, target = dlg.u(ctx) })
+    local handle = r and r.ok and r.value and r.value.handle or nil
+    if handle then
+        hooks.call("dda:exodii_robofac.barry_teleport_home", { actor = handle, target = dlg.u(ctx) })
     end
 end)
 

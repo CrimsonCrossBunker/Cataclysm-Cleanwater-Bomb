@@ -12,6 +12,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enum_conversions.h" // IWYU pragma: keep
+#include "domains/missions/mission_companion.h"
 #include "domains/systems/type_id.h"
 
 class JsonObject;

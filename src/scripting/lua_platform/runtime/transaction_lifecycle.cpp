@@ -333,6 +333,11 @@ bool content_transaction::find_overmap_special_handler(
                std::string( special_id ), std::string( phase ), handler_id );
 }
 
+bool content_transaction::has_overmap_special_handlers() const
+{
+    return pimpl_->world.has_overmap_special_handlers();
+}
+
 bool content_transaction::find_vehicle_part_handler(
     const std::string_view part_id, const std::string_view phase,
     std::string &handler_id ) const

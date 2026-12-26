@@ -123,6 +123,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "m1911",
     copy_from = "gun_base_45_semi_pistol",
+    inheritance = { add = { flags = { "SINGLE_ACTION" } } },
     looks_like = "glock_17",
     name = ccb.content.text("M1911 pistol"),
     description = ccb.content.text("A semi-automatic pistol chambered in .45 ACP and accepting M1911 magazines."),
@@ -337,6 +338,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "usp_45",
     copy_from = "gun_base_45_semi_pistol",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.text("USP .45 pistol"),
     description = ccb.content.text("A semi-automatic pistol chambered in .45 ACP and accepting USP magazines."),
     variant_kind = "gun",

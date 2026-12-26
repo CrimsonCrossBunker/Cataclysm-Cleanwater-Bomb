@@ -160,6 +160,9 @@ struct SimWorld {
 
     std::chrono::seconds time_played_at_last_load; // NOLINT(cata-serialize)
     std::chrono::time_point<std::chrono::steady_clock> time_of_last_load; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_wait_overlay_redraw{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_wait_terrain_redraw{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_async_render_pub{}; // NOLINT(cata-serialize)
     int moves_since_last_save = 0; // NOLINT(cata-serialize)
     std::time_t last_save_timestamp = 0; // NOLINT(cata-serialize)
 

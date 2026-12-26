@@ -5,6 +5,7 @@ add_executable(
         format.cpp
         format_main.cpp
         ${CMAKE_SOURCE_DIR}/src/domains/systems/json.cpp
+        ${CMAKE_SOURCE_DIR}/src/domains/systems/json_out.cpp
         ${CMAKE_SOURCE_DIR}/src/domains/systems/json_object.cpp
         ${CMAKE_SOURCE_DIR}/src/domains/systems/json_array.cpp
         ${CMAKE_SOURCE_DIR}/src/domains/systems/json_text_in.cpp

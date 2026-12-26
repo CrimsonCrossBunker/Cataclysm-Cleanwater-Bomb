@@ -37,7 +37,6 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
@@ -134,7 +133,7 @@ std::string input_context::get_action_name( const std::string &action_id ) const
 
     // 2) Check if the hotkey has a name
     const action_attributes &attributes = inp_mngr.get_action_attributes( action_id, category, nullptr,
-        true );
+                                          true );
     if( !attributes.name.empty() ) {
         return attributes.name.translated();
     }
@@ -143,7 +142,7 @@ std::string input_context::get_action_name( const std::string &action_id ) const
     // this context that is masking the global hotkey. Fallback to the global
     // hotkey's name.
     const action_attributes &default_attributes = inp_mngr.get_action_attributes( action_id,
-        default_context_id, nullptr, true );
+            default_context_id, nullptr, true );
     if( !default_attributes.name.empty() ) {
         return default_attributes.name.translated();
     }
@@ -405,8 +404,8 @@ std::optional<input_event> hotkey_for_action( const action_id action,
         const int maximum_modifier_count, const bool restrict_to_printable )
 {
     const std::vector<input_event> keys = keys_bound_to( action,
-        maximum_modifier_count,
-        restrict_to_printable );
+                                          maximum_modifier_count,
+                                          restrict_to_printable );
     if( keys.empty() ) {
         return std::nullopt;
     } else {

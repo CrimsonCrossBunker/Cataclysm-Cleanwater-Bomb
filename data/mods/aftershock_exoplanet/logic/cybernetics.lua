@@ -51,8 +51,8 @@ end
 
 ccb.content.add(ccb.content.Bionic {
     id = "afs_bio_chemical_enhancement_rig",
-    name = "Chemical Enhancement Rig and computer",
-    description = "An implanted AI module and medication dispenser calculates the optimal chemical mix to keep you on your toes and ready for combat.  This bionic must be active to function and while it functions your body is at a heightened performance but if it turns off it will take you several days to get back to normal.  There are a significant number of baseline bonuses granted by this setup but people around will notice your junkie behavior.  This bionic must be active to function.",
+    name = ccb.content.text("Chemical Enhancement Rig and computer"),
+    description = ccb.content.text("An implanted AI module and medication dispenser calculates the optimal chemical mix to keep you on your toes and ready for combat.  This bionic must be active to function and while it functions your body is at a heightened performance but if it turns off it will take you several days to get back to normal.  There are a significant number of baseline bonuses granted by this setup but people around will notice your junkie behavior.  This bionic must be active to function."),
     activation_energy_millijoules = 100000,
     over_time_energy_millijoules = 20000,
     charge_time_turns = 60,
@@ -71,8 +71,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "afs_speed_injection",
-    name = "Speed Injection System",
-    description = "The chemical injection system and microcomputer that when activated greatly enhances your reaction times and overall speed.  Upon deactivation, the user may experience dizziness, heart palpitations and ravenous appetites.",
+    name = ccb.content.text("Speed Injection System"),
+    description = ccb.content.text("The chemical injection system and microcomputer that when activated greatly enhances your reaction times and overall speed.  Upon deactivation, the user may experience dizziness, heart palpitations and ravenous appetites."),
     activation_energy_millijoules = 100000,
     over_time_energy_millijoules = 20000,
     charge_time_turns = 60,
@@ -81,8 +81,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "afs_healing_injection",
-    name = "Pain Suppression Injection System",
-    description = "The chemical injection system and microcomputer that when activated gives a burst of chemicals that allows your blood to work a little harder at stabilizing the body and then flushes your system with a powerful anesthetic that allows you to continue operating at high capacity.  Upon deactivation, the user may experience extreme lethargy, sudden loss of consciousness, among other symptoms that may prove potentially fatal if not in a safe location.",
+    name = ccb.content.text("Pain Suppression Injection System"),
+    description = ccb.content.text("The chemical injection system and microcomputer that when activated gives a burst of chemicals that allows your blood to work a little harder at stabilizing the body and then flushes your system with a powerful anesthetic that allows you to continue operating at high capacity.  Upon deactivation, the user may experience extreme lethargy, sudden loss of consciousness, among other symptoms that may prove potentially fatal if not in a safe location."),
     activation_energy_millijoules = 100000,
     over_time_energy_millijoules = 20000,
     charge_time_turns = 60,
@@ -92,8 +92,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "afs_strength_injection",
-    name = "Strength Injection System",
-    description = "The chemical injection system and microcomputer that, when activated, provides a steroid burst, significantly enhancing strength and stamina while accelerating metabolism.  Upon deactivation, the user may experience sleepiness and feel worn down.",
+    name = ccb.content.text("Strength Injection System"),
+    description = ccb.content.text("The chemical injection system and microcomputer that, when activated, provides a steroid burst, significantly enhancing strength and stamina while accelerating metabolism.  Upon deactivation, the user may experience sleepiness and feel worn down."),
     activation_energy_millijoules = 100000,
     over_time_energy_millijoules = 20000,
     charge_time_turns = 60,
@@ -102,8 +102,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "bio_shield_weak",
-    name = "HawkingCorps Mark I Shield",
-    description = "Imagine a computer inside your body playing pong against the universe.  The paddles are made of -color glass condensate- and any and all of their specific functions are the intellectual property of the Hawking Corporation and/or its local subsidiaries.\n-From the owners manual of HawkingCorps Mark I Shield.\n\nActivating the shield will create an energy shield capable of negating a modest amount of damage from weak or improvised weapons.",
+    name = ccb.content.text("HawkingCorps Mark I Shield"),
+    description = ccb.content.text("Imagine a computer inside your body playing pong against the universe.  The paddles are made of -color glass condensate- and any and all of their specific functions are the intellectual property of the Hawking Corporation and/or its local subsidiaries.\n-From the owners manual of HawkingCorps Mark I Shield.\n\nActivating the shield will create an energy shield capable of negating a modest amount of damage from weak or improvised weapons."),
     activation_energy_millijoules = 10000000,
     over_time_energy_millijoules = 1000000,
     charge_time_turns = 1,
@@ -116,8 +116,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "bio_shield_medium",
-    name = "HawkingCorps Mark V Shield",
-    description = "Powerful and covert, the Mark V Shield is a military-grade shielding system developed for use within UICA's special service branches.  Although much more effective than anything that could be conceived with current technology, it remains a pale imitation of the Hyperspace Age systems it was reverse-engineered from.\n\nActivating the shield will create an energy barrier capable of withstanding a modest amount of melee and ranged damage.",
+    name = ccb.content.text("HawkingCorps Mark V Shield"),
+    description = ccb.content.text("Powerful and covert, the Mark V Shield is a military-grade shielding system developed for use within UICA's special service branches.  Although much more effective than anything that could be conceived with current technology, it remains a pale imitation of the Hyperspace Age systems it was reverse-engineered from.\n\nActivating the shield will create an energy barrier capable of withstanding a modest amount of melee and ranged damage."),
     activation_energy_millijoules = 10000000,
     over_time_energy_millijoules = 2000000,
     charge_time_turns = 1,
@@ -131,8 +131,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "bio_shield_heavy",
-    name = "Kinetic Annulment System",
-    description = "A powerful shielding system salvaged from a pre-Discontinuity robotic warframe, crudely adapted for compatibility with biological hosts.  Powerful enough to withstand prolonged assault from anti-vehicle weaponry.",
+    name = ccb.content.text("Kinetic Annulment System"),
+    description = ccb.content.text("A powerful shielding system salvaged from a pre-Discontinuity robotic warframe, crudely adapted for compatibility with biological hosts.  Powerful enough to withstand prolonged assault from anti-vehicle weaponry."),
     activation_energy_millijoules = 1500000000,
     over_time_energy_millijoules = 100000000,
     charge_time_turns = 1,
@@ -146,8 +146,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "afs_bio_blade_fire",
-    name = "Bioweapon Thermal Conduits",
-    description = "An improved ulnar sheath equipped with thermal inductors allows for the super heating of all types of implanted bladed weaponry.  While this bionic is active, any deployed bionic blades will deal additional fire damage to targets.",
+    name = ccb.content.text("Bioweapon Thermal Conduits"),
+    description = ccb.content.text("An improved ulnar sheath equipped with thermal inductors allows for the super heating of all types of implanted bladed weaponry.  While this bionic is active, any deployed bionic blades will deal additional fire damage to targets."),
     activation_energy_millijoules = 1500000,
     over_time_energy_millijoules = 250000,
     occupied_bodyparts = {
@@ -161,8 +161,8 @@ ccb.content.add(ccb.content.Bionic {
 })
 ccb.content.add(ccb.content.Bionic {
     id = "afs_bio_blade_electric",
-    name = "Bioweapon Superconductive Channels",
-    description = "Paired capacitor banks maintain implanted bladed weaponry under constant electrical charge.  While this bionic is active, any deployed bionic blades will deal additional electric damage with a chance of the damage arcing to other nearby targets.",
+    name = ccb.content.text("Bioweapon Superconductive Channels"),
+    description = ccb.content.text("Paired capacitor banks maintain implanted bladed weaponry under constant electrical charge.  While this bionic is active, any deployed bionic blades will deal additional electric damage with a chance of the damage arcing to other nearby targets."),
     activation_energy_millijoules = 1500000,
     over_time_energy_millijoules = 1000000,
     occupied_bodyparts = {

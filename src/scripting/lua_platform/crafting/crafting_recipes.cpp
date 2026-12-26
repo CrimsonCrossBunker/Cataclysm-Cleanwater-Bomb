@@ -39,6 +39,7 @@ class temp_crafting_inventory;
 
 
 #include "scripting/lua_platform/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace cata::lua_platform::crafting_detail
 {
@@ -219,10 +220,10 @@ recipe_availability availability_for(
     recipe_availability result;
     result.known = player.has_recipe( &value );
     result.required_skills =
-        player.has_recipe_requirements( value );
+        ccb::domains::character::has_recipe_requirements( player,  value );
     result.required_proficiencies =
         value.character_has_required_proficiencies( player );
-    result.morale = player.has_morale_to_craft();
+    result.morale = ccb::domains::character::has_morale_to_craft( player );
     const std::function<bool( const item & )> filter =
         value.get_component_filter();
     result.materials =

@@ -7,7 +7,8 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
@@ -221,7 +222,8 @@ protocol::CommandResult handle_melee( sim::WorldRuntime &rt, sim::WorldMutationL
     }
     Creature *victim = rt.services().creatures->creature_at( bub, true );
     if( victim == nullptr || victim == who || victim->is_dead_state() ||
-        ( !who->is_adjacent( victim, false ) && !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
+        ( !who->is_adjacent( victim, false ) &&
+          !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
         return protocol::CommandResult::rejected(
                    "no_target", "No reachable living target at melee coordinates" );
     }
@@ -430,6 +432,7 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
             return protocol::CommandResult::rejected( "partner_missing", "MP hooks unavailable" );
         }
         JsonValue jv = json_loader::from_string( pa.raw_request_json );
+        jv.bind_world( &rt );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         bool transferred = false;
@@ -529,6 +532,7 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
     const tripoint_abs_ms actor_pos = who->pos_abs();
     const int actor_id = who->getID().get_value();
     JsonValue jv = json_loader::from_string( inv_act.raw_request_json );
+    jv.bind_world( &rt );
     JsonObject jo = jv.get_object();
     jo.allow_omitted_members();
     ctx->raw_response = rt.mp_hooks()->execute_inventory_activity_request(

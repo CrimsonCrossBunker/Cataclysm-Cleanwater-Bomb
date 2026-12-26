@@ -31,7 +31,7 @@ end
 
 local function take_mutagen(character)
     if value(services.mutations.has_id_text(character, "HOMULLUS_EXPANDED_MUTATIONS")) then
-        value(services.mutations.grant(character, services.types.id("mutation", "HOMULLUS_NO_DOLL_MUTATIONS")))
+        value(services.mutations.replace(character, services.types.id("mutation", "HOMULLUS_NO_DOLL_MUTATIONS")))
     end
 end
 

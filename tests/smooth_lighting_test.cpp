@@ -182,7 +182,8 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     const level_cache &ch = here.access_cache( 0 );
     const lit_level ll = ch.visibility_cache[distant_light.x()][distant_light.y()];
     REQUIRE( ll == lit_level::BRIGHT_ONLY );
-    const float apparent = ccb::domains::maps::apparent_light_helper( ch, distant_light ).apparent_light;
+    const float apparent = ccb::domains::maps::apparent_light_helper( ch,
+                           distant_light ).apparent_light;
     CHECK_FALSE( smooth_lighting::classify_light_cell( ll, apparent,
                  here.get_visibility_variables_cache().vision_threshold ).detail );
 }
@@ -396,11 +397,33 @@ TEST_CASE( "lightmap_keys_refill_on_each_texel_input", "[smooth_lighting]" )
             CHECK( keys.needs_fill( -1, inputs ) );
         }
     }
-    WHEN( "the screen shows another part of the bubble" ) {
+    WHEN( "the screen shows a subset within the already filled area" ) {
         settings.area = half_open_rectangle<point>( point( 20, 5 ), point( 126, 126 ) );
         keys.begin_frame( settings );
-        THEN( "the level refills" ) {
+        THEN( "the cached levels remain valid without refilling" ) {
+            CHECK_FALSE( keys.needs_fill( 0, inputs ) );
+            CHECK_FALSE( keys.needs_fill( -1, inputs ) );
+            REQUIRE( keys.covered_area().has_value() );
+            CHECK( keys.covered_area()->p_min == point( 5, 5 ) );
+            CHECK( keys.covered_area()->p_max == point( 126, 126 ) );
+        }
+    }
+    WHEN( "the screen shrinks dramatically after zooming in" ) {
+        settings.area = half_open_rectangle<point>( point( 50, 50 ), point( 90, 90 ) );
+        keys.begin_frame( settings );
+        THEN( "the oversized cache resets to the smaller viewport area" ) {
             CHECK( keys.needs_fill( 0, inputs ) );
+            REQUIRE( keys.covered_area().has_value() );
+            CHECK( keys.covered_area()->p_min == point( 50, 50 ) );
+            CHECK( keys.covered_area()->p_max == point( 90, 90 ) );
+        }
+    }
+    WHEN( "the screen extends outside the cached bubble area" ) {
+        settings.area = half_open_rectangle<point>( point( 0, 5 ), point( 130, 126 ) );
+        keys.begin_frame( settings );
+        THEN( "every level refills for the expanded area" ) {
+            CHECK( keys.needs_fill( 0, inputs ) );
+            CHECK( keys.needs_fill( -1, inputs ) );
         }
     }
     WHEN( "vision threshold moves" ) {

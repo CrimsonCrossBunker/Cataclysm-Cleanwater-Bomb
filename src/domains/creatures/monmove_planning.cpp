@@ -59,6 +59,11 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 using ccb::internal::monmove_split::target_map;
 
@@ -123,7 +128,7 @@ monster_plan::monster_plan( const monster &mon ) :
     group_morale = mon.has_flag( mon_flag_GROUP_MORALE ) && mon.morale < mon.type->morale;
 }
 
-void monster::anger_hostile_seen( const monster_plan &mon_plan )
+void ccb::domains::creatures::anger_hostile_seen( monster &mon,  const monster_plan &mon_plan )
 {
     if( mon_plan.fleeing ) {
         // runng away, too busy to be angry
@@ -131,37 +136,38 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
     }
 
     // Decide that the player is too annoying, less likely than the other triggers
-    const monster_planning_reaction reaction = react_to_hostile_sighting( { anger, morale },
+    const monster_planning_reaction reaction = react_to_hostile_sighting( { mon.anger, mon.morale },
             mon_plan.angers_hostile_seen, mon_plan.fleeing );
     if( reaction.draw_aggro &&
-        ccb::sim::random::ratio( world(),  reaction.values.anger, reaction.denominator ) ) {
+        ccb::sim::random::ratio( mon.world(),  reaction.values.anger, reaction.denominator ) ) {
         if( mon_plan.target->world() != nullptr &&
             mon_plan.target == mon_plan.target->world()->primary_avatar() ) {
-            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", name() );
+            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", mon.name() );
         } else {
-            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", name(),
+            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", mon.name(),
                            mon_plan.target->get_name() );
         }
-        aggro_character = true;
+        mon.aggro_character = true;
     }
 }
 
-void monster::anger_mating_season( const monster_plan &mon_plan )
+void ccb::domains::creatures::anger_mating_season( monster &mon,  const monster_plan &mon_plan )
 {
-    if( mon_plan.angers_mating_season > 0 && anger <= 30 ) {
-        if( mating_angry() ) {
-            const monster_planning_reaction reaction = react_to_mating_season( { anger, morale },
+    if( mon_plan.angers_mating_season > 0 && mon.anger <= 30 ) {
+        if( ccb::domains::creatures::mating_angry( mon ) ) {
+            const monster_planning_reaction reaction = react_to_mating_season( { mon.anger, mon.morale },
                     mon_plan.angers_mating_season, true );
-            anger = reaction.values.anger;
-            if( reaction.draw_aggro && ccb::sim::random::ratio( world(),  anger, reaction.denominator ) ) {
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by season", name() );
-                aggro_character = true;
+            mon.anger = reaction.values.anger;
+            if( reaction.draw_aggro &&
+                ccb::sim::random::ratio( mon.world(),  mon.anger, reaction.denominator ) ) {
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by season", mon.name() );
+                mon.aggro_character = true;
             }
         }
     }
 }
 
-void monster::anger_cub_threatened( monster_plan &mon_plan )
+void ccb::domains::creatures::anger_cub_threatened( monster &mon,  monster_plan &mon_plan )
 {
     if( mon_plan.angers_cub_threatened < 0 ) {
         // return early, not angered by cubs being threatened
@@ -175,43 +181,45 @@ void monster::anger_cub_threatened( monster_plan &mon_plan )
     // (e.g. zombies), which turns a per-monster O(M) into O(M^2) in hordes.
     // Behaviour is bit-for-bit identical: no anger/morale/aggro writes, no
     // rate_target calls, no RNG consumed.
-    if( type->baby_type.baby_monster.is_null() &&
-        type->baby_type.baby_monster_group.is_null() ) {
+    if( mon.type->baby_type.baby_monster.is_null() &&
+        mon.type->baby_type.baby_monster_group.is_null() ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime *const rt = world();
+    const ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
     for( monster &tmp : rt->creatures()->all_monsters() ) {
         bool is_baby = false;
-        if( !type->baby_type.baby_monster.is_null() ) {
-            is_baby = type->baby_type.baby_monster == tmp.type->id;
+        if( !mon.type->baby_type.baby_monster.is_null() ) {
+            is_baby = mon.type->baby_type.baby_monster == tmp.type->id;
         }
-        if( !type->baby_type.baby_monster_group.is_null() ) {
-            is_baby = MonsterGroupManager::IsMonsterInGroup( type->baby_type.baby_monster_group, tmp.type->id );
+        if( !mon.type->baby_type.baby_monster_group.is_null() ) {
+            is_baby = MonsterGroupManager::IsMonsterInGroup( mon.type->baby_type.baby_monster_group,
+                      tmp.type->id );
         }
         if( is_baby ) {
             // baby nearby; is the player too close?
             mon_plan.dist = tmp.rate_target( *mon_plan.target, mon_plan.dist, mon_plan.smart_planning );
             if( mon_plan.dist <= 3 ) {
                 //proximity to baby; monster gets furious and less likely to flee
-                const monster_planning_values reaction = react_to_threatened_cub( { anger, morale },
+                const monster_planning_values reaction = react_to_threatened_cub( { mon.anger, mon.morale },
                         mon_plan.angers_cub_threatened );
-                anger = reaction.anger;
-                morale = reaction.morale;
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by threatening %s", name(),
+                mon.anger = reaction.anger;
+                mon.morale = reaction.morale;
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by threatening %s",
+                               mon.name(),
                                tmp.name() );
-                aggro_character = true;
+                mon.aggro_character = true;
             }
         }
     }
 }
 
-bool monster::mating_angry() const
+bool ccb::domains::creatures::mating_angry( const monster &mon )
 {
     bool mating_angry = false;
-    season_type season = season_of_year( world(), calendar::now( world() ) );
-    for( const std::string &elem : type->baby_flags ) {
+    season_type season = season_of_year( mon.world(), calendar::now( mon.world() ) );
+    for( const std::string &elem : mon.type->baby_flags ) {
         if( ( season == SUMMER && elem == "SUMMER" ) ||
             ( season == WINTER && elem == "WINTER" ) ||
             ( season == SPRING && elem == "SPRING" ) ||
@@ -283,7 +291,7 @@ static void plan_monster_npc_targets( monster &mon, const map &here,
                 mon.aggro_character = true;
             }
             mon.morale = near_reaction.values.morale;
-            mon.anger_mating_season( mon_plan );
+            ccb::domains::creatures::anger_mating_season( mon,  mon_plan );
         }
         const monster_planning_values seen_reaction = react_to_seen_hostile( { mon.anger, mon.morale },
                 mon_plan.angers_hostile_seen, mon_plan.fears_hostile_seen, mon_plan.fleeing,
@@ -291,7 +299,7 @@ static void plan_monster_npc_targets( monster &mon, const map &here,
         mon.anger = seen_reaction.anger;
         if( !mon_plan.fleeing && valid_targets != 0 ) {
             mon.morale = seen_reaction.morale;
-            mon.anger_hostile_seen( mon_plan );
+            ccb::domains::creatures::anger_hostile_seen( mon,  mon_plan );
         }
     }
 }
@@ -485,7 +493,7 @@ static void commit_monster_plan_goal( monster &mon, map &here, Character &player
         }
     } else if( mon.friendly > 0 && ccb::sim::random::chance( player_character.world(),  3 ) ) {
         mon.friendly--;
-    } else if( mon.is_pet_follow() && mon.sees( here, player_character ) &&
+    } else if( ccb::domains::creatures::is_pet_follow( mon ) && mon.sees( here, player_character ) &&
                ( mon.pos_abs().z() == player_character.pos_abs().z() ||
                  mon.pos_abs().z() == mon.get_dest().z() ) ) {
         follow_goal( player_character );
@@ -497,7 +505,8 @@ void monster::plan()
     namespace profile = monster_motion_profile;
     profile::frame *const active = ccb::internal::monmove_split::active_profile( *this );
     profile::scope timing( active, profile::stage::plan_setup );
-    if( is_weather_frozen() || is_weather_dormant() ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) ) {
         return;
     }
     CATA_PROFILE_SCOPE();
@@ -523,7 +532,7 @@ void monster::plan()
         mon_plan.target = &player_character;
         anger = react_to_seen_hostile( { anger, morale }, mon_plan.angers_hostile_seen, 0,
                                        mon_plan.fleeing, true ).anger;
-        anger_hostile_seen( mon_plan );
+        ccb::domains::creatures::anger_hostile_seen( *this,  mon_plan );
         if( mon_plan.dist <= 5 ) {
             const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
                     mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
@@ -534,9 +543,9 @@ void monster::plan()
                 aggro_character = true;
             }
             morale = near_reaction.values.morale;
-            anger_mating_season( mon_plan );
+            ccb::domains::creatures::anger_mating_season( *this,  mon_plan );
         }
-        anger_cub_threatened( mon_plan );
+        ccb::domains::creatures::anger_cub_threatened( *this,  mon_plan );
     } else if( friendly != 0 && !mon_plan.docile ) {
         timing.next( profile::stage::plan_friendly );
         const auto consider = [&]( monster & tmp ) {

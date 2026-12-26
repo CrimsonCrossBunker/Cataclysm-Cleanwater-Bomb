@@ -43,6 +43,7 @@
 #include "player_helpers.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_stunned( "stunned" );
@@ -119,7 +120,7 @@ TEST_CASE( "wild_charge_is_available_without_a_weapon_but_requires_trotting",
     CHECK_FALSE( avatar_action::mounted_charge_available( player, true ) );
     player.set_movement_mode( move_mode_run );
     CHECK( avatar_action::mounted_charge_available( player, true ) );
-    while( horse.get_load_weight() <= horse.weight_capacity() ) {
+    while( ccb::domains::creatures::get_load_weight( horse ) <= horse.weight_capacity() ) {
         horse.add_item( item( itype_anvil ) );
     }
     CHECK_FALSE( avatar_action::mounted_charge_available( player, true ) );
@@ -138,7 +139,8 @@ TEST_CASE( "wild_charge_requires_two_clear_tiles_of_runup",
     player.mind().activity.do_turn( player );
     CHECK_FALSE( player.mind().activity );
     CHECK( target.get_hp() == initial_hp );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_wild_charge ) == 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,
+            tec_wild_charge ) == 0_turns );
 }
 
 TEST_CASE( "wild_charge_respects_contact_defenses_and_blocking",
@@ -298,7 +300,8 @@ TEST_CASE( "wild_charge_survives_saving_and_hits_with_the_mount_instead_of_the_w
     REQUIRE( player.mind().activity );
     player.mind().activity.do_turn( player );
     REQUIRE( player.mind().activity );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_mounted_charge ) > 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,
+            tec_mounted_charge ) > 0_turns );
     CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_wild_charge ) > 0_turns );
 
     std::ostringstream saved;

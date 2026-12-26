@@ -27,6 +27,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_ridden( "ridden" );
 static const material_id material_cotton( "cotton" );

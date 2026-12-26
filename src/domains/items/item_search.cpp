@@ -22,7 +22,6 @@
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
-#include "domains/creatures/monster.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/string_formatter.h"

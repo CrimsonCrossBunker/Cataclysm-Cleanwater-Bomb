@@ -30,15 +30,15 @@ local function caster_buff(spell_id, name, description, effect_id, minimum, maxi
     }:lua_impact(spell_id)
 end
 
-content.add(caster_buff("biokinetic_heightened_reflexes_monster", "Heightened Reflexes enemy check",
-    "Applies Enhanced Reflexes when a hostile target is detected.", "effect_monster_heightened_reflex", 180, 990))
-content.upsert_spell(caster_buff("biokinetic_heightened_reflexes_enhanced_monster", "Heightened Reflexes enemy check",
-    "Applies an even stronger version of Heightened Reflexes when a hostile target is detected.",
+content.add(caster_buff("biokinetic_heightened_reflexes_monster", content.text("Heightened Reflexes enemy check"),
+    content.text("Applies Enhanced Reflexes when a hostile target is detected."), "effect_monster_heightened_reflex", 180, 990))
+content.upsert_spell(caster_buff("biokinetic_heightened_reflexes_enhanced_monster", content.text("Heightened Reflexes enemy check"),
+    content.text("Applies an even stronger version of Heightened Reflexes when a hostile target is detected."),
     "effect_monster_heightened_reflex_enhanced", 270, 1530))
-content.add(caster_buff("electrokinetic_neuro_acceleration_monster", "Neuro-Acceleration monster enemy check",
-    "Applies Neuro-Acceleration when a hostile target is detected.", "effect_monster_neuro_acceleration", 225, 742))
-content.add(caster_buff("electrokinetic_neuro_acceleration_enhanced_monster", "Neuro-Acceleration Enhanced monster enemy check",
-    "Applies an enhanced version of Neuro-Acceleration when a hostile target is detected.",
+content.add(caster_buff("electrokinetic_neuro_acceleration_monster", content.text("Neuro-Acceleration monster enemy check"),
+    content.text("Applies Neuro-Acceleration when a hostile target is detected."), "effect_monster_neuro_acceleration", 225, 742))
+content.add(caster_buff("electrokinetic_neuro_acceleration_enhanced_monster", content.text("Neuro-Acceleration Enhanced monster enemy check"),
+    content.text("Applies an enhanced version of Neuro-Acceleration when a hostile target is detected."),
     "effect_monster_neuro_acceleration_enhanced", 225, 742))
 
 local mindsight_5 = id("effect", "eff_mind_seeing_bonus_5")
@@ -53,7 +53,7 @@ end)
 
 content.add(content.Spell {
     id = "whispering_amalgamation_apply_mindsight",
-    name = "Eater apply mindsight",
+    name = content.text("Eater apply mindsight"),
     description = ccb.content.text("Add the effect to give the whispering_amalgamation mindsight."),
     message = ccb.content.text("You cast %s!"),
     sound_description = ccb.content.text("an explosion."),

@@ -173,11 +173,12 @@ void scores_ui_impl::init_data()
 
     for( const auto &entry : kills_data.monster_kills() ) {
         const int num_kills = entry.second;
-        const mtype &m = entry.first.obj();
-        const std::string &symbol = m.sym;
-        nc_color color = m.color;
-        const std::string &name = m.nname();
-        monster_kills_data.emplace_back( num_kills, symbol, color, name );
+        if( entry.first.is_valid() ) {
+            const mtype &m = entry.first.obj();
+            monster_kills_data.emplace_back( num_kills, m.sym, m.color, m.nname() );
+        } else {
+            monster_kills_data.emplace_back( num_kills, "?", c_light_gray, entry.first.str() );
+        }
     }
     auto sort_by_count_then_name = []( auto & a, auto & b ) {
         return

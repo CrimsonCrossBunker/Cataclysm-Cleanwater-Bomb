@@ -15,7 +15,6 @@
 #include "domains/camp/basecamp.h" // IWYU pragma: export
 #include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/camp/faction_camp.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export

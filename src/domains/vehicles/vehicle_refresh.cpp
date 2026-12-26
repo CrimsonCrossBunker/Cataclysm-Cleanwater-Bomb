@@ -41,7 +41,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
@@ -62,6 +61,9 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -83,6 +85,7 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.loose_parts.clear();
     veh.wheelcache.clear();
     veh.rail_wheelcache.clear();
+    veh.rail_profile.clear();
     veh.rotors.clear();
     veh.balloons.clear();
     veh.propellers.clear();
@@ -99,11 +102,16 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.cable_ports.clear();
     veh.control_req_parts.clear();
     veh.shells.clear();
+    veh.light_parts.clear();
+    veh.uncovered_cargo_parts.clear();
+    veh.item_processor_parts.clear();
+    veh.misc_active_parts.clear();
     veh.world_tile_parts.clear();
+    veh.has_fluid_tanks = false;
+    veh.has_multi_z_parts = false;
 
     veh.alternator_load = 0;
     veh.extra_drag = 0_W;
-    veh.all_wheels_on_one_axis = true;
 
     veh.mount_min.x() = 123;
     veh.mount_min.y() = 123;
@@ -114,10 +122,48 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.smart_controller_state = std::nullopt;
 }
 
+void index_vehicle_aux_part( vehicle &veh, const vpart_reference &vp, size_t p,
+                             const vpart_info &vpi )
+{
+    if( vpi.has_flag( "MUFFLER" ) ) {
+        veh.mufflers.push_back( p );
+    }
+    if( vpi.has_flag( "PLANTER" ) ) {
+        veh.planters.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+        veh.accessories.push_back( p );
+    }
+    if( ( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) &&
+        !vpi.has_flag( "NO_POWER_CONNECTION" ) ) {
+        veh.cable_ports.push_back( p );
+    }
+    if( vpi.has_control_req() ) {
+        veh.control_req_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) {
+        veh.shells.push_back( p );
+    }
+    if( vp.part().is_light() ) {
+        veh.light_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_CARGO ) && !vpi.has_flag( "COVERED" ) ) {
+        veh.uncovered_cargo_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_AUTO_COOKER ) || vpi.has_flag( VPFLAG_WASHING_MACHINE ) ||
+        vpi.has_flag( VPFLAG_DISHWASHER ) || vpi.has_flag( VPFLAG_AUTOCLAVE ) ||
+        vpi.has_flag( VPFLAG_MWS ) || vpi.has_flag( VPFLAG_RECHARGE ) ) {
+        veh.item_processor_parts.push_back( p );
+    }
+    if( !vp.part().is_fake &&
+        ( vpi.has_flag( VPFLAG_AUTO_COOKER ) || vpi.has_flag( "STEREO" ) ||
+          vpi.has_flag( "CHIMES" ) || vpi.has_flag( "CRASH_TERRAIN_AROUND" ) ) ) {
+        veh.misc_active_parts.push_back( p );
+    }
+}
+
 void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size_t p,
-                                   const vpart_info &vpi, const point_rel_ms &pt,
-                                   int &first_wheel_y_mount, int &railwheel_xmin,
-                                   int &railwheel_ymin, int &railwheel_xmax, int &railwheel_ymax )
+                                   const vpart_info &vpi, const point_rel_ms &pt )
 {
     if( vpi.has_flag( VPFLAG_ALTERNATOR ) ) {
         veh.alternators.push_back( p );
@@ -176,17 +222,11 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     }
     if( vpi.has_flag( VPFLAG_WHEEL ) && vpi.has_flag( VPFLAG_RAIL ) ) {
         veh.rail_wheelcache.push_back( p );
-        if( first_wheel_y_mount == INT_MAX ) {
-            first_wheel_y_mount = vp.part().mount.y();
+        const int rail_pos = vp.part().mount.y();
+        if( std::find( veh.rail_profile.cbegin(), veh.rail_profile.cend(),
+                       rail_pos ) == veh.rail_profile.cend() ) {
+            veh.rail_profile.push_back( rail_pos );
         }
-        if( first_wheel_y_mount != vp.part().mount.y() ) {
-            // vehicle have wheels on different axis
-            veh.all_wheels_on_one_axis = false;
-        }
-        railwheel_xmin = std::min( railwheel_xmin, pt.x() );
-        railwheel_ymin = std::min( railwheel_ymin, pt.y() );
-        railwheel_xmax = std::max( railwheel_xmax, pt.x() );
-        railwheel_ymax = std::max( railwheel_ymax, pt.y() );
     }
     if( ( vpi.has_flag( "STEERABLE" ) && veh.part_with_feature( pt, "STEERABLE", true ) != -1 ) ||
         vpi.has_flag( "TRACKED" ) ) {
@@ -210,28 +250,11 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     } else if( !veh.camera_on && vpi.has_flag( "CAMERA" ) ) {
         vp.part().enabled = false;
     }
-    if( vpi.has_flag( "TURRET" ) && !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
+    if( vpi.has_flag( "TURRET" ) &&
+        !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
         vp.part().enabled = false;
     }
-    if( vpi.has_flag( "MUFFLER" ) ) {
-        veh.mufflers.push_back( p );
-    }
-    if( vpi.has_flag( "PLANTER" ) ) {
-        veh.planters.push_back( p );
-    }
-    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
-        veh.accessories.push_back( p );
-    }
-    if( ( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) &&
-        !vpi.has_flag( "NO_POWER_CONNECTION" ) ) {
-        veh.cable_ports.push_back( p );
-    }
-    if( vpi.has_control_req() ) {
-        veh.control_req_parts.push_back( p );
-    }
-    if( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) {
-        veh.shells.push_back( p );
-    }
+    index_vehicle_aux_part( veh, vp, p, vpi );
 }
 
 void rebuild_vehicle_fake_parts( vehicle &veh, bool remove_fakes )
@@ -334,7 +357,6 @@ void vehicle::refresh( const bool remove_fakes )
     ccb::domains::vehicles::power_grid::invalidate_power_graphs( world() );
     clear_vehicle_refresh_caches( *this );
 
-    int first_wheel_y_mount = INT_MAX;
     // Used to sort part list so it displays properly when examining
     struct sort_veh_part_vector {
         vehicle *veh;
@@ -343,10 +365,6 @@ void vehicle::refresh( const bool remove_fakes )
         }
     } svpv = { this };
 
-    int railwheel_xmin = INT_MAX;
-    int railwheel_ymin = INT_MAX;
-    int railwheel_xmax = INT_MIN;
-    int railwheel_ymax = INT_MIN;
     bool refresh_done = false;
 
     // Main loop over all vehicle parts.
@@ -377,24 +395,24 @@ void vehicle::refresh( const bool remove_fakes )
             floating.push_back( p );
         }
 
+        if( vpi.has_flag( VPFLAG_FLUIDTANK ) ) {
+            has_fluid_tanks = true;
+        }
+        if( vp.part().mount_level != 0 ) {
+            has_multi_z_parts = true;
+        }
         if( vp.part().is_unavailable() ) {
             continue;
         }
-        index_available_vehicle_part( *this, vp, p, vpi, pt, first_wheel_y_mount,
-                                      railwheel_xmin, railwheel_ymin, railwheel_xmax,
-                                      railwheel_ymax );
+        index_available_vehicle_part( *this, vp, p, vpi, pt );
     }
 
-    rail_wheel_bounding_box.p1 = point_rel_ms( railwheel_xmin, railwheel_ymin );
-    rail_wheel_bounding_box.p2 = point_rel_ms( railwheel_xmax, railwheel_ymax );
     front_left.x() = mount_max.x();
     front_left.y() = mount_min.y();
     front_right = mount_max;
 
     if( !refresh_done ) {
         mount_min = mount_max = point_rel_ms::zero;
-        rail_wheel_bounding_box.p1 = point_rel_ms::zero;
-        rail_wheel_bounding_box.p2 = point_rel_ms::zero;
     }
 
     rebuild_vehicle_fake_parts( *this, remove_fakes );
@@ -410,6 +428,7 @@ void vehicle::refresh( const bool remove_fakes )
     coeff_air_dirty = true;
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     occupied_cache_pos = tripoint_abs_ms::invalid;
+    cargo_light_cache_dirty = true;
     if( map_cache_revision < UINT64_MAX ) {
         ++map_cache_revision;
     }

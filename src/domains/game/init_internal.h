@@ -4,7 +4,6 @@
 
 #include <cstdint> // IWYU pragma: export
 #include <string_view> // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 
 namespace ccb::internal::init_split
 {

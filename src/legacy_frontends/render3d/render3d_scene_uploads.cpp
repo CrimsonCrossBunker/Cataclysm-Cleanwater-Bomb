@@ -500,10 +500,13 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
     }
     const bool tint = get_option<bool>( "COLORED_LIGHTING" );
     const float vision_threshold = here.get_visibility_variables_cache().vision_threshold;
-    if( slot.light_tint != tint || slot.light_vision_threshold != vision_threshold ) {
+    const int z_origin = here.z_origin();
+    if( slot.light_tint != tint || slot.light_vision_threshold != vision_threshold ||
+        slot.light_z_origin != z_origin ) {
         slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
         slot.light_tint = tint;
         slot.light_vision_threshold = vision_threshold;
+        slot.light_z_origin = z_origin;
     }
     constexpr size_t layer_texels = static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_Y;
     const size_t texture_texels = layer_texels * OVERMAP_LAYERS;
@@ -511,15 +514,19 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         g_light_pixels.resize( texture_texels );
         g_light_generations.fill( std::numeric_limits<uint64_t>::max() );
     }
-    if( g_light_tint != tint || g_light_vision_threshold != vision_threshold ) {
+    static int g_light_z_origin = 0;
+    if( g_light_tint != tint || g_light_vision_threshold != vision_threshold ||
+        g_light_z_origin != z_origin ) {
         g_light_generations.fill( std::numeric_limits<uint64_t>::max() );
         g_light_tint = tint;
         g_light_vision_threshold = vision_threshold;
+        g_light_z_origin = z_origin;
     }
     bool any_update = false;
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+    for( int z = here.min_z(); z <= here.max_z(); ++z ) {
         const level_cache &cache = here.get_cache_ref( z );
-        any_update = any_update || slot.light_generations[z + OVERMAP_DEPTH] != cache.lightmap_generation;
+        any_update = any_update ||
+                     slot.light_generations[here.layer_for_z( z )] != cache.lightmap_generation;
     }
     if( !any_update ) {
         return true;
@@ -535,8 +542,8 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         return false;
     }
     const std::array<float, 3> white{ 1.0f, 1.0f, 1.0f };
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        const int layer = z + OVERMAP_DEPTH;
+    for( int z = here.min_z(); z <= here.max_z(); ++z ) {
+        const int layer = here.layer_for_z( z );
         const level_cache &cache = here.get_cache_ref( z );
         if( slot.light_generations[layer] == cache.lightmap_generation ) {
             continue;

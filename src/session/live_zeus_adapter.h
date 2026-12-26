@@ -65,7 +65,6 @@ class live_zeus_adapter final : public sim::inspect_target_iface,
         sim::WorldRuntime *runtime_ = nullptr;
 };
 
-sim::zeus_executor &shared_live_zeus_executor();
 live_zeus_adapter &shared_live_zeus_adapter();
 
 } // namespace ccb::session

@@ -1,6 +1,7 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
 #include "protocol/command.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/world/choice_session.h"
 
 #include <array>
@@ -11,7 +12,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"
 #include "domains/items/auto_pickup.h"
@@ -114,6 +116,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -283,7 +288,7 @@ bool apply_sharp_terrain_hazard( map &here, Character &who, const tripoint_bub_m
     if( who.get_hp() > sharp_damage ) {
         const bodypart_id bp = who.get_random_body_part();
         if( who.deal_damage( nullptr, bp, damage_instance( damage_cut,
-                sharp_damage ) ).total_damage() > 0 ) {
+                             sharp_damage ) ).total_damage() > 0 ) {
             if( !still_at_origin() ) {
                 return false;
             }
@@ -325,7 +330,7 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
     if( ccb::domains::maps::has_graffiti_at( here, dest_loc ) ) {
         if( !who.has_trait( trait_ILLITERATE ) ) {
             who.add_msg_if_player( m_info, _( "Written here: %s" ), ccb::domains::maps::graffiti_at( here,
-                    dest_loc ) );
+                                   dest_loc ) );
         } else {
             who.add_msg_if_player( m_info, _( "Something is written here, but you are unable to read it." ) );
         }
@@ -603,7 +608,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -810,18 +816,15 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_dec.reset();
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_ter.reset();
-    // offset because load_map expects the coordinates of the top left corner, but the
-    // player will be centered in the middle of the map.
-    const tripoint_abs_sm map_sm_pos =
-        project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    ccb::sim::session::ScopedLoadingProgress loading_guard( "Loading area...", 0, MAPSIZE );
+    const tripoint_abs_sm map_sm_pos = project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE,
+                                       HALF_MAPSIZE );
     const tripoint_bub_ms previous_local_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
     load_map( wr, map_sm_pos );
     const tripoint_bub_ms player_pos = atlas && debug_landing ?
                                        here.get_bub( project_to<coords::ms>( om_dest ) + point( SEEX, SEEY ) ) :
                                        previous_local_pos;
     if( move_player ) {
-        // Reserve the landing before loading creatures: the old absolute position
-        // is no longer inside this bubble. Apply landing effects after population.
         sw.u.setpos( here, player_pos, false );
     }
     if( hosting ) {
@@ -840,7 +843,7 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
         }
         if( debug_landing ) {
             if( const shared_ptr_fast<monster> blocker = sw.critter_tracker->find( here.get_abs(
-                    player_pos ) ) ) {
+                        player_pos ) ) ) {
                 remove_zombie( wr, *blocker );
             }
         }

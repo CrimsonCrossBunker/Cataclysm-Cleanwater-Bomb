@@ -28,6 +28,7 @@
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_crafting_ops.h"
 
 int Character::sum_character_part_hp() const
 {
@@ -453,7 +454,7 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
                 return out;
             }
             const crafting_cost_context ctx = crafting_cost_context::for_proficiencies( *who );
-            for( const recipe *rec : who->get_learned_recipes() ) {
+            for( const recipe *rec : ccb::domains::character::get_learned_recipes( *who ) ) {
                 if( rec && !rec->is_null() && !rec->obsolete ) {
                     out.push_back( { rec->ident().str(), rec->result_name(), rec->category.str(),
                                      who->can_make( rec, 1 ),

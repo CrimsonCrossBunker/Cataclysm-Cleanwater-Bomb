@@ -55,7 +55,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_GUNSMITH_CONVERT_TO_TYPE",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_GUNSMITH_SERVICES",
         },
     },
@@ -794,7 +794,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_GUNSMITH_SERVICES",
             switch = true,
         },

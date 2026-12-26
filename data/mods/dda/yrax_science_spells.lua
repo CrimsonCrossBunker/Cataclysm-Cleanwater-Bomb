@@ -2,8 +2,8 @@ local content = require("ccb").content
 
 content.add(content.Spell {
     id = "yrax_science_team",
-    name = "Yrax science team",
-    description = "Summons yrax science drones.",
+    name = content.text("Yrax science team"),
+    description = content.text("Summons yrax science drones."),
     flags = { "PERMANENT", "HOSTILE_SUMMON", "SPAWN_GROUP" },
     valid_targets = { "ground", "self" },
     max_level = 1,
@@ -18,8 +18,8 @@ content.add(content.Spell {
 
 content.add(content.Spell {
     id = "yrax_teleport_plasma",
-    name = "Distanglement",
-    description = "Spacetime combusts as the yrax force passage.",
+    name = content.text("Distanglement"),
+    description = content.text("Spacetime combusts as the yrax force passage."),
     valid_targets = { "hostile", "ground", "self", "ally" },
     effect = "attack",
     shape = "blast",

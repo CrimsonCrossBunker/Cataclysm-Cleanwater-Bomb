@@ -103,21 +103,25 @@ TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
 
         // test sweeping a zombie (succeed)
         REQUIRE( target_1.get_size() == 3 );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ).has_value() );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ).has_value() );
         // Being downed disables the attack
         target_1.add_effect( effect_downed, 1_days );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test sweeping a big zomb (fail)
         REQUIRE( target_2.get_size() == 5 );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test sweeping a slime (fail)
         REQUIRE( target_3.get_size() == 3 );
         REQUIRE( target_3.type->bodytype == "blob" );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
     }
 
     SECTION( "Test stun" ) {
@@ -131,22 +135,26 @@ TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
         // test stunning a feral (succeed)
         REQUIRE( target_1.get_size() == 3 );
         REQUIRE( !target_1.type->in_species( species_ZOMBIE ) );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ).has_value() );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ).has_value() );
         // Being stunned disables the attack
         target_1.add_effect( effect_stunned, 1_days );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test stunning a zombie (fail)
         REQUIRE( target_2.get_size() == 3 );
         REQUIRE( target_2.type->in_species( species_ZOMBIE ) );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test stunning a slime (fail)
         REQUIRE( target_3.get_size() == 3 );
         REQUIRE( target_3.type->in_species( species_SLIME ) );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
     }
     SECTION( "Test knockback" ) {
         const matec_id &tec = *test_style_ma1->techniques.find( test_tech_condition_knockback );
@@ -158,23 +166,27 @@ TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
 
         // test throwing a feral (succeed)
         REQUIRE( target_1.get_size() == 3 );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ).has_value() );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ).has_value() );
         // Being downed disables the attack
         target_1.add_effect( effect_downed, 1_days );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test throwing a large target (fail)
         REQUIRE( target_2.get_size() == 5 );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(), false, false,
-                                         false ).has_value() );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_2, dude.used_weapon(),
+                false, false,
+                false ).has_value() );
         // test throwing a monster grabbing you (succeed)
         dude.add_effect( effect_grabbed, 1_days );
         target_3.add_effect( effect_grabbing, 1_days );
         REQUIRE( target_3.get_size() == 3 );
         REQUIRE( target_3.get_grab_strength() == 0 );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(), false, false,
-                                        false ).has_value() );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_3, dude.used_weapon(), false,
+                false,
+                false ).has_value() );
     }
 }
 
@@ -278,7 +290,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
             calendar::turn ) == 0_turns );
 
     target.set_dodge_bonus( 1000 );
-    REQUIRE( dude.active_technique_availability( technique ).success() );
+    REQUIRE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
              false, false,
              false, true ) );
@@ -291,7 +303,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.get_moves() < 1000 );
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
-    CHECK_FALSE( dude.active_technique_availability( technique ).success() );
+    CHECK_FALSE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     const std::vector<matec_id> visible = ccb::domains::character::active_techniques( dude,  true );
     CHECK( std::find( visible.begin(), visible.end(), technique ) != visible.end() );
     const std::vector<matec_id> usable = ccb::domains::character::active_techniques( dude );
@@ -304,7 +316,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
     calendar::turn += 8_seconds;
-    CHECK( dude.active_technique_availability( technique ).success() );
+    CHECK( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
@@ -339,7 +351,7 @@ TEST_CASE( "active_technique_cooldowns_do_not_disable_automatic_techniques",
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     dude.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds,
             calendar::turn );
-    CHECK_FALSE( dude.active_technique_availability( technique ).success() );
+    CHECK_FALSE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     CHECK( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
             false, false, false ) );
 }

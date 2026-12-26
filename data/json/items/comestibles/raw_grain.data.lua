@@ -12,17 +12,45 @@ ccb.content.define_item {
     survival_price = "50 cent",
     materials = { "veggy" },
     volume = "195 ml",
-    flags = { "EATEN_HOT", "RAW" },
+    flags = { "EATEN_HOT", "RAW", "FRESH_GRAIN" },
     stackable = true,
     comestible = {
         shelf_life = "5 days",
         kind = "FOOD",
+        calories = 132,
+        smoking_result = "dry_corn_cob",
+        vitamins = {
+            { id = "vitC", amount = 12 },
+            { id = "iron", amount = 4 },
+            { id = "veggy_allergen", amount = 1 },
+        },
+    },
+}
+
+ccb.content.define_item {
+    id = "dry_corn_cob",
+    name = ccb.content.plural_text("dried corn cob", "dried corn cobs"),
+    mass = "125 g",
+    color = "yellow",
+    symbol = "%",
+    looks_like = "corn",
+    description = ccb.content.text("A dried corn cob full of hard, desiccated golden kernels.  It will keep indefinitely and can be shelled for dried kernels or boiled to eat."),
+    price = "1 USD 70 cent",
+    survival_price = "50 cent",
+    materials = { "veggy" },
+    volume = "195 ml",
+    flags = { "EDIBLE_FROZEN", "RAW", "INEDIBLE", "CATTLE", "SMOKED", "NUTRIENT_OVERRIDE" },
+    stackable = true,
+    comestible = {
+        kind = "FOOD",
+        quench = -10,
         calories = 132,
         vitamins = {
             { id = "vitC", amount = 12 },
             { id = "iron", amount = 4 },
             { id = "veggy_allergen", amount = 1 },
         },
+        pet_food = { "CATTLEFOOD" },
     },
 }
 
@@ -115,8 +143,9 @@ ccb.content.define_item {
     name = ccb.content.plural_text("popcorn cob", "popcorn cobs"),
     copy_from = "corn",
     description = ccb.content.text("A popcorn cob full of popcorn kernels.  You can eat them on the cob or shell it for cooking."),
-    comestible = { kind = "FOOD", fun = -2 },
+    comestible = { kind = "FOOD", fun = -2, smoking_result = "null" },
     use_actions = { { kind = "consume_drug", used_up_item = "empty_corn_cob", moves = 500 } },
+    inheritance = { remove = { flags = { "FRESH_GRAIN" } } },
 }
 
 ccb.content.define_item {

@@ -101,6 +101,9 @@ void jmapgen_objects::merge_parameters_into( mapgen_parameters &params,
     std::unordered_set<const jmapgen_piece *> seen;
     for( const jmapgen_obj &obj : objects ) {
         const jmapgen_piece *piece = obj.second.get();
+        if( piece->phase() != mapgen_phase::nested_mapgen ) {
+            continue;
+        }
         if( !seen.insert( piece ).second ) {
             continue;
         }

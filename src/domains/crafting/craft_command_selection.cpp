@@ -40,6 +40,11 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/crafting/craft_command_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
 namespace
 {
@@ -199,15 +204,16 @@ std::optional<std::vector<attention_plan>> read_craft_plans( const Character &wh
         attention_plan plan;
         plan.choice = static_cast<step_choice>( choice );
         entry.read( "alarm", plan.alarm_offset, true );
-        if( current && static_cast<int>( index ) < ccb::domains::items::get_current_step( *(current) ) ) {
-            const auto &old = ccb::domains::items::get_step_plans( *(current) );
+        if( current && static_cast<int>( index ) < ccb::domains::items::get_current_step( *( current ) ) ) {
+            const auto &old = ccb::domains::items::get_step_plans( *( current ) );
             const attention_plan previous = index < old.size() ? old[index] : attention_plan{};
             if( plan.choice != previous.choice || plan.alarm_offset != previous.alarm_offset ) {
                 return std::nullopt;
             }
         } else if( plan.choice == step_choice::set_timer ) {
             if( rec.steps()[index].attention != step_attention::unattended ||
-                !( who.has_watch() || who.has_alarm_clock() ) || !plan.alarm_offset ) {
+                !( ccb::domains::character::has_watch( who ) || ccb::domains::character::has_alarm_clock( who ) ) ||
+                !plan.alarm_offset ) {
                 return std::nullopt;
             }
             const bool inflight = current &&
@@ -328,7 +334,7 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
             break;
         }
     }
-    if( !matched || !who.can_start_craft( &*id, command.flags, batch ) ) {
+    if( !matched || !ccb::domains::character::can_start_craft( who,  &*id, command.flags, batch ) ) {
         return std::nullopt;
     }
     if( id->has_steps() ) {
@@ -345,7 +351,8 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
             }
             return choice;
         };
-        command.step_tool_allocs = ccb::internal::craft_command_split::allocate_step_tools( who, *id, batch, select, cancelled, -1 );
+        command.step_tool_allocs = ccb::internal::craft_command_split::allocate_step_tools( who, *id, batch,
+                                   select, cancelled, -1 );
         if( cancelled || index != command.step_tool_choices.size() ) {
             return std::nullopt;
         }
@@ -362,7 +369,8 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
     }
     command.plans = std::move( *plans );
     const auto filter = id->get_component_filter( command.flags );
-    if( !ccb::domains::character::preview_crafting_components( who,  command.item_selections, batch, filter ) ) {
+    if( !ccb::domains::character::preview_crafting_components( who,  command.item_selections, batch,
+            filter ) ) {
         return std::nullopt;
     }
     if( data.has_object( "start" ) ) {
@@ -390,7 +398,8 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
 }
 
 craft_resume_selection::craft_resume_selection( const item &craft ) :
-    recipe( ccb::domains::items::get_making( craft ).ident() ), batch( ccb::domains::items::get_making_batch_size( craft ) ),
+    recipe( ccb::domains::items::get_making( craft ).ident() ),
+    batch( ccb::domains::items::get_making_batch_size( craft ) ),
     progress( craft.item_counter ), step( ccb::domains::items::get_current_step( craft ) ),
     replaces_tools( !ccb::domains::items::has_tools_to_continue( craft ) )
 {
@@ -400,7 +409,8 @@ bool craft_resume_selection::matches( const item &craft ) const
 {
     return craft.is_craft() && recipe == ccb::domains::items::get_making( craft ).ident() &&
            batch == ccb::domains::items::get_making_batch_size( craft ) && progress == craft.item_counter &&
-           step == ccb::domains::items::get_current_step( craft ) && replaces_tools == !ccb::domains::items::has_tools_to_continue( craft );
+           step == ccb::domains::items::get_current_step( craft ) &&
+           replaces_tools == !ccb::domains::items::has_tools_to_continue( craft );
 }
 
 std::optional<craft_resume_selection> craft_resume_selection::prepare( Character &who, item &craft )
@@ -409,7 +419,8 @@ std::optional<craft_resume_selection> craft_resume_selection::prepare( Character
         return std::nullopt;
     }
     craft_resume_selection selected( craft );
-    if( !ccb::domains::character::can_continue_craft( who,  craft, ccb::domains::items::get_continue_reqs( craft ), &selected ) ) {
+    if( !ccb::domains::character::can_continue_craft( who,  craft,
+            ccb::domains::items::get_continue_reqs( craft ), &selected ) ) {
         return std::nullopt;
     }
     return selected;
@@ -482,7 +493,9 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
     data.read( "components", selected.components, true );
     data.read( "tools", selected.tools, true );
     const requirement_data requirements = ccb::domains::items::get_continue_reqs( craft );
-    if( !canonical_selections( selected.components, requirements.get_components(), 1, false ) ) {
+    const bool debug_hs = who.has_trait( trait_DEBUG_HS );
+    if( !( debug_hs && selected.components.empty() ) &&
+        !canonical_selections( selected.components, requirements.get_components(), 1, false ) ) {
         return std::nullopt;
     }
     const ::recipe &rec = ccb::domains::items::get_making( craft );
@@ -490,7 +503,9 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
         return std::nullopt;
     }
     if( selected.replaces_tools ) {
-        if( rec.has_steps() ) {
+        if( debug_hs && selected.tools.empty() ) {
+            selected.allocations.clear();
+        } else if( rec.has_steps() ) {
             size_t index = 0;
             bool cancelled = false;
             const auto choose = [&]( const std::vector<tool_comp> &group ) {
@@ -504,11 +519,13 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
                 }
                 return choice;
             };
-            const bool prior_full = ccb::domains::items::get_step_tool_allocs( craft ).size() == rec.steps().size();
+            const bool prior_full = ccb::domains::items::get_step_tool_allocs( craft ).size() ==
+                                    rec.steps().size();
             const int current = std::clamp( selected.step, 0,
                                             static_cast<int>( rec.steps().size() ) - 1 );
-            auto fresh = ccb::internal::craft_command_split::allocate_step_tools( who, rec, selected.batch, choose, cancelled,
-                                              prior_full ? current : -1 );
+            auto fresh = ccb::internal::craft_command_split::allocate_step_tools( who, rec, selected.batch,
+                         choose, cancelled,
+                         prior_full ? current : -1 );
             if( cancelled || index != selected.tools.size() ) {
                 return std::nullopt;
             }
@@ -527,7 +544,8 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
             }
             selected.allocations = retain_paid_tools( craft, { step0 } );
         }
-        if( !selected_tools_available( who, selected.tools, selected.batch, rec.has_steps() ) ) {
+        if( !( debug_hs && selected.tools.empty() ) &&
+            !selected_tools_available( who, selected.tools, selected.batch, rec.has_steps() ) ) {
             return std::nullopt;
         }
     } else if( !selected.tools.empty() ) {
@@ -536,7 +554,8 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
     const auto base_filter = rec.get_component_filter( selected.flags );
     const auto filter = [&]( const item & component ) {
         return base_filter( component ) &&
-               ( ccb::domains::items::is_container_empty( component ) || !ccb::domains::items::is_watertight_container( component ) );
+               ( ccb::domains::items::is_container_empty( component ) ||
+                 !ccb::domains::items::is_watertight_container( component ) );
     };
     if( !selected.components.empty() &&
         !ccb::domains::character::preview_crafting_components( who,  selected.components, 1, filter ) ) {
@@ -553,16 +572,19 @@ bool craft_resume_selection::apply( Character &who, item &craft ) const
     const auto base_filter = ccb::domains::items::get_making( craft ).get_component_filter( flags );
     const auto filter = [&]( const item & component ) {
         return base_filter( component ) &&
-               ( ccb::domains::items::is_container_empty( component ) || !ccb::domains::items::is_watertight_container( component ) );
+               ( ccb::domains::items::is_container_empty( component ) ||
+                 !ccb::domains::items::is_watertight_container( component ) );
     };
     auto validated = components;
     if( !components.empty() &&
-        ( !canonical_selections( validated, ccb::domains::items::get_continue_reqs( craft ).get_components(), 1, false ) ||
+        ( !canonical_selections( validated,
+                                 ccb::domains::items::get_continue_reqs( craft ).get_components(), 1, false ) ||
           !ccb::domains::character::preview_crafting_components( who,  components, 1, filter ) ) ) {
         return false;
     }
-    if( replaces_tools && !selected_tools_available( who, tools, batch,
-            ccb::domains::items::get_making( craft ).has_steps() ) ) {
+    if( replaces_tools && !( who.has_trait( trait_DEBUG_HS ) && tools.empty() ) &&
+        !selected_tools_available( who, tools, batch,
+                                   ccb::domains::items::get_making( craft ).has_steps() ) ) {
         return false;
     }
     for( const auto &selection : components ) {

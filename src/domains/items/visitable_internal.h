@@ -3,9 +3,7 @@
 #define CATA_SRC_VISITABLE_INTERNAL_H
 
 #include <climits> // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include <limits> // IWYU pragma: export
 
 template <typename T>
 inline T visitable_sum_no_wrap( T a, T b )

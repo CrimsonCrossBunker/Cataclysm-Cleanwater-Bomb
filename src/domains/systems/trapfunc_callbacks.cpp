@@ -35,6 +35,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 
 static const damage_type_id damage_bullet( "bullet" );
@@ -136,7 +139,7 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
         player_character.mod_moves( -get_speed() * 1.5 );
         ccb::domains::game::update_map( *wr, player_character );
     } else {
-        stumble_involuntary();
+        ccb::domains::creatures::stumble_involuntary( *this );
     }
     if( ccb::sim::random::range( here.world(),  0, 10 ) > get_dodge() ) {
         deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure,
@@ -355,9 +358,9 @@ void Creature::on_goo_trap_effect( map &here )
         std::vector<bodypart_id> bps = get_ground_contact_bodyparts();
         add_msg_player_or_npc( m_bad,
                                string_format( _( "The acidic goo eats away at your %s!" ),
-                                       string_for_ground_contact_bodyparts( bps ) ),
+                                              string_for_ground_contact_bodyparts( bps ) ),
                                string_format( _( "The acidic goo eats away at <npcname>'s %s!" ),
-                                       string_for_ground_contact_bodyparts( bps ) ) );
+                                              string_for_ground_contact_bodyparts( bps ) ) );
         check_dead_state( &here );
     }
 }

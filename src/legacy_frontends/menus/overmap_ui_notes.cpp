@@ -14,6 +14,7 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
@@ -522,8 +523,8 @@ bool search( const ui_adaptor &om_ui, overmap_sidebar &sidebar, tripoint_abs_omt
     const std::string term = string_input_popup()
                              .title( _( "Search term:" ) )
                              .description( string_format( "%s\n%s",
-                                     _( "Multiple entries separated with comma (,). Excludes starting with hyphen (-)." ),
-                                     colorize( enumerate_as_string( act_descs, enumeration_conjunction::none ), c_green ) ) )
+                                           _( "Multiple entries separated with comma (,). Excludes starting with hyphen (-)." ),
+                                           colorize( enumerate_as_string( act_descs, enumeration_conjunction::none ), c_green ) ) )
                              .desc_color( c_white ).identifier( "overmap_search" ).query_string();
     if( term.empty() ) {
         return false;
@@ -657,3 +658,46 @@ void place_ter_or_special( const ui_adaptor &om_ui, tripoint_abs_omt &curs,
     uistate.place_special = nullptr;
 }
 } // namespace overmap_ui
+
+void ui::omap::range_mark( const tripoint_abs_omt &origin, int range, bool add_notes,
+                           const std::string &message )
+{
+    std::vector<tripoint_abs_omt> note_pts;
+    if( trigdist ) {
+        note_pts.reserve( range * 7 );
+        for( const tripoint_abs_omt &pos : points_on_radius_circ( origin, range ) ) {
+            note_pts.emplace_back( pos );
+        }
+    } else {
+        note_pts.reserve( range * 8 );
+        for( int x = origin.x() - range; x < origin.x() + range + 1; x++ ) {
+            note_pts.emplace_back( x, origin.y() - range, origin.z() );
+            note_pts.emplace_back( x, origin.y() + range, origin.z() );
+        }
+        for( int y = origin.y() - range; y < origin.y() + range + 1; y++ ) {
+            note_pts.emplace_back( origin.x() - range, y, origin.z() );
+            note_pts.emplace_back( origin.x() + range, y, origin.z() );
+        }
+    }
+    path_mark( note_pts, add_notes, message );
+}
+
+void ui::omap::line_mark( const tripoint_abs_omt &origin, const tripoint_abs_omt &dest,
+                          bool add_notes, const std::string &message )
+{
+    path_mark( line_to( origin, dest ), add_notes, message );
+}
+
+void ui::omap::path_mark( const std::vector<tripoint_abs_omt> &note_pts, bool add_notes,
+                          const std::string &message )
+{
+    for( const tripoint_abs_omt &pt : note_pts ) {
+        if( add_notes ) {
+            if( !overmap_buffer.has_note( pt ) ) {
+                overmap_buffer.add_note( pt, message );
+            }
+        } else if( overmap_buffer.has_note( pt ) && overmap_buffer.note( pt ) == message ) {
+            overmap_buffer.delete_note( pt );
+        }
+    }
+}

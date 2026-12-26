@@ -25,6 +25,8 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/needs/needs_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform::needs_detail
 {
@@ -381,7 +383,7 @@ sol::table remove_morale(
     sol::table before = morale_state(
                             state, *character, type_for_snapshot,
                             std::string( api_name ) );
-    character->rem_morale( native_type );
+    ccb::domains::character::rem_morale( *character,  native_type );
     sol::table value = state.create_table();
     value["type"] = requested_type;
     value["before"] = std::move( before );
@@ -441,12 +443,12 @@ sol::table modify_sleep(
     sol::table before =
         snapshot_needs( state, *character );
     if( adjustments.daily ) {
-        character->mod_daily_sleep(
-            adjustments.daily->to_native() );
+        ccb::domains::character::mod_daily_sleep( *character,
+                adjustments.daily->to_native() );
     }
     if( adjustments.continuous ) {
-        character->mod_continuous_sleep(
-            adjustments.continuous->to_native() );
+        ccb::domains::character::mod_continuous_sleep( *character,
+                adjustments.continuous->to_native() );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -480,10 +482,10 @@ sol::table reset_sleep(
     sol::table before =
         snapshot_needs( state, *character );
     if( scope == "daily" || scope == "all" ) {
-        character->reset_daily_sleep();
+        ccb::domains::character::reset_daily_sleep( *character );
     }
     if( scope == "continuous" || scope == "all" ) {
-        character->reset_continuous_sleep();
+        ccb::domains::character::reset_continuous_sleep( *character );
     }
     sol::table value = state.create_table();
     value["scope"] = scope;
@@ -514,11 +516,11 @@ sol::table set_health(
     sol::table before =
         snapshot_needs( state, *character );
     if( adjustments.lifestyle ) {
-        character->set_lifestyle( *adjustments.lifestyle );
+        ccb::domains::character::set_lifestyle( *character,  *adjustments.lifestyle );
     }
     if( adjustments.daily_health ) {
-        character->set_daily_health(
-            *adjustments.daily_health );
+        ccb::domains::character::set_daily_health( *character,
+                *adjustments.daily_health );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -548,7 +550,7 @@ sol::table modify_health(
     sol::table before =
         snapshot_needs( state, *character );
     if( deltas.lifestyle ) {
-        character->mod_livestyle( *deltas.lifestyle );
+        ccb::domains::character::mod_livestyle( *character,  *deltas.lifestyle );
     }
     if( deltas.daily_health ) {
         character->mod_daily_health(
@@ -556,8 +558,8 @@ sol::table modify_health(
             *deltas.daily_health_cap );
     }
     if( deltas.health_tally ) {
-        character->mod_health_tally(
-            *deltas.health_tally );
+        ccb::domains::character::mod_health_tally( *character,
+                *deltas.health_tally );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );

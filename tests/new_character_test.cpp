@@ -29,6 +29,7 @@
 #include "domains/systems/type_id.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/newcharacter_internal.h"
 #include "player_helpers.h"
 #include "sim/world/world_runtime.h"
 
@@ -45,6 +46,8 @@ static const trait_id trait_MEATARIAN( "MEATARIAN" );
 static const trait_id trait_TAIL_FLUFFY( "TAIL_FLUFFY" );
 static const trait_id trait_VEGETARIAN( "VEGETARIAN" );
 static const trait_id trait_WOOLALLERGY( "WOOLALLERGY" );
+static const trait_id trait_hair_buzzcut( "hair_buzzcut" );
+static const trait_id trait_hair_crewcut( "hair_crewcut" );
 
 namespace
 {
@@ -164,4 +167,102 @@ TEST_CASE( "isolated_preview_avatar_does_not_leak_world_messages_or_events",
     CHECK( ccb::sim::messages::size( wr ) == 0 );
     CHECK( wr->stats()->get_events( event_type::gains_mutation ).count() == 0 );
     CHECK( wr->memorial()->dump().empty() );
+}
+
+TEST_CASE( "character_preview_overlay_ids_do_not_leak_variants", "[character][chargen][character_preview]" )
+{
+    avatar &u = get_avatar();
+    clear_avatar();
+    u.set_mutation( trait_hair_buzzcut, trait_hair_buzzcut->variant( "blond" ) );
+    u.set_mutation( trait_ALBINO );
+    u.set_mutation( trait_ASTHMA );
+    u.set_mutation( trait_TAIL_FLUFFY );
+
+    const auto overlays = ccb::domains::character::get_overlay_ids( u );
+    bool saw_buzzcut = false;
+    for( const auto &ov : overlays ) {
+        if( ov.first == "mutation_hair_buzzcut" ) {
+            saw_buzzcut = true;
+            CHECK( ov.second == "blond" );
+        } else if( ov.first == "mutation_ALBINO" || ov.first == "mutation_ASTHMA" ||
+                   ov.first == "mutation_TAIL_FLUFFY" ) {
+            CHECK( ov.second.empty() );
+        }
+    }
+    CHECK( saw_buzzcut );
+}
+
+TEST_CASE( "character_preview_signature_and_live_resolution", "[character][chargen][character_preview]" )
+{
+    namespace ncd = ccb::legacy_frontends::menus::newcharacter_detail;
+    avatar &u = get_avatar();
+    clear_avatar();
+    u.set_gender( true, false );
+    u.identity().prof = profession::generic();
+    u.set_mutation( trait_hair_buzzcut, trait_hair_buzzcut->variant( "black" ) );
+
+    character_creator_uistate state;
+    state.selected_tab = CHARCREATOR_POINTS;
+    const ncd::character_preview_state base_spec =
+        ncd::resolve_character_preview_state( u, state, true );
+    const std::string base_sig = ncd::character_preview_signature( base_spec, 96, "Chibi_Ultica" );
+
+    // Changing outfit gender or tileset must invalidate signature.
+    ncd::character_preview_state outfit_spec = base_spec;
+    outfit_spec.outfit_gender = false;
+    CHECK( ncd::character_preview_signature( outfit_spec, 96, "Chibi_Ultica" ) != base_sig );
+    CHECK( ncd::character_preview_signature( base_spec, 96, "MSXotto+" ) != base_sig );
+
+    // Previewing a different variant overrides the confirmed avatar without mutating it.
+    state.preview_variant_override = preview_trait_override{ trait_hair_buzzcut, "blond" };
+    const ncd::character_preview_state var_spec =
+        ncd::resolve_character_preview_state( u, state, true );
+    CHECK( ncd::character_preview_signature( var_spec, 96, "Chibi_Ultica" ) != base_sig );
+    CHECK( ccb::domains::character::has_trait_variant( u, { trait_hair_buzzcut, "black" } ) );
+    state.preview_variant_override.reset();
+
+    // Hovering a profession previews it without mutating the confirmed avatar.
+    state.selected_tab = CHARCREATOR_PROFESSION;
+    state.sorted_professions = { profession_baseball_player };
+    state.selected_profession_index = 0;
+    const ncd::character_preview_state prof_spec =
+        ncd::resolve_character_preview_state( u, state, true );
+    CHECK( prof_spec.prof == profession_baseball_player );
+    CHECK( u.identity().prof == profession::generic() );
+
+    // Hovering a conflicting hair trait replaces the existing one and inherits its variant.
+    state.selected_tab = CHARCREATOR_TRAITS;
+    state.sorted_traits = { trait_hair_crewcut };
+    state.selected_trait_index = 0;
+    const ncd::character_preview_state trait_spec =
+        ncd::resolve_character_preview_state( u, state, true );
+    bool saw_crewcut_black = false;
+    bool saw_buzzcut = false;
+    for( const auto &mut : trait_spec.mutations ) {
+        if( mut.first == trait_hair_crewcut ) {
+            saw_crewcut_black = mut.second == "black";
+        }
+        if( mut.first == trait_hair_buzzcut ) {
+            saw_buzzcut = true;
+        }
+    }
+    CHECK( saw_crewcut_black );
+    CHECK_FALSE( saw_buzzcut );
+    CHECK( u.has_trait( trait_hair_buzzcut ) );
+    CHECK_FALSE( u.has_trait( trait_hair_crewcut ) );
+
+    // populate_preview_avatar applies profession, variant, and outfit_gender on a throwaway world.
+    ccb::sim::WorldRuntimeServices preview_services;
+    preview_services.options = u.world()->options();
+    ccb::sim::WorldRuntime preview_world( preview_services );
+    avatar preview;
+    preview.bind_world( &preview_world );
+    ncd::character_preview_state full_spec = prof_spec;
+    full_spec.outfit_gender = false;
+    full_spec.mutations = { { trait_hair_crewcut, "blond" } };
+    ncd::populate_preview_avatar( full_spec, preview );
+    CHECK( preview.identity().prof == &profession_baseball_player.obj() );
+    CHECK( preview_world.transient_state().chargen_outfit_gender == false );
+    CHECK( ccb::domains::character::has_trait_variant( preview, { trait_hair_crewcut, "blond" } ) );
+    CHECK( preview.is_armed() );
 }

@@ -20,7 +20,6 @@
 #include "domains/map/line.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/output_text.h"
@@ -45,6 +44,10 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/systems/sounds_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_alarm_clock( "alarm_clock" );
@@ -288,7 +291,8 @@ void place_sound_marker( SoundWorldState &state, Character *you, const map &here
 
     // Then place the sound marker in a random one.
     if( !unseen_points.empty() ) {
-        state.sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),  unseen_points ),
+        state.sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),
+                                     unseen_points ),
                                      sound );
     }
 }
@@ -316,7 +320,7 @@ void sounds::process_sound_markers( Character *you )
     const map &here = wr->current_map();
 
     bool is_deaf = you->is_deaf();
-    const float volume_multiplier = you->hearing_ability();
+    const float volume_multiplier = ccb::domains::character::hearing_ability( *you );
     const int weather_vol = wr->weather() != nullptr ? wr->weather()->weather_id->sound_attn : 0;
     // NOLINTNEXTLINE(modernize-loop-convert)
     for( std::size_t i = 0; i < state->sounds_since_last_turn.size(); i++ ) {
@@ -431,7 +435,8 @@ void sounds::reset_markers( const ccb::sim::WorldRuntime &world )
     reset_markers( &world );
 }
 
-std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime *const world )
+std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime *const
+        world )
 {
     if( world == nullptr ) {
         return {};
@@ -589,7 +594,8 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
         id, variant, seas_str, indoors, night, volume, to_degrees( angle ), pitch_min, pitch_max );
 }
 
-void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world,
+                                      std::string_view id,
                                       std::string_view variant, const int volume,
                                       channel channel, int fade_in_duration, double pitch, int loops )
 {

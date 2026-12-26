@@ -60,6 +60,9 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 using ccb::internal::monmove_split::target_map;
 
@@ -221,7 +224,8 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
     }
 
     const float cost = stagger_adjustment *
-                       static_cast<float>( calc_movecost( here, pos, destination, force ) );
+                       static_cast<float>( ccb::domains::creatures::calc_movecost( *this,  here, pos, destination,
+                                           force ) );
     if( cost <= 0.0f ) {
         return false;
     }
@@ -332,7 +336,7 @@ bool try_push_critter_onto_dest( monster &pusher, monster &critter, map &here,
         if( !critter_recur->can_be_recursively_pushed() ) {
             return false;
         }
-        if( !critter.push_to( dest, roll, depth + 1 ) ) {
+        if( !ccb::domains::creatures::push_to( critter,  dest, roll, depth + 1 ) ) {
             abort_push = true;
             return false;
         }
@@ -361,33 +365,34 @@ bool try_push_critter_onto_dest( monster &pusher, monster &critter, map &here,
 }
 } // namespace
 
-bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t depth )
+bool ccb::domains::creatures::push_to( monster &mon,  const tripoint_bub_ms &p, const int boost,
+                                       const size_t depth )
 {
-    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( mon ),
                                           monster_motion_profile::stage::push );
-    map &here = target_map( *this );
+    map &here = target_map( mon );
 
-    if( is_hallucination() ) {
+    if( mon.is_hallucination() ) {
         // Don't let hallucinations push, not even other hallucinations
         return false;
     }
 
-    if( !has_flag( mon_flag_PUSH_MON ) || depth > 2 || has_effect( effect_pushed ) ||
-        has_flag( json_flag_CANNOT_ATTACK ) ) {
+    if( !mon.has_flag( mon_flag_PUSH_MON ) || depth > 2 || mon.has_effect( effect_pushed ) ||
+        mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
         return false;
     }
 
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
     creature_tracker &creatures = *rt->creatures();
     // TODO: Generalize this to Creature
     monster *const critter = creatures.creature_at<monster>( p );
-    if( critter == nullptr || critter == this ||
-        p == pos_bub() || critter->movement_impaired() ) {
+    if( critter == nullptr || critter == ( &mon ) ||
+        p == mon.pos_bub() || critter->movement_impaired() ) {
         return false;
     }
 
-    if( !can_move_to( p ) ) {
+    if( !mon.can_move_to( p ) ) {
         return false;
     }
 
@@ -400,17 +405,17 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
     // Stability roll of the pushed critter
     const int defend = critter->stability_roll();
     // Stability roll of the pushing zed
-    const int attack = stability_roll() + boost;
+    const int attack = mon.stability_roll() + boost;
     if( defend > attack ) {
         return false;
     }
 
     const int movecost_from = 50 * here.move_cost( p );
     const int movecost_attacker = std::max( movecost_from, 200 - 10 * ( attack - defend ) );
-    const tripoint_rel_ms dir = p - pos_bub();
+    const tripoint_rel_ms dir = p - mon.pos_bub();
 
     // Mark self as pushed to simplify recursive pushing
-    add_effect( effect_pushed, 1_turns );
+    mon.add_effect( effect_pushed, 1_turns );
 
     for( size_t i = 0; i < 6; i++ ) {
         const point_rel_ms d( ccb::sim::random::range( here.world(),  -1, 1 ),
@@ -439,7 +444,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
         }
 
         bool abort_push = false;
-        if( try_push_critter_onto_dest( *this, *critter, here, creatures, p, dest, roll,
+        if( try_push_critter_onto_dest( mon, *critter, here, creatures, p, dest, roll,
                                         movecost_from, movecost_attacker, depth, abort_push ) ) {
             return true;
         }
@@ -454,7 +459,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
         return false;
     }
 
-    trample_pushed_monster( *this, *critter, here, *rt, movecost_from, movecost_attacker );
+    trample_pushed_monster( mon, *critter, here, *rt, movecost_from, movecost_attacker );
     return true;
 }
 
@@ -462,19 +467,19 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
  * Wander in a random direction, without stepping into water (if not a swimmer)
  * or into dangerious tiles (if has AVOID_DANGER flag)
  */
-void monster::stumble_voluntary()
+void ccb::domains::creatures::stumble_voluntary( monster &mon )
 {
-    add_msg_debug( debugmode::DF_MONMOVE, "%s starting monmove::stumble", name() );
-    stumble_base( true );
+    add_msg_debug( debugmode::DF_MONMOVE, "%s starting monmove::stumble", mon.name() );
+    mon.stumble_base( true );
 }
 
 /**
  * Forced stumble in a random direction
  */
-void monster::stumble_involuntary()
+void ccb::domains::creatures::stumble_involuntary( monster &mon )
 {
-    add_msg_debug( debugmode::DF_MONMOVE, "%s starting monmove::stumble_involuntary", name() );
-    stumble_base( false );
+    add_msg_debug( debugmode::DF_MONMOVE, "%s starting monmove::stumble_involuntary", mon.name() );
+    mon.stumble_base( false );
 }
 
 
@@ -622,7 +627,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
     // If we're still in the function at this point, we're actually moving a tile!
     // die_if_drowning will kill the monster if necessary, but if the deep water
     // tile is on a vehicle, we should check for swimmers out of water
-    if( !die_if_drowning( to ) && has_flag( mon_flag_AQUATIC ) ) {
+    if( !ccb::domains::creatures::die_if_drowning( *this,  to ) && has_flag( mon_flag_AQUATIC ) ) {
         die( &here, nullptr );
         if( u_see ) {
             ccb::sim::messages::push( world(),  _( "The %s flops around and dies!" ), name() );

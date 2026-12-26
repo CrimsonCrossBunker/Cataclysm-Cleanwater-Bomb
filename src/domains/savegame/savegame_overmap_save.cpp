@@ -1,422 +1,483 @@
-#include "sim/session/viewport_presentation_port.h"
-
 #include "domains/savegame/savegame.h"
-#include "domains/game/game_internal.h"
-#include "domains/game/sim_world.h"
+#include "domains/savegame/savegame_overmap_internal.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <map>
+#include <memory>
+#include <optional>
+#include <ostream>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
-#include "domains/systems/achievement.h"
 #include "domains/camp/basecamp.h"
-#include "domains/worldgen/city.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/npc/npc.h"
+#include "domains/savegame/savegame_stream_internal.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/systems/debug.h"
-#include "domains/npc/faction.h"
-#include "domains/systems/hash_utils.h"
-#include "domains/creatures/horde_entity.h"
-#include "domains/items/item_wakeup.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_out_tuples.h"
+#include "domains/worldgen/city.h"
 #include "domains/worldgen/mapgen_post_process.h"
-#include "domains/systems/messages.h"
-#include "domains/missions/mission.h"
-#include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
 #include "domains/worldgen/overmap.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/worldgen/overmap_map_data_cache.h"
-#include "domains/map/power_network.h"
+#include "domains/worldgen/overmap_types.h"
 #include "domains/worldgen/regional_settings.h"
-#include "domains/systems/stats_tracker.h"
-#include "domains/systems/timed_event.h"
-#include "domains/character/char_movement_ops.h"
-#include "domains/character/char_progression_social_ops.h"
-#include "domains/game/world_ops.h"
-#include "domains/savegame/savegame_stream_internal.h"
-
-namespace
-{
-// Compares all fields except position and monsters
-// If any group has monsters, it is never equal to any group (because monsters are unique)
-struct mongroup_bin_eq {
-    bool operator()( const mongroup &a, const mongroup &b ) const {
-        return a.monsters.empty() &&
-               b.monsters.empty() &&
-               a.type == b.type &&
-               a.population == b.population &&
-               a.target == b.target &&
-               a.interest == b.interest &&
-               a.dying == b.dying &&
-               a.horde == b.horde &&
-               a.behaviour == b.behaviour;
-    }
-};
-
-struct mongroup_hash {
-    std::size_t operator()( const mongroup &mg ) const {
-        // Note: not hashing monsters or position
-        size_t ret = std::hash < mongroup_id > ()( mg.type );
-        cata::hash_combine( ret, mg.population );
-        cata::hash_combine( ret, mg.target );
-        cata::hash_combine( ret, mg.interest );
-        cata::hash_combine( ret, mg.dying );
-        cata::hash_combine( ret, mg.horde );
-        cata::hash_combine( ret, mg.behaviour );
-        return ret;
-    }
-};
-} // namespace
-
-void overmap::save_monster_groups( JsonOut &jout ) const
-{
-    jout.member( "monster_groups" );
-    jout.start_array();
-    // Bin groups by their fields, except positions and monsters
-    std::unordered_map < mongroup, std::list < tripoint_om_sm>, mongroup_hash, mongroup_bin_eq >
-    binned_groups;
-    binned_groups.reserve( zg.size() );
-    for( const auto &pos_group : zg ) {
-        // Each group in bin adds only position
-        // so that 100 identical groups are 1 group data and 100 tripoints
-        std::list < tripoint_om_sm > &positions = binned_groups[pos_group.second];
-        positions.emplace_back( pos_group.first );
-    }
-
-    for( auto &group_bin : binned_groups ) {
-        jout.start_array();
-        // Zero the bin position so that it isn't serialized
-        // The position is stored separately, in the list
-        // TODO: Do it without the copy
-        mongroup saved_group = group_bin.first;
-        saved_group.abs_pos = tripoint_abs_sm::zero;
-        jout.write( saved_group );
-        jout.write( group_bin.second );
-        jout.end_array();
-    }
-    jout.end_array();
-}
+#include "sim/world/opaque_sync.h"
 
 namespace
 {
 
-void serialize_overmap_layers_and_map_data( JsonOut &json, std::ostream &fout,
-        const std::array<map_layer, OVERMAP_LAYERS> &layer )
+constexpr std::size_t kOvermapBaseReserveBytes = 512U * 1024U;
+constexpr std::size_t kBytesPerCityTile = 10U;
+constexpr std::size_t kBytesPerMapgenArgIndex = 20U;
+constexpr std::size_t kBytesPerPpDecisionIndex = 20U;
+constexpr std::size_t kBytesPerSpecialPlacement = 20U;
+constexpr std::size_t kBytesPerPredecessor = 28U;
+constexpr std::size_t kBytesPerJoinUsed = 40U;
+constexpr std::size_t kBytesPerPpDecisionEntry = 80U;
+
+void build_single_layer_cache( const map_layer &layer_z, std::string &z_out, bool &dirty )
 {
-    json.member( "layers" );
-    json.start_array();
-    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-        const auto &layer_terrain = layer[z].terrain;
-        int count = 0;
-        oter_id last_tertype( -1 );
-        json.start_array();
-        for( int j = 0; j < OMAPY; j++ ) {
-            // NOLINTNEXTLINE(modernize-loop-convert)
-            for( int i = 0; i < OMAPX; i++ ) {
-                oter_id t = layer_terrain[i][j];
-                if( t != last_tertype ) {
-                    if( count ) {
-                        json.write( count );
-                        json.end_array();
-                    }
-                    last_tertype = t;
-                    json.start_array();
-                    json.write( t.id() );
-                    count = 1;
-                } else {
-                    count++;
+    if( !dirty && !z_out.empty() ) {
+        return;
+    }
+    z_out.clear();
+    JsonOut sub( z_out, false );
+    const auto &layer_terrain = layer_z.terrain;
+    int count = 0;
+    oter_id last_tertype( -1 );
+    sub.start_array();
+    for( int j = 0; j < OMAPY; j++ ) {
+        // NOLINTNEXTLINE(modernize-loop-convert)
+        for( int i = 0; i < OMAPX; i++ ) {
+            const oter_id t = layer_terrain[i][j];
+            if( t != last_tertype ) {
+                if( count > 0 ) {
+                    sub.write_string_int_pair( last_tertype.id().str(), count );
                 }
+                last_tertype = t;
+                count = 1;
+            } else {
+                count++;
             }
         }
-        json.write( count );
-        json.end_array();
-        json.end_array();
-        fout << std::endl;
     }
-    json.end_array();
+    if( count > 0 ) {
+        sub.write_string_int_pair( last_tertype.id().str(), count );
+    }
+    sub.end_array();
+    dirty = false;
+}
 
-    json.member( "map_data" );
-    json.start_array();
+void build_map_data_cache( const std::array<map_layer, OVERMAP_LAYERS> &layer,
+                           overmap_save_cache &cache )
+{
+    if( !cache.map_data_dirty && !cache.cached_map_data_json.empty() ) {
+        return;
+    }
+    cache.cached_map_data_json.clear();
+    JsonOut sub( cache.cached_map_data_json, false );
+    sub.start_array();
     for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-        for( tripoint_om_omt entry_location{ 0, 0, z - OVERMAP_HEIGHT };
-             entry_location.y() < 180; entry_location.y()++ ) {
-            for( entry_location.x() = 0; entry_location.x() < 180; entry_location.x()++ ) {
-                std::shared_ptr<map_data_summary> summary = layer[z].map_cache[ entry_location.xy() ];
+        if( !layer[z].has_custom_map_data ) {
+            continue;
+        }
+        const auto &map_cache = layer[z].map_cache;
+        for( int y = 0; y < OMAPY; ++y ) {
+            for( int x = 0; x < OMAPX; ++x ) {
+                const std::shared_ptr<map_data_summary> &summary = map_cache[x][y];
                 if( summary->placeholder ) {
                     continue;
                 }
-                json.write( entry_location );
-                json.write( base64_encode_bitset( summary->passable ) );
+                const tripoint_om_omt entry_location( x, y, z - OVERMAP_HEIGHT );
+                sub.write_tripoint_array( entry_location.x(), entry_location.y(),
+                                          entry_location.z() );
+                sub.write( base64_encode_bitset( summary->passable ) );
             }
         }
     }
-    json.end_array();
+    sub.end_array();
+    cache.map_data_dirty = false;
+}
+
+void serialize_overmap_layers_and_map_data(
+    JsonOut &json, const std::array<map_layer, OVERMAP_LAYERS> &layer,
+    overmap_save_cache &cache )
+{
+    if( cache.layers_dirty || cache.cached_layers_json.empty() ) {
+        std::size_t total_layers_bytes = 32U;
+        for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+            build_single_layer_cache( layer[z], cache.cached_layer_json[z],
+                                      cache.layer_terrain_dirty[z] );
+            total_layers_bytes += cache.cached_layer_json[z].size() + 2U;
+        }
+
+        cache.cached_layers_json.clear();
+        cache.cached_layers_json.reserve( total_layers_bytes );
+        cache.cached_layers_json.push_back( '[' );
+        for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+            if( z > 0 ) {
+                cache.cached_layers_json.push_back( ',' );
+            }
+            cache.cached_layers_json.append( cache.cached_layer_json[z] );
+            cache.cached_layers_json.push_back( '\n' );
+        }
+        cache.cached_layers_json.push_back( ']' );
+        cache.layers_dirty = false;
+    }
+
+    build_map_data_cache( layer, cache );
+
+    json.member( "layers" );
+    json.write_raw_value( cache.cached_layers_json );
+
+    json.member( "map_data" );
+    json.write_raw_value( cache.cached_map_data_json );
+}
+
+template<typename Fn>
+void write_tracked_dynamic_member(
+    std::string &out,
+    JsonOut &json,
+    ccb::internal::overmap_save_split::dynamic_digest_accumulator &dyn_acc,
+    const char *const name,
+    Fn &&write_fn )
+{
+    json.member( name );
+    const std::size_t val_start = out.size();
+    write_fn();
+    dyn_acc.feed_slice( out, val_start );
+    json.write_raw_newline();
+}
+
+void build_city_tiles_cache(
+    const std::unordered_set<point_om_omt> &city_tiles,
+    overmap_save_cache &cache )
+{
+    if( !cache.city_tiles_dirty && !cache.cached_city_tiles_json.empty() ) {
+        return;
+    }
+    cache.cached_city_tiles_json.clear();
+    cache.cached_city_tiles_json.reserve( city_tiles.size() * kBytesPerCityTile + 16U );
+    JsonOut sub( cache.cached_city_tiles_json, false );
+    sub.start_array();
+    for( const point_om_omt &pt : city_tiles ) {
+        sub.write_point_array( pt.x(), pt.y() );
+    }
+    sub.end_array();
+    cache.city_tiles_dirty = false;
 }
 
 void serialize_overmap_geography_and_radios(
-    JsonOut &json, std::ostream &fout,
+    std::string &out,
+    JsonOut &json,
+    ccb::internal::overmap_save_split::dynamic_digest_accumulator &dyn_acc,
     const std::vector<city> &cities,
     const std::unordered_set<point_om_omt> &city_tiles,
     const std::vector<overmap_river_node> &rivers,
     const std::array<tripoint_om_omt, 4> &highway_connections,
     const std::map<string_id<overmap_connection>, std::vector<tripoint_om_omt>> &connections_out,
-    const std::vector<radio_tower> &radios )
+    const std::vector<radio_tower> &radios,
+    overmap_save_cache &cache )
 {
-    json.member( "cities" );
-    json.start_array();
-    for( const city &i : cities ) {
-        json.start_object();
-        json.member( "name", i.name );
-        json.member( "id", i.id );
-        json.member( "database_id", i.database_id );
-        json.member( "pos_om", i.pos_om );
-        json.member( "pos", i.pos );
-        json.member( "population", i.population );
-        json.member( "size", i.size );
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
+    namespace omsg = ccb::internal::overmap_save_split;
+    write_tracked_dynamic_member( out, json, dyn_acc, "cities", [&]() {
+        omsg::write_overmap_cities_value( json, cities );
+    } );
 
-    json.member( "city_tiles", city_tiles );
-    json.member( "rivers" );
-    json.start_array();
-    for( const overmap_river_node &i : rivers ) {
-        json.start_object();
-        json.member( "entry", i.river_start );
-        json.member( "exit", i.river_end );
-        json.member( "size", i.size );
-        if( !i.control_p1.is_invalid() ) {
-            json.member( "control1", i.control_p1 );
-        }
-        if( !i.control_p2.is_invalid() ) {
-            json.member( "control2", i.control_p2 );
-        }
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
+    build_city_tiles_cache( city_tiles, cache );
+    json.member( "city_tiles" );
+    json.write_raw_value( cache.cached_city_tiles_json );
 
-    json.member( "highway_connections", highway_connections );
-    fout << std::endl;
-
-    json.member( "connections_out", connections_out );
-    fout << std::endl;
-
-    json.member( "radios" );
-    json.start_array();
-    for( const radio_tower &i : radios ) {
-        json.start_object();
-        json.member( "x", i.pos.x() );
-        json.member( "y", i.pos.y() );
-        json.member( "strength", i.strength );
-        json.member( "type", radio_type_names[i.type] );
-        json.member( "message", i.message );
-        json.member( "frequency", i.frequency );
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
+    write_tracked_dynamic_member( out, json, dyn_acc, "rivers", [&]() {
+        omsg::write_overmap_rivers_value( json, rivers );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "highway_connections", [&]() {
+        json.write( highway_connections );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "connections_out", [&]() {
+        json.write( connections_out );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "radios", [&]() {
+        omsg::write_overmap_radios_value( json, radios );
+    } );
 }
 
 void serialize_overmap_entities_and_specials(
-    JsonOut &json, std::ostream &fout,
+    std::string &out,
+    JsonOut &json,
+    ccb::internal::overmap_save_split::dynamic_digest_accumulator &dyn_acc,
     const horde_map &hordes,
     const std::map<int, om_vehicle> &vehicles,
     const std::unordered_map<tripoint_abs_omt, scent_trace> &scents,
     const std::vector<shared_ptr_fast<npc>> &npcs,
     const std::map<point_abs_omt, basecamp> &camps,
-    const std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements )
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
+    const std::unordered_map<om_pos_dir, std::string> &joins_used,
+    overmap_save_cache &cache )
 {
+    namespace omsg = ccb::internal::overmap_save_split;
+    omsg::build_horde_map_cache( hordes, cache );
     json.member( "horde_map" );
-    json.start_array();
-    for( const auto &monster_entry : hordes ) {
-        monster_entry.first.serialize( json );
-        if( monster_entry.second.monster_data ) {
-            monster_entry.second.monster_data->serialize( json );
-        } else {
-            json.write( monster_entry.second.type_id->id.str() );
-        }
-        monster_entry.second.destination.serialize( json );
-        json.write( monster_entry.second.tracking_intensity );
-        monster_entry.second.last_processed.serialize( json );
-        json.write( monster_entry.second.moves );
-    }
-    json.end_array();
-    fout << std::endl;
+    json.write_raw_value( cache.cached_horde_map_json );
+    json.write_raw_newline();
 
-    json.member( "tracked_vehicles" );
-    json.start_array();
-    for( const auto &i : vehicles ) {
-        json.start_object();
-        json.member( "id", i.first );
-        json.member( "name", i.second.name );
-        json.member( "x", i.second.p.x() );
-        json.member( "y", i.second.p.y() );
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
+    write_tracked_dynamic_member( out, json, dyn_acc, "tracked_vehicles", [&]() {
+        omsg::write_overmap_tracked_vehicles_value( json, vehicles );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "scent_traces", [&]() {
+        omsg::write_overmap_scent_traces_value( json, scents );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "npcs", [&]() {
+        omsg::write_overmap_npcs_value( json, npcs );
+    } );
+    write_tracked_dynamic_member( out, json, dyn_acc, "camps", [&]() {
+        omsg::write_overmap_camps_value( json, camps );
+    } );
 
-    json.member( "scent_traces" );
-    json.start_array();
-    for( const auto &scent : scents ) {
-        json.start_object();
-        json.member( "pos", scent.first );
-        json.member( "time", scent.second.creation_time );
-        json.member( "strength", scent.second.initial_strength );
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
-
-    json.member( "npcs" );
-    json.start_array();
-    for( const auto &i : npcs ) {
-        // Authenticated guests persist through the world player store.
-        if( !i->is_mp_player_proxy() ) {
-            json.write( *i );
-        }
-    }
-    json.end_array();
-    fout << std::endl;
-
-    json.member( "camps" );
-    json.start_array();
-    for( const auto &i : camps ) {
-        json.write( i.second );
-    }
-    json.end_array();
-    fout << std::endl;
-
-    std::map<overmap_special_id, std::vector<tripoint_om_omt>> condensed_overmap_special_placements;
-    for( const auto &placement : overmap_special_placements ) {
-        condensed_overmap_special_placements[placement.second].emplace_back( placement.first );
-    }
+    omsg::build_specials_and_joins_cache( overmap_special_placements, joins_used, cache );
 
     json.member( "overmap_special_placements" );
-    json.start_array();
-    for( const auto &placement : condensed_overmap_special_placements ) {
-        json.start_object();
-        json.member( "special", placement.first );
-        json.member( "placements" );
-        json.start_array();
-        json.start_object();
-        json.member( "points" );
-        json.start_array();
-        for( const tripoint_om_omt &pos : placement.second ) {
-            json.start_object();
-            json.member( "p", pos );
-            json.end_object();
-        }
-        json.end_array();
-        json.end_object();
-        json.end_array();
-        json.end_object();
-    }
-    json.end_array();
-    fout << std::endl;
+    json.write_raw_value( cache.cached_specials_json );
+    json.write_raw_newline();
 }
 
-void serialize_overmap_mapgen_metadata(
-    JsonOut &json, std::ostream &fout,
+int collect_dirty_static_tasks_impl(
+    const overmap_save_cache &cache,
+    std::array<int, 8> &dirty_tasks ) noexcept
+{
+    int dirty_count = 0;
+    for( int band = 0; band < 3; ++band ) {
+        const int z_begin = band * 7;
+        const int z_end = std::min( band == 2 ? OVERMAP_LAYERS : z_begin + 7, OVERMAP_LAYERS );
+        bool band_dirty = false;
+        for( int z = z_begin; z < z_end; ++z ) {
+            if( cache.layer_terrain_dirty[z] || cache.cached_layer_json[z].empty() ) {
+                band_dirty = true;
+                break;
+            }
+        }
+        if( band_dirty ) {
+            dirty_tasks[dirty_count++] = band;
+        }
+    }
+    if( cache.map_data_dirty || cache.cached_map_data_json.empty() ) {
+        dirty_tasks[dirty_count++] = 3;
+    }
+    if( cache.specials_dirty || cache.cached_specials_json.empty() ||
+        cache.cached_joins_used_json.empty() ) {
+        dirty_tasks[dirty_count++] = 4;
+    }
+    if( cache.mapgen_args_dirty || cache.cached_mapgen_arg_storage_json.empty() ||
+        cache.cached_mapgen_arg_index_json.empty() ||
+        cache.cached_omt_stack_args_json.empty() ) {
+        dirty_tasks[dirty_count++] = 5;
+    }
+    if( cache.pp_decisions_dirty || cache.cached_pp_decision_storage_json.empty() ||
+        cache.cached_pp_decisions_index_json.empty() ) {
+        dirty_tasks[dirty_count++] = 6;
+    }
+    if( cache.predecessors_dirty || cache.cached_predecessors_json.empty() ) {
+        dirty_tasks[dirty_count++] = 7;
+    }
+    return dirty_count;
+}
+
+void run_overmap_dirty_static_task_impl(
+    const int task,
+    const std::array<map_layer, OVERMAP_LAYERS> &layer,
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
+    const std::unordered_map<om_pos_dir, std::string> &joins_used,
     const cata::colony<std::optional<mapgen_arguments>> &mapgen_arg_storage,
     const std::unordered_map<tripoint_om_omt, std::optional<mapgen_arguments> *> &mapgen_args_index,
     const std::unordered_map<point_abs_omt, mapgen_arguments> &omt_stack_arguments_map,
     const cata::colony<std::vector<pp_resolved_generator>> &pp_decision_storage,
     const std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index,
-    const std::unordered_map<om_pos_dir, std::string> &joins_used,
-    const std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_ )
+    const std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
+    overmap_save_cache &cache )
 {
-    json.member( "mapgen_arg_storage", mapgen_arg_storage );
-    fout << std::endl;
-    json.member( "mapgen_arg_index" );
-    json.start_array();
-    for( const std::pair<const tripoint_om_omt, std::optional<mapgen_arguments> *> &p :
-         mapgen_args_index ) {
-        json.start_array();
-        json.write( p.first );
-        auto it = mapgen_arg_storage.get_iterator( p.second );
-        int index = cata::get_index_from_iterator( mapgen_arg_storage, it );
-        json.write( index );
-        json.end_array();
+    namespace omsg = ccb::internal::overmap_save_split;
+    switch( task ) {
+        case 0:
+        case 1:
+        case 2: {
+            const int z_begin = task * 7;
+            const int z_end = std::min( task == 2 ? OVERMAP_LAYERS : z_begin + 7, OVERMAP_LAYERS );
+            for( int z = z_begin; z < z_end; ++z ) {
+                build_single_layer_cache( layer[z], cache.cached_layer_json[z],
+                                          cache.layer_terrain_dirty[z] );
+            }
+            break;
+        }
+        case 3:
+            build_map_data_cache( layer, cache );
+            break;
+        case 4:
+            omsg::build_specials_and_joins_cache( overmap_special_placements, joins_used, cache );
+            break;
+        case 5:
+            omsg::build_mapgen_args_cache( mapgen_arg_storage, mapgen_args_index,
+                                           omt_stack_arguments_map, cache );
+            break;
+        case 6:
+            omsg::build_pp_decisions_cache( pp_decision_storage, pp_decisions_index, cache );
+            break;
+        case 7:
+            omsg::build_predecessors_cache( predecessors_, cache );
+            break;
+        default:
+            break;
     }
-    json.end_array();
-    fout << std::endl;
+}
 
-    json.member( "omt_stack_arguments_map" );
-    json.start_array();
-    for( const std::pair<const point_abs_omt, mapgen_arguments> &p : omt_stack_arguments_map ) {
-        json.start_array();
-        json.write( p.first );
-        p.second.serialize( json );
-        json.end_array();
+void build_riot_damage_cache(
+    const std::unordered_set<tripoint_om_omt> &riot_damage,
+    overmap_save_cache &cache )
+{
+    if( !cache.riot_damage_dirty && !cache.cached_riot_damage_json.empty() ) {
+        return;
     }
-    json.end_array();
-    fout << std::endl;
+    cache.cached_riot_damage_json.clear();
+    JsonOut sub( cache.cached_riot_damage_json, false );
+    sub.write( riot_damage );
+    cache.riot_damage_dirty = false;
+}
 
-    json.member( "pp_decision_storage", pp_decision_storage );
-    fout << std::endl;
-    json.member( "pp_decisions_index" );
-    json.start_array();
-    for( const std::pair<const tripoint_om_omt, std::vector<pp_resolved_generator> *> &p :
-         pp_decisions_index ) {
-        json.start_array();
-        json.write( p.first );
-        auto it = pp_decision_storage.get_iterator( p.second );
-        int index = cata::get_index_from_iterator( pp_decision_storage, it );
-        json.write( index );
-        json.end_array();
-    }
-    json.end_array();
-    fout << std::endl;
-
-    std::vector<std::pair<om_pos_dir, std::string>> flattened_joins_used(
-                joins_used.begin(), joins_used.end() );
-    json.member( "joins_used", flattened_joins_used );
-    fout << std::endl;
-
-    std::vector<std::pair<tripoint_om_omt, std::vector<oter_id>>> flattened_predecessors(
-                predecessors_.begin(), predecessors_.end() );
-    json.member( "predecessors", flattened_predecessors );
-    fout << std::endl;
+std::size_t sum_overmap_cached_section_bytes( const overmap_save_cache &cache ) noexcept
+{
+    return cache.cached_layers_json.size() +
+           cache.cached_map_data_json.size() +
+           cache.cached_mongroups_json.size() +
+           cache.cached_horde_map_json.size() +
+           cache.cached_city_tiles_json.size() +
+           cache.cached_specials_json.size() +
+           cache.cached_mapgen_arg_storage_json.size() +
+           cache.cached_mapgen_arg_index_json.size() +
+           cache.cached_omt_stack_args_json.size() +
+           cache.cached_pp_decision_storage_json.size() +
+           cache.cached_pp_decisions_index_json.size() +
+           cache.cached_joins_used_json.size() +
+           cache.cached_predecessors_json.size() +
+           cache.cached_riot_damage_json.size();
 }
 
 } // namespace
 
+void overmap::save_monster_groups( JsonOut &jout ) const
+{
+    ccb::internal::overmap_save_split::build_mongroups_cache( zg, save_cache_ );
+    jout.member( "monster_groups" );
+    jout.write_raw_value( save_cache_.cached_mongroups_json );
+}
+
+int overmap::collect_dirty_static_cache_tasks( std::array<int, 8> &out_tasks ) const noexcept
+{
+    return collect_dirty_static_tasks_impl( save_cache_, out_tasks );
+}
+
+void overmap::run_dirty_static_cache_task( const int task ) const
+{
+    run_overmap_dirty_static_task_impl(
+        task, layer, overmap_special_placements, joins_used, mapgen_arg_storage,
+        mapgen_args_index, omt_stack_arguments_map, pp_decision_storage,
+        pp_decisions_index, predecessors_, save_cache_ );
+}
+
+void overmap::prebuild_dynamic_section_caches() const
+{
+    namespace omsg = ccb::internal::overmap_save_split;
+    const bool any_dirty =
+        save_cache_.mongroups_dirty || save_cache_.cached_mongroups_json.empty() ||
+        save_cache_.cached_horde_version != hordes.mutation_version() ||
+        save_cache_.cached_horde_map_json.empty() ||
+        save_cache_.city_tiles_dirty || save_cache_.cached_city_tiles_json.empty() ||
+        save_cache_.riot_damage_dirty || save_cache_.cached_riot_damage_json.empty();
+    if( any_dirty && !ccb::sim::is_worker_thread() ) {
+        ++save_cache_.static_sections_version;
+    }
+    omsg::build_horde_map_cache( hordes, save_cache_ );
+    omsg::build_mongroups_cache( zg, save_cache_ );
+    build_city_tiles_cache( city_tiles, save_cache_ );
+    build_riot_damage_cache( riot_damage, save_cache_ );
+}
+
 void overmap::serialize( std::ostream &fout ) const
 {
-    fout << "# version " << savegame_version << std::endl;
+    std::string out;
+    serialize_to_string( out );
+    fout.write( out.data(), static_cast<std::streamsize>( out.size() ) );
+}
 
-    JsonOut json( fout, false );
+void overmap::serialize_to_string( std::string &out ) const
+{
+    namespace omsg = ccb::internal::overmap_save_split;
+    out.clear();
+    save_cache_.has_serialized_dynamic_hash = false;
+    if( !save_cache_.all_cached_sections_clean( hordes.mutation_version() ) ) {
+        std::array<int, 8> dirty_tasks{};
+        const int dirty_count = collect_dirty_static_cache_tasks( dirty_tasks );
+        if( dirty_count > 0 && !ccb::sim::is_worker_thread() ) {
+            ++save_cache_.static_sections_version;
+        }
+        if( dirty_count == 1 ) {
+            run_dirty_static_cache_task( dirty_tasks[0] );
+        } else if( dirty_count > 1 ) {
+            ccb::sim::parallel_for_compute_dynamic( dirty_count, [&]( const int idx ) {
+                run_dirty_static_cache_task( dirty_tasks[idx] );
+            } );
+        }
+        prebuild_dynamic_section_caches();
+    }
+    const std::size_t cached_bytes = sum_overmap_cached_section_bytes( save_cache_ );
+    const std::size_t estimated_bytes =
+        kOvermapBaseReserveBytes +
+        mapgen_args_index.size() * kBytesPerMapgenArgIndex +
+        pp_decisions_index.size() * kBytesPerPpDecisionIndex +
+        overmap_special_placements.size() * kBytesPerSpecialPlacement +
+        city_tiles.size() * kBytesPerCityTile +
+        predecessors_.size() * kBytesPerPredecessor +
+        joins_used.size() * kBytesPerJoinUsed +
+        pp_decision_storage.size() * kBytesPerPpDecisionEntry;
+    out.reserve( std::max( estimated_bytes, cached_bytes + 65536U ) );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+
+    JsonOut json( out, false );
     json.start_object();
+    serialize_overmap_layers_and_map_data( json, layer, save_cache_ );
 
-    serialize_overmap_layers_and_map_data( json, fout, layer );
-
-    json.member( "region_id", settings->id );
-    fout << std::endl;
-
+    omsg::dynamic_digest_accumulator dyn_acc;
+    write_tracked_dynamic_member( out, json, dyn_acc, "region_id", [&]() {
+        json.write( settings->id );
+    } );
     save_monster_groups( json );
-    fout << std::endl;
+    json.write_raw_newline();
 
-    serialize_overmap_geography_and_radios( json, fout, cities, city_tiles, rivers,
-                                            highway_connections, connections_out, radios );
-    serialize_overmap_entities_and_specials( json, fout, hordes, vehicles, scents, npcs, camps,
-                                             overmap_special_placements );
-    serialize_overmap_mapgen_metadata( json, fout, mapgen_arg_storage, mapgen_args_index,
-                                       omt_stack_arguments_map, pp_decision_storage,
-                                       pp_decisions_index, joins_used, predecessors_ );
-    json.member( "riot_damage", riot_damage );
-    fout << std::endl;
-
+    serialize_overmap_geography_and_radios( out, json, dyn_acc, cities, city_tiles, rivers,
+                                            highway_connections, connections_out, radios,
+                                            save_cache_ );
+    serialize_overmap_entities_and_specials( out, json, dyn_acc, hordes, vehicles, scents, npcs,
+            camps, overmap_special_placements, joins_used, save_cache_ );
+    omsg::serialize_overmap_mapgen_metadata( json, mapgen_arg_storage, mapgen_args_index,
+            omt_stack_arguments_map, pp_decision_storage,
+            pp_decisions_index, predecessors_, save_cache_ );
+    build_riot_damage_cache( riot_damage, save_cache_ );
+    json.member( "riot_damage" );
+    json.write_raw_value( save_cache_.cached_riot_damage_json );
+    json.write_raw_newline();
     json.end_object();
-    fout << std::endl;
+    json.write_raw_newline();
+    save_cache_.last_serialized_dynamic_hash = dyn_acc.digest();
+    save_cache_.last_serialized_dynamic_size = dyn_acc.bytes();
+    save_cache_.has_serialized_dynamic_hash = true;
+    save_cache_.clean_loaded_ter_on_disk = false;
 }

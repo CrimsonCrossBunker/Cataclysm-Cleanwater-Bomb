@@ -19,7 +19,6 @@ extern "C" {
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/creatures/creature.h"

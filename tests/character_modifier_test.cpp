@@ -23,6 +23,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bodypart_str_id body_part_test_bird_foot_l( "test_bird_foot_l" );
 static const bodypart_str_id body_part_test_bird_foot_r( "test_bird_foot_r" );
@@ -142,14 +143,16 @@ TEST_CASE( "Basic_character_modifier_test", "[character][encumbrance][limb]" )
     GIVEN( "limb is not encumbered" ) {
         WHEN( "limb is not wounded" ) {
             THEN( "modified limb score equals unmodified limb score" ) {
-                CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_char_cost_mod ) == Approx( 7.5 ).epsilon(
+                CHECK( ccb::domains::character::get_modifier( dude,
+                        character_modifier_test_char_cost_mod ) == Approx( 7.5 ).epsilon(
                            0.001 ) );
             }
         }
         WHEN( "limb is wounded" ) {
             dude.apply_damage( nullptr, test_bp->get_id(), test_bp->get_hp_max() / 2, true );
             THEN( "modified limb score is less than unmodified limb score" ) {
-                CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_char_cost_mod ) == Approx( 26.25 ).epsilon(
+                CHECK( ccb::domains::character::get_modifier( dude,
+                        character_modifier_test_char_cost_mod ) == Approx( 26.25 ).epsilon(
                            0.001 ) );
             }
         }
@@ -160,14 +163,16 @@ TEST_CASE( "Basic_character_modifier_test", "[character][encumbrance][limb]" )
         dude.wear_item( it, false );
         WHEN( "limb is not wounded" ) {
             THEN( "modified limb score is less than unmodified limb score" ) {
-                CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_char_cost_mod ) == Approx( 33.81579 ).epsilon(
+                CHECK( ccb::domains::character::get_modifier( dude,
+                        character_modifier_test_char_cost_mod ) == Approx( 33.81579 ).epsilon(
                            0.001 ) );
             }
         }
         WHEN( "limb is wounded" ) {
             dude.apply_damage( nullptr, test_bp->get_id(), test_bp->get_hp_max() / 2, true );
             THEN( "modified limb score is less than unmodified limb score" ) {
-                CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_char_cost_mod ) == Approx( 65.72368 ).epsilon(
+                CHECK( ccb::domains::character::get_modifier( dude,
+                        character_modifier_test_char_cost_mod ) == Approx( 65.72368 ).epsilon(
                            0.001 ) );
             }
         }
@@ -377,9 +382,11 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
     create_char( dude );
 
     WHEN( "Character is uninjured / unencumbered" ) {
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 2.0 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_add_limbscores_mod ) == Approx( 2.0 ).epsilon(
                    0.001 ) );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_mult_limbscores_mod ) == Approx( 1.0 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_mult_limbscores_mod ) == Approx( 1.0 ).epsilon(
                    0.001 ) );
     }
 
@@ -387,10 +394,12 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
         item eyecover( itype_test_goggles_welding );
         dude.wear_item( eyecover );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::sensor,
-                              get_body_part_flags::primary_type ).front() ) == 60 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 2.0 ).epsilon(
+                 get_body_part_flags::primary_type ).front() ) == 60 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_add_limbscores_mod ) == Approx( 2.0 ).epsilon(
                    0.001 ) );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
                    0.001 ) );
     }
 
@@ -399,10 +408,12 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 1.4 ).epsilon(
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_add_limbscores_mod ) == Approx( 1.4 ).epsilon(
                    0.001 ) );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
                    0.001 ) );
     }
 
@@ -413,12 +424,14 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::sensor,
-                              get_body_part_flags::primary_type ).front() ) == 60 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 0.4 ).epsilon(
+                 get_body_part_flags::primary_type ).front() ) == 60 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_add_limbscores_mod ) == Approx( 0.4 ).epsilon(
                    0.001 ) );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
                    0.001 ) );
     }
 }
@@ -429,7 +442,8 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
     create_char( dude );
 
     WHEN( "Character is uninjured / unencumbered" ) {
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 1.0 ).epsilon(
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_slip_prevent_mod ) == Approx( 1.0 ).epsilon(
                    0.001 ) );
     }
 
@@ -438,8 +452,9 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 2.0 / 3.0 ).epsilon(
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_slip_prevent_mod ) == Approx( 2.0 / 3.0 ).epsilon(
                    0.001 ) );
     }
 
@@ -447,10 +462,11 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
         item hazmat_suit( itype_test_hazmat_suit );
         dude.wear_item( hazmat_suit );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::foot,
-                              get_body_part_flags::primary_type ).front() ) == 37 );
+                 get_body_part_flags::primary_type ).front() ) == 37 );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::hand,
-                              get_body_part_flags::primary_type ).front() ) == 37 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 0.623 ).epsilon(
+                 get_body_part_flags::primary_type ).front() ) == 37 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_slip_prevent_mod ) == Approx( 0.623 ).epsilon(
                    0.001 ) );
     }
 
@@ -462,11 +478,12 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
             dude.set_part_hp_cur( bid, 0 );
         }
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::foot,
-                              get_body_part_flags::primary_type ).front() ) == 37 );
+                 get_body_part_flags::primary_type ).front() ) == 37 );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::hand,
-                              get_body_part_flags::primary_type ).front() ) == 37 );
-        REQUIRE( dude.get_working_arm_count() == 0 );
-        CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 0.41 ).epsilon(
+                 get_body_part_flags::primary_type ).front() ) == 37 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
+        CHECK( ccb::domains::character::get_modifier( dude,
+                character_modifier_test_slip_prevent_mod ) == Approx( 0.41 ).epsilon(
                    0.001 ) );
     }
 }
@@ -486,11 +503,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_hand_l ) == dude.get_part_hp_max( body_part_hand_l ) );
             REQUIRE( dude.get_part_hp_cur( body_part_hand_r ) == dude.get_part_hp_max( body_part_hand_r ) );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::hand ) == 0 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        0.0 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 1.0 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 1.0 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 1.0 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 1.0 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Damaged hands / unencumbered" ) {
@@ -499,11 +519,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_hand_l ) == dude.get_part_hp_max( body_part_hand_l ) / 2 );
             REQUIRE( dude.get_part_hp_cur( body_part_hand_r ) == dude.get_part_hp_max( body_part_hand_l ) / 2 );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::hand ) == 0 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        11.8 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.658 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.658 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.658 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.658 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Uninjured / hands encumbered" ) {
@@ -512,11 +535,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_hand_l ) == dude.get_part_hp_max( body_part_hand_l ) );
             REQUIRE( dude.get_part_hp_cur( body_part_hand_r ) == dude.get_part_hp_max( body_part_hand_r ) );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::hand ) == 70 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        28.0 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.449 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.449 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.449 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.449 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Damaged hands / hands encumbered" ) {
@@ -526,11 +552,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_hand_l ) == dude.get_part_hp_max( body_part_hand_l ) / 2 );
             REQUIRE( dude.get_part_hp_cur( body_part_hand_r ) == dude.get_part_hp_max( body_part_hand_l ) / 2 );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::hand ) == 70 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        54.3 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.295 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.295 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.295 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.295 ).epsilon(
                        0.01 ) );
         }
     }
@@ -546,11 +575,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_test_bird_wing_r ) == dude.get_part_hp_max(
                          body_part_test_bird_wing_r ) );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::wing ) == 0 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        129.2 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.8 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.8 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.15 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.15 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Damaged wings / unencumbered" ) {
@@ -563,11 +595,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_test_bird_wing_r ) == dude.get_part_hp_max(
                          body_part_test_bird_wing_r ) / 2 );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::wing ) == 0 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        140.057 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.533 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.533 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.14 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.14 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Uninjured / wings encumbered" ) {
@@ -578,11 +613,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_test_bird_wing_r ) == dude.get_part_hp_max(
                          body_part_test_bird_wing_r ) );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::wing ) == 70 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        173.641 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.4 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.4 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.116 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.116 ).epsilon(
                        0.01 ) );
         }
         WHEN( "Damaged wings / wings encumbered" ) {
@@ -596,11 +634,14 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
             REQUIRE( dude.get_part_hp_cur( body_part_test_bird_wing_r ) == dude.get_part_hp_max(
                          body_part_test_bird_wing_r ) / 2 );
             REQUIRE( ccb::domains::character::avg_encumb_of_limb_type( dude,  bp_type::wing ) == 70 );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_ranged_dispersion_manip_mod ) == Approx(
                        211.341 ).epsilon( 0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod ) == Approx( 0.4 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod ) == Approx( 0.4 ).epsilon(
                        0.01 ) );
-            CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.097 ).epsilon(
+            CHECK( ccb::domains::character::get_modifier( dude,
+                    character_modifier_test_thrown_dex_mod_hand ) == Approx( 0.097 ).epsilon(
                        0.01 ) );
         }
     }

@@ -14,6 +14,14 @@ local function checked(result)
     return result.value
 end
 
+local function add_effect_allow_rejected(target, effect_id, duration)
+    if not target or not target:is_valid() then return end
+    local result = effects.add(target, effect_id, duration)
+    if not result.ok and result.error.code ~= "rejected" then
+        error(result.error.message)
+    end
+end
+
 local function position(creature)
     return checked(services.creatures.snapshot(creature)).position
 end
@@ -54,10 +62,12 @@ local function remove_duelist_reach(character, reach)
     local weapon_uid = handle_stable_id(weapon)
     for _, item in ipairs(checked(inventory.carried_items(character))) do
         -- The original removal selected the wielded item and any marked carried item.
-        local item_uid = handle_stable_id(item)
-        if (weapon_uid ~= nil and item_uid == weapon_uid) or number(item, reach_marker) == 1 then
-            checked(services.items.set_flag(item, reach, false))
-            set_number(item, reach_marker, 0)
+        if item and item:is_valid() then
+            local item_uid = handle_stable_id(item)
+            if (weapon_uid ~= nil and item_uid == weapon_uid) or number(item, reach_marker) == 1 then
+                checked(services.items.set_flag(item, reach, false))
+                set_number(item, reach_marker, 0)
+            end
         end
     end
 end
@@ -93,13 +103,13 @@ end
 
 local function add_momentum(character, momentum)
     if checked(services.mutations.has_id_text(character, "MELEE_PERK_MOMENTUM")) then
-        checked(effects.add(character, momentum, services.time.duration_from_turns(2)))
+        add_effect_allow_rejected(character, momentum, services.time.duration_from_turns(2))
     end
 end
 
 local function add_momentum_dexterity(character, bonus)
     if checked(services.mutations.has_id_text(character, "MELEE_PERK_MOMENTUM_2")) then
-        checked(effects.add(character, bonus, services.time.duration_from_turns(2)))
+        add_effect_allow_rejected(character, bonus, services.time.duration_from_turns(2))
     end
 end
 

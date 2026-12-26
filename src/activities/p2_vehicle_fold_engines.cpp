@@ -22,7 +22,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
@@ -50,6 +51,7 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
@@ -643,6 +645,9 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
 
     //Did any engines start?
     veh->engine_on = started;
+    if( started > 0 ) {
+        ccb::domains::vehicles::sleep::wake_vehicle( here, *veh );
+    }
     //init working engine noise
     sfx::do_vehicle_engine_sfx( who.world() );
 

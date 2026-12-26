@@ -81,6 +81,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 using ccb::domains::character::action_has_pending_choice;
 using ccb::domains::character::select_throw_item_choice;
@@ -148,6 +149,7 @@ void avatar_action::eat_or_use( Character &you, item_location loc )
         avatar_action::eat( you, loc );
     }
 }
+
 
 static void update_lum( map &here, item_location loc, bool add )
 {

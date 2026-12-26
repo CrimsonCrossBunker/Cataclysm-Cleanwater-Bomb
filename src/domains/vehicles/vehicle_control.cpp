@@ -38,10 +38,15 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_rails.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/vehicle_control_internal.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::internal::vehicle_control_split
 {
@@ -247,7 +252,7 @@ bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input )
         return false;
     }
     if( input.z() != 0 ) {
-        if( !ccb::domains::vehicles::kinematics::can_control_in_air( *(target),  who ) ) {
+        if( !ccb::domains::vehicles::kinematics::can_control_in_air( *( target ),  who ) ) {
             who.add_msg_if_player( m_info, _( "You have no idea how to make the vehicle fly." ) );
             return false;
         }
@@ -256,23 +261,25 @@ bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input )
             return false;
         }
         if( input.z() < 0 ) {
-            if( !ccb::domains::vehicles::kinematics::check_heli_descend( *(target),  here, who ) ) {
+            if( !ccb::domains::vehicles::kinematics::check_heli_descend( *( target ),  here, who ) ) {
                 return false;
             }
             who.add_msg_if_player( m_info, _( "You steer the vehicle into a descent." ) );
         } else {
-            if( !ccb::domains::vehicles::kinematics::check_heli_ascend( *(target),  here, who ) ) {
+            if( !ccb::domains::vehicles::kinematics::check_heli_ascend( *( target ),  here, who ) ) {
                 return false;
             }
             who.add_msg_if_player( m_info, _( "You steer the vehicle into an ascent." ) );
         }
     }
-    if( !target->is_flying_in_air() && !ccb::domains::vehicles::kinematics::can_control_on_land( *(target),  who ) ) {
+    if( !target->is_flying_in_air() &&
+        !ccb::domains::vehicles::kinematics::can_control_on_land( *( target ),  who ) ) {
         who.add_msg_if_player( m_info, _( "You have no idea how to make the vehicle move." ) );
         return false;
     }
     const character_action_guard lifetime( who );
-    ccb::domains::vehicles::kinematics::pldrive( *(target),  here, who, input.x(), input.y(), input.z() );
+    ccb::domains::vehicles::kinematics::pldrive( *( target ),  here, who, input.x(), input.y(),
+            input.z() );
     return true;
 }
 
@@ -282,10 +289,11 @@ bool adjust_vehicle_cruise( Character &who, map &here, int direction )
         return false;
     }
     vehicle *target = controlled_vehicle( who, here );
-    if( !target || ( !target->is_flying_in_air() && !ccb::domains::vehicles::kinematics::can_control_on_land( *(target),  who ) ) ) {
+    if( !target || ( !target->is_flying_in_air() &&
+                     !ccb::domains::vehicles::kinematics::can_control_on_land( *( target ),  who ) ) ) {
         return false;
     }
-    ccb::domains::vehicles::kinematics::cruise_thrust( *(target),  here, -direction * 400 );
+    ccb::domains::vehicles::kinematics::cruise_thrust( *( target ),  here, -direction * 400 );
     return true;
 }
 
@@ -299,11 +307,13 @@ bool brake_vehicle( Character &who, map &here )
     who.add_msg_player_or_npc( _( "You pull a handbrake." ), _( "<npcname> pulls a handbrake." ) );
     target->cruise_velocity = 0;
     if( target->last_turn != 0_degrees &&
+        !ccb::domains::vehicles::rails::is_on_rails( here, *target ) &&
         ccb::sim::random::range( who.world(),  15, 60 ) * 100 < std::abs( target->velocity ) ) {
         target->skidding = true;
         who.add_msg_player_or_npc( m_warning, _( "You lose control of %s." ),
                                    _( "<npcname> loses control of %s." ), target->name );
-        ccb::domains::vehicles::kinematics::turn( *(target),  target->last_turn > 0_degrees ? 60_degrees : -60_degrees );
+        ccb::domains::vehicles::kinematics::turn( *( target ),
+                target->last_turn > 0_degrees ? 60_degrees : -60_degrees );
     } else {
         const int braking_power = std::abs( target->velocity ) / 2 + 1000;
         if( std::abs( target->velocity ) < braking_power ) {

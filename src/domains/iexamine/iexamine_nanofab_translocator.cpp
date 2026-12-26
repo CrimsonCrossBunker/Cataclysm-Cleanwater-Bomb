@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -100,6 +99,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -348,7 +349,8 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
                 ccb::sim::messages::push( you.world(),  m_bad, _( "You accidentally spill the %s." ),
                                           item_it->type_name() );
                 static const auto max_spill_volume = units::from_liter( 1 );
-                const int max_spill_charges = std::max( 1, ccb::domains::items::charges_per_volume( *(item_it),  max_spill_volume ) );
+                const int max_spill_charges = std::max( 1, ccb::domains::items::charges_per_volume( *( item_it ),
+                                                        max_spill_volume ) );
                 /// @note \EFFECT_DEX decreases amount of gas spilled, if gas is spilled from pump
                 const int qty = ccb::sim::random::range( you.world(),  1, max_spill_charges * 8.0 / std::max( 1,
                                 you.get_dex() ) );

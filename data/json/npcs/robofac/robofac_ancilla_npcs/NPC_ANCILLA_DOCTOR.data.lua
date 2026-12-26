@@ -138,7 +138,7 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<fcl_doctor_new_interface>"),
+            text = ccb.content.text_without_extraction("<fcl_doctor_new_interface>"),
             false_text = ccb.content.text("What?!  Seriously?  Cybernetics?  Tell me more!"),
             text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_ANCILLA_DOCTOR_CYBERNETICS_INFO",
@@ -159,7 +159,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -190,7 +190,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -210,7 +210,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -230,7 +230,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -272,7 +272,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -386,7 +386,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.has_trait("speaker", "EXODII_CYBERFRAME_GENERIC"),
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_ANCILLA_DOCTOR",
         },
     },

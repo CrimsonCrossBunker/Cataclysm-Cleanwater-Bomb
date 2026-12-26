@@ -11,6 +11,7 @@
 #include "domains/systems/cata_path.h"
 #include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/hook_registry.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -680,7 +681,7 @@ struct ordered_data_session::impl {
             lua_pop( L, 1 );
         }
         lua_pop( L, 1 );
-        sol::protected_function_result result = script();
+        sol::protected_function_result result = detail::call_protected_with_traceback( script );
         if( !result.valid() ) {
             const sol::error error = result;
             throw std::runtime_error( make_context() + " [" + resolved_entry.generic_u8string() + "]: " +

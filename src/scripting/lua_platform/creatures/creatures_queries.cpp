@@ -1,6 +1,9 @@
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -296,7 +299,7 @@ sol::table creature_has_flag_text(
     }
     if( const Character *const character = resolved.value->as_character() ) {
         return make_game_value_result( state, sol::make_object( state,
-                character->has_flag( json_character_flag( flag ) ) ) );
+                                       character->has_flag( json_character_flag( flag ) ) ) );
     }
     return make_game_value_result( state, sol::make_object( state,
                                    resolved.value->has_flag( flag_id( flag ) ) ) );

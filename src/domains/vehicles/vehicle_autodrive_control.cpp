@@ -32,6 +32,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_autodrive_internal.h"
+#include "domains/character/character.h"
 
 using namespace vehicle_autodrive_detail;
 
@@ -135,7 +136,7 @@ const
 }
 
 std::optional<std::vector<navigation_step>> vehicle::autodrive_controller::compute_path(
-    int speed_tps ) const
+            int speed_tps ) const
 {
     if( speed_tps == 0 || speed_tps < -1 ) {
         return std::nullopt;
@@ -146,7 +147,7 @@ std::optional<std::vector<navigation_step>> vehicle::autodrive_controller::compu
     // TODO: check simple reachability first and bail out or set upper bound on node score
     std::unordered_map<node_address, navigation_node, node_address_hasher> known_nodes;
     std::priority_queue<scored_address, std::vector<scored_address>, std::greater<>>
-    open_set;
+            open_set;
     const tripoint_abs_ms veh_pos = driven_veh.pos_abs();
     const node_address start = data.nav_to_map.inverse().transform(
                                    veh_pos.raw().xy(), to_orientation( driven_veh.face.dir() ) );
@@ -163,7 +164,7 @@ std::optional<std::vector<navigation_step>> vehicle::autodrive_controller::compu
                 const navigation_node &node = known_nodes.at( addr );
                 const node_address &prev = node.prev;
                 const tripoint_abs_ms prev_loc( data.nav_to_map.transform( prev.get_point(),
-                        data.current_omt.z() ) );
+                                                data.current_omt.z() ) );
                 ret.emplace_back( navigation_step{
                     data.adjust_z( prev_loc ),
                     data.nav_to_map.transform( addr.facing_dir ),
@@ -251,7 +252,8 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
     if( turn_dir != to_orientation( tdir.dir() ) ) {
         tdir = profile.tdir;
     }
-    const int speed = std::min( driven_veh.velocity + ccb::domains::vehicles::kinematics::current_acceleration( driven_veh,  here ),
+    const int speed = std::min( driven_veh.velocity +
+                                ccb::domains::vehicles::kinematics::current_acceleration( driven_veh,  here ),
                                 driven_veh.cruise_velocity );
     const int speed_tps = speed / VMIPH_PER_TPS;
     std::unordered_set<point_rel_ms> collision_zone;
@@ -475,7 +477,8 @@ std::vector<std::tuple<point_rel_ms, ccb::domains::vehicles::autopilot::autodriv
     return ret;
 }
 
-autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_self,  map &here, Character &driver )
+autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_self,  map &here,
+        Character &driver )
 {
     if( !veh_self.is_autodriving ) {
         return autodrive_result::abort;
@@ -506,7 +509,8 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
         return autodrive_result::finished;
     }
     if( !veh_self.active_autodrive_controller ) {
-        veh_self.active_autodrive_controller = std::make_shared<vehicle::autodrive_controller>( veh_self, driver );
+        veh_self.active_autodrive_controller = std::make_shared<vehicle::autodrive_controller>( veh_self,
+                                               driver );
     }
     if( &veh_self.active_autodrive_controller->get_driver() != &driver ) {
         debugmsg( "Driver changed while auto-driving" );
@@ -514,7 +518,8 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
         return autodrive_result::abort;
     }
     veh_self.active_autodrive_controller->check_safe_speed( here );
-    std::optional<navigation_step> next_step = veh_self.active_autodrive_controller->compute_next_step( here );
+    std::optional<navigation_step> next_step = veh_self.active_autodrive_controller->compute_next_step(
+                here );
     if( !next_step ) {
         // message handles pathfinding failure either due to obstacles or inability to see
         driver.add_msg_if_player( m_warning, _( "Can't see a path forward." ) );
@@ -534,7 +539,8 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
 
     // check for collisions before we steer, since steering may end our turn
     // which would cause the vehicle to move and maybe crash
-    switch( veh_self.active_autodrive_controller->check_collision_zone( here, next_step->steering_dir ) ) {
+    switch( veh_self.active_autodrive_controller->check_collision_zone( here,
+            next_step->steering_dir ) ) {
         case collision_check_result::no_visibility:
             driver.add_msg_if_player( m_warning, _( "You can't see anything in front of your vehicle!" ) );
             ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );

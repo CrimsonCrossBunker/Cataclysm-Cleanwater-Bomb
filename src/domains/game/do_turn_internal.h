@@ -2,9 +2,9 @@
 #ifndef CATA_SRC_DO_TURN_INTERNAL_H
 #define CATA_SRC_DO_TURN_INTERNAL_H
 
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+
+#include "core/map_fwd.h"
+#include "core/npc_fwd.h"
 
 class Character;
 namespace ccb::sim

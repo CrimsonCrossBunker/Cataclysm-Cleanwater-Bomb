@@ -10,7 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"
@@ -69,6 +70,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
@@ -100,12 +104,13 @@ static bool is_valid_study_book( const item_location &book, const Character &you
     }
     if( book.is_efile() ) {
         const item_location device = book.parent_item();
-        if( !ccb::domains::items::ammo_sufficient( *(device),  &you ) ||
+        if( !ccb::domains::items::ammo_sufficient( *( device ),  &you ) ||
             activity_helpers::activity_item_reserved_for_other( *device, you ) ) {
             return false;
         }
     }
-    if( ignore_darkness && ccb::domains::character::check_read_condition( you,  *book ) == read_condition_result::TOO_DARK ) {
+    if( ignore_darkness &&
+        ccb::domains::character::check_read_condition( you,  *book ) == read_condition_result::TOO_DARK ) {
         return true;
     }
     std::vector<std::string> reasons;
@@ -126,7 +131,7 @@ static item_location find_study_book_in( item_location location, const Character
          } ) {
         for( item *child : location->all_items_top( pocket ) ) {
             if( item_location found = find_study_book_in( item_location( location, child ), you, skills,
-                ignore_darkness ) ) {
+                                      ignore_darkness ) ) {
                 return found;
             }
         }
@@ -137,7 +142,7 @@ static item_location find_study_book_in( item_location location, const Character
 item_location carried_study_book( Character &you, bool ignore_darkness )
 {
     if( item_location book = find_study_book_in( you.get_wielded_item(), you, nullptr,
-        ignore_darkness ) ) {
+                             ignore_darkness ) ) {
         return book;
     }
     for( const item_location &root : ccb::domains::character::top_items_loc( you ) ) {
@@ -164,8 +169,9 @@ item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
     const std::set<skill_id> *skill_prefs = zone->options().get_skill_preferences( you );
     const tripoint_bub_ms zone_loc = here.get_bub( zone_pos );
     for( item &root : here.i_at( zone_loc ) ) {
-        if( item_location found = find_study_book_in( item_location( map_cursor( here, zone_loc ), &root ), you,
-            skill_prefs ) ) {
+        if( item_location found = find_study_book_in( item_location( map_cursor( here, zone_loc ), &root ),
+                                  you,
+                                  skill_prefs ) ) {
             return found;
         }
     }
@@ -190,8 +196,9 @@ bool start_automatic_reading( Character &you, item_location book )
         return true;
     }
     activity_helpers::reserve_activity_item( you, book );
-    player_activity activity( read_activity_actor( you.time_to_read( *book, *reader ), book, ereader,
-            true, you.getID().get_value() ) );
+    player_activity activity( read_activity_actor( ccb::domains::character::time_to_read( you,  *book,
+                              *reader ), book, ereader,
+                              true, you.getID().get_value() ) );
     activity.set_execution( you.mind().activity.execution() );
     you.assign_activity( activity );
     return true;
@@ -205,12 +212,13 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
     }
     const zone_manager &mgr = *you.world()->zones();
     std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, src,
-        act_item_fac_id( you ), &query );
+                                   act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
         const itype_id fertilizer =
             zone.options().get_plot_fertilizer();
         if( fertilizer.is_valid() ) {
-            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  fertilizer );
+            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,
+                    fertilizer );
             fertilizer_inv.erase( std::remove_if( fertilizer_inv.begin(), fertilizer_inv.end(),
             [&you]( const item_location & loc ) {
                 return !loc || !craft_reservation::usable_by_automation( you.world(), *loc );
@@ -222,7 +230,8 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
         } else {
             // If the farm plot has no specific fertilizer configured,
             // fall back to any item with the FERTILIZER flag.
-            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
+            std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,
+                    flag_FERTILIZER );
             if( fertilizer_inv.empty() ) {
                 continue;
             }
@@ -259,7 +268,7 @@ void act_move_item( Character &you, item &it, const int quantity, const tripoint
             activity_helpers::mark_activity_item( it, you );
         }
         const std::vector<item_location> moved = put_into_vehicle_or_drop_ret_locs(
-                you, item_drop_reason::deliberate, { it }, &here, dest );
+                    you, item_drop_reason::deliberate, { it }, &here, dest );
         if( activity_to_restore == ACT_FETCH_REQUIRED ) {
             for( const item_location &loc : moved ) {
                 activity_helpers::reserve_activity_item( you, loc );

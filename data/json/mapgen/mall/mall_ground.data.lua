@@ -1250,6 +1250,7 @@ ccb.content.define_mapgen {
             { id = "veh_tools_kitchen", x = 5, y = 4, chance = 35 },
             { id = "vac_sealer", x = 5, y = 4, chance = 35 },
             { id = "dehydrator", x = 5, y = 4, chance = 35 },
+            { id = "food_dryer_cabinet", x = 5, y = 4, chance = 20 },
             { id = "water_purifier", x = 5, y = 4, chance = 35 },
             { id = "food_processor", x = 5, y = 4, chance = 35 },
             { id = "press", x = 5, y = 4, chance = 35 },

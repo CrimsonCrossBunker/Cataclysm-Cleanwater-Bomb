@@ -8,7 +8,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/character/avatar_action.h"
@@ -64,6 +66,8 @@
 #include "domains/systems/rng.h"
 #include "domains/crafting/shearing.h"
 #include "domains/character/skill.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace
 {
@@ -204,7 +208,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    if( using_ereader && !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ) {
+    if( using_ereader && !ccb::domains::items::ammo_sufficient( *( ereader ),  &who ) ) {
         add_msg_if_player_sees(
             who,
             _( "%1$s %2$s ran out of batteries." ),
@@ -325,7 +329,8 @@ bool apply_learner_book_skill_and_proficiencies(
 
     for( const book_proficiency_bonus &bonus : islotbook->proficiencies ) {
         const time_duration cap_time = bonus.id->time_to_learn() * bonus.cap;
-        const time_duration practiced = learner.get_proficiency_practiced_time( bonus.id );
+        const time_duration practiced = ccb::domains::character::get_proficiency_practiced_time( learner,
+                                        bonus.id );
         if( practiced >= cap_time ) {
             if( &learner == &you && !learner.has_proficiency( bonus.id ) ) {
                 you.add_msg_if_player( m_info,
@@ -335,7 +340,7 @@ bool apply_learner_book_skill_and_proficiencies(
         }
         learner.practice_proficiency( bonus.id,
                                       std::min( islotbook->time * bonus.time_factor * penalty,
-                                              cap_time - practiced ) );
+                                                cap_time - practiced ) );
         if( !activity_current() ) {
             return true;
         }
@@ -379,15 +384,17 @@ bool read_activity_actor::player_read( Character &you )
     };
     std::vector<character_action_guard> learners;
     for( Character *learner : ccb::domains::character::get_crafting_helpers( you ) ) {
-        const book_mastery mastery = ccb::domains::character::get_book_mastery( *(learner),  *book );
-        const bool morale_req = ccb::domains::character::fun_to_read( *(learner),  *book ) || ccb::domains::character::has_morale_to_read( *(learner) );
+        const book_mastery mastery = ccb::domains::character::get_book_mastery( *( learner ),  *book );
+        const bool morale_req = ccb::domains::character::fun_to_read( *( learner ),  *book ) ||
+                                ccb::domains::character::has_morale_to_read( *( learner ) );
 
         if( learner->is_deaf() && learner != reader ) {
             continue;
         }
 
         if( // fun readers
-            ( mastery == book_mastery::MASTERED && ccb::domains::character::fun_to_read( *(learner),  *book ) )
+            ( mastery == book_mastery::MASTERED &&
+              ccb::domains::character::fun_to_read( *( learner ),  *book ) )
             // reading for experience
             || ( mastery == book_mastery::LEARNING && morale_req )
         ) {
@@ -415,9 +422,9 @@ bool read_activity_actor::player_read( Character &you )
         double penalty = 1.0;
 
         const bool reading_for_skill =
-            ccb::domains::character::get_book_mastery( *(learner),  *book ) == book_mastery::LEARNING;
+            ccb::domains::character::get_book_mastery( *( learner ),  *book ) == book_mastery::LEARNING;
 
-        const int book_fun = ccb::domains::character::book_fun_for( *(learner),  *book, *learner );
+        const int book_fun = ccb::domains::character::book_fun_for( *( learner ),  *book, *learner );
         if( book_fun != 0 ) {
             // Fun bonus is no longer calculated here.
             learner->add_morale( morale_book,
@@ -426,10 +433,11 @@ bool read_activity_actor::player_read( Character &you )
                                  book->type );
         }
 
-        ccb::domains::items::mark_chapter_as_read( *(book),  *learner );
+        ccb::domains::items::mark_chapter_as_read( *( book ),  *learner );
         if( reading_for_skill ) {
             if( learner != &you ) {
-                const time_duration read_time = you.time_to_read( *book, *reader, learner );
+                const time_duration read_time = ccb::domains::character::time_to_read( you,  *book, *reader,
+                                                learner );
                 penalty = static_cast<double>( moves_total ) / to_moves<int>( read_time );
             }
         } else {
@@ -546,7 +554,7 @@ bool read_activity_actor::npc_read( npc &learner )
                             book->type );
     }
 
-    ccb::domains::items::mark_chapter_as_read( *(book),  learner );
+    ccb::domains::items::mark_chapter_as_read( *( book ),  learner );
 
     if( skill &&
         learner.get_knowledge_level( skill ) < islotbook->level &&
@@ -582,12 +590,14 @@ bool read_activity_actor::npc_read( npc &learner )
         if( display_messages &&
             ( skill_level == islotbook->level || !skill_level.can_train() ||
               ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
-            ccb::sim::messages::push( ccb::sim::map_world( here ), m_info, _( "%s can no longer learn from %s." ),
+            ccb::sim::messages::push( ccb::sim::map_world( here ), m_info,
+                                      _( "%s can no longer learn from %s." ),
                                       learner.disp_name(), book->type_name() );
         }
 
     } else if( display_messages && skill ) {
-        ccb::sim::messages::push( ccb::sim::map_world( here ), m_info, _( "%s can no longer learn from %s." ),
+        ccb::sim::messages::push( ccb::sim::map_world( here ), m_info,
+                                  _( "%s can no longer learn from %s." ),
                                   learner.disp_name(), book->type_name() );
         continuous = false;
         // read non-skill books only once
@@ -668,7 +678,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
                 return;
             }
 
-            time_taken = who.time_to_read( *book, *reader );
+            time_taken = ccb::domains::character::time_to_read( who,  *book, *reader );
             add_msg_debug( debugmode::DF_ACT_READ, "reading time = %s",
                            to_string_writable( time_taken ) );
         }

@@ -11,7 +11,6 @@
 #include <string_view>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
@@ -75,6 +74,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 class basecamp;
@@ -82,7 +83,8 @@ class basecamp;
 using ccb::internal::crafting_split::resolve_step_source;
 using ccb::internal::crafting_split::step_buckets_for_fraction;
 
-int ccb::domains::character::craft_character_resource_available( const Character &char_self,  const magic_energy_type resource )
+int ccb::domains::character::craft_character_resource_available( const Character &char_self,
+        const magic_energy_type resource )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return std::numeric_limits < int >::max();
@@ -97,7 +99,8 @@ int ccb::domains::character::craft_character_resource_available( const Character
     }
 }
 
-int ccb::domains::character::craft_vitamin_available( const Character &char_self,  const vitamin_resource_cost &resource )
+int ccb::domains::character::craft_vitamin_available( const Character &char_self,
+        const vitamin_resource_cost &resource )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return std::numeric_limits < int >::max();
@@ -115,13 +118,15 @@ static int craft_resource_debit_for_progress( const item &craft, const std::stri
     return static_cast < int >( std::max < int64_t >( 0, target_cost - consumed ) );
 }
 
-bool ccb::domains::character::craft_consume_character_resources( Character &char_self,  item &craft, int target_progress, bool consume )
+bool ccb::domains::character::craft_consume_character_resources( Character &char_self,  item &craft,
+        int target_progress, bool consume )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
 
-    const character_resource_costs &resources = ccb::domains::items::get_making( craft ).get_character_resources();
+    const character_resource_costs &resources = ccb::domains::items::get_making(
+                craft ).get_character_resources();
     if( resources.empty() ) {
         return true;
     }
@@ -137,7 +142,7 @@ bool ccb::domains::character::craft_consume_character_resources( Character &char
         }
 
         const int debit = craft_resource_debit_for_progress( craft, var, base_cost, batch,
-            target_progress );
+                          target_progress );
         if( !apply ) {
             if( debit <= available ) {
                 return true;
@@ -160,7 +165,8 @@ bool ccb::domains::character::craft_consume_character_resources( Character &char
 
     const auto process_energy_resource = [&]( const int amount, const magic_energy_type resource,
     const char *resource_name, const bool apply, const auto & consume_resource ) {
-        return process_resource( amount, ccb::domains::character::craft_character_resource_available( char_self,  resource ),
+        return process_resource( amount,
+                                 ccb::domains::character::craft_character_resource_available( char_self,  resource ),
                                  "craft_resource_" + io::enum_to_string( resource ), resource_name, apply,
                                  consume_resource );
     };
@@ -181,7 +187,8 @@ bool ccb::domains::character::craft_consume_character_resources( Character &char
         }
 
         for( const vitamin_resource_cost &resource : resources.vitamins ) {
-            if( !process_resource( resource.value, ccb::domains::character::craft_vitamin_available( char_self,  resource ),
+            if( !process_resource( resource.value, ccb::domains::character::craft_vitamin_available( char_self,
+                                   resource ),
                                    "craft_vitamin_" + resource.vitamin.str(),
             resource.vitamin.obj().name(), apply, [&]( const int debit ) {
             char_self.vitamin_mod( resource.vitamin, -debit );
@@ -200,7 +207,8 @@ bool ccb::domains::character::craft_consume_character_resources( Character &char
     return !consume || process_resources( true );
 }
 
-bool ccb::domains::character::craft_consume_step_tools( Character &char_self,  item &craft, const crafting_cost_context *cost_ctx )
+bool ccb::domains::character::craft_consume_step_tools( Character &char_self,  item &craft,
+        const crafting_cost_context *cost_ctx )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
@@ -236,10 +244,11 @@ bool ccb::domains::character::craft_consume_step_tools( Character &char_self,  i
         }
     }
     return ccb::domains::character::consume_step_tool_targets( char_self,  craft, targets,
-                                      char_self.pos_bub(), pickup_range, /*pin_to_map=*/false );
+            char_self.pos_bub(), pickup_range, /*pin_to_map=*/false );
 }
 
-bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_self,  item &craft, time_point now,
+bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_self,  item &craft,
+        time_point now,
         const item_location &loc, bool report_shortfall )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
@@ -280,11 +289,13 @@ bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_
         }
     }
     const step_source_context src = resolve_step_source( char_self.world(), craft, loc );
-    return ccb::domains::character::consume_step_tool_targets( char_self,  craft, targets, src.origin, src.radius,
-                                      /*pin_to_map=*/src.present_char == nullptr, report_shortfall );
+    return ccb::domains::character::consume_step_tool_targets( char_self,  craft, targets, src.origin,
+            src.radius,
+            /*pin_to_map=*/src.present_char == nullptr, report_shortfall );
 }
 
-void ccb::domains::character::consume_tools( Character &char_self,  const comp_selection < tool_comp > &tool, int batch )
+void ccb::domains::character::consume_tools( Character &char_self,
+        const comp_selection < tool_comp > &tool, int batch )
 {
     if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
         return;
@@ -295,8 +306,9 @@ void ccb::domains::character::consume_tools( Character &char_self,  const comp_s
 }
 
 /* we use this if we selected the tool earlier */
-void ccb::domains::character::consume_tools( Character &char_self,  map &m, const comp_selection < tool_comp > &tool, int batch,
-                               const tripoint_bub_ms &origin, int radius, basecamp *bcp )
+void ccb::domains::character::consume_tools( Character &char_self,  map &m,
+        const comp_selection < tool_comp > &tool, int batch,
+        const tripoint_bub_ms &origin, int radius, basecamp *bcp )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return;
@@ -319,8 +331,9 @@ void ccb::domains::character::consume_tools( Character &char_self,  map &m, cons
     // else, usage_from::none (or usage_from::cancel), so we don't use up any tools;
 }
 
-void ccb::domains::character::consume_tools( Character &char_self,  map &m, const comp_selection < tool_comp > &tool, int batch,
-                               const std::vector < tripoint_bub_ms > &reachable_pts, basecamp *bcp )
+void ccb::domains::character::consume_tools( Character &char_self,  map &m,
+        const comp_selection < tool_comp > &tool, int batch,
+        const std::vector < tripoint_bub_ms > &reachable_pts, basecamp *bcp )
 {
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return;
@@ -335,7 +348,8 @@ void ccb::domains::character::consume_tools( Character &char_self,  map &m, cons
         m.use_charges( reachable_pts, tool.comp.type, quantity, unreserved_filter, bcp );
         // Map::use_charges() does not handle UPS charges.
         if( quantity > 0 ) {
-            ccb::domains::maps::consume_ups( m,  reachable_pts, units::from_kilojoule( static_cast < std::int64_t >( quantity ) ) );
+            ccb::domains::maps::consume_ups( m,  reachable_pts,
+                                             units::from_kilojoule( static_cast < std::int64_t >( quantity ) ) );
         }
     }
 
@@ -345,9 +359,11 @@ void ccb::domains::character::consume_tools( Character &char_self,  map &m, cons
 /* This call is in-efficient when doing it for multiple items with the same map inventory.
 In that case, consider using select_tool_component with 1 pre-created map inventory, and then passing the results
 to consume_tools */
-void ccb::domains::character::consume_tools( Character &char_self,  const std::vector < tool_comp > &tools, int batch )
+void ccb::domains::character::consume_tools( Character &char_self,
+        const std::vector < tool_comp > &tools, int batch )
 {
     temp_crafting_inventory map_inv;
-    map_inv.form_from_map( char_self.pos_bub(), pickup_range, (&char_self) );
-    ccb::domains::character::consume_tools( char_self,  ccb::domains::character::select_tool_component( char_self,  tools, batch, map_inv ), batch );
+    map_inv.form_from_map( char_self.pos_bub(), pickup_range, ( &char_self ) );
+    ccb::domains::character::consume_tools( char_self,
+                                            ccb::domains::character::select_tool_component( char_self,  tools, batch, map_inv ), batch );
 }

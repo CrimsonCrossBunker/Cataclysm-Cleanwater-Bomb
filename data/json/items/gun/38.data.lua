@@ -32,6 +32,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "model_10_revolver",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.text("six-shooter"),
     description = ccb.content.text("A six-shot revolver, produced since 1899 and known as the most popular handgun of the 20th century.  It has a swing-out cylinder for ease of reloading."),
@@ -102,6 +103,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "ruger_lcr_38",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DAO" } } },
     looks_like = "sw_619",
     name = ccb.content.text("conceal-carry five-shooter"),
     description = ccb.content.text("A compact, double-action-only revolver designed for easy concealment, with a stainless steel cylinder and aluminum frame."),
@@ -148,6 +150,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "colt_python",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.plural_text("classic .357 revolver", "classic .357 revolver"),
     description = ccb.content.text("A six inch revolver chambered in .357 Magnum/.38 Special.  Favorite of sheriffs and post-Cataclysm survivor group leaders."),
@@ -192,6 +195,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sw_619",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.plural_text("7-shot .357 revolver", "7-shot .357 revolver"),
     description = ccb.content.text("A revolver chambered in .357, with a 6 inch barrel and 7 shots."),
     ascii_picture = "sw_610",
@@ -234,6 +238,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "chiappa_rhino",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     name = ccb.content.plural_text(".357 revolver", ".357 revolver"),
     description = ccb.content.text("A revolver chambered in .357, with a 6 inch barrel and 6 shots."),
     looks_like = "sw_619",
@@ -281,6 +286,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "rp63",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DA_SA" } } },
     looks_like = "sw_619",
     name = ccb.content.plural_text(".357 snub-nosed revolver", ".357 snub-nosed revolver"),
     description = ccb.content.text("Short, stout, and compact, this stainless steel revolver is a handy dispenser of .357-magnum, or lower-power .38-caliber, cartridges.  Six rounds fit within the weapon, though its small stature and short barrel ensure that each pull of the trigger is all but a pyrotechnic spectacle: flashy, loud, and jumpy."),
@@ -450,6 +456,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "sw642",
     copy_from = "gun_base_handgun_manual",
+    inheritance = { add = { flags = { "DAO" } } },
     looks_like = "sw_619",
     name = ccb.content.plural_text(".38 conceal carry revolver", ".38 conceal carry revolver"),
     description = ccb.content.text("This .38 revolver is quite small and lightweight, due to its short barrel and aluminum material."),

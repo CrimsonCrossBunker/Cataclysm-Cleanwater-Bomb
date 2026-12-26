@@ -1,10 +1,12 @@
 #include "sim/session/viewport_presentation_port.h"
 
 #include "domains/savegame/savegame.h"
+#include "domains/savegame/savegame_overmap_internal.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -48,6 +50,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame_stream_internal.h"
+#include "domains/npc/npc.h"
 
 class overmap_connection;
 
@@ -146,52 +149,14 @@ void overmap::unserialize( std::istream &fin )
 namespace
 {
 
-void unserialize_overmap_arg_tables(
-    const JsonObject &jsobj,
-    cata::colony<std::optional<mapgen_arguments>> &mapgen_arg_storage,
-    std::unordered_map<tripoint_om_omt, std::optional<mapgen_arguments> *> &mapgen_args_index,
-    std::unordered_map<point_abs_omt, mapgen_arguments> &omt_stack_arguments_map,
-    cata::colony<std::vector<pp_resolved_generator>> &pp_decision_storage,
-    std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index )
-{
-    if( jsobj.has_member( "mapgen_arg_storage" ) ) {
-        jsobj.read( "mapgen_arg_storage", mapgen_arg_storage, true );
-    }
-    if( jsobj.has_member( "mapgen_arg_index" ) ) {
-        std::vector<std::pair<tripoint_om_omt, int>> flat_index;
-        jsobj.read( "mapgen_arg_index", flat_index, true );
-        for( const std::pair<tripoint_om_omt, int> &p : flat_index ) {
-            auto it = cata::get_iterator_from_index( mapgen_arg_storage, p.second );
-            mapgen_args_index.emplace( p.first, &*it );
-        }
-    }
-    if( jsobj.has_member( "omt_stack_arguments_map" ) ) {
-        std::vector<std::pair<point_abs_omt, mapgen_arguments>> flat_omt_stack_arguments_map;
-        jsobj.read( "omt_stack_arguments_map", flat_omt_stack_arguments_map, true );
-        for( const std::pair<point_abs_omt, mapgen_arguments> &p : flat_omt_stack_arguments_map ) {
-            omt_stack_arguments_map.emplace( p );
-        }
-    }
-    if( jsobj.has_member( "pp_decision_storage" ) ) {
-        jsobj.read( "pp_decision_storage", pp_decision_storage, true );
-    }
-    if( jsobj.has_member( "pp_decisions_index" ) ) {
-        std::vector<std::pair<tripoint_om_omt, int>> flat_index;
-        jsobj.read( "pp_decisions_index", flat_index, true );
-        for( const std::pair<tripoint_om_omt, int> &p : flat_index ) {
-            auto it = cata::get_iterator_from_index( pp_decision_storage, p.second );
-            pp_decisions_index.emplace( p.first, &*it );
-        }
-    }
-}
-
 template<typename SetPassableFn>
-void unserialize_overmap_layers(
+bool unserialize_overmap_layers(
     overmap &om, const JsonObject &jsobj, const point_abs_om &loc,
     std::array<map_layer, OVERMAP_LAYERS> &layer,
     std::vector<tripoint_abs_omt> &camps_to_place,
     SetPassableFn &&set_passable_fn )
 {
+    bool had_layer_migrations = false;
     std::unordered_map<tripoint_om_omt, std::string> oter_id_migrations;
     JsonArray layers_json = jsobj.get_array( "layers" );
 
@@ -213,6 +178,7 @@ void unserialize_overmap_layers(
                     }
                     const bool is_obsolete = overmap::is_oter_id_obsolete( tmp_ter );
                     if( is_obsolete ) {
+                        had_layer_migrations = true;
                         for( int p = i; p < i + count; p++ ) {
                             oter_id_migrations.emplace( tripoint_om_omt( p, j, z - OVERMAP_DEPTH ), tmp_ter );
                         }
@@ -221,6 +187,7 @@ void unserialize_overmap_layers(
                     } else {
                         debugmsg( "Loaded invalid oter_id '%s'", tmp_ter.c_str() );
                         tmp_otid = oter_omt_obsolete;
+                        had_layer_migrations = true;
                     }
                     if( !is_obsolete &&
                         overmap::oter_id_should_have_camp( oter_str_id( tmp_ter )->get_type_id() ) ) {
@@ -238,6 +205,7 @@ void unserialize_overmap_layers(
         }
     }
     om.migrate_oter_ids( oter_id_migrations );
+    return had_layer_migrations || !oter_id_migrations.empty();
 }
 
 void unserialize_overmap_cities( const JsonArray &cities_json, std::vector<city> &cities )
@@ -442,14 +410,19 @@ void record_special_placement_points(
 void unserialize_overmap_special_placements(
     const JsonArray &special_placements_json,
     std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
-    std::unordered_set<tripoint_om_omt> &safe_at_worldgen )
+    std::unordered_set<tripoint_om_omt> &safe_at_worldgen,
+    bool &had_migrations )
 {
     for( JsonObject special_placement_json : special_placements_json ) {
         overmap_special_id s;
         bool is_safe_zone = false;
         if( special_placement_json.has_member( "special" ) ) {
             special_placement_json.read( "special", s );
-            s = overmap_special_migration::migrate( s );
+            const overmap_special_id migrated = overmap_special_migration::migrate( s );
+            if( migrated != s ) {
+                had_migrations = true;
+            }
+            s = migrated;
             if( !s.is_null() ) {
                 is_safe_zone = s->has_flag( "SAFE_AT_WORLDGEN" );
             }
@@ -470,7 +443,8 @@ void unserialize_overmap_special_placements(
 void unserialize_overmap_predecessors(
     overmap &om, const JsonArray &predecessors_json,
     std::array<map_layer, OVERMAP_LAYERS> &layer,
-    std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_ )
+    std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
+    bool &had_migrations )
 {
     std::vector<std::pair<tripoint_om_omt, std::vector<oter_id>>> flattened_predecessors;
     for( JsonArray point_and_predecessors : predecessors_json ) {
@@ -482,7 +456,11 @@ void unserialize_overmap_predecessors(
         point_and_predecessors.read( 0, point, true );
         std::vector<oter_id> predecessors;
         for( std::string oterid : point_and_predecessors.get_array( 1 ) ) {
-            predecessors.push_back( om.get_or_migrate_oter( oterid ) );
+            const oter_id resolved = om.get_or_migrate_oter( oterid );
+            if( resolved.id().str() != oterid ) {
+                had_migrations = true;
+            }
+            predecessors.push_back( resolved );
         }
         flattened_predecessors.emplace_back( point, std::move( predecessors ) );
     }
@@ -522,22 +500,85 @@ void unserialize_overmap_predecessors(
     }
 }
 
+void unserialize_overmap_monster_map(
+    const JsonMember &om_member, const point_abs_om &loc,
+    ccb::sim::WorldRuntime *const wr, horde_map &hordes )
+{
+    JsonArray monster_map_json = om_member;
+    while( monster_map_json.has_more() ) {
+        tripoint_om_sm monster_location;
+        monster new_monster;
+        new_monster.bind_world( wr );
+        monster_location.deserialize( monster_map_json.next_value() );
+        new_monster.deserialize( monster_map_json.next_object(),
+                                 project_combine( loc, monster_location ) );
+        hordes.spawn_entity( new_monster.pos_abs(), new_monster );
+    }
+}
+
+void unserialize_overmap_npcs(
+    const JsonMember &om_member, ccb::sim::WorldRuntime *const wr,
+    std::vector<shared_ptr_fast<npc>> &npcs )
+{
+    JsonArray npcs_json = om_member;
+    for( JsonObject npc_json : npcs_json ) {
+        shared_ptr_fast<npc> new_npc = make_shared_fast<npc>();
+        new_npc->bind_world( wr );
+        new_npc->deserialize( npc_json );
+        if( !new_npc->get_fac_id().str().empty() ) {
+            new_npc->set_fac( new_npc->get_fac_id() );
+        }
+        npcs.push_back( new_npc );
+    }
+}
+
+template<typename AddCampFn>
+void unserialize_overmap_camps(
+    const JsonMember &om_member, ccb::sim::WorldRuntime *const wr, AddCampFn &&add_camp_fn )
+{
+    JsonArray camps_json = om_member;
+    for( JsonObject camp_json : camps_json ) {
+        basecamp new_camp;
+        new_camp.bind_world( wr );
+        new_camp.deserialize( camp_json );
+        add_camp_fn( new_camp.camp_omt_pos().xy(), new_camp );
+    }
+}
+
+template<typename SetPassableFn>
+void unserialize_overmap_map_data(
+    const JsonMember &om_member, const point_abs_om &loc, SetPassableFn &&set_passable_fn )
+{
+    JsonArray map_data_json = om_member;
+    while( map_data_json.has_more() ) {
+        tripoint_om_omt entry_location;
+        entry_location.deserialize( map_data_json.next_value() );
+        std::shared_ptr<map_data_summary> new_summary = std::make_shared<map_data_summary>();
+        base64_decode_bitset( map_data_json.next_string(), new_summary->passable );
+        set_passable_fn( project_combine( loc, entry_location ), std::move( new_summary ) );
+    }
+}
+
 } // namespace
 
 void overmap::unserialize( const JsonObject &jsobj )
 {
+    bool had_migrations = ( savegame_loading_version != savegame_version );
     // These must be read in this order.
-    unserialize_overmap_arg_tables( jsobj, mapgen_arg_storage, mapgen_args_index,
-                                    omt_stack_arguments_map, pp_decision_storage,
-                                    pp_decisions_index );
+    ccb::internal::overmap_save_split::unserialize_overmap_arg_tables(
+        jsobj, mapgen_arg_storage, mapgen_args_index,
+        omt_stack_arguments_map, pp_decision_storage, pp_decisions_index );
     riot_damage.clear();
     std::vector<tripoint_abs_omt> camps_to_place;
+    auto assign_passable = [this]( const tripoint_abs_omt & p,
+    const string_id<map_data_summary> &d ) {
+        set_passable( p, d );
+    };
     // Extract layers first so predecessor deduplication can happen.
     if( jsobj.has_member( "layers" ) ) {
-        unserialize_overmap_layers( *this, jsobj, loc, layer, camps_to_place,
-        [this]( const tripoint_abs_omt & p, const string_id<map_data_summary> &d ) {
-            set_passable( p, d );
-        } );
+        if( unserialize_overmap_layers( *this, jsobj, loc, layer, camps_to_place, assign_passable ) ) {
+            had_migrations = true;
+        }
     }
     for( JsonMember om_member : jsobj ) {
         const std::string name = om_member.name();
@@ -545,6 +586,7 @@ void overmap::unserialize( const JsonObject &jsobj )
             std::string new_region_id;
             om_member.read( new_region_id );
         } else if( name == "mongroups" ) {
+            had_migrations = true;
             load_legacy_monstergroups( om_member );
         } else if( name == "monster_groups" ) {
             load_monster_groups( om_member );
@@ -559,59 +601,36 @@ void overmap::unserialize( const JsonObject &jsobj )
         } else if( name == "connections_out" ) {
             om_member.read( connections_out );
         } else if( name == "roads_out" ) {
+            had_migrations = true;
             unserialize_overmap_roads_out( om_member,
                                            connections_out[overmap_connection_local_road] );
         } else if( name == "radios" ) {
             unserialize_overmap_radios( om_member, radios );
         } else if( name == "monster_map" ) {
             // Migration code for old "monster_map" to new "horde_map"
-            JsonArray monster_map_json = om_member;
-            while( monster_map_json.has_more() ) {
-                tripoint_om_sm monster_location;
-                monster new_monster;
-                new_monster.bind_world( world() );
-                monster_location.deserialize( monster_map_json.next_value() );
-                new_monster.deserialize( monster_map_json.next_object(),
-                                         project_combine( loc, monster_location ) );
-                hordes.spawn_entity( new_monster.pos_abs(), new_monster );
-            }
+            had_migrations = true;
+            unserialize_overmap_monster_map( om_member, loc, world(), hordes );
         } else if( name == "horde_map" ) {
             unserialize_overmap_horde_map( om_member, hordes, world() );
         } else if( name == "map_data" ) {
-            JsonArray map_data_json = om_member;
-            while( map_data_json.has_more() ) {
-                tripoint_om_omt entry_location;
-                entry_location.deserialize( map_data_json.next_value() );
-                std::shared_ptr<map_data_summary> new_summary = std::make_shared<map_data_summary>();
-                base64_decode_bitset( map_data_json.next_string(), new_summary->passable );
-                set_passable( project_combine( loc, entry_location ), new_summary );
-            }
+            unserialize_overmap_map_data( om_member, loc,
+            [this]( const tripoint_abs_omt & p, std::shared_ptr<map_data_summary> summary ) {
+                set_passable( p, std::move( summary ) );
+            } );
         } else if( name == "tracked_vehicles" ) {
             unserialize_overmap_tracked_vehicles( om_member, vehicles );
         } else if( name == "scent_traces" ) {
             unserialize_overmap_scents( om_member, scents );
         } else if( name == "npcs" ) {
-            JsonArray npcs_json = om_member;
-            for( JsonObject npc_json : npcs_json ) {
-                shared_ptr_fast<npc> new_npc = make_shared_fast<npc>();
-                new_npc->bind_world( world() );
-                new_npc->deserialize( npc_json );
-                if( !new_npc->get_fac_id().str().empty() ) {
-                    new_npc->set_fac( new_npc->get_fac_id() );
-                }
-                npcs.push_back( new_npc );
-            }
+            unserialize_overmap_npcs( om_member, world(), npcs );
         } else if( name == "camps" ) {
-            JsonArray camps_json = om_member;
-            for( JsonObject camp_json : camps_json ) {
-                basecamp new_camp;
-                new_camp.bind_world( world() );
-                new_camp.deserialize( camp_json );
-                add_camp( new_camp.camp_omt_pos().xy(), new_camp );
-            }
+            unserialize_overmap_camps( om_member, world(),
+            [this]( const point_abs_omt & pos, const basecamp & camp ) {
+                add_camp( pos, camp );
+            } );
         } else if( name == "overmap_special_placements" ) {
             unserialize_overmap_special_placements( om_member, overmap_special_placements,
-                                                    safe_at_worldgen );
+                                                    safe_at_worldgen, had_migrations );
         } else if( name == "joins_used" ) {
             std::vector<std::pair<om_pos_dir, std::string>> flat_index;
             om_member.read( flat_index, true );
@@ -619,11 +638,24 @@ void overmap::unserialize( const JsonObject &jsobj )
                 joins_used.insert( p );
             }
         } else if( name == "predecessors" ) {
-            unserialize_overmap_predecessors( *this, om_member, layer, predecessors_ );
+            unserialize_overmap_predecessors( *this, om_member, layer, predecessors_, had_migrations );
         } else if( name == "riot_damage" ) {
             om_member.read( riot_damage );
         }
     }
+    const std::size_t pre_specials = overmap_special_placements.size();
+    const std::size_t pre_arg_idx = mapgen_args_index.size();
+    const std::size_t pre_pp_idx = pp_decisions_index.size();
+    const std::size_t pre_joins = joins_used.size();
     release_orphaned_special_metadata();
+    if( overmap_special_placements.size() != pre_specials ||
+        mapgen_args_index.size() != pre_arg_idx ||
+        pp_decisions_index.size() != pre_pp_idx ||
+        joins_used.size() != pre_joins || !camps_to_place.empty() ) {
+        had_migrations = true;
+    }
     migrate_camps( camps_to_place );
+    invalidate_save_caches();
+    save_cache_.last_loaded_save_version = savegame_loading_version;
+    save_cache_.loaded_had_migrations = had_migrations;
 }

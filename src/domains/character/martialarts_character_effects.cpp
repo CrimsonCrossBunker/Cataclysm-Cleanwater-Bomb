@@ -14,7 +14,6 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "item.h"
 
 void character_martial_arts::ma_static_effects( Character &owner )
 {

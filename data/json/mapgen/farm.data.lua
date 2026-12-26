@@ -400,6 +400,7 @@ ccb.content.define_mapgen {
             f = { id = "cattlefodder", chance = 40, repetitions = 10 },
         },
         sealed_item_glyphs = { D = { item = { id = "seed_oats" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
+        furniture_placements = { { id = "f_grain_dryer", x = 13, y = 6 } },
     },
 }
 
@@ -604,6 +605,7 @@ ccb.content.define_mapgen {
             },
         },
         loot_placements = { { group = "corpse_generic_human", x = { 2, 22 }, y = { 2, 22 }, chance = 100 } },
+        furniture_placements = { { id = "f_grain_dryer", x = 4, y = 16 } },
         fill_terrain = "t_floor",
         palettes = { "standard_domestic_palette", "standard_domestic_lino_bathroom" },
         terrain = {
@@ -662,6 +664,7 @@ ccb.content.define_mapgen {
             },
         },
         npc_placements = { { id = "farmer", x = 12, y = 3 } },
+        furniture_placements = { { id = "f_grain_dryer", x = 4, y = 16 } },
         fill_terrain = "t_floor",
         palettes = { "standard_domestic_palette", "standard_domestic_lino_bathroom" },
         terrain = {

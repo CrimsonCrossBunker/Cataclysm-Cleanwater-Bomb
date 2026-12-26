@@ -45,4 +45,27 @@ std::vector<El> sorted_lex( const Col &col )
     return ret;
 }
 
+namespace ccb::systems
+{
+
+void enter_parallel_string_id_lookup() noexcept;
+void leave_parallel_string_id_lookup() noexcept;
+bool is_parallel_string_id_lookup_active() noexcept;
+
+class scoped_parallel_string_id_lookup
+{
+    public:
+        scoped_parallel_string_id_lookup() noexcept {
+            enter_parallel_string_id_lookup();
+        }
+        ~scoped_parallel_string_id_lookup() noexcept {
+            leave_parallel_string_id_lookup();
+        }
+        scoped_parallel_string_id_lookup( const scoped_parallel_string_id_lookup & ) = delete;
+        scoped_parallel_string_id_lookup &operator=(
+            const scoped_parallel_string_id_lookup & ) = delete;
+};
+
+} // namespace ccb::systems
+
 #endif // CATA_SRC_STRING_ID_UTILS_H

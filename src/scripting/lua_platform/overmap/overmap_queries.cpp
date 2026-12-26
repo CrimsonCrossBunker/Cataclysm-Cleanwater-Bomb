@@ -28,6 +28,7 @@ extern "C" {
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_bindings_enums.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
@@ -45,6 +46,31 @@ struct mapgen_arguments;
 
 namespace cata::lua_platform::overmap_detail
 {
+namespace
+{
+tripoint_abs_omt require_absolute_omt_in_world(
+    const ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position,
+    const std::string &api_name )
+{
+    if( position.native_origin() != coords::origin::abs ||
+        position.native_scale() != coords::scale::overmap_terrain ) {
+        throw std::invalid_argument(
+            api_name + " requires an absolute overmap-terrain Tripoint" );
+    }
+    const tripoint_abs_omt result( position.to_native() );
+    const int min_z = north_america::elevation_active( world ) ?
+                      north_america::minimum_overmap_z( world, result.xy() ) : -OVERMAP_DEPTH;
+    const int max_z = north_america::elevation_active( world ) ?
+                      north_america::maximum_overmap_z( world, result.xy() ) : OVERMAP_HEIGHT;
+    if( result.z() < min_z || result.z() > max_z ) {
+        throw std::invalid_argument(
+            api_name + " z-level is outside the overmap bounds" );
+    }
+    return result;
+}
+} // namespace
+
 bool overmap_matches(
     const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
@@ -106,7 +132,7 @@ bool overmap_matches_location(
     constexpr std::string_view api_name =
         "services.overmap.matches_location";
     const tripoint_abs_omt native_position =
-        require_absolute_omt( position, std::string( api_name ) );
+        require_absolute_omt_in_world( world, position, std::string( api_name ) );
     const std::string location_id =
         require_selector_text( requested, std::string( api_name ) );
     overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
@@ -123,6 +149,9 @@ bool overmap_matches_location(
                std::string::npos;
     }
     if( location_id == "FACTION_CAMP_START" ) {
+        if( native_position.z() < -OVERMAP_DEPTH || native_position.z() > OVERMAP_HEIGHT ) {
+            return false;
+        }
         const std::optional<mapgen_arguments> *arguments =
             omb->mapgen_args( native_position );
         return !recipe_group::get_recipes_by_id(
@@ -144,8 +173,8 @@ bool overmap_matches_location_near(
             std::string( api_name ) + " radius must be within 0.." +
             std::to_string( maximum_location_near_radius ) );
     }
-    const tripoint_abs_omt origin = require_absolute_omt(
-                                        position, std::string( api_name ) );
+    const tripoint_abs_omt origin = require_absolute_omt_in_world(
+                                        world, position, std::string( api_name ) );
     const std::string location_id = require_selector_text(
                                         requested, std::string( api_name ) );
     checked_axis_offset( origin.x(), -radius, std::string( api_name ) );
@@ -156,23 +185,30 @@ bool overmap_matches_location_near(
     if( omb == nullptr ) {
         return false;
     }
+    const bool in_base_z = origin.z() >= -OVERMAP_DEPTH && origin.z() <= OVERMAP_HEIGHT;
+    const bool is_camp_any = location_id == "FACTION_CAMP_ANY";
+    const bool is_camp_start = location_id == "FACTION_CAMP_START";
+    if( is_camp_start && !in_base_z ) {
+        return false;
+    }
+    const std::optional<mapgen_arguments> *const origin_args =
+        is_camp_start ? omb->mapgen_args( origin ) : nullptr;
     for( const tripoint_abs_omt &curr_pos : points_in_radius( origin, radius ) ) {
-        const oter_id &terrain = omb->ter( curr_pos );
-        const std::optional<mapgen_arguments> *arguments =
-            omb->mapgen_args( origin );
-        const std::string &terrain_id = terrain.id().str();
-
-        if( location_id == "FACTION_CAMP_ANY" ) {
+        const oter_id &terrain = omb->ter_existing( curr_pos );
+        if( terrain.id().is_null() ) {
+            continue;
+        }
+        if( is_camp_any ) {
             if( omb->find_camp( curr_pos.xy() ) ) {
                 return true;
             }
             // Preserve the native condition's legacy camp-terrain fallback.
-            if( terrain_id.find( "faction_base_camp" ) != std::string::npos ) {
+            if( terrain.id().str().find( "faction_base_camp" ) != std::string::npos ) {
                 return true;
             }
-        } else if( ( location_id == "FACTION_CAMP_START" &&
+        } else if( ( is_camp_start &&
                      !recipe_group::get_recipes_by_id(
-                         "all_faction_base_types", terrain, arguments ).empty() ) ||
+                         "all_faction_base_types", terrain, origin_args ).empty() ) ||
                    oter_no_dir_or_connections( terrain ) == location_id ) {
             return true;
         }
@@ -198,9 +234,9 @@ bool overmap_is_camp(
     if( !include_legacy_terrain ) {
         return false;
     }
-    return omb->ter(
-               native_position ).id().str().find(
-               "faction_base_camp" ) != std::string::npos;
+    const oter_id &terrain = omb->ter_existing( native_position );
+    return !terrain.id().is_null() &&
+           terrain.id().str().find( "faction_base_camp" ) != std::string::npos;
 }
 
 bool overmap_is_camp_start(

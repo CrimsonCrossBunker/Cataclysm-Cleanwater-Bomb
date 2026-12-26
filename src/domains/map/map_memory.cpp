@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_path.h"
@@ -24,6 +25,7 @@
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/map/map_memory.h"
+#include "domains/map/map_memory_internal.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/memory_fast.h"
@@ -39,48 +41,15 @@
 
 const memorized_tile mm_submap::default_tile = {};
 
-static constexpr int MM_SIZE = MAPSIZE * 2;
+static constexpr int MM_SIZE = ccb::internal::map_memory_split::kMmSize;
 
 #define dbg(x) DebugLog((x),D_MMAP) << __FILE__ << ":" << __LINE__ << ": "
 
-// Moved from coordinate_conversions.h to the only file using it.
-static tripoint_abs_sm mmr_to_sm_copy( const tripoint &p )
-{
-    return tripoint_abs_sm( p.x * MM_REG_SIZE, p.y * MM_REG_SIZE, p.z );
-}
-
-static cata_path find_mm_dir( const ccb::sim::WorldRuntime *world )
-{
-    return PATH_INFO::current_dimension_player_save_path( world ) + ".mm1";
-}
-
-static std::string find_region_filename( const tripoint &p )
-{
-    return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
-}
-
-static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
-{
-    const WORLD *cur = world != nullptr ? world->current_world() : nullptr;
-    return cur != nullptr && cur->has_compression_enabled();
-}
-
-
-namespace
-{
-/**
- * Helper class for converting global sm coord into
- * global mm_region coord + sm coord within the region.
- */
-struct reg_coord_pair {
-    tripoint reg;
-    point_abs_sm sm_loc;
-
-    explicit reg_coord_pair( const tripoint_abs_sm &p ) : sm_loc( p.xy() ) {
-        reg = tripoint( sm_to_mmr_remain( sm_loc.x(), sm_loc.y() ), p.z() );
-    }
-};
-} // namespace
+using ccb::internal::map_memory_split::find_mm_dir;
+using ccb::internal::map_memory_split::find_region_filename;
+using ccb::internal::map_memory_split::mmr_to_sm_copy;
+using ccb::internal::map_memory_split::reg_coord_pair;
+using ccb::internal::map_memory_split::world_compression_enabled;
 
 mm_submap::mm_submap( bool make_valid ) : valid( make_valid ) {}
 
@@ -111,6 +80,7 @@ void mm_submap::set_tile( const point_sm_ms &p, const memorized_tile &value )
     }
     tiles[p.y() * SEEX + p.x()] = value;
     dirty = true;
+    ++dirty_rev;
 }
 
 mm_region::mm_region() : submaps( nullptr ) {}
@@ -470,26 +440,55 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
     };
 
     try {
-
-        if( !private_store && world_compression_enabled( world ) ) {
-            if( !reader ) {
-                reader = zzip_stack::load( mm_dir.get_unrelative_path(),
-                                           ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
-            }
-            if( !reader ) {
-                return nullptr;
-            }
-            if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
-                JsonValue jsin = json_loader::from_string( std::string( sv ) );
+        const bool compressed = !private_store && world_compression_enabled( world );
+        ccb::domains::savegame::async_save_writer *const writer =
+            ccb::domains::savegame::find_async_save_writer(
+                const_cast<ccb::sim::WorldRuntime *>( world ) );
+        bool loaded_from_pending = false;
+        if( writer != nullptr ) {
+            const std::filesystem::path pending_target =
+                compressed ? mm_dir.get_unrelative_path()
+                : ( mm_dir / mm_filename ).get_unrelative_path();
+            const std::filesystem::path pending_entry =
+                compressed ? mm_filename : std::filesystem::path{};
+            std::shared_ptr<const std::string> pending_payload;
+            const ccb::domains::savegame::pending_lookup_status pstatus =
+                writer->lookup_pending( pending_target, pending_entry, pending_payload );
+            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready &&
+                pending_payload ) {
+                JsonValue jsin = json_loader::from_string( *pending_payload );
                 loader( jsin );
-            } ) ) {
+                loaded_from_pending = true;
+            } else if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
                 return nullptr;
+            } else if( compressed && writer->has_pending_path( pending_target ) ) {
+                if( !writer->flush_path( pending_target ) ) {
+                    debugmsg( "Failed flushing pending memory map archive before reading region (%d,%d,%d)",
+                              p.reg.x, p.reg.y, p.reg.z );
+                }
             }
-        } else {
+        }
 
-            if( !read_from_file_optional_json( mm_dir / mm_filename, loader ) ) {
-                // Region not found
-                return nullptr;
+        if( !loaded_from_pending ) {
+            if( compressed ) {
+                if( !reader ) {
+                    reader = zzip_stack::load( mm_dir.get_unrelative_path(),
+                                               ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
+                }
+                if( !reader ) {
+                    return nullptr;
+                }
+                if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
+                JsonValue jsin = json_loader::from_string( std::string( sv ) );
+                    loader( jsin );
+                } ) ) {
+                    return nullptr;
+                }
+            } else {
+                if( !read_from_file_optional_json( mm_dir / mm_filename, loader ) ) {
+                    // Region not found
+                    return nullptr;
+                }
             }
         }
 
@@ -571,99 +570,6 @@ void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
     dbg( D_INFO ) << "[LOAD] Done.";
 }
 
-bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
-{
-    const tripoint_abs_sm sm_center = coord_pair( pos ).sm;
-    const cata_path dirname = private_store ? *private_store : find_mm_dir( world );
-    if( !assure_dir_exist( dirname ) ) {
-        return false;
-    }
-    const bool compressed = !private_store && world_compression_enabled( world );
-
-    clear_cache();
-
-    dbg( D_INFO ) << "N submaps before save: " << submaps.size();
-
-    // Since mm_submaps are always allocated in regions,
-    // we are certain that each region will be filled.
-    std::map<tripoint, mm_region> regions;
-    for( auto &it : submaps ) {
-        const reg_coord_pair p( it.first );
-        regions[p.reg].submaps[p.sm_loc.x()][p.sm_loc.y()] = it.second;
-    }
-    submaps.clear();
-
-    constexpr point MM_HSIZE_P = point( MM_SIZE / 2, MM_SIZE / 2 );
-    rectangle<point_abs_sm> rect_keep( sm_center.xy() - MM_HSIZE_P, sm_center.xy() + MM_HSIZE_P );
-
-    dbg( D_INFO ) << "[SAVE] Saving memory map around " << sm_center << ". Keeping submaps within " <<
-                  rect_keep.p_min << "->" << rect_keep.p_max;
-
-    bool result = true;
-
-    std::shared_ptr<zzip_stack> z;
-    if( compressed ) {
-        z = zzip_stack::load( dirname.get_unrelative_path(),
-                              ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
-    }
-    for( auto &it : regions ) {
-        const tripoint &regp = it.first;
-        mm_region &reg = it.second;
-        bool written = true;
-        if( !reg.is_empty() ) {
-            const std::filesystem::path mm_filename = std::filesystem::u8path( find_region_filename( regp ) );
-            const std::string descr = string_format(
-                                          _( "memory map region for (%d,%d,%d)" ),
-                                          regp.x, regp.y, regp.z
-                                      );
-            std::string mm_str = serialize_wrapper( [&]( JsonOut & jsout ) {
-                reg.serialize( jsout );
-            } );
-
-            if( compressed ) {
-                written = z && z->add_file( mm_filename, mm_str );
-            } else {
-                const cata_path path = dirname / mm_filename;
-                const auto writer = [&]( std::ostream & fout ) -> void {
-                    fout << mm_str;
-                };
-
-                written = write_to_file( path, writer, descr.c_str() );
-            }
-            result = written && result;
-        }
-        const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
-        const half_open_rectangle<point_abs_sm> rect_reg(
-            regp_sm.xy(),
-            regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
-
-        // Preserve distant regions too if the write failed, so save can retry.
-        if( !written || rect_reg.overlaps( rect_keep ) ) {
-            dbg( D_INFO ) << "Keeping mm_region " << regp << " [" << regp_sm << "]";
-            // Put submaps back
-            for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
-                for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
-                    const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
-                    shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
-                    if( written ) {
-                        sm->mark_clean();
-                    }
-                    submaps.insert( std::make_pair( p, sm ) );
-                }
-            }
-        } else {
-            dbg( D_INFO ) << "Dropping mm_region " << regp << " [" << regp_sm << "]";
-        }
-    }
-    if( z ) {
-        z->compact( 3.0 );
-    }
-
-    dbg( D_INFO ) << "[SAVE] Done.";
-    dbg( D_INFO ) << "N submaps after save: " << submaps.size();
-
-    return result;
-}
 void map_memory::prune_clean_regions()
 {
     // Keep whole regions: allocate/load/save rely on all their submaps existing.
@@ -686,6 +592,7 @@ void map_memory::clear()
 {
     clear_cache();
     submaps.clear();
+    pending_async_batches_.clear();
     dbg( D_INFO ) << "[CLEAR] Done.";
 }
 void map_memory::clear_cache()

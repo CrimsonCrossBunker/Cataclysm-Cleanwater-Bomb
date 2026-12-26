@@ -11,6 +11,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/profiling.h"
 #include "session/thread_pool.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 namespace
 {
@@ -103,7 +104,8 @@ frame::frame( unsigned workers ) : owner_thread_( thread_id_bits() )
 frame::~frame() = default;
 void frame::assert_owner() const
 {
-    cata_assert( owner_thread_ == thread_id_bits() );
+    cata_assert( !is_pool_worker_thread() &&
+                 ( owner_thread_ == thread_id_bits() || ccb::sim::session::on_sim_owner_thread() ) );
 }
 frame::lease frame::try_acquire()
 {

@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -91,18 +90,15 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -190,7 +186,7 @@ std::vector<inv_menu_entry> build_inv_item_menu_entries(
     const hint_rating rate_drop_item = u.get_wielded_item() &&
                                        u.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ?
                                        hint_rating::cant : hint_rating::good;
-    const auto addentry = [&]( const char key, const std::string &text, const hint_rating hint ) {
+    const auto addentry = [&]( const char key, const std::string & text, const hint_rating hint ) {
         entries.push_back( { key, text, hint } );
     };
     addentry( 'a', pgettext( "action", "activate" ), rate_action_use( u, oThisItem ) );
@@ -202,9 +198,12 @@ std::vector<inv_menu_entry> build_inv_item_menu_entries(
     addentry( 'c', pgettext( "action", "change side" ), rate_action_change_side( u, oThisItem ) );
     addentry( 'T', pgettext( "action", "take off" ), rate_action_take_off( u, oThisItem ) );
     addentry( 'd', pgettext( "action", "drop" ), rate_drop_item );
-    addentry( 'U', pgettext( "action", "unload" ), ccb::domains::character::rate_action_unload( u, oThisItem ) );
-    addentry( 'r', pgettext( "action", "reload" ), ccb::domains::character::rate_action_reload( u, oThisItem ) );
-    addentry( 'p', pgettext( "action", "part reload" ), ccb::domains::character::rate_action_reload( u, oThisItem ) );
+    addentry( 'U', pgettext( "action", "unload" ), ccb::domains::character::rate_action_unload( u,
+              oThisItem ) );
+    addentry( 'r', pgettext( "action", "reload" ), ccb::domains::character::rate_action_reload( u,
+              oThisItem ) );
+    addentry( 'p', pgettext( "action", "part reload" ), ccb::domains::character::rate_action_reload( u,
+              oThisItem ) );
     addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
     addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
     if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
@@ -215,7 +214,8 @@ std::vector<inv_menu_entry> build_inv_item_menu_entries(
         }
         addentry( 'v', pgettext( "action", "pocket settings" ), hint_rating::good );
     }
-    addentry( 'f', oThisItem.is_favorite ? pgettext( "action", "unfavorite" ) : pgettext( "action", "favorite" ),
+    addentry( 'f', oThisItem.is_favorite ? pgettext( "action", "unfavorite" ) : pgettext( "action",
+              "favorite" ),
               hint_rating::good );
     addentry( 'V', pgettext( "action", "view recipe" ), rate_action_view_recipe( u, oThisItem ) );
     addentry( '>', pgettext( "action", "hide contents" ), rate_action_collapse( oThisItem ) );
@@ -231,7 +231,8 @@ void execute_inv_menu_activate( avatar &u, item_location &locThisItem )
     handler.unseal_pocket_containing( locThisItem );
     if( ( locThisItem->is_gun() && !locThisItem->is_gunmod() ) ||
         ( locThisItem.get_item()->type->has_use() &&
-          !ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item(), true ) ) ) { // NOLINT(bugprone-branch-clone)
+          !ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item(),
+                  true ) ) ) { // NOLINT(bugprone-branch-clone)
         ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
             avatar_action::use_item( u, locThisItem );
         } );
@@ -526,7 +527,8 @@ void attach_inv_menu_ui(
     const std::function<int()> &iWidth, game::inventory_item_menu_position position, float popup_width )
 {
     ctx.ui = std::make_unique<ui_adaptor>();
-    ctx.ui->on_screen_resize( [&ctx, &action_menu, &w_info, iStartX, iWidth, position, popup_width]( ui_adaptor &ui ) {
+    ctx.ui->on_screen_resize( [&ctx, &action_menu, &w_info, iStartX, iWidth, position,
+          popup_width]( ui_adaptor & ui ) {
         w_info = catacurses::newwin( TERMY, iWidth(), point( iStartX(), 0 ) );
         ctx.iScrollHeight = TERMY - 2;
         ui.position_from_window( w_info );
@@ -577,7 +579,7 @@ int resolve_inv_menu_choice( uilist &action_menu, int prev_selected )
 } // namespace
 
 #if defined(__ANDROID__)
-extern bool add_key_to_quick_shortcuts( int key, const std::string &category, bool back );
+    extern bool add_key_to_quick_shortcuts( int key, const std::string &category, bool back );
 #endif
 
 /**

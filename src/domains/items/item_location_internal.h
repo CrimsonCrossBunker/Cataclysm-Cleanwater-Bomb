@@ -14,9 +14,6 @@
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/systems/safe_reference.h" // IWYU pragma: export
 #include "domains/items/visitable.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class map;
 

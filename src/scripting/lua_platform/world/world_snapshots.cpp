@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/world/world_internal.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -3,32 +3,40 @@
 #include "sim/world/choice_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 
 // Crafting/item finding functions
 
 // Note: this is called quite a lot when drawing tiles
 // Console build has the most expensive parts optimized out
-bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p, const Creature &who )
+bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p,
+        const Creature &who )
 {
     // Can only see items if there are any items.
-    return map_self.has_items( p ) && ccb::domains::maps::could_see_items( map_self,  p, ccb::domains::maps::observer_position( map_self,  who ) );
+    return map_self.has_items( p ) &&
+           ccb::domains::maps::could_see_items( map_self,  p, ccb::domains::maps::observer_position( map_self,
+                   who ) );
 }
 
 
-bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p, const tripoint_bub_ms &from )
+bool ccb::domains::maps::sees_some_items( const map &map_self,  const tripoint_bub_ms &p,
+        const tripoint_bub_ms &from )
 {
     return map_self.has_items( p ) && ccb::domains::maps::could_see_items( map_self,  p, from );
 }
 
 
-bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p, const Creature &who )
+bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p,
+        const Creature &who )
 {
-    return ccb::domains::maps::could_see_items( map_self,  p, ccb::domains::maps::observer_position( map_self,  who ) );
+    return ccb::domains::maps::could_see_items( map_self,  p,
+            ccb::domains::maps::observer_position( map_self,  who ) );
 }
 
 
-bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p, const tripoint_bub_ms &from )
+bool ccb::domains::maps::could_see_items( const map &map_self,  const tripoint_bub_ms &p,
+        const tripoint_bub_ms &from )
 {
     static const std::string container_string( "CONTAINER" );
     const bool container = map_self.has_flag_ter_or_furn( container_string, p );
@@ -182,7 +190,8 @@ std::vector<item_location> pick_use_amount_components( map &here,
     pending_choice = false;
     while( remaining != static_cast<int>( locs.size() ) && remaining > 0 && !locs.empty() ) {
         //~ Select components from the map to consume. %d = number of components left to consume.
-        const std::string title = string_format( _( "Select which component to use (%d left)" ), remaining );
+        const std::string title = string_format( _( "Select which component to use (%d left)" ),
+                                  remaining );
         std::vector<ccb::protocol::ChoiceOption> opts;
         opts.reserve( locs.size() );
         for( size_t i = 0; i < locs.size(); ++i ) {
@@ -259,7 +268,8 @@ std::list<item> map::use_amount( const tripoint_bub_ms &origin, const int range,
                                  const itype_id &type,
                                  int &quantity, const std::function<bool( const item & )> &filter, bool select_ind )
 {
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *this,  origin, range, 1, 100 );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
+                *this,  origin, range, 1, 100 );
     return use_amount( reachable_pts, type, quantity, filter, select_ind );
 }
 
@@ -431,13 +441,15 @@ std::list<item> map::use_charges( const tripoint_bub_ms &origin, const int range
                                   basecamp *bcp, bool in_tools )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *this,  origin, range, 1, 100 );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
+                *this,  origin, range, 1, 100 );
     return use_charges( reachable_pts, type, quantity, filter, bcp, in_tools );
 }
 
 
-units::energy ccb::domains::maps::consume_ups( map &map_self,  const std::vector<tripoint_bub_ms> &reachable_pts,
-                                units::energy qty )
+units::energy ccb::domains::maps::consume_ups( map &map_self,
+        const std::vector<tripoint_bub_ms> &reachable_pts,
+        units::energy qty )
 {
     const units::energy wanted_qty = qty;
 
@@ -463,15 +475,18 @@ units::energy ccb::domains::maps::consume_ups( map &map_self,  const std::vector
 }
 
 
-units::energy ccb::domains::maps::consume_ups( map &map_self,  const tripoint_bub_ms &origin, const int range, units::energy qty )
+units::energy ccb::domains::maps::consume_ups( map &map_self,  const tripoint_bub_ms &origin,
+        const int range, units::energy qty )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( map_self,  origin, range, 1, 100 );
+    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
+                map_self,  origin, range, 1, 100 );
     return ccb::domains::maps::consume_ups( map_self,  reachable_pts, qty );
 }
 
 
-std::list<std::pair<tripoint_bub_ms, item *> > ccb::domains::maps::get_rc_items( map &map_self,  const tripoint_bub_ms &p )
+std::list<std::pair<tripoint_bub_ms, item *> > ccb::domains::maps::get_rc_items( map &map_self,
+        const tripoint_bub_ms &p )
 {
     std::list<std::pair<tripoint_bub_ms, item *> > rc_pairs;
     tripoint_bub_ms pos;
@@ -497,14 +512,16 @@ std::list<std::pair<tripoint_bub_ms, item *> > ccb::domains::maps::get_rc_items(
 }
 
 
-std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self, 
-    const tripoint_bub_ms &center, int radius )
+std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self,
+        const tripoint_bub_ms &center, int radius )
 {
-    return ccb::domains::maps::get_active_items_in_radius( map_self,  center, radius, special_item_type::none );
+    return ccb::domains::maps::get_active_items_in_radius( map_self,  center, radius,
+            special_item_type::none );
 }
 
 
-std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self,  const tripoint_bub_ms &center, int radius,
+std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &map_self,
+        const tripoint_bub_ms &center, int radius,
         special_item_type type )
 {
     std::list<item_location> result;

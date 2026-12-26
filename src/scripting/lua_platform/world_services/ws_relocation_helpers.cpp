@@ -1,5 +1,8 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -105,10 +108,11 @@ void translate_relocated_linked_items(
     static constexpr std::string_view cable_turn_key =
         "eoc_cable_relocation_turn";
     items.visit_items( [&]( item * entry, item * ) {
-        if( ccb::domains::items::has_link_data( *(entry) ) && !ccb::domains::items::has_no_links( *(entry) ) &&
-            ccb::domains::items::link( *(entry) ).t_abs_pos != tripoint_abs_ms::invalid ) {
-            ccb::domains::items::link( *(entry) ).t_abs_pos += offset;
-            ccb::domains::items::link( *(entry) ).s_bub_pos = tripoint_bub_ms::invalid;
+        if( ccb::domains::items::has_link_data( *( entry ) ) &&
+            !ccb::domains::items::has_no_links( *( entry ) ) &&
+            ccb::domains::items::link( *( entry ) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            ccb::domains::items::link( *( entry ) ).t_abs_pos += offset;
+            ccb::domains::items::link( *( entry ) ).s_bub_pos = tripoint_bub_ms::invalid;
             entry->set_var( std::string( cable_turn_key ), -1 );
         }
         return VisitResponse::NEXT;
@@ -120,9 +124,10 @@ void require_relocated_linked_item_targets_fit(
     const std::string_view api_name )
 {
     items.visit_items( [&]( item * entry, item * ) {
-        if( ccb::domains::items::has_link_data( *(entry) ) && !ccb::domains::items::has_no_links( *(entry) ) &&
-            ccb::domains::items::link( *(entry) ).t_abs_pos != tripoint_abs_ms::invalid ) {
-            const tripoint_abs_ms &target = ccb::domains::items::link( *(entry) ).t_abs_pos;
+        if( ccb::domains::items::has_link_data( *( entry ) ) &&
+            !ccb::domains::items::has_no_links( *( entry ) ) &&
+            ccb::domains::items::link( *( entry ) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            const tripoint_abs_ms &target = ccb::domains::items::link( *( entry ) ).t_abs_pos;
             // Wide coordinate calculations must retain all 64 bits before native conversion.
             // NOLINTNEXTLINE(cata-combine-locals-into-point)
             const std::int64_t x = static_cast<std::int64_t>( target.x() ) + offset.x();

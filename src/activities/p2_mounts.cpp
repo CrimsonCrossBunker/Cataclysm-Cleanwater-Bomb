@@ -1,5 +1,8 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_wait_service.h"
 
 #include "domains/creatures/monster_uid.h"
 #include "domains/creatures/mounted_charge.h"
@@ -42,6 +45,8 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/vehicles/veh_type.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_controlled( "controlled" );
@@ -232,7 +237,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
     }
-    if( who.body_state().mounted_creature->get_load_weight() >
+    if( ccb::domains::creatures::get_load_weight( *who.body_state().mounted_creature ) >
         who.body_state().mounted_creature->weight_capacity() ||
         ( body_charge && !who.is_running() ) ) {
         return false;
@@ -277,8 +282,10 @@ void mounted_charge_activity_actor::start( player_activity &act, Character &who 
     const time_point now = calendar::now( who.world() );
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          ( who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge, now ) > 0_turns ||
-            who.progression().martial_arts_data->technique_cooldown_remaining( tec_wild_charge, now ) > 0_turns ) ) ||
+          ( who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+                  now ) > 0_turns ||
+            who.progression().martial_arts_data->technique_cooldown_remaining( tec_wild_charge,
+                    now ) > 0_turns ) ) ||
         !technique->activation_allowed( who, cooldown_started ? "continue" : "start" ) ) {
         stop( act );
         return;
@@ -429,7 +436,8 @@ bool mounted_charge_activity_actor::resolve_target_collision(
     }
     monster *const struck_monster = target.as_monster();
     const units::mass combined_weight = who.body_state().mounted_creature->get_weight() +
-                                        ( body_charge ? who.body_state().mounted_creature->get_load_weight( &who ) :
+                                        ( body_charge ? ccb::domains::creatures::get_load_weight( *who.body_state().mounted_creature,
+                                                &who ) :
                                           who.get_weight() );
     // Only a small fraction of the rider and mount's combined mass can be thrown clear.
     constexpr int knockback_mass_ratio = 4;
@@ -507,8 +515,10 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const time_point now = calendar::now( who.world() );
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          ( who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge, now ) > 0_turns ||
-            who.progression().martial_arts_data->technique_cooldown_remaining( tec_wild_charge, now ) > 0_turns ) ) ||
+          ( who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+                  now ) > 0_turns ||
+            who.progression().martial_arts_data->technique_cooldown_remaining( tec_wild_charge,
+                    now ) > 0_turns ) ) ||
         !technique->activation_allowed( who, "continue" ) ) {
         stop( act );
         return;
@@ -543,7 +553,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     Creature *const target = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
                              who.world()->creatures()->creature_at( next, true ) : nullptr;
     if( target != nullptr &&
-        !resolve_target_collision( act, who, here, current, next, *target, profile, technique, cooldown ) ) {
+        !resolve_target_collision( act, who, here, current, next, *target, profile, technique,
+                                   cooldown ) ) {
         return;
     }
 

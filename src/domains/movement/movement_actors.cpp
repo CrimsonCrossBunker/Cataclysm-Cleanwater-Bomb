@@ -3,7 +3,8 @@
 #include <cmath>
 #include <string>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/craft_reservation.h"
@@ -30,6 +31,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -78,10 +80,12 @@ void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
     } else if( who.has_effect( effect_no_sight ) ) {
         who.remove_effect( effect_no_sight );
     }
-    if( who.rules.has_flag( ally_rule::close_doors ) && who.is_player_ally() && !who.is_hallucination() ) {
+    if( who.rules.has_flag( ally_rule::close_doors ) && who.is_player_ally() &&
+        !who.is_hallucination() ) {
         who.assign_activity( close_tile_activity_actor( old_pos ) );
     }
-    if( who.rules.has_flag( ally_rule::lock_doors ) && who.is_player_ally() && !who.is_hallucination() ) {
+    if( who.rules.has_flag( ally_rule::lock_doors ) && who.is_player_ally() &&
+        !who.is_hallucination() ) {
         doors::lock_door( here, who, old_pos );
     }
     if( here.veh_at( p ).standing_part() ) {
@@ -93,7 +97,7 @@ void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
         if( !who.has_effect( effect_cramped_space ) ) {
             add_msg_if_player_sees( who, m_warning,
                                     string_format( _( "%s has to really cram their huge body to fit." ),
-                                            who.disp_name() ) );
+                                                   who.disp_name() ) );
         }
         who.add_effect( effect_cramped_space, 2_turns, true );
     }
@@ -178,22 +182,25 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
         who.mod_moves( -who.get_speed() );
         moved = true;
     } else if( player_character != nullptr && who.has_effect( effect_stumbled_into_invisible ) &&
-               ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) && !who.sees( here, *player_character ) &&
+               ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) &&
+               !who.sees( here, *player_character ) &&
                who.attitude_to( *player_character ) == Creature::Attitude::HOSTILE ) {
         who.attack_air( p );
         who.move_pause();
     } else if( here.passable_through( p ) && !here.has_flag( ter_furn_flag::TFLAG_DOOR, p ) ) {
         const bool diag = trigdist && pos.x() != p.x() && pos.y() != p.y();
         if( who.is_mounted() ) {
-            const double base_moves = ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  pos, p ), diag, p ) *
+            const double base_moves = ccb::domains::character::run_cost( who,
+                                      ccb::domains::maps::combined_movecost( here,  pos, p ), diag, p ) *
                                       100.0 / ccb::domains::character::mount_speed( who );
             const double encumb_moves = who.get_weight() / 4800.0_gram;
             who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
             if( who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-                who.body_state().mounted_creature->use_mech_power( 1_kJ );
+                ccb::domains::creatures::use_mech_power( *who.body_state().mounted_creature,  1_kJ );
             }
         } else {
-            who.mod_moves( -ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  pos, p ), diag, p ) );
+            who.mod_moves( -ccb::domains::character::run_cost( who,
+                           ccb::domains::maps::combined_movecost( here,  pos, p ), diag, p ) );
         }
         moved = true;
     } else if( here.open_door( who, p, !here.is_outside( pos ), true ) ) {
@@ -224,7 +231,8 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
                            climb ) * 20 ) );
             moved = true;
         }
-    } else if( !no_bashing && !who.smash_ability().empty() && ccb::domains::maps::is_bashable( here,  p ) &&
+    } else if( !no_bashing && !who.smash_ability().empty() &&
+               ccb::domains::maps::is_bashable( here,  p ) &&
                ccb::domains::maps::bash_rating( here,  who.smash_ability(), p ) > 0 &&
                !craft_reservation::bashing_would_break_reservation( here, who, p ) ) {
         who.mod_moves( -who.get_speed() * 0.8 );

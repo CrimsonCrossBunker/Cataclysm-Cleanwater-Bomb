@@ -1,3 +1,4 @@
+#include "sim/session/sim_ui_marshal_port.h"
 #include "domains/game/sim_world.h"
 #define MP_ENABLED
 
@@ -29,7 +30,6 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -82,7 +82,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -130,6 +129,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
 #endif
@@ -340,7 +340,9 @@ void handle_system_toggle_action( game &g_inst, action_id act, avatar &player_ch
         case ACTION_ZOOM_IN:
         case ACTION_ZOOM_OUT:
 #if defined(TILES)
-            if( cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN ) ) {
+            if( ccb::sim::session::marshal_to_ui_if_on_sim( [act]() {
+            return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
+            } ) ) {
                 g_inst.invalidate_main_ui_adaptor();
                 break;
             }

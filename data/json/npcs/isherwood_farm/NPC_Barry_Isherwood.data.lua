@@ -230,12 +230,12 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_isherwood_barry_barry_ptsd_freakouts"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.handler("dlg_cond_isherwood_barry"),
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
             when = predicates.handler("dlg_cond_isherwood_barry_2"),
         },

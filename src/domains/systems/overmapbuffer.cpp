@@ -1,3 +1,4 @@
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/overmapbuffer.h"
 
 #include "domains/systems/cata_path.h"
@@ -36,8 +37,10 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
@@ -49,12 +52,19 @@
 
 enum class ot_match_type : int;
 #include "domains/systems/overmapbuffer_internal.h"
+#include "domains/npc/npc.h"
 
 using ccb::internal::overmapbuffer_split::omt_to_sm_copy;
 
 overmapbuffer::overmapbuffer()
     : last_requested_overmap( nullptr )
+    , speculative_state_( ccb::internal::overmap_speculative::create_speculative_state() )
 {
+}
+
+overmapbuffer::~overmapbuffer()
+{
+    drain_speculative_overmaps();
 }
 
 const city_reference city_reference::invalid{ nullptr, tripoint_abs_sm(), -1 };
@@ -68,7 +78,8 @@ double overmap_get_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 } // namespace
@@ -114,8 +125,18 @@ overmap &overmapbuffer::get( const point_abs_om &p )
         }
     }
 
+    const double slow_ms = overmap_get_slow_threshold_ms();
+    const std::chrono::steady_clock::time_point t0 =
+        slow_ms > 0.0 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+
+    std::unique_ptr<overmap> spec_om;
+    overmap_speculative_ctx spec_ctx;
+    const bool took_spec = ccb::internal::overmap_speculative::try_take_speculative_overmap_impl(
+                               *this, speculative_state_, p, spec_om, spec_ctx );
+
     // Cache miss: upgrade to exclusive (write) lock
-    overmap *new_om_ptr;
+    overmap *new_om_ptr = nullptr;
+    bool from_speculative = false;
     {
         ccb::sim::OpaqueUniqueLock lk( overmaps_mutex_ );
         // Double-check: another thread may have inserted while upgrading
@@ -124,17 +145,29 @@ overmap &overmapbuffer::get( const point_abs_om &p )
             return *( last_requested_overmap = it->second.get() );
         }
 
-        overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
-        new_om.bind_world( world() );
-        global_state.overmap_count++;
-        new_om_ptr = &new_om;
-        last_requested_overmap = &new_om;
+        if( took_spec && spec_om && spec_ctx.worldgen_state_gen == worldgen_state_gen_ ) {
+            std::unique_ptr<overmap> &slot = overmaps[ p ];
+            slot = std::move( spec_om );
+            new_om_ptr = slot.get();
+            global_state.overmap_count++;
+            worldgen_state_gen_++;
+            last_requested_overmap = new_om_ptr;
+            from_speculative = true;
+        } else {
+            overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
+            new_om.bind_world( world() );
+            global_state.overmap_count++;
+            worldgen_state_gen_++;
+            new_om_ptr = &new_om;
+            last_requested_overmap = &new_om;
+        }
     }
 
-    const double slow_ms = overmap_get_slow_threshold_ms();
-    const std::chrono::steady_clock::time_point t0 =
-        slow_ms > 0.0 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-    new_om_ptr->populate();
+    if( from_speculative ) {
+        ccb::internal::overmap_speculative::apply_speculative_commit_state( *this, spec_ctx );
+    } else {
+        new_om_ptr->populate();
+    }
     fix_mongroups( *new_om_ptr );
     fix_npcs( *new_om_ptr );
     if( slow_ms > 0.0 ) {
@@ -159,6 +192,7 @@ void overmapbuffer::create_custom_overmap( const point_abs_om &p, overmap_specia
     overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
     new_om.bind_world( world() );
     global_state.overmap_count++;
+    worldgen_state_gen_++;
     new_om.populate( specials );
 }
 
@@ -170,6 +204,7 @@ void overmapbuffer::fix_mongroups( overmap &new_overmap )
         // transformed into spawn points on a submap, the group can then be removed
         if( mg.empty() ) {
             new_overmap.zg.erase( it++ );
+            new_overmap.mark_mongroups_dirty();
             continue;
         }
         // Inside the bounds of the overmap?
@@ -189,6 +224,7 @@ void overmapbuffer::fix_mongroups( overmap &new_overmap )
         overmap &om = get( omp );
         om.spawn_mon_group( mg, 1 );
         new_overmap.zg.erase( it++ );
+        new_overmap.mark_mongroups_dirty();
     }
 }
 
@@ -217,6 +253,7 @@ void overmapbuffer::fix_nemesis( overmap &new_overmap )
         overmap &om = get( omp );
         om.spawn_mon_group( mg, 1 );
         new_overmap.zg.erase( it++ );
+        new_overmap.mark_mongroups_dirty();
     }
 }
 
@@ -270,30 +307,30 @@ void overmapbuffer::fix_npcs( overmap &new_overmap )
     }
 }
 
-void overmapbuffer::save()
-{
-    for( auto &omp : overmaps ) {
-        // Note: this may throw io errors from std::ofstream
-        omp.second->save();
-    }
-}
-
 void overmapbuffer::reset()
 {
+    drain_speculative_overmaps();
+    north_america::drain_overmap_prefetch( world() );
+    ( void )ccb::domains::savegame::flush_async_saves( world() );
     platform_npc_index_.clear();
     platform_authoritative_missing_npcs_.clear();
     overmaps.clear();
     global_state.highway_intersections.clear();
+    worldgen_state_gen_++;
     last_requested_overmap = nullptr;
 }
 
 void overmapbuffer::clear()
 {
+    drain_speculative_overmaps();
+    north_america::drain_overmap_prefetch( world() );
+    ( void )ccb::domains::savegame::flush_async_saves( world() );
     platform_npc_index_.clear();
     platform_authoritative_missing_npcs_.clear();
     overmaps.clear();
     known_non_existing.clear();
     global_state.clear();
+    worldgen_state_gen_++;
     last_requested_overmap = nullptr;
 }
 
@@ -321,7 +358,7 @@ void overmapbuffer::update_tracked_pet( monster &pet, const Character &observer,
     }
     std::vector<overmap_tracked_pet> &pets = global_state.tracked_pets;
     const auto found = std::find_if( pets.begin(), pets.end(),
-                                     [uid]( const overmap_tracked_pet & entry ) {
+    [uid]( const overmap_tracked_pet & entry ) {
         return entry.uid == uid;
     } );
     if( found == pets.end() ) {
@@ -351,7 +388,7 @@ bool overmapbuffer::has_tracked_pet( const tripoint_abs_omt &p ) const
     }
     const character_id owner = rt->primary_character()->getID();
     return std::any_of( global_state.tracked_pets.begin(), global_state.tracked_pets.end(),
-                        [&p, owner]( const overmap_tracked_pet & entry ) {
+    [&p, owner]( const overmap_tracked_pet & entry ) {
         return entry.owner == owner && entry.position == p;
     } );
 }
@@ -713,7 +750,7 @@ bool overmapbuffer::passable( const tripoint_abs_ms &p )
     return om->passable( offset );
 }
 
-std::shared_ptr<map_data_summary> overmapbuffer::get_omt_summary( const tripoint_abs_omt &p )
+std::shared_ptr<const map_data_summary> overmapbuffer::get_omt_summary( const tripoint_abs_omt &p )
 {
     point_abs_om loc;
     tripoint_om_omt offset;

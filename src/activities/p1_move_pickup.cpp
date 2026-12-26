@@ -4,7 +4,8 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_liquid_handling.h"
@@ -23,7 +24,6 @@
 #include "domains/systems/json.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/items/pickup.h"
@@ -38,6 +38,7 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -149,19 +150,21 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
 
         const tripoint_bub_ms src = target.pos_bub( here );
         const int distance = src.z() == dest.z() ? std::max( static_cast<int>( trig_dist( src, dest ) ),
-            1 ) : 1;
-        const float weary_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,  exertion_level() );
+                             1 ) : 1;
+        const float weary_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,
+                                 exertion_level() );
         who.mod_moves( -Pickup::cost_to_move_item( who, newit ) * distance / weary_mult );
         if( to_vehicle ) {
             put_into_vehicle_or_drop( who, item_drop_reason::deliberate, { newit }, &here, dest );
         } else {
             std::vector<item_location> dropped_items = drop_on_map( who, item_drop_reason::deliberate, { newit },
-                &here, dest );
+                    &here, dest );
             if( !activity_current() ) {
                 return;
             }
             if( hauling_mode ) {
-                who.inventory_state().haul_list.insert( who.inventory_state().haul_list.end(), dropped_items.begin(), dropped_items.end() );
+                who.inventory_state().haul_list.insert( who.inventory_state().haul_list.end(),
+                                                        dropped_items.begin(), dropped_items.end() );
             }
         }
         if( !activity_current() ) {
@@ -245,8 +248,8 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
     const bool is_primary_player =
         who.world() != nullptr && &who == who.world()->primary_character();
     const bool keep_going = Pickup::do_pickup( who, target_items, quantities, autopickup,
-        stash_successful, info,
-        is_primary_player ? Pickup::interaction::interactive : Pickup::interaction::unattended );
+                            stash_successful, info,
+                            is_primary_player ? Pickup::interaction::interactive : Pickup::interaction::unattended );
     const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
     if( cs != nullptr && cs->has_pending_choice() ) {
         return;
