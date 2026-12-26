@@ -79,14 +79,6 @@ void main()
     float knee = smoothstep( 0.55, 1.45, luma );
     vec3 mapped = mix( base, aces, knee );
 
-    // Gentle cool-shadow / warm-highlight filmic grading.
-    float mapped_luma = dot( mapped, vec3( 0.2126, 0.7152, 0.0722 ) );
-    vec3 cool_tint = vec3( 0.94, 0.98, 1.07 );
-    vec3 warm_tint = vec3( 1.06, 1.01, 0.93 );
-    mapped *= mix( cool_tint, warm_tint, smoothstep( 0.18, 0.78, mapped_luma ) );
-    float graded_luma = dot( mapped, vec3( 0.2126, 0.7152, 0.0722 ) );
-    mapped = mix( vec3( graded_luma ), mapped, 1.08 );
-
     vec2 centered = v_uv * 2.0 - 1.0;
     float dist_sq = dot( centered, centered );
     float vig = 1.0 - clamp( dist_sq * vignette_strength, 0.0, 0.45 );

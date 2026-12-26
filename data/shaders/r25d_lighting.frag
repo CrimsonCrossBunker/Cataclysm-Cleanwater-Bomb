@@ -157,14 +157,14 @@ void main()
                     : 1.0;
     float ao = min( ssao, wall_ao );
 
-    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.72 + 0.34, 0.22, 1.18 );
-    vec3 sun_contrib = sun_color.rgb * sun_params.w * sun_vis * sun_ndotl;
+    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.65 + 0.38, 0.28, 1.12 );
+    float sun_scale = mix( 0.34, 0.76, outdoors );
+    vec3 sun_contrib = sun_color.rgb * ( sun_params.w * sun_vis * sun_ndotl * sun_scale );
 
-    // Soft Blinn-Phong specular highlight for metallic cars, cabinets, and wet surfaces.
     vec3 view_dir = normalize( cam_eye_params.xyz - world_p );
     vec3 half_v = normalize( sun_n + view_dir );
-    float spec_str = ( gbuf.a >= 0.22 && gbuf.a < 0.85 ) ? 0.18 : 0.06;
-    float spec = pow( max( dot( normal, half_v ), 0.0 ), 24.0 ) * spec_str * sun_vis * sun_params.w;
+    float spec_str = ( gbuf.a >= 0.22 && gbuf.a < 0.85 ) ? 0.03 : 0.0;
+    float spec = pow( max( dot( normal, half_v ), 0.0 ), 48.0 ) * spec_str * sun_vis * sun_params.w;
 
     vec3 point_contrib = vec3( 0.0 );
     int count = min( int( light_meta.x + 0.5 ), 32 );
@@ -193,7 +193,9 @@ void main()
         point_contrib += lc.rgb * ( lp.w * att * flicker * occ * l_ndotl );
     }
 
-    vec3 ambient = ambient_color.rgb * mix( 0.48, 1.0, outdoors ) * ao;
+    vec3 indoor_amb = vec3( 0.56, 0.57, 0.60 ) * mix( 0.28, 1.0, sun_params.w );
+    vec3 outdoor_amb = ambient_color.rgb * 0.55;
+    vec3 ambient = mix( indoor_amb, outdoor_amb, outdoors ) * ao;
     float seen = cell.a;
     if( seen < 0.5 ) {
         float l = dot( albedo, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -202,18 +204,8 @@ void main()
         spec = 0.0;
         ambient *= 0.45;
     }
-    vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) + sun_color.rgb * spec + emissive;
-
-    // Volumetric warm sunbeam glow where real sunlight streams through indoor windows.
-    if( outdoors < 0.5 && sun_vis > 0.35 ) {
-        lit += sun_color.rgb * ( sun_vis * 0.14 * sun_params.w );
-    }
-
-    float focus_depth = max( light_meta.z, 1.0 );
-    float dist_ratio = clamp( ( view_depth - focus_depth * 0.96 ) / max( focus_depth * 0.90, 1.0 ),
-                              0.0, 1.0 );
-    vec3 haze_col = mix( vec3( 0.07, 0.10, 0.18 ), vec3( 0.50, 0.58, 0.72 ), sun_params.w );
-    lit = mix( lit, haze_col, dist_ratio * 0.16 * outdoors );
+    vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) +
+               albedo * sun_color.rgb * spec + emissive;
 
     if( light_meta.y > 0.5 && v_uv.x > 0.5 ) {
         lit = vec3( sun_vis, ao, clamp( world_h * 0.70, 0.0, 1.0 ) );

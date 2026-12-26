@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -138,11 +139,13 @@ bool get_accessor( const glb_view &gv, const int acc_idx, accessor_view &out )
         return false;
     }
     JsonObject acc = accs.get_object( acc_idx );
+    acc.allow_omitted_members();
     const int bv_idx = acc.get_int( "bufferView", -1 );
     if( bv_idx < 0 || static_cast<std::size_t>( bv_idx ) >= bvs.size() ) {
         return false;
     }
     JsonObject bv = bvs.get_object( bv_idx );
+    bv.allow_omitted_members();
     const std::size_t bv_off = static_cast<std::size_t>( bv.get_int( "byteOffset", 0 ) );
     const std::size_t acc_off = static_cast<std::size_t>( acc.get_int( "byteOffset", 0 ) );
     const std::size_t total_off = bv_off + acc_off;
@@ -225,16 +228,19 @@ void append_mesh_primitives( const glb_view &gv, const int mesh_idx, const mat4_
         return;
     }
     JsonObject mesh = meshes.get_object( mesh_idx );
+    mesh.allow_omitted_members();
     if( !mesh.has_array( "primitives" ) ) {
         return;
     }
     JsonArray prims = mesh.get_array( "primitives" );
     for( std::size_t pi = 0; pi < prims.size(); ++pi ) {
         JsonObject prim = prims.get_object( pi );
+        prim.allow_omitted_members();
         if( !prim.has_object( "attributes" ) ) {
             continue;
         }
         JsonObject attrs = prim.get_object( "attributes" );
+        attrs.allow_omitted_members();
         accessor_view pos_acc{};
         if( !get_accessor( gv, attrs.get_int( "POSITION", -1 ), pos_acc ) ||
             pos_acc.count == 0 ) {
@@ -296,6 +302,7 @@ void walk_node( const glb_view &gv, const int node_idx, const mat4_f &parent_m,
         return;
     }
     JsonObject node = nodes.get_object( node_idx );
+    node.allow_omitted_members();
     const mat4_f world_m = mat4_mul( parent_m, node_local_matrix( node ) );
     if( node.has_member( "mesh" ) ) {
         append_mesh_primitives( gv, node.get_int( "mesh", -1 ), world_m, verts, indices );
@@ -321,15 +328,20 @@ SDL_GPUTexture *upload_embedded_texture( SDL_GPUDevice *device, const glb_view &
     if( static_cast<std::size_t>( tex_idx ) >= textures.size() ) {
         return nullptr;
     }
-    const int img_idx = textures.get_object( tex_idx ).get_int( "source", -1 );
+    JsonObject tex_obj = textures.get_object( tex_idx );
+    tex_obj.allow_omitted_members();
+    const int img_idx = tex_obj.get_int( "source", -1 );
     if( img_idx < 0 || static_cast<std::size_t>( img_idx ) >= images.size() ) {
         return nullptr;
     }
-    const int bv_idx = images.get_object( img_idx ).get_int( "bufferView", -1 );
+    JsonObject img_obj = images.get_object( img_idx );
+    img_obj.allow_omitted_members();
+    const int bv_idx = img_obj.get_int( "bufferView", -1 );
     if( bv_idx < 0 || static_cast<std::size_t>( bv_idx ) >= bvs.size() ) {
         return nullptr;
     }
     JsonObject bv = bvs.get_object( bv_idx );
+    bv.allow_omitted_members();
     const std::size_t off = static_cast<std::size_t>( bv.get_int( "byteOffset", 0 ) );
     const std::size_t len = static_cast<std::size_t>( bv.get_int( "byteLength", 0 ) );
     if( len == 0 || off + len > gv.bin_size ) {
@@ -737,45 +749,62 @@ bool ensure_mesh_loaded( context_25d &ctx, const std::uint16_t mesh_id )
         return false;
     }
 
-    JsonValue parsed = json_loader::from_string( json_str );
-    glb_view gv{ bin_ptr, bin_len, parsed.get_object() };
+    try {
+        JsonValue parsed = json_loader::from_string( json_str );
+        glb_view gv{ bin_ptr, bin_len, parsed.get_object() };
+        gv.root.allow_omitted_members();
 
-    std::vector<mesh_vertex_3d> verts;
-    std::vector<Uint32> indices;
-    const int scene_idx = gv.root.get_int( "scene", 0 );
-    if( gv.root.has_array( "scenes" ) ) {
-        JsonArray scenes = gv.root.get_array( "scenes" );
-        if( static_cast<std::size_t>( scene_idx ) < scenes.size() ) {
-            JsonObject sc = scenes.get_object( scene_idx );
-            if( sc.has_array( "nodes" ) ) {
-                JsonArray root_nodes = sc.get_array( "nodes" );
-                for( std::size_t i = 0; i < root_nodes.size(); ++i ) {
-                    walk_node( gv, root_nodes.get_int( i ), mat4_identity(), verts, indices );
+        std::vector<mesh_vertex_3d> verts;
+        std::vector<Uint32> indices;
+        const int scene_idx = gv.root.get_int( "scene", 0 );
+        if( gv.root.has_array( "scenes" ) ) {
+            JsonArray scenes = gv.root.get_array( "scenes" );
+            if( static_cast<std::size_t>( scene_idx ) < scenes.size() ) {
+                JsonObject sc = scenes.get_object( scene_idx );
+                sc.allow_omitted_members();
+                if( sc.has_array( "nodes" ) ) {
+                    JsonArray root_nodes = sc.get_array( "nodes" );
+                    for( std::size_t i = 0; i < root_nodes.size(); ++i ) {
+                        walk_node( gv, root_nodes.get_int( i ), mat4_identity(), verts, indices );
+                    }
                 }
             }
         }
-    }
-    if( verts.empty() || indices.empty() || !upload_mesh_buffers( ctx.device, verts, indices, asset ) ) {
-        return false;
-    }
+        if( verts.empty() || indices.empty() ||
+            !upload_mesh_buffers( ctx.device, verts, indices, asset ) ) {
+            return false;
+        }
 
-    if( gv.root.has_array( "materials" ) && gv.root.get_array( "materials" ).size() > 0 ) {
-        JsonObject mat = gv.root.get_array( "materials" ).get_object( 0 );
-        if( mat.has_object( "pbrMetallicRoughness" ) ) {
-            JsonObject pbr = mat.get_object( "pbrMetallicRoughness" );
-            if( pbr.has_object( "baseColorTexture" ) ) {
-                asset.albedo_tex = upload_embedded_texture(
-                                       ctx.device, gv, pbr.get_object( "baseColorTexture" ).get_int( "index", -1 ) );
+        if( gv.root.has_array( "materials" ) && gv.root.get_array( "materials" ).size() > 0 ) {
+            JsonObject mat = gv.root.get_array( "materials" ).get_object( 0 );
+            mat.allow_omitted_members();
+            if( mat.has_object( "pbrMetallicRoughness" ) ) {
+                JsonObject pbr = mat.get_object( "pbrMetallicRoughness" );
+                pbr.allow_omitted_members();
+                if( pbr.has_object( "baseColorTexture" ) ) {
+                    JsonObject bct = pbr.get_object( "baseColorTexture" );
+                    bct.allow_omitted_members();
+                    asset.albedo_tex = upload_embedded_texture(
+                                           ctx.device, gv, bct.get_int( "index", -1 ) );
+                }
+                if( pbr.has_object( "metallicRoughnessTexture" ) ) {
+                    JsonObject mrt = pbr.get_object( "metallicRoughnessTexture" );
+                    mrt.allow_omitted_members();
+                    asset.orm_tex = upload_embedded_texture(
+                                        ctx.device, gv, mrt.get_int( "index", -1 ) );
+                }
             }
-            if( pbr.has_object( "metallicRoughnessTexture" ) ) {
-                asset.orm_tex = upload_embedded_texture(
-                                    ctx.device, gv, pbr.get_object( "metallicRoughnessTexture" ).get_int( "index", -1 ) );
+            if( mat.has_object( "emissiveTexture" ) ) {
+                JsonObject emt = mat.get_object( "emissiveTexture" );
+                emt.allow_omitted_members();
+                asset.emissive_tex = upload_embedded_texture(
+                                         ctx.device, gv, emt.get_int( "index", -1 ) );
             }
         }
-        if( mat.has_object( "emissiveTexture" ) ) {
-            asset.emissive_tex = upload_embedded_texture(
-                                     ctx.device, gv, mat.get_object( "emissiveTexture" ).get_int( "index", -1 ) );
-        }
+    } catch( const std::exception &e ) {
+        DebugLog( D_WARNING, DC_ALL ) << "render25d: GLB JSON error in " << path << ": "
+                                      << e.what();
+        return false;
     }
     asset.valid = ( asset.albedo_tex != nullptr );
     if( !asset.valid ) {

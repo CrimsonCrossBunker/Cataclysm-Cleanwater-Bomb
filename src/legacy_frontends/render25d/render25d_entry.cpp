@@ -462,7 +462,7 @@ bool run_bloom_passes( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
             { ctx.emissive_hdr, ctx.linear_sampler }
         };
         SDL_BindGPUFragmentSamplers( pass, 0, samplers, 2 );
-        const bloom_extract_uniforms ubo{ 0.90f, 0.45f, 0.75f, 0.0f };
+        const bloom_extract_uniforms ubo{ 1.35f, 0.20f, 0.80f, 0.0f };
         SDL_PushGPUFragmentUniformData( cmd, 0, &ubo, sizeof( ubo ) );
         SDL_DrawGPUPrimitives( pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( pass );
@@ -536,7 +536,7 @@ bool run_tonemap_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     SDL_BindGPUFragmentSamplers( pass, 0, samplers, 7 );
 
     const tonemap_uniforms ubo{
-        { 1.0f, bloom_on ? 0.78f : 0.0f, 0.14f, 2.2f },
+        { 1.0f, bloom_on ? 0.28f : 0.0f, 0.06f, 2.2f },
         {
             ( cam.hd2d_enabled && dof_on ) ? 1.0f : 0.0f,
             cam.focus_depth,

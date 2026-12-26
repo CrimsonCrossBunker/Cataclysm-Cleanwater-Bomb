@@ -172,6 +172,9 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     info.has_vehicle.assign( cells, 0 );
     info.has_slab.assign( cells, 0 );
     info.has_bench.assign( cells, 0 );
+    info.mesh_at.assign( cells, MESH_NONE );
+    info.is_wall.assign( cells, 0 );
+    info.is_seen.assign( cells, 0 );
     info.veh_skirt_emitted.assign( cells, 0 );
     info.ground_layer.assign( cells, 0 );
     info.billboard_layer.assign( cells, 0 );
@@ -182,16 +185,24 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     info.player_gy = static_cast<int>( std::floor(
                                            ( frame.player_px_y - frame.grid_origin_px_y ) / th ) );
 
+    for( std::size_t i = 0; i < cells; ++i ) {
+        info.is_seen[i] = is_cell_seen( frame, i ) ? 1 : 0;
+    }
+
     const bool has_meta = ( frame.cell_meta.size() >= cells );
     if( has_meta ) {
         for( std::size_t i = 0; i < cells; ++i ) {
-            if( !is_cell_seen( frame, i ) ) {
+            if( info.is_seen[i] == 0 ) {
                 continue;
             }
             const cell_semantics_25d &sem = frame.cell_meta[i];
             if( ( sem.ter_flags & ter_sem::OPAQUE ) != 0 &&
                 ( sem.ter_flags & ( ter_sem::TREE | ter_sem::DOOR | ter_sem::WINDOW ) ) == 0 ) {
                 info.box_h[i] = WALL_TALL_H;
+            }
+            if( ( sem.ter_flags & ( ter_sem::WALL | ter_sem::WINDOW | ter_sem::DOOR ) ) != 0 ||
+                info.box_h[i] > 0.5f ) {
+                info.is_wall[i] = 1;
             }
             if( ( sem.veh_flags & veh_sem::HAS_VEH ) != 0 ) {
                 info.has_vehicle[i] = 1;
@@ -218,6 +229,9 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
         if( !is_cell_seen( frame, idx ) ) {
             continue;
         }
+        if( s.mesh_id != MESH_NONE ) {
+            info.mesh_at[idx] = s.mesh_id;
+        }
         if( s.mesh_id == MESH_BENCH ) {
             info.has_bench[idx] = 1;
         }
@@ -234,10 +248,12 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
             info.slab_h[idx] = std::max( info.slab_h[idx], SLAB_LOW_H );
         } else if( s.geom == geom_hint::wall_thin ) {
             info.box_h[idx] = 0.0f;
+            info.is_wall[idx] = 1;
         } else if( s.geom == geom_hint::wall_tall ) {
             const bool cut = gy > info.player_gy && gy <= info.player_gy + 2 &&
                              std::abs( gx - info.player_gx ) <= 1;
             info.box_h[idx] = cut ? WALL_CUTAWAY_H : WALL_TALL_H;
+            info.is_wall[idx] = 1;
         }
     }
 
@@ -253,6 +269,79 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     return info;
 }
 
+float compute_mesh_yaw( const sprite_25d &s, const hd2d_grid_info &info,
+                        const int gx, const int gy ) noexcept
+{
+    if( std::abs( s.angle_rad ) >= 1.0e-3f ) {
+        return s.angle_rad;
+    }
+    if( s.mesh_id == MESH_BENCH ) {
+        const bool ns = info.is_bench( gx, gy - 1 ) || info.is_bench( gx, gy + 1 );
+        const bool ew = info.is_bench( gx - 1, gy ) || info.is_bench( gx + 1, gy );
+        return ( ns && !ew ) ? ( PI_F * 0.5f ) : 0.0f;
+    }
+    if( s.mesh_id == MESH_TRASHCAN || s.mesh_id == MESH_TABLE ) {
+        return 0.0f;
+    }
+    const bool ns_same = ( info.mesh_id_at( gx, gy - 1 ) == s.mesh_id ) ||
+                         ( info.mesh_id_at( gx, gy + 1 ) == s.mesh_id );
+    const bool ew_same = ( info.mesh_id_at( gx - 1, gy ) == s.mesh_id ) ||
+                         ( info.mesh_id_at( gx + 1, gy ) == s.mesh_id );
+
+    struct dir_cand {
+        int dx;
+        int dy;
+        float yaw;
+    };
+    static constexpr std::array<dir_cand, 4> DIRS = {{
+            { 0, 1, 0.0f },
+            { 0, -1, PI_F },
+            { 1, 0, PI_F * 0.5f },
+            { -1, 0, -PI_F * 0.5f },
+        }
+    };
+
+    float best_score = -1.0e9f;
+    float best_yaw = 0.0f;
+    for( const dir_cand &d : DIRS ) {
+        if( ( ns_same && !ew_same && d.dx == 0 ) || ( ew_same && !ns_same && d.dy == 0 ) ) {
+            continue;
+        }
+        float score = 0.0f;
+        const int bx = gx - d.dx;
+        const int by = gy - d.dy;
+        if( info.is_wall_at( bx, by ) ) {
+            score += 6.0f;
+        } else if( !info.is_seen_at( bx, by ) ) {
+            score += 3.0f;
+        }
+        const int fx = gx + d.dx;
+        const int fy = gy + d.dy;
+        if( info.is_open_floor( fx, fy ) ) {
+            score += 4.0f;
+        }
+        if( info.is_open_floor( gx + d.dx * 2, gy + d.dy * 2 ) ) {
+            score += 1.5f;
+        }
+        if( info.is_wall_at( fx, fy ) || !info.is_seen_at( fx, fy ) ) {
+            score -= 8.0f;
+        }
+        if( info.mesh_id_at( fx, fy ) != MESH_NONE ) {
+            score -= 3.0f;
+        }
+        if( d.dy == 1 ) {
+            score += 0.4f;
+        } else if( d.dx == 1 ) {
+            score += 0.2f;
+        }
+        if( score > best_score ) {
+            best_score = score;
+            best_yaw = d.yaw;
+        }
+    }
+    return best_yaw;
+}
+
 void emit_mesh_instance( const sprite_25d &s, const hd2d_grid_info &info,
                          const int gx, const int gy,
                          const float wx0, const float wz0,
@@ -260,14 +349,7 @@ void emit_mesh_instance( const sprite_25d &s, const hd2d_grid_info &info,
                          std::vector<mesh_instance_3d> &mesh_out,
                          std::vector<mesh_batch_3d> &mesh_batches )
 {
-    float yaw = s.angle_rad;
-    if( s.mesh_id == MESH_BENCH && std::abs( yaw ) < 1.0e-3f ) {
-        const bool ns = info.is_bench( gx, gy - 1 ) || info.is_bench( gx, gy + 1 );
-        const bool ew = info.is_bench( gx - 1, gy ) || info.is_bench( gx + 1, gy );
-        if( ns && !ew ) {
-            yaw = PI_F * 0.5f;
-        }
-    }
+    const float yaw = compute_mesh_yaw( s, info, gx, gy );
     const float desat = s.is_low_light ? 0.65f : 0.0f;
     const float dim = s.is_low_light ? 0.62f : 1.0f;
     const float em_str = ( s.mesh_id == MESH_CONSOLE && !s.mesh_broken ) ? 2.4f : 0.0f;

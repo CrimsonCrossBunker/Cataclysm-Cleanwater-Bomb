@@ -38,6 +38,9 @@ struct hd2d_grid_info {
     std::vector<std::uint8_t> has_vehicle;
     std::vector<std::uint8_t> has_slab;
     std::vector<std::uint8_t> has_bench;
+    std::vector<std::uint16_t> mesh_at;
+    std::vector<std::uint8_t> is_wall;
+    std::vector<std::uint8_t> is_seen;
     std::vector<std::uint8_t> veh_skirt_emitted;
     std::vector<std::uint16_t> ground_layer;
     std::vector<std::uint16_t> billboard_layer;
@@ -68,6 +71,25 @@ struct hd2d_grid_info {
 
     float slab_height_at( int gx, int gy ) const noexcept {
         return in_bounds( gx, gy ) ? slab_h[static_cast<std::size_t>( gy * gw + gx )] : 0.0f;
+    }
+
+    std::uint16_t mesh_id_at( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) ? mesh_at[static_cast<std::size_t>( gy * gw + gx )] : 0;
+    }
+
+    bool is_wall_at( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) &&
+               is_wall[static_cast<std::size_t>( gy * gw + gx )] != 0;
+    }
+
+    bool is_seen_at( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) &&
+               is_seen[static_cast<std::size_t>( gy * gw + gx )] != 0;
+    }
+
+    bool is_open_floor( int gx, int gy ) const noexcept {
+        return in_bounds( gx, gy ) && is_seen_at( gx, gy ) && !is_wall_at( gx, gy ) &&
+               mesh_id_at( gx, gy ) == 0 && !is_vehicle( gx, gy );
     }
 };
 
