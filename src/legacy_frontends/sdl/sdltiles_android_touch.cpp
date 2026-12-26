@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 
 #include "core/android_ui_mode.h"
@@ -22,6 +23,7 @@
 #include "legacy_frontends/input/android_imgui_touch.h"
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/sdl/android_key_parse.h"
 
 using namespace sdltiles_shared;
 
@@ -99,14 +101,13 @@ extern "C" {
         }
         const std::string text_s( raw_text );
         env->ReleaseStringUTFChars( text, raw_text );
-        if( text_s.empty() ) {
+        const std::optional<input_event> event = parse_android_extra_button_event( text_s );
+        if( !event ) {
             return;
         }
-        input_event event( UTF8_getch( text_s ), input_event_t::keyboard_char );
-        event.text = text_s;
         {
             std::scoped_lock lock( extra_button_input_mutex );
-            extra_button_inputs.push_back( event );
+            extra_button_inputs.push_back( *event );
         }
         PushWakeEvent();
     }

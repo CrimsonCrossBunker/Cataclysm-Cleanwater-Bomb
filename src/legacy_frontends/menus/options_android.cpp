@@ -78,7 +78,8 @@ void add_android_joystick_options( options_manager &mgr )
                  0.05f, 0.5f, 0.10f, 0.001f, options_manager::COPT_NO_HIDE, "%.3f" );
         mgr.add( "ANDROID_VIRTUAL_JOYSTICK_FOLLOW", page_id,
                  to_translation( "Virtual joystick follows finger" ),
-                 to_translation( "If true, the virtual joystick will follow when sliding beyond its range." ), false );
+                 to_translation( "If true, the virtual joystick will follow when sliding beyond its range." ),
+                 false );
         mgr.add( "ANDROID_REPEAT_DELAY_MAX", page_id,
                  to_translation( "Virtual joystick repeat rate (centered)" ),
                  to_translation( "When the virtual joystick is centered, how fast should input events repeat, in milliseconds." ),
@@ -143,24 +144,24 @@ void add_android_gesture_and_shortcut_options( options_manager &mgr )
                      4, 64, 64 );
         }
         mgr.add( "ANDROID_TAP_KEY", page_id, to_translation( "Tap key (in-game)" ),
-                 to_translation( "The key to press when tapping during gameplay." ), ".", 1 );
+                 to_translation( "The key to press when tapping during gameplay." ), ".", 3 );
         mgr.add( "ANDROID_2_TAP_KEY", page_id, to_translation( "Two-finger tap key (in-game)" ),
-                 to_translation( "The key to press when tapping with two fingers during gameplay." ), "i", 1 );
+                 to_translation( "The key to press when tapping with two fingers during gameplay." ), "i", 3 );
         mgr.add( "ANDROID_2_SWIPE_UP_KEY", page_id, to_translation( "Two-finger swipe up key (in-game)" ),
-                 to_translation( "The key to press when swiping up with two fingers during gameplay." ), "K", 1 );
+                 to_translation( "The key to press when swiping up with two fingers during gameplay." ), "K", 3 );
         mgr.add( "ANDROID_2_SWIPE_DOWN_KEY", page_id,
                  to_translation( "Two-finger swipe down key (in-game)" ),
-                 to_translation( "The key to press when swiping down with two fingers during gameplay." ), "J", 1 );
+                 to_translation( "The key to press when swiping down with two fingers during gameplay." ), "J", 3 );
         mgr.add( "ANDROID_2_SWIPE_LEFT_KEY", page_id,
                  to_translation( "Two-finger swipe left key (in-game)" ),
-                 to_translation( "The key to press when swiping left with two fingers during gameplay." ), "L", 1 );
+                 to_translation( "The key to press when swiping left with two fingers during gameplay." ), "L", 3 );
         mgr.add( "ANDROID_2_SWIPE_RIGHT_KEY", page_id,
                  to_translation( "Two-finger swipe right key (in-game)" ),
-                 to_translation( "The key to press when swiping right with two fingers during gameplay." ), "H", 1 );
+                 to_translation( "The key to press when swiping right with two fingers during gameplay." ), "H", 3 );
         mgr.add( "ANDROID_PINCH_IN_KEY", page_id, to_translation( "Pinch in key (in-game)" ),
-                 to_translation( "The key to press when pinching in during gameplay." ), "Z", 1 );
+                 to_translation( "The key to press when pinching in during gameplay." ), "Z", 3 );
         mgr.add( "ANDROID_PINCH_OUT_KEY", page_id, to_translation( "Pinch out key (in-game)" ),
-                 to_translation( "The key to press when pinching out during gameplay." ), "z", 1 );
+                 to_translation( "The key to press when pinching out during gameplay." ), "z", 3 );
     } );
 }
 

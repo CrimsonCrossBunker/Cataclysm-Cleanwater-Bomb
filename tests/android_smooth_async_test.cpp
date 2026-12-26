@@ -23,7 +23,9 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/sdl/android_key_parse.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
@@ -522,6 +524,61 @@ TEST_CASE( "recovery_redraw_completion_and_deferred_prewarm_policies",
     CHECK_FALSE( should_schedule_recovery_prewarm( 0, 0 ) );
     CHECK_FALSE( should_schedule_recovery_prewarm( 4, 4 ) );
     CHECK( should_schedule_recovery_prewarm( 4, 5 ) );
+}
+
+TEST_CASE( "android_extra_button_and_gesture_key_parse_function_keys", "[android_smooth]" )
+{
+    using namespace sdltiles_shared;
+    for( int n = 1; n <= 12; ++n ) {
+        CHECK( parse_android_function_key( "F" + std::to_string( n ) ) == KEY_F( n ) );
+        CHECK( parse_android_function_key( "f" + std::to_string( n ) ) == KEY_F( n ) );
+    }
+    const char *bad_inputs[] = {
+        "", "F", "F0", "F01", "F08", "F13", "F8 ", " F8", "FF", "tab"
+    };
+    for( const char *bad : bad_inputs ) {
+        CAPTURE( bad );
+        CHECK_FALSE( parse_android_function_key( bad ).has_value() );
+    }
+    CHECK_FALSE( parse_android_extra_button_event( "" ).has_value() );
+
+    const auto f8 = parse_android_extra_button_event( "F8" );
+    const auto f9 = parse_android_extra_button_event( "f9" );
+    REQUIRE( ( f8.has_value() && f9.has_value() ) );
+    CHECK( f8->type == input_event_t::keyboard_char );
+    CHECK( f8->sequence == std::vector<int> { KEY_F( 8 ) } );
+    CHECK( f8->text.empty() );
+    CHECK( f9->type == input_event_t::keyboard_char );
+    CHECK( f9->sequence == std::vector<int> { KEY_F( 9 ) } );
+    CHECK( f9->text.empty() );
+
+    const std::string samples[] = { "a", " ", "中" };
+    for( const std::string &sample : samples ) {
+        CAPTURE( sample );
+        const auto ev = parse_android_extra_button_event( sample );
+        REQUIRE( ev.has_value() );
+        CHECK( ev->type == input_event_t::keyboard_char );
+        CHECK( ev->sequence == std::vector<int> { static_cast<int>( UTF8_getch( sample ) ) } );
+        CHECK( ev->text == sample );
+    }
+    CHECK( parse_android_key_code( "" ) == -1 );
+    CHECK( parse_android_key_code( "F5" ) == KEY_F( 5 ) );
+    CHECK( parse_android_key_code( "f12" ) == KEY_F( 12 ) );
+    CHECK( parse_android_key_code( "." ) == '.' );
+    CHECK( parse_android_key_code( "K" ) == 'K' );
+
+    input_context ctxt( "DEFAULTMODE" );
+    ctxt.register_action( "tidy_containers" );
+    ctxt.register_action( "tidy_containers_rules" );
+    ctxt.register_action( "select_default_ammo" );
+    ctxt.register_action( "coop_session" );
+    const auto f3 = parse_android_extra_button_event( "F3" );
+    const auto f10 = parse_android_extra_button_event( "F10" );
+    REQUIRE( ( f3.has_value() && f10.has_value() ) );
+    CHECK( ctxt.input_to_action( *f8 ) == "tidy_containers" );
+    CHECK( ctxt.input_to_action( *f9 ) == "tidy_containers_rules" );
+    CHECK( ctxt.input_to_action( *f3 ) == "select_default_ammo" );
+    CHECK( ctxt.input_to_action( *f10 ) == "coop_session" );
 }
 
 #endif // TILES
