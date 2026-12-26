@@ -16,6 +16,7 @@
 #include "domains/character/pimpl.h"
 #include "domains/systems/type_id.h"
 #include "domains/game/world_identity.h"
+#include "domains/items/container_tidying.h"
 
 enum class special_game_type;
 
@@ -61,6 +62,7 @@ struct WORLD {
 
         std::string world_name;
         options_manager::options_container WORLD_OPTIONS;
+        ccb::domains::items::tidy_settings container_tidy;
         std::vector<save_t> world_saves;
         /**
          * A (possibly empty) list of (idents of) mods that

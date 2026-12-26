@@ -3409,6 +3409,24 @@
   },
   {
     "type": "keybinding",
+    "name": "Tidy containers",
+    "category": "DEFAULTMODE",
+    "id": "tidy_containers",
+    "bindings": [
+      { "input_method": "keyboard_any", "key": "F8" }
+    ]
+  },
+  {
+    "type": "keybinding",
+    "name": "Container tidy preferences",
+    "category": "DEFAULTMODE",
+    "id": "tidy_containers_rules",
+    "bindings": [
+      { "input_method": "keyboard_any", "key": "F9" }
+    ]
+  },
+  {
+    "type": "keybinding",
     "name": "Wait for several minutes",
     "category": "DEFAULTMODE",
     "id": "wait",
