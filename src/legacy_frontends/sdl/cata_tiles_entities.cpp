@@ -350,6 +350,63 @@ void cata_tiles::draw_zlevel_overlay( const tripoint_bub_ms &p, const lit_level 
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
 }
 
+namespace
+{
+
+std::vector<std::string> get_state_sprite_suffixes( const character_state_snapshot &snap )
+{
+    std::vector<std::string> suffixes;
+    if( snap.downed ) {
+        suffixes.emplace_back( "_downed" );
+    }
+    if( snap.lying_down ) {
+        suffixes.emplace_back( "_lying" );
+    }
+    if( !snap.movement_mode.empty() && snap.movement_mode != "walk" ) {
+        suffixes.emplace_back( "_" + snap.movement_mode );
+    }
+    if( !snap.activity.empty() && snap.activity != "none" ) {
+        suffixes.emplace_back( "_" + snap.activity );
+    }
+    if( !snap.body_size.empty() && snap.body_size != "medium" ) {
+        suffixes.emplace_back( "_" + snap.body_size );
+    }
+    return suffixes;
+}
+
+std::optional<std::string> find_state_override_tile_id(
+    const tileset &ts, const std::string &base_id,
+    const std::string &resolved_id, const std::vector<std::string> &suffixes )
+{
+    for( const std::string &suffix : suffixes ) {
+        std::string candidate = base_id + suffix;
+        if( ts.find_tile_type( candidate ) != nullptr ) {
+            return candidate;
+        }
+        if( resolved_id != base_id ) {
+            std::string fallback = resolved_id + suffix;
+            if( ts.find_tile_type( fallback ) != nullptr ) {
+                return fallback;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+const active_uv_warp *resolve_entity_uv_warp(
+    const tileset &ts, const character_state_snapshot &snap,
+    const std::vector<bool> &signature, active_uv_warp &out_warp )
+{
+    const warp_surface_entry *entry = ts.get_or_build_warp_composite( snap, signature );
+    if( entry == nullptr || !entry->surface ) {
+        return nullptr;
+    }
+    out_warp = active_uv_warp{ &entry->surface, entry->offset, entry->offset_mode, entry->hash };
+    return &out_warp;
+}
+
+} // namespace
+
 void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoint_bub_ms &p,
                                    lit_level ll, int &height_3d )
 {
@@ -361,41 +418,32 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
     pending_color_grading_ = view.color_grading;
 
     const auto &state_modifiers = tileset_ptr->get_state_modifiers();
-    const bool apply_warps = use_state_modifiers && view.state_modifiers.has_value() &&
-                             !state_modifiers.empty();
-    const auto resolve_warp = [&]( const std::vector<bool> &signature,
-    active_uv_warp & out_warp ) -> const active_uv_warp * {
-        if( !apply_warps )
-        {
-            return nullptr;
-        }
-        const warp_surface_entry *entry =
-        tileset_ptr->get_or_build_warp_composite( *view.state_modifiers, signature );
-        if( entry == nullptr || !entry->surface )
-        {
-            return nullptr;
-        }
-        out_warp = active_uv_warp{ &entry->surface, entry->offset, entry->offset_mode, entry->hash };
-        return &out_warp;
-    };
+    const bool state_enabled = use_state_modifiers && view.state_modifiers.has_value();
+    const bool apply_warps = state_enabled && !state_modifiers.empty();
+    const std::vector<std::string> state_suffixes = state_enabled ?
+            get_state_sprite_suffixes( *view.state_modifiers ) : std::vector<std::string> {};
 
     if( !view.body.empty() ) {
         const auto category = to_TILE_CATEGORY.find( view.category );
         if( category == to_TILE_CATEGORY.end() ) {
             debugmsg( "invalid tile category %s", view.category );
         }
+        const std::optional<std::string> body_override =
+            state_suffixes.empty() ? std::nullopt :
+            find_state_override_tile_id( *tileset_ptr, view.body, view.body, state_suffixes );
         active_uv_warp base_warp;
-        if( apply_warps ) {
+        active_uv_warp_ = nullptr;
+        if( !body_override && apply_warps ) {
             std::vector<bool> base_sig( state_modifiers.size(), false );
             for( size_t i = 0; i < state_modifiers.size(); ++i ) {
                 base_sig[i] = state_modifiers[i].whitelist.empty();
             }
-            active_uv_warp_ = resolve_warp( base_sig, base_warp );
-        } else {
-            active_uv_warp_ = nullptr;
+            active_uv_warp_ = resolve_entity_uv_warp(
+                                  *tileset_ptr, *view.state_modifiers, base_sig, base_warp );
         }
         if( view.rotation >= -1 ) {
-            draw_from_id_string( view.body, category == to_TILE_CATEGORY.end() ? TILE_CATEGORY::NONE :
+            draw_from_id_string( body_override.value_or( view.body ),
+                                 category == to_TILE_CATEGORY.end() ? TILE_CATEGORY::NONE :
                                  category->second, empty_string, p, corner, view.rotation, ll,
                                  false, height_3d );
         }
@@ -410,25 +458,31 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
                                  view.overlay_masks[i] : view.color_grading;
         pending_frozen_fallback_ = !icon && frozen_fallback;
         std::string id = overlay.first;
-        if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
-            active_uv_warp overlay_warp;
-            if( apply_warps ) {
-                std::vector<bool> overlay_sig( state_modifiers.size(), false );
-                for( size_t g = 0; g < state_modifiers.size(); ++g ) {
-                    overlay_sig[g] = group_applies_to_overlay(
-                                         state_modifiers[g], overlay.first, global_whitelist, global_blacklist );
-                }
-                active_uv_warp_ = resolve_warp( overlay_sig, overlay_warp );
-            } else {
-                active_uv_warp_ = nullptr;
-            }
-            int overlay_height = view.stack_overlays ? height_3d : base_height;
-            if( view.rotation >= -1 ) {
-                draw_from_id_string( id, TILE_CATEGORY::NONE, empty_string, p, corner,
-                                     view.rotation, ll, false, overlay_height );
-            }
-            height_3d = std::max( height_3d, overlay_height );
+        if( !find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
+            continue;
         }
+        const std::optional<std::string> overlay_override =
+            ( !icon && !state_suffixes.empty() ) ?
+            find_state_override_tile_id( *tileset_ptr, overlay.first, id, state_suffixes ) :
+            std::nullopt;
+        active_uv_warp overlay_warp;
+        active_uv_warp_ = nullptr;
+        if( !icon && !overlay_override && apply_warps ) {
+            std::vector<bool> overlay_sig( state_modifiers.size(), false );
+            for( size_t g = 0; g < state_modifiers.size(); ++g ) {
+                overlay_sig[g] = group_applies_to_overlay(
+                                     state_modifiers[g], overlay.first, global_whitelist, global_blacklist );
+            }
+            active_uv_warp_ = resolve_entity_uv_warp(
+                                  *tileset_ptr, *view.state_modifiers, overlay_sig, overlay_warp );
+        }
+        int overlay_height = view.stack_overlays ? height_3d : base_height;
+        if( view.rotation >= -1 ) {
+            draw_from_id_string( overlay_override.value_or( id ), TILE_CATEGORY::NONE,
+                                 empty_string, p, corner, view.rotation, ll, false,
+                                 overlay_height );
+        }
+        height_3d = std::max( height_3d, overlay_height );
     }
 }
 

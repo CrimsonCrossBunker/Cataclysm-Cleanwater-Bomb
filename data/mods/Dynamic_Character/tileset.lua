@@ -91,7 +91,8 @@ ccb.services.tileset.register {
                         { id = "walk", fg = nil },
                         { id = "crouch", fg = 2 },
                         { id = "run", fg = nil },
-                        { id = "prone", fg = 4 },
+                        -- Slot 16 is a horizontally mirrored copy of slot 4 (head-right, feet-left).
+                        { id = "prone", fg = 16 },
                     },
                 },
                 {
