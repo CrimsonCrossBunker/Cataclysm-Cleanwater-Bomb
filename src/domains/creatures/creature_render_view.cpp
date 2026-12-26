@@ -51,8 +51,6 @@ character_state_snapshot capture_character_state_snapshot( const Character &ch )
     if( mode.is_valid() && !mode.str().empty() ) {
         snap.movement_mode = mode.str();
     }
-    snap.downed = ch.has_effect( efftype_id( "downed" ) );
-    snap.lying_down = ch.has_effect( efftype_id( "lying_down" ) );
     if( const npc *guy = dynamic_cast<const npc *>( &ch ) ) {
         if( guy->current_activity_id ) {
             snap.activity = guy->current_activity_id.str();
@@ -60,6 +58,12 @@ character_state_snapshot capture_character_state_snapshot( const Character &ch )
     } else if( ch.mind().activity ) {
         snap.activity = ch.mind().activity.id().str();
     }
+    snap.downed = ch.has_effect( efftype_id( "downed" ) );
+    // Separate sleeping / trying to sleep from active prone crawling: both set move_mode_prone
+    // mechanically, so treat them as lying_down so slot 4/5 overrides slot 16.
+    snap.lying_down = ch.has_effect( efftype_id( "lying_down" ) ) ||
+                      ch.has_effect( efftype_id( "sleep" ) ) ||
+                      snap.activity == "ACT_TRY_SLEEP";
     snap.body_size = body_size_to_modifier_state( ch.get_size() );
     return snap;
 }
