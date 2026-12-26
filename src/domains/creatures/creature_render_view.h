@@ -16,6 +16,17 @@ class map;
 class monster;
 enum class FacingDirection;
 
+// Owned character state snapshot used by tileset UV state modifiers.
+// Ported from Cataclysm-BN PR #7929 (character_state_provider) by AzmodiusX (Jarreth Weiler).
+// License: CC-BY-SA-3.0
+struct character_state_snapshot {
+    std::string movement_mode = "walk";
+    bool downed = false;
+    bool lying_down = false;
+    std::string activity = "none";
+    std::string body_size = "medium";
+};
+
 // Owned appearance values. No actor, worn item, mutation, tileset or SDL pointer
 // survives capture; tile/category/overlay resolution belongs to the renderer.
 struct entity_render_view {
@@ -27,6 +38,7 @@ struct entity_render_view {
     std::vector<std::pair<std::string, std::string>> overlays;
     std::vector<std::optional<color_grading_mask>> overlay_masks;
     std::optional<color_grading_mask> color_grading;
+    std::optional<character_state_snapshot> state_modifiers;
 };
 
 entity_render_view capture_character_render_view( const Character &ch,
