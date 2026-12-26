@@ -158,6 +158,9 @@ float mesh_slab_height( const std::uint16_t mesh_id ) noexcept
     if( mesh_id == MESH_TABLE ) {
         return 0.72f;
     }
+    if( mesh_id == MESH_CUPBOARD ) {
+        return 0.88f;
+    }
     return 0.0f;
 }
 
@@ -175,6 +178,7 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     info.mesh_at.assign( cells, MESH_NONE );
     info.is_wall.assign( cells, 0 );
     info.is_seen.assign( cells, 0 );
+    info.is_known.assign( cells, 0 );
     info.veh_skirt_emitted.assign( cells, 0 );
     info.ground_layer.assign( cells, 0 );
     info.billboard_layer.assign( cells, 0 );
@@ -187,6 +191,7 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
 
     for( std::size_t i = 0; i < cells; ++i ) {
         info.is_seen[i] = is_cell_seen( frame, i ) ? 1 : 0;
+        info.is_known[i] = info.is_seen[i];
     }
 
     const bool has_meta = ( frame.cell_meta.size() >= cells );
@@ -215,7 +220,7 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     }
 
     for( const sprite_25d &s : frame.sprites ) {
-        if( s.z_delta != frame.view_z || s.is_memory ) {
+        if( s.z_delta != frame.view_z || s.geom == geom_hint::overlay ) {
             continue;
         }
         const int gx = static_cast<int>( std::floor(
@@ -226,9 +231,7 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
             continue;
         }
         const std::size_t idx = static_cast<std::size_t>( gy * info.gw + gx );
-        if( !is_cell_seen( frame, idx ) ) {
-            continue;
-        }
+        info.is_known[idx] = 1;
         if( s.mesh_id != MESH_NONE ) {
             info.mesh_at[idx] = s.mesh_id;
         }
@@ -312,7 +315,7 @@ float compute_mesh_yaw( const sprite_25d &s, const hd2d_grid_info &info,
         const int by = gy - d.dy;
         if( info.is_wall_at( bx, by ) ) {
             score += 6.0f;
-        } else if( !info.is_seen_at( bx, by ) ) {
+        } else if( !info.is_known_at( bx, by ) ) {
             score += 3.0f;
         }
         const int fx = gx + d.dx;
@@ -323,7 +326,7 @@ float compute_mesh_yaw( const sprite_25d &s, const hd2d_grid_info &info,
         if( info.is_open_floor( gx + d.dx * 2, gy + d.dy * 2 ) ) {
             score += 1.5f;
         }
-        if( info.is_wall_at( fx, fy ) || !info.is_seen_at( fx, fy ) ) {
+        if( info.is_wall_at( fx, fy ) || !info.is_known_at( fx, fy ) ) {
             score -= 8.0f;
         }
         if( info.mesh_id_at( fx, fy ) != MESH_NONE ) {
@@ -350,9 +353,9 @@ void emit_mesh_instance( const sprite_25d &s, const hd2d_grid_info &info,
                          std::vector<mesh_batch_3d> &mesh_batches )
 {
     const float yaw = compute_mesh_yaw( s, info, gx, gy );
-    const float desat = s.is_low_light ? 0.65f : 0.0f;
-    const float dim = s.is_low_light ? 0.62f : 1.0f;
-    const float em_str = ( s.mesh_id == MESH_CONSOLE && !s.mesh_broken ) ? 2.4f : 0.0f;
+    const float desat = s.is_memory ? 0.50f : ( s.is_low_light ? 0.65f : 0.0f );
+    const float dim = ( s.is_low_light && !s.is_memory ) ? 0.62f : 1.0f;
+    const float em_str = ( s.mesh_id == MESH_CONSOLE && !s.mesh_broken && !s.is_memory ) ? 2.4f : 0.0f;
     const mesh_instance_3d inst{
         { wx0 + w * 0.5f, floor_y, wz0 + h * 0.5f, std::min( w, h ) },
         { yaw, 0.28f, desat, em_str },
@@ -611,18 +614,7 @@ void build_hd2d_quads( const frame_25d &frame,
             continue;
         }
 
-        // Unseen / memorized tiles stay completely flat with zero 3D extrusion or GLB meshes.
-        if( s.is_memory ) {
-            const std::size_t cidx = info.in_bounds( gx, gy )
-                                     ? static_cast<std::size_t>( gy * info.gw + gx ) : 0;
-            const float y_bias = info.in_bounds( gx, gy )
-                                 ? static_cast<float>( info.ground_layer[cidx]++ ) * 0.001f : 0.001f;
-            hd2d_detail::emit_flat_quad_ex( opaque_out, opaque_batches, s, sc, wx0, wz0, w, h,
-                                            floor_y + y_bias, uv, 1.0f, 0.92f, 0.0f );
-            continue;
-        }
-
-        // Replace matching seen furniture sprites with real Blender 3D GLB meshes.
+        // Replace matching furniture sprites with real Blender 3D GLB meshes.
         if( s.mesh_id != MESH_NONE && detail::ensure_mesh_loaded( ctx, s.mesh_id ) ) {
             emit_mesh_instance( s, info, gx, gy, wx0, wz0, w, h, floor_y, mesh_out, mesh_batches );
             continue;
@@ -657,7 +649,9 @@ void build_hd2d_quads( const frame_25d &frame,
                 hd2d_detail::emit_low_slab( qctx, info, frame.view_z, out, batches );
                 break;
             case geom_hint::cabinet_3d:
-                hd2d_detail::emit_cabinet_3d( qctx, info, frame.view_z, out, batches );
+                hd2d_detail::emit_cabinet_3d( qctx, info, frame.view_z,
+                                              compute_mesh_yaw( s, info, gx, gy ),
+                                              out, batches );
                 break;
             case geom_hint::veh_cabin:
             case geom_hint::veh_body:

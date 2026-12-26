@@ -39,6 +39,7 @@ constexpr std::array<const char *, MESH_COUNT> MESH_FILENAMES = {{
         "f_fridge.glb",
         "f_bookcase.glb",
         "f_bulletin.glb",
+        "f_cupboard.glb",
     }
 };
 
@@ -561,9 +562,9 @@ bool ensure_mesh_inst_capacity( detail::context_25d &ctx, const std::size_t coun
 mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
                                    const std::string_view sprite_id,
                                    const bool is_fg,
-                                   const bool is_memory ) noexcept
+                                   const bool /*is_memory*/ ) noexcept
 {
-    if( category != TILE_CATEGORY::FURNITURE || !is_fg || is_memory ) {
+    if( category != TILE_CATEGORY::FURNITURE || !is_fg ) {
         return {};
     }
     if( has_substr( sprite_id, "locker" ) ) {
@@ -595,6 +596,10 @@ mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
     }
     if( has_substr( sprite_id, "bulletin" ) ) {
         return { MESH_BULLETIN, false };
+    }
+    if( has_substr( sprite_id, "cupboard" ) || has_substr( sprite_id, "cabinet" ) ||
+        has_substr( sprite_id, "dresser" ) ) {
+        return { MESH_CUPBOARD, false };
     }
     return {};
 }

@@ -226,14 +226,14 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.geom = geom_hint::flat;
             prof.height_25d = 0.0f;
         } else if( contains_any( sprite_id, { "door_o", "door_open" } ) ) {
-            prof.kind = material_kind::entity;
-            prof.geom = geom_hint::billboard;
-            prof.height_25d = 0.45f;
+            prof.kind = material_kind::wall;
+            prof.geom = geom_hint::wall_thin;
+            prof.height_25d = 0.80f;
         } else if( contains_any( sprite_id, { "door", "gate", "window", "curtain",
                                               "shutter", "glass", "fence", "bars" } ) ) {
             prof.kind = material_kind::wall;
             prof.geom = geom_hint::wall_thin;
-            prof.height_25d = contains_any( sprite_id, { "fence", "bars" } ) ? 0.55f : 0.90f;
+            prof.height_25d = contains_any( sprite_id, { "fence", "bars" } ) ? 0.55f : 0.92f;
         } else if( contains_any( sprite_id, { "wall", "palisade", "pillar", "column" } ) ) {
             prof.kind = material_kind::wall;
             prof.geom = geom_hint::wall_tall;

@@ -27,6 +27,7 @@ enum mesh_asset_id : std::uint16_t {
     MESH_FRIDGE,
     MESH_BOOKCASE,
     MESH_BULLETIN,
+    MESH_CUPBOARD,
     MESH_COUNT
 };
 

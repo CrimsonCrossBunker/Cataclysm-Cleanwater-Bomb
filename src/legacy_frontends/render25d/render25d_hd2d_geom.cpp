@@ -160,46 +160,68 @@ void emit_thin_wall_panel( const quad_emit_ctx &c, const hd2d_grid_info &info, c
                            std::vector<gpu_quad_3d> &out,
                            std::vector<quad_batch_3d> &batches )
 {
-    const std::array<float, 4> sill_col = scale_rgb( c.s.color_mod, 0.50f );
-    push_quad( out, batches, c.s, c.sc,
-    { c.wx0, c.floor_y + 0.002f, c.wz0 }, { c.w, 0.0f, 0.0f }, { 0.0f, 0.0f, c.h },
-    { 0.0f, 1.0f, 0.0f }, c.uv, sill_col, 0.85f, 1.0f );
+    const bool ns_wall = info.is_wall_at( c.gx, c.gy - 1 ) || info.is_wall_at( c.gx, c.gy + 1 );
+    const bool ew_wall = info.is_wall_at( c.gx - 1, c.gy ) || info.is_wall_at( c.gx + 1, c.gy );
+    const bool is_ns = ns_wall && !ew_wall;
+    const bool is_open_door = ( c.s.height_25d >= 0.76f && c.s.height_25d <= 0.84f );
 
-    float panel_h = ( c.s.height_25d >= 0.70f ) ? 1.26f : 0.72f;
-    if( panel_h > 0.75f && is_player_south_cut( c.s.z_delta, view_z, info, c.gx, c.gy, 2 ) ) {
+    float panel_h = ( c.s.height_25d >= 0.70f ) ? WALL_TALL_H : 0.76f;
+    if( !is_ns && panel_h > 0.80f &&
+        is_player_south_cut( c.s.z_delta, view_z, info, c.gx, c.gy, 2 ) ) {
         panel_h = WALL_CUTAWAY_H;
     }
 
-    const bool ns_wall = info.height_at( c.gx, c.gy - 1 ) > 0.6f ||
-                         info.height_at( c.gx, c.gy + 1 ) > 0.6f;
-    const bool ew_wall = info.height_at( c.gx - 1, c.gy ) > 0.6f ||
-                         info.height_at( c.gx + 1, c.gy ) > 0.6f;
-    const float thick = 0.22f;
-    float sx0 = c.wx0;
-    float sz0 = c.wz0;
-    float sw = c.w;
-    float sh = c.h;
-    if( ns_wall && !ew_wall ) {
-        sw = std::min( thick, c.w );
-        sx0 = c.wx0 + ( c.w - sw ) * 0.5f;
-    } else {
-        sh = std::min( thick, c.h );
-        sz0 = c.wz0 + ( c.h - sh ) * 0.5f;
-    }
-
+    const float thick = is_open_door ? 0.06f : 0.18f;
     const float y1 = c.floor_y + panel_h;
-    push_quad( out, batches, c.s, c.sc,
-    { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, 0.0f, sh },
-    { 0.0f, 1.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.86f ), 0.65f, 1.0f );
-    push_quad( out, batches, c.s, c.sc,
-    { sx0, y1, sz0 + sh }, { sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
-    { 0.0f, 0.0f, 1.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
-    push_quad( out, batches, c.s, c.sc,
-    { sx0, y1, sz0 }, { 0.0f, 0.0f, sh }, { 0.0f, -panel_h, 0.0f },
-    { -1.0f, 0.0f, 0.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
-    push_quad( out, batches, c.s, c.sc,
-    { sx0 + sw, y1, sz0 + sh }, { 0.0f, 0.0f, -sh }, { 0.0f, -panel_h, 0.0f },
-    { 1.0f, 0.0f, 0.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
+    sprite_25d edge_s = c.s;
+    edge_s.emissive = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    if( is_ns ) {
+        const float sw = std::min( thick, c.w );
+        const float sx0 = c.wx0 + ( c.w - sw ) * 0.5f;
+        const float sz0 = c.wz0;
+        const float sh = c.h;
+        // Keep the same right vector (+Z) on both wide faces so an open door leaf stays hinged on the same side.
+        push_quad( out, batches, c.s, c.sc,
+        { sx0, y1, sz0 }, { 0.0f, 0.0f, sh }, { 0.0f, -panel_h, 0.0f },
+        { -1.0f, 0.0f, 0.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
+        push_quad( out, batches, c.s, c.sc,
+        { sx0 + sw, y1, sz0 }, { 0.0f, 0.0f, sh }, { 0.0f, -panel_h, 0.0f },
+        { 1.0f, 0.0f, 0.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
+        if( !is_open_door ) {
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, 0.0f, sh },
+            { 0.0f, 1.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.86f ), 0.65f, 1.0f );
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0, y1, sz0 + sh }, { sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
+            { 0.0f, 0.0f, 1.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.60f, 1.0f );
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0 + sw, y1, sz0 }, { -sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
+            { 0.0f, 0.0f, -1.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.60f, 1.0f );
+        }
+    } else {
+        const float sh = std::min( thick, c.h );
+        const float sz0 = c.wz0 + ( c.h - sh ) * 0.5f;
+        const float sx0 = c.wx0;
+        const float sw = c.w;
+        push_quad( out, batches, c.s, c.sc,
+        { sx0, y1, sz0 + sh }, { sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
+        { 0.0f, 0.0f, 1.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
+        push_quad( out, batches, c.s, c.sc,
+        { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, -panel_h, 0.0f },
+        { 0.0f, 0.0f, -1.0f }, c.uv, c.s.color_mod, 0.55f, 0.0f );
+        if( !is_open_door ) {
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, 0.0f, sh },
+            { 0.0f, 1.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.86f ), 0.65f, 1.0f );
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0, y1, sz0 }, { 0.0f, 0.0f, sh }, { 0.0f, -panel_h, 0.0f },
+            { -1.0f, 0.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.60f, 1.0f );
+            push_quad( out, batches, edge_s, c.sc,
+            { sx0 + sw, y1, sz0 + sh }, { 0.0f, 0.0f, -sh }, { 0.0f, -panel_h, 0.0f },
+            { 1.0f, 0.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.60f, 1.0f );
+        }
+    }
 }
 
 void emit_low_slab( const quad_emit_ctx &c, const hd2d_grid_info &info, const int view_z,
@@ -235,6 +257,7 @@ void emit_low_slab( const quad_emit_ctx &c, const hd2d_grid_info &info, const in
 }
 
 void emit_cabinet_3d( const quad_emit_ctx &c, const hd2d_grid_info &info, const int view_z,
+                      const float yaw_rad,
                       std::vector<gpu_quad_3d> &out,
                       std::vector<quad_batch_3d> &batches )
 {
@@ -244,29 +267,40 @@ void emit_cabinet_3d( const quad_emit_ctx &c, const hd2d_grid_info &info, const 
     }
     const float d = std::min( CABINET_DEPTH * c.h, c.h );
     const float sw = c.w * 0.88f;
-    const float sx0 = c.wx0 + ( c.w - sw ) * 0.5f;
-    const float sz0 = c.wz0 + ( c.h - d ) * 0.35f;
+    const float cx = c.wx0 + c.w * 0.5f;
+    const float cz = c.wz0 + c.h * 0.5f;
+    const float lx0 = -sw * 0.5f;
+    const float lz0 = -d * 0.5f;
     const float y1 = c.floor_y + cab_h;
+    const float ca = std::cos( yaw_rad );
+    const float sa = std::sin( yaw_rad );
+
+    auto rot_pt = [&]( const float x, const float y, const float z ) -> std::array<float, 3> {
+        return { cx + x * ca + z * sa, y, cz - x * sa + z * ca };
+    };
+    auto rot_dir = [&]( const float x, const float y, const float z ) -> std::array<float, 3> {
+        return { x * ca + z * sa, y, -x * sa + z * ca };
+    };
 
     // Crisp pixel-art front face + auto-tinted solid cabinet sides and top cap.
     push_quad( out, batches, c.s, c.sc,
-    { sx0, y1, sz0 + d }, { sw, 0.0f, 0.0f }, { 0.0f, -cab_h, 0.0f },
-    { 0.0f, 0.0f, 1.0f }, c.uv, c.s.color_mod, 0.45f, 0.0f );
+               rot_pt( lx0, y1, lz0 + d ), rot_dir( sw, 0.0f, 0.0f ), { 0.0f, -cab_h, 0.0f },
+               rot_dir( 0.0f, 0.0f, 1.0f ), c.uv, c.s.color_mod, 0.45f, 0.0f );
 
     sprite_25d side_s = c.s;
     side_s.emissive = { 0.0f, 0.0f, 0.0f, 0.0f };
     push_quad( out, batches, side_s, c.sc,
-    { sx0, y1, sz0 }, { sw, 0.0f, 0.0f }, { 0.0f, 0.0f, d },
-    { 0.0f, 1.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.94f ), 0.48f, 1.0f );
+               rot_pt( lx0, y1, lz0 ), rot_dir( sw, 0.0f, 0.0f ), rot_dir( 0.0f, 0.0f, d ),
+               { 0.0f, 1.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.94f ), 0.48f, 1.0f );
     push_quad( out, batches, side_s, c.sc,
-    { sx0, y1, sz0 }, { 0.0f, 0.0f, d }, { 0.0f, -cab_h, 0.0f },
-    { -1.0f, 0.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.50f, 1.0f );
+               rot_pt( lx0, y1, lz0 ), rot_dir( 0.0f, 0.0f, d ), { 0.0f, -cab_h, 0.0f },
+               rot_dir( -1.0f, 0.0f, 0.0f ), c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.50f, 1.0f );
     push_quad( out, batches, side_s, c.sc,
-    { sx0 + sw, y1, sz0 + d }, { 0.0f, 0.0f, -d }, { 0.0f, -cab_h, 0.0f },
-    { 1.0f, 0.0f, 0.0f }, c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.50f, 1.0f );
+               rot_pt( lx0 + sw, y1, lz0 + d ), rot_dir( 0.0f, 0.0f, -d ), { 0.0f, -cab_h, 0.0f },
+               rot_dir( 1.0f, 0.0f, 0.0f ), c.uv, scale_rgb( c.s.color_mod, 0.78f ), 0.50f, 1.0f );
     push_quad( out, batches, side_s, c.sc,
-    { sx0 + sw, y1, sz0 }, { -sw, 0.0f, 0.0f }, { 0.0f, -cab_h, 0.0f },
-    { 0.0f, 0.0f, -1.0f }, c.uv, scale_rgb( c.s.color_mod, 0.74f ), 0.52f, 1.0f );
+               rot_pt( lx0 + sw, y1, lz0 ), rot_dir( -sw, 0.0f, 0.0f ), { 0.0f, -cab_h, 0.0f },
+               rot_dir( 0.0f, 0.0f, -1.0f ), c.uv, scale_rgb( c.s.color_mod, 0.74f ), 0.52f, 1.0f );
 }
 
 void emit_vehicle_part( const quad_emit_ctx &c, hd2d_grid_info &info, const int view_z,

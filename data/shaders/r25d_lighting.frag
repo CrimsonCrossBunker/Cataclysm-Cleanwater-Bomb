@@ -200,9 +200,12 @@ void main()
     if( seen < 0.5 ) {
         float l = dot( albedo, vec3( 0.2126, 0.7152, 0.0722 ) );
         albedo = mix( albedo, vec3( l ) * vec3( 0.75, 0.80, 0.92 ), 0.78 );
-        sun_contrib *= 0.10;
+        float mem_shade = clamp( dot( normal, normalize( vec3( 0.35, 0.82, 0.45 ) ) ) * 0.45 + 0.55,
+                                 0.40, 1.0 );
+        sun_contrib = vec3( 0.0 );
         spec = 0.0;
-        ambient *= 0.45;
+        ambient = vec3( 0.52, 0.55, 0.62 ) * ao * mem_shade;
+        emissive *= 0.15;
     }
     vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) +
                albedo * sun_color.rgb * spec + emissive;
