@@ -267,6 +267,14 @@ ifdef MSYSTEM
   MSYS2 = 1
 endif
 
+ifeq ($(MSYS2), 1)
+  ifndef CCACHE
+    ifneq ($(shell command -v ccache 2>/dev/null),)
+      CCACHE = 1
+    endif
+  endif
+endif
+
 ifneq (,$(findstring clang,$(COMPILER)))
   CLANG = $(COMPILER)
 endif
@@ -358,9 +366,9 @@ ifneq ($(findstring BSD,$(OS)),)
 endif
 
 ifeq ($(PCH), 1)
-	CCACHEBIN = CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_ctime,include_file_mtime ccache
+	CCACHEBIN = CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_ctime,include_file_mtime CCACHE_NOHASHDIR=1 CCACHE_COMPILERCHECK=content ccache
 else
-	CCACHEBIN = ccache
+	CCACHEBIN = CCACHE_NOHASHDIR=1 CCACHE_COMPILERCHECK=content ccache
 endif
 
 ifeq ($(STRING_ID_DEBUG), 1)
@@ -560,6 +568,9 @@ ifeq ($(PCH), 1)
 
   ifeq ($(CLANG), 0)
     PCHFLAGS += -include pch/main-pch.hpp
+    ifeq ($(CCACHE), 1)
+      PCHFLAGS += -fpch-preprocess
+    endif
     PCH_P = $(ODIR)/$(PCH_H).gch
   else
     PCH_P = $(ODIR)/$(PCH_H).pch
@@ -690,6 +701,11 @@ endif
 # MSYS2
 ifeq ($(MSYS2), 1)
   TARGETSYSTEM=WINDOWS
+  ifneq ($(LLD), 0)
+    ifneq ($(shell command -v ld.lld 2>/dev/null),)
+      LDFLAGS += -fuse-ld=lld
+    endif
+  endif
 endif
 
 # Cygwin
@@ -1001,6 +1017,9 @@ endif
 
 ifeq ($(MSYS2),1)
   DEFINES += -DMSYS2 -D_GLIBCXX_USE_C99_MATH_TR1
+  # pkg-config on MSYS2 emits -I<prefix>/bin/../include; passing it as
+  # -isystem breaks GCC's #include_next <stdlib.h> in <cstdlib>.
+  CXXFLAGS := $(subst __ISYS__,-isystem ,$(filter-out __ISYS__%/bin/../include,$(subst -isystem ,__ISYS__,$(CXXFLAGS))))
 endif
 
 CFLAGS += $(C_STD) $(WARNINGS) -fvisibility=hidden
@@ -1171,9 +1190,25 @@ ifeq ($(TILES), 1)
   ifeq ($(NATIVE),osx)
     BUILD_SHADER_FORMATS ?= msl
   else ifeq ($(NATIVE),win64)
-    BUILD_SHADER_FORMATS ?= dxil
+    ifeq ($(shell command -v shadercross 2>/dev/null),)
+      ifneq ($(shell command -v glslangValidator 2>/dev/null),)
+        BUILD_SHADER_FORMATS ?= spv
+      else
+        BUILD_SHADER_FORMATS ?= dxil
+      endif
+    else
+      BUILD_SHADER_FORMATS ?= dxil
+    endif
   else ifeq ($(NATIVE),win32)
-    BUILD_SHADER_FORMATS ?= dxil
+    ifeq ($(shell command -v shadercross 2>/dev/null),)
+      ifneq ($(shell command -v glslangValidator 2>/dev/null),)
+        BUILD_SHADER_FORMATS ?= spv
+      else
+        BUILD_SHADER_FORMATS ?= dxil
+      endif
+    else
+      BUILD_SHADER_FORMATS ?= dxil
+    endif
   else
     BUILD_SHADER_FORMATS ?= spv
   endif
@@ -1279,8 +1314,26 @@ $(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 -include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
 
 ifneq ($(PCH_P),)
+PCH_CONTENT = $(ODIR)/$(PCH_H).sha256
 $(PCH_P): $(PCH_H)
-	-$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $<
+	@mkdir -p $(@D)
+	@if command -v sha256sum >/dev/null 2>&1; then \
+	  NEW_HASH=$$( $(COMPILE.cc) -E -P -Wno-error $< 2>/dev/null | sha256sum | cut -d' ' -f1 ); \
+	  if [ -n "$$NEW_HASH" ] && [ -f "$@" ] && [ -f "$(PCH_CONTENT)" ] && [ "$$(cat "$(PCH_CONTENT)")" = "$$NEW_HASH" ]; then \
+	    touch "$@"; \
+	  else \
+	    $(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $< && \
+	    if [ -n "$$NEW_HASH" ]; then printf '%s\n' "$$NEW_HASH" > "$(PCH_CONTENT)"; fi; \
+	  fi; \
+	else \
+	  $(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $< && \
+	  date +%s%N > "$(PCH_CONTENT)"; \
+	fi
+$(PCH_CONTENT): | $(PCH_P)
+	@if [ ! -f "$@" ] && [ -f "$(PCH_P)" ]; then \
+	  $(COMPILE.cc) -E -P -Wno-error $(PCH_H) 2>/dev/null | sha256sum | cut -d' ' -f1 > "$@"; \
+	fi
+-include $(basename $(PCH_P)).d
 endif
 
 $(BUILD_PREFIX)$(TARGET_NAME).a: $(OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
@@ -1315,7 +1368,7 @@ version:
 
 prefix:
 	@( PREFIX_STRING=$(PREFIX) ; \
-            [ -e "$(SRC_DIR)/prefix.h" ] && OLDPREFIX=$$(grep -s PREFIX $(SRC_DIR)/PREFIX.h|cut -d '"' -f2) ; \
+            [ -e "$(SRC_DIR)/prefix.h" ] && OLDPREFIX=$$(grep -s PREFIX $(SRC_DIR)/prefix.h|cut -d '"' -f2) ; \
             if [ "x$$PREFIX_STRING" != "x$$OLDPREFIX" ]; then printf '// NOLINT(cata-header-guard)\n#define PREFIX "%s"\n' "$$PREFIX_STRING" | tee $(SRC_DIR)/prefix.h ; fi \
          )
 
@@ -1355,7 +1408,7 @@ $(ODIR)/lua/%.o: $(SRC_DIR)/lua/%.c
 	@mkdir -p $(@D)
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) $(LUA_NATIVE_CFLAGS) -w -MMD -MP $<
 
-$(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
+$(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_CONTENT) | $(PCH_P)
 	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MD -MP $<
 
@@ -1379,7 +1432,7 @@ $(ODIR)/%.o: $(SRC_DIR)/%.rc
 
 $(ODIR)/resource.o: data/cataicon.ico data/application_manifest.xml
 
-src/version.h: version
+src/version.h: | version
 
 src/version.cpp: src/version.h
 

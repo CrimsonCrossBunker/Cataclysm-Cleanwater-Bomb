@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstring>
 #include <filesystem>
 #include <utility>
 
@@ -196,7 +197,10 @@ bool bind_symbol( internal_renet_split::library_handle library, Fn &fn, const ch
                   std::string &last_error_cache )
 {
 #if defined(_WIN32)
-    fn = reinterpret_cast<Fn>( GetProcAddress( library, name ) );
+    const FARPROC raw_proc = GetProcAddress( library, name );
+    static_assert( sizeof( fn ) == sizeof( raw_proc ),
+                   "Function pointer size mismatch" );
+    std::memcpy( &fn, &raw_proc, sizeof( fn ) );
 #else
     fn = reinterpret_cast<Fn>( dlsym( library, name ) );
 #endif
@@ -212,7 +216,10 @@ bool bind_optional_symbol( internal_renet_split::library_handle library, Fn &fn,
                            const char *name )
 {
 #if defined(_WIN32)
-    fn = reinterpret_cast<Fn>( GetProcAddress( library, name ) );
+    const FARPROC raw_proc = GetProcAddress( library, name );
+    static_assert( sizeof( fn ) == sizeof( raw_proc ),
+                   "Function pointer size mismatch" );
+    std::memcpy( &fn, &raw_proc, sizeof( fn ) );
 #else
     fn = reinterpret_cast<Fn>( dlsym( library, name ) );
 #endif

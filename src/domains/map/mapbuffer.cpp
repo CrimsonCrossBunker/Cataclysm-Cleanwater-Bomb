@@ -421,6 +421,7 @@ mapbuffer::pending_submap_check mapbuffer::check_pending_async_submap_exists(
     }
     if( compressed && writer->has_pending_path( target_path ) ) {
 #if defined(_WIN32)
+        static_cast<void>( bypass_listing_cache );
         if( !writer->flush_path( target_path ) ) {
             debugmsg( "Failed to flush pending archive %s before submap existence check",
                       target_path.generic_u8string() );

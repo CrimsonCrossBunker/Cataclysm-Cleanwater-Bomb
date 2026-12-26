@@ -175,13 +175,13 @@
     {
       "name": "windows-dev-fast",
       "binaryDir": "${sourceDir}/out/build/windows-dev-fast",
-      "displayName": "Windows Dev Fast (Ninja + TILES + SOUND + PCH)",
+      "displayName": "Windows Dev Fast (Ninja + TILES + SOUND + PCH + LLD)",
       "description": "Fast local Windows development preset producing cataclysm-tiles without debug symbol bloat.",
       "generator": "Ninja",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/windows-dev-fast",
-        "DYNAMIC_LINKING": "False",
+        "DYNAMIC_LINKING": "True",
         "TILES": "ON",
         "SOUND": "ON",
         "LOCALIZE": "OFF",
@@ -191,9 +191,36 @@
         "USE_XDG_DIR": "OFF",
         "CATA_DEBUG_SYMBOLS": "OFF",
         "CATA_PCH": "ON",
+        "CATA_FAST_LINKER": "ON",
+        "CATA_JOB_POOLS": "ON",
+        "CATA_MSYS2_SPLIT_DEBUG": "OFF",
+        "CATA_SHADER_FORMATS": "spv",
         "CATA_BUILD_CHKJSON": "OFF",
         "CATA_BUILD_COOP_RUNTIME": "OFF",
         "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
+      "name": "windows-dev-fast-unity",
+      "inherits": "windows-dev-fast",
+      "binaryDir": "${sourceDir}/out/build/windows-dev-fast-unity",
+      "displayName": "Windows Dev Fast Unity (Ninja + Unity Build + PCH + LLD)",
+      "description": "Fast cold-build Windows development preset with unity build enabled.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/windows-dev-fast-unity",
+        "CATA_UNITY_BUILD": "ON"
+      }
+    },
+    {
+      "name": "windows-clang64-fast",
+      "inherits": "windows-dev-fast",
+      "binaryDir": "${sourceDir}/out/build/windows-clang64-fast",
+      "displayName": "Windows CLANG64 Fast (Clang + Ninja + PCH + LLD)",
+      "description": "Fast local Windows CLANG64 development preset (requires MSYS2 CLANG64 toolchain).",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/windows-clang64-fast",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
       }
     },
     {
@@ -417,6 +444,14 @@
     {
       "name": "windows-dev-fast",
       "configurePreset": "windows-dev-fast"
+    },
+    {
+      "name": "windows-dev-fast-unity",
+      "configurePreset": "windows-dev-fast-unity"
+    },
+    {
+      "name": "windows-clang64-fast",
+      "configurePreset": "windows-clang64-fast"
     },
     {
       "name": "windows-x64",
