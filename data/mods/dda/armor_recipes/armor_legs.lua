@@ -2009,8 +2009,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 1)
@@ -2023,6 +2023,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2039,8 +2040,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 2)
@@ -2053,6 +2054,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2268,8 +2270,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 1)
@@ -2282,6 +2284,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2298,8 +2301,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 2)
@@ -2312,6 +2315,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2527,8 +2531,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 1)
@@ -2541,6 +2545,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2557,8 +2562,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :requirement("fabric_leather_fur_hide", 2)
@@ -2571,6 +2576,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_leatherworking_basic", { skill_penalty = 0.15 })
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -2972,8 +2978,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -2988,6 +2994,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3005,8 +3012,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3021,6 +3028,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3038,8 +3046,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3054,6 +3062,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3401,8 +3410,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3417,6 +3426,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3434,8 +3444,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3450,6 +3460,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3467,8 +3478,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3483,6 +3494,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3842,8 +3854,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3859,6 +3871,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3876,8 +3889,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3893,6 +3906,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -3910,8 +3924,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("CHISEL", 3, 1)
     :quality("DRILL", 3, 1)
@@ -3927,4 +3941,5 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )

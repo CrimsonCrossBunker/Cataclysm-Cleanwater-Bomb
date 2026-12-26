@@ -16,7 +16,10 @@ content.add(content.Recipe {
 }
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
-    :tool("water", 120)
+    :tool_any({
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
+        })
     :component("damaged_exo_helmet_steel", 1)
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 16)
@@ -27,6 +30,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -42,7 +46,10 @@ content.add(content.Recipe {
 }
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
-    :tool("water", 120)
+    :tool_any({
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
+        })
     :component("damaged_exo_torso_steel", 1)
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 32)
@@ -53,6 +60,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -68,7 +76,10 @@ content.add(content.Recipe {
 }
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
-    :tool("water", 120)
+    :tool_any({
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
+        })
     :component("damaged_exo_arm_steel", 1)
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 24)
@@ -79,6 +90,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -94,7 +106,10 @@ content.add(content.Recipe {
 }
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
-    :tool("water", 120)
+    :tool_any({
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
+        })
     :component("damaged_exo_leg_steel", 1)
     :quality("CHISEL", 3, 1)
     :requirement("blacksmithing_standard", 24)
@@ -105,6 +120,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {

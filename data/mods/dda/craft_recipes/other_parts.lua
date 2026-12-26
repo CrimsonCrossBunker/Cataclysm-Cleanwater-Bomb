@@ -1223,6 +1223,7 @@ content.add(forge_small_sheet("ch_sheet_metal_small", "lc_steel_chunk"):requirem
 content.add(forge_small_sheet("qt_sheet_metal_small", "mc_steel_chunk")
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-        { id = "water", count = 120 },
-        { id = "water_clean", count = 120 },
-    }))
+        { id = "water", charges = 120 },
+        { id = "water_clean", charges = 120 },
+    })
+    :byproduct("water", 120))

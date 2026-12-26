@@ -1117,8 +1117,8 @@ content.add(content.Recipe {
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :component_any({
             { id = "steel_lump_any", count = 1, requirement = true },
@@ -1130,6 +1130,7 @@ content.add(content.Recipe {
     :proficiency("prof_metalworking")
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
@@ -1155,8 +1156,8 @@ content.add(content.Recipe {
     :tool("swage", 1)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :component_any({
             { id = "steel_lump_any", count = 1, requirement = true },
@@ -1173,6 +1174,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_tempering", { skill_penalty = 1 })
     :proficiency("prof_wiremaking")
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
