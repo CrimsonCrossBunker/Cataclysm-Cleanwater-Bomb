@@ -61,6 +61,20 @@ SDL_GPUTexture *create_rt( SDL_GPUDevice *device, SDL_GPUTextureFormat format,
     return SDL_CreateGPUTexture( device, &ci );
 }
 
+SDL_GPUTexture *create_depth_rt( SDL_GPUDevice *device, int width, int height )
+{
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    ci.width = static_cast<Uint32>( std::max( width, 1 ) );
+    ci.height = static_cast<Uint32>( std::max( height, 1 ) );
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    return SDL_CreateGPUTexture( device, &ci );
+}
+
 } // namespace
 
 context_25d &get_context()
@@ -78,6 +92,8 @@ void release_targets( context_25d &ctx )
     release_gpu_tex( ctx.device, ctx.albedo_hdr );
     release_gpu_tex( ctx.device, ctx.emissive_hdr );
     release_gpu_tex( ctx.device, ctx.gbuffer );
+    release_gpu_tex( ctx.device, ctx.world_pos_rt );
+    release_gpu_tex( ctx.device, ctx.depth_tex );
     release_gpu_tex( ctx.device, ctx.lit_hdr );
     release_gpu_tex( ctx.device, ctx.scene_hdr );
     for( int i = 0; i < BLOOM_LEVELS; ++i ) {
@@ -97,8 +113,9 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
         return false;
     }
     if( ctx.target_w == width && ctx.target_h == height && ctx.output_sdl &&
-        ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.lit_hdr &&
-        ctx.scene_hdr && ctx.bloom_a[0] && ctx.bloom_b[0] && ctx.output_rgba8 ) {
+        ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.world_pos_rt &&
+        ctx.depth_tex && ctx.lit_hdr && ctx.scene_hdr && ctx.bloom_a[0] &&
+        ctx.bloom_b[0] && ctx.output_rgba8 ) {
         return true;
     }
     SDL_WaitForGPUIdle( ctx.device );
@@ -110,14 +127,17 @@ bool ensure_targets( context_25d &ctx, SDL_Renderer *renderer, int width, int he
                                   width, height );
     ctx.gbuffer = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                              width, height );
+    ctx.world_pos_rt = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
+                                  width, height );
+    ctx.depth_tex = create_depth_rt( ctx.device, width, height );
     ctx.lit_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
                              width, height );
     ctx.scene_hdr = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,
                                width, height );
     ctx.output_rgba8 = create_rt( ctx.device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                   width, height );
-    bool ok = ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer &&
-              ctx.lit_hdr && ctx.scene_hdr && ctx.output_rgba8;
+    bool ok = ctx.albedo_hdr && ctx.emissive_hdr && ctx.gbuffer && ctx.world_pos_rt &&
+              ctx.depth_tex && ctx.lit_hdr && ctx.scene_hdr && ctx.output_rgba8;
     for( int i = 0; i < BLOOM_LEVELS && ok; ++i ) {
         const int div = 1 << ( i + 1 );
         ctx.bloom_w[i] = std::max( 1, ( width + div - 1 ) / div );
@@ -168,8 +188,8 @@ bool ensure_instance_capacity( context_25d &ctx, std::size_t count )
         return true;
     }
     const std::size_t new_cap = std::max( count,
-                                          std::max<std::size_t>( 4096, ctx.instance_capacity * 2 ) );
-    const Uint32 bytes = static_cast<Uint32>( new_cap * sizeof( gpu_sprite_instance ) );
+                                          std::max<std::size_t>( 16384, ctx.instance_capacity * 2 ) );
+    const Uint32 bytes = static_cast<Uint32>( new_cap * sizeof( gpu_quad_3d ) );
 
     SDL_WaitForGPUIdle( ctx.device );
     release_gpu_tb( ctx.device, ctx.instance_tb );
@@ -280,6 +300,7 @@ void teardown_context( context_25d &ctx )
     release_targets( ctx );
     if( ctx.device ) {
         release_gpu_pipe( ctx.device, ctx.sprite_mrt_pipeline );
+        release_gpu_pipe( ctx.device, ctx.sprite_mrt_overlay_pipeline );
         release_gpu_pipe( ctx.device, ctx.lighting_pipeline );
         release_gpu_pipe( ctx.device, ctx.water_pipeline );
         release_gpu_pipe( ctx.device, ctx.particles_pipeline );

@@ -1,0 +1,371 @@
+#include "legacy_frontends/render25d/render25d_hd2d_scene.h"
+
+#if defined(TILES)
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+
+namespace render25d
+{
+namespace
+{
+
+constexpr float PI_F = 3.14159265f;
+constexpr float HD2D_PITCH_RAD = 48.0f * PI_F / 180.0f;
+constexpr float HD2D_FOV_Y_RAD = 28.0f * PI_F / 180.0f;
+constexpr float BILLBOARD_TILT_COS = 0.9659258f; // cos(15 deg)
+constexpr float BILLBOARD_TILT_SIN = 0.2588190f; // sin(15 deg)
+constexpr float LEVEL_HEIGHT = 1.15f;
+constexpr float WALL_TALL_H = 1.15f;
+constexpr float WALL_HALF_H = 0.72f;
+constexpr float WALL_CUTAWAY_H = 0.38f;
+constexpr float FURN_BOX_H = 0.52f;
+constexpr float VEH_BOX_H = 0.50f;
+
+struct hd2d_grid_info {
+    int gw = 0;
+    int gh = 0;
+    int player_gx = -999;
+    int player_gy = -999;
+    std::vector<float> box_h;
+    std::vector<uint16_t> ground_layer;
+    std::vector<uint16_t> billboard_layer;
+
+    bool in_bounds( int gx, int gy ) const noexcept {
+        return gx >= 0 && gy >= 0 && gx < gw && gy < gh;
+    }
+
+    float height_at( int gx, int gy ) const noexcept {
+        if( !in_bounds( gx, gy ) ) {
+            return 0.0f;
+        }
+        return box_h[static_cast<std::size_t>( gy * gw + gx )];
+    }
+};
+
+float box_height_for_geom( const geom_hint geom ) noexcept
+{
+    switch( geom ) {
+        case geom_hint::wall_tall:
+            return WALL_TALL_H;
+        case geom_hint::wall_half:
+            return WALL_HALF_H;
+        case geom_hint::furniture:
+            return FURN_BOX_H;
+        case geom_hint::vehicle:
+            return VEH_BOX_H;
+        default:
+            return 0.0f;
+    }
+}
+
+bool is_cutaway_wall( const sprite_25d &s, const int view_z,
+                      const hd2d_grid_info &info, const int gx, const int gy ) noexcept
+{
+    return s.z_delta == view_z &&
+           s.geom == geom_hint::wall_tall &&
+           gy > info.player_gy && gy <= info.player_gy + 2 &&
+           std::abs( gx - info.player_gx ) <= 1;
+}
+
+std::array<float, 4> compute_flipped_uv( const sprite_25d &s ) noexcept
+{
+    float u0 = s.uv_rect[0];
+    float v0 = s.uv_rect[1];
+    float u1 = s.uv_rect[2];
+    float v1 = s.uv_rect[3];
+    const int flip_bits = static_cast<int>( s.flip_flags + 0.5f );
+    if( ( flip_bits & 1 ) != 0 ) {
+        std::swap( u0, u1 );
+    }
+    if( ( flip_bits & 2 ) != 0 ) {
+        std::swap( v0, v1 );
+    }
+    return { u0, v0, u1, v1 };
+}
+
+void push_quad( std::vector<gpu_quad_3d> &out,
+                std::vector<quad_batch_3d> &batches,
+                const sprite_25d &s,
+                const sidecar_textures &sc,
+                const std::array<float, 3> &origin,
+                const std::array<float, 3> &right,
+                const std::array<float, 3> &down,
+                const std::array<float, 3> &normal,
+                const std::array<float, 4> &uv_rect,
+                const std::array<float, 4> &color_mod )
+{
+    gpu_quad_3d q{};
+    q.origin_w[0] = origin[0];
+    q.origin_w[1] = origin[1];
+    q.origin_w[2] = origin[2];
+    q.right_w[0] = right[0];
+    q.right_w[1] = right[1];
+    q.right_w[2] = right[2];
+    q.down_w[0] = down[0];
+    q.down_w[1] = down[1];
+    q.down_w[2] = down[2];
+    q.normal_flag[0] = normal[0];
+    q.normal_flag[1] = normal[1];
+    q.normal_flag[2] = normal[2];
+    q.normal_flag[3] = s.material_flag;
+    q.uv_rect[0] = uv_rect[0];
+    q.uv_rect[1] = uv_rect[1];
+    q.uv_rect[2] = uv_rect[2];
+    q.uv_rect[3] = uv_rect[3];
+    q.color_mod[0] = color_mod[0];
+    q.color_mod[1] = color_mod[1];
+    q.color_mod[2] = color_mod[2];
+    q.color_mod[3] = color_mod[3];
+    q.emissive[0] = s.emissive[0];
+    q.emissive[1] = s.emissive[1];
+    q.emissive[2] = s.emissive[2];
+    q.emissive[3] = s.emissive[3];
+
+    const Uint32 idx = static_cast<Uint32>( out.size() );
+    out.push_back( q );
+    if( batches.empty() || batches.back().atlas != s.atlas_gpu ||
+        batches.back().emissive != sc.emissive ||
+        batches.back().normal != sc.normal ) {
+        batches.push_back( { s.atlas_gpu, sc.emissive, sc.normal, idx, 1 } );
+    } else {
+        batches.back().count += 1;
+    }
+}
+
+hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const float th )
+{
+    hd2d_grid_info info;
+    info.gw = std::max( frame.grid_w, 1 );
+    info.gh = std::max( frame.grid_h, 1 );
+    const std::size_t cells = static_cast<std::size_t>( info.gw * info.gh );
+    info.box_h.assign( cells, 0.0f );
+    info.ground_layer.assign( cells, 0 );
+    info.billboard_layer.assign( cells, 0 );
+
+    info.player_gx = static_cast<int>( std::floor(
+                                           ( frame.player_px_x - frame.grid_origin_px_x ) / tw ) );
+    info.player_gy = static_cast<int>( std::floor(
+                                           ( frame.player_px_y - frame.grid_origin_px_y ) / th ) );
+
+    if( frame.grid_w > 0 && frame.grid_h > 0 && frame.grid_rgba.size() >= cells * 4 ) {
+        for( std::size_t i = 0; i < cells; ++i ) {
+            if( frame.grid_rgba[i * 4 + 0] > 220 ) {
+                info.box_h[i] = WALL_TALL_H;
+            }
+        }
+    }
+
+    for( const sprite_25d &s : frame.sprites ) {
+        if( s.z_delta != frame.view_z ) {
+            continue;
+        }
+        const float bh = box_height_for_geom( s.geom );
+        if( bh <= 0.0f ) {
+            continue;
+        }
+        const int gx = static_cast<int>( std::floor(
+                                             ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
+        const int gy = static_cast<int>( std::floor(
+                                             ( s.dst_rect[1] + s.dst_rect[3] * 0.5f - frame.grid_origin_px_y ) / th ) );
+        if( !info.in_bounds( gx, gy ) ) {
+            continue;
+        }
+        const float effective_h = is_cutaway_wall( s, frame.view_z, info, gx, gy )
+                                  ? WALL_CUTAWAY_H : bh;
+        const std::size_t idx = static_cast<std::size_t>( gy * info.gw + gx );
+        if( s.geom == geom_hint::wall_tall ) {
+            info.box_h[idx] = effective_h;
+        } else {
+            info.box_h[idx] = std::max( info.box_h[idx], effective_h );
+        }
+    }
+    return info;
+}
+
+void emit_extruded_box( const sprite_25d &s, const sidecar_textures &sc,
+                        const hd2d_grid_info &info, const int view_z,
+                        const int gx, const int gy,
+                        const float wx0, const float wz0, const float w, const float h,
+                        const float floor_y, const std::array<float, 4> &uv,
+                        std::vector<gpu_quad_3d> &out,
+                        std::vector<quad_batch_3d> &batches )
+{
+    const float raw_h = box_height_for_geom( s.geom );
+    const float box_h = is_cutaway_wall( s, view_z, info, gx, gy )
+                        ? WALL_CUTAWAY_H : raw_h;
+    const float y1 = floor_y + box_h;
+
+    std::array<float, 4> top_uv = uv;
+    std::array<float, 4> top_col = s.color_mod;
+    if( s.geom == geom_hint::wall_tall ) {
+        top_uv[3] = uv[1] + ( uv[3] - uv[1] ) * 0.40f;
+        top_col[0] *= 0.90f;
+        top_col[1] *= 0.90f;
+        top_col[2] *= 0.94f;
+    }
+
+    push_quad( out, batches, s, sc,
+    { wx0, y1, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
+    { 0.0f, 1.0f, 0.0f }, top_uv, top_col );
+
+    const bool cull = ( s.z_delta == view_z );
+    if( !cull || info.height_at( gx, gy + 1 ) < box_h - 0.05f ) {
+        push_quad( out, batches, s, sc,
+        { wx0, y1, wz0 + h }, { w, 0.0f, 0.0f }, { 0.0f, -box_h, 0.0f },
+        { 0.0f, 0.0f, 1.0f }, uv, s.color_mod );
+    }
+    if( !cull || info.height_at( gx - 1, gy ) < box_h - 0.05f ) {
+        push_quad( out, batches, s, sc,
+        { wx0, y1, wz0 }, { 0.0f, 0.0f, h }, { 0.0f, -box_h, 0.0f },
+        { -1.0f, 0.0f, 0.0f }, uv, s.color_mod );
+    }
+    if( !cull || info.height_at( gx + 1, gy ) < box_h - 0.05f ) {
+        push_quad( out, batches, s, sc,
+        { wx0 + w, y1, wz0 + h }, { 0.0f, 0.0f, -h }, { 0.0f, -box_h, 0.0f },
+        { 1.0f, 0.0f, 0.0f }, uv, s.color_mod );
+    }
+}
+
+} // namespace
+
+camera_3d_state build_hd2d_camera( const frame_25d &frame, const bool hd2d_enabled ) noexcept
+{
+    camera_3d_state cam;
+    cam.hd2d_enabled = hd2d_enabled;
+
+    const float vp_w = static_cast<float>( std::max( frame.viewport_w, 1 ) );
+    const float vp_h = static_cast<float>( std::max( frame.viewport_h, 1 ) );
+    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
+    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
+    const float vis_x = vp_w / tw;
+    const float vis_y = vp_h / th;
+
+    cam.cam_center_px_x = vp_w * 0.5f;
+    cam.cam_center_px_y = vp_h * 0.5f;
+    cam.grid_offset_x = ( cam.cam_center_px_x - frame.grid_origin_px_x ) / tw;
+    cam.grid_offset_y = ( cam.cam_center_px_y - frame.grid_origin_px_y ) / th;
+
+    cam.view_proj.fill( 0.0f );
+    if( hd2d_enabled ) {
+        const float sin_p = std::sin( HD2D_PITCH_RAD );
+        const float cos_p = std::cos( HD2D_PITCH_RAD );
+        const float f = 1.0f / std::tan( HD2D_FOV_Y_RAD * 0.5f );
+        const float aspect = vp_w / vp_h;
+        const float dist = std::max( 1.05f * vis_y, 8.0f );
+        const float near_z = 1.0f;
+        const float far_z = std::max( dist * 4.0f, 160.0f );
+        const float a = far_z / ( far_z - near_z );
+
+        // Camera basis: R=(1,0,0), F=(0,-sin_p,-cos_p), U=(0,cos_p,-sin_p)
+        // Column-major matrix mapping world (x, y, z) to Vulkan NDC (z in [0,1]).
+        cam.view_proj[0] = f / aspect;
+        cam.view_proj[5] = cos_p * f;
+        cam.view_proj[6] = -sin_p * a;
+        cam.view_proj[7] = -sin_p;
+        cam.view_proj[9] = -sin_p * f;
+        cam.view_proj[10] = -cos_p * a;
+        cam.view_proj[11] = -cos_p;
+        cam.view_proj[14] = ( dist - near_z ) * a;
+        cam.view_proj[15] = dist;
+
+        cam.focus_depth = dist;
+        cam.eye_y = dist * sin_p;
+        cam.eye_z = dist * cos_p;
+    } else {
+        // Orthographic fallback inside the same 3D MRT pipeline.
+        cam.view_proj[0] = 2.0f / std::max( vis_x, 1.0f );
+        cam.view_proj[6] = -0.02f;
+        cam.view_proj[9] = -2.0f / std::max( vis_y, 1.0f );
+        cam.view_proj[14] = 0.5f;
+        cam.view_proj[15] = 1.0f;
+        cam.focus_depth = 1.0f;
+        cam.eye_y = 20.0f;
+        cam.eye_z = 0.0f;
+    }
+    return cam;
+}
+
+void build_hd2d_quads( const frame_25d &frame,
+                       const camera_3d_state &cam,
+                       detail::context_25d &ctx,
+                       std::vector<gpu_quad_3d> &opaque_out,
+                       std::vector<quad_batch_3d> &opaque_batches,
+                       std::vector<gpu_quad_3d> &overlay_out,
+                       std::vector<quad_batch_3d> &overlay_batches )
+{
+    opaque_out.clear();
+    opaque_batches.clear();
+    overlay_out.clear();
+    overlay_batches.clear();
+    opaque_out.reserve( frame.sprites.size() * 2 );
+    overlay_out.reserve( frame.sprites.size() / 4 + 16 );
+
+    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
+    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
+    hd2d_grid_info info = build_height_grid( frame, tw, th );
+    std::size_t ortho_seq = 0;
+
+    for( const sprite_25d &s : frame.sprites ) {
+        const float wx0 = ( s.dst_rect[0] - cam.cam_center_px_x ) / tw;
+        const float wz0 = ( s.dst_rect[1] - cam.cam_center_px_y ) / th;
+        const float w = s.dst_rect[2] / tw;
+        const float h = s.dst_rect[3] / th;
+        const float floor_y = static_cast<float>( s.z_delta - frame.view_z ) * LEVEL_HEIGHT;
+        const int gx = static_cast<int>( std::floor(
+                                             ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
+        const int gy = static_cast<int>( std::floor(
+                                             ( s.dst_rect[1] + s.dst_rect[3] * 0.5f - frame.grid_origin_px_y ) / th ) );
+        const std::array<float, 4> uv = compute_flipped_uv( s );
+        const sidecar_textures sc = ctx.sidecars.lookup(
+                                        ctx.device, s.sprite_index,
+                                        ctx.fallback_emissive, ctx.fallback_normal );
+
+        const bool is_overlay = ( s.geom == geom_hint::overlay ) || ( s.color_mod[3] < 0.94f );
+        std::vector<gpu_quad_3d> &out = is_overlay ? overlay_out : opaque_out;
+        std::vector<quad_batch_3d> &batches = is_overlay ? overlay_batches : opaque_batches;
+
+        if( !cam.hd2d_enabled ) {
+            const float y = floor_y + static_cast<float>( ortho_seq++ ) * 0.0002f;
+            push_quad( out, batches, s, sc,
+            { wx0, y, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
+            { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+            continue;
+        }
+
+        if( s.geom == geom_hint::flat || s.geom == geom_hint::overlay ) {
+            float y_bias = 0.04f;
+            if( s.geom == geom_hint::flat && info.in_bounds( gx, gy ) ) {
+                const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
+                y_bias = static_cast<float>( info.ground_layer[cidx]++ ) * 0.0015f;
+            }
+            push_quad( out, batches, s, sc,
+            { wx0, floor_y + y_bias, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
+            { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+        } else if( s.geom == geom_hint::billboard ) {
+            float z_bias = 0.0f;
+            if( info.in_bounds( gx, gy ) ) {
+                const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
+                z_bias = static_cast<float>( info.billboard_layer[cidx]++ ) * 0.008f;
+            }
+            const float cz = wz0 + h - 0.12f + z_bias;
+            const float bh_y = h * BILLBOARD_TILT_COS;
+            const float bh_z = h * BILLBOARD_TILT_SIN;
+            push_quad( out, batches, s, sc,
+            { wx0, floor_y + bh_y, cz - bh_z },
+            { w, 0.0f, 0.0f },
+            { 0.0f, -bh_y, bh_z },
+            { 0.0f, 0.34f, 0.94f }, uv, s.color_mod );
+        } else {
+            emit_extruded_box( s, sc, info, frame.view_z, gx, gy,
+                               wx0, wz0, w, h, floor_y, uv, out, batches );
+        }
+    }
+}
+
+} // namespace render25d
+
+#endif // TILES

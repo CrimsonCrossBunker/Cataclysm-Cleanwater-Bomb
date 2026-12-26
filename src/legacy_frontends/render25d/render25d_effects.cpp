@@ -23,8 +23,6 @@ float smoothstep_f( const float edge0, const float edge1, const float x ) noexce
 
 void apply_z_parallax_and_roof_fade( frame_25d &frame ) noexcept
 {
-    const float vp_cx = static_cast<float>( frame.viewport_w ) * 0.5f;
-    const float vp_cy = static_cast<float>( frame.viewport_h ) * 0.5f;
     const float tile_px = static_cast<float>( std::max( frame.tile_w, frame.tile_h ) );
 
     for( sprite_25d &s : frame.sprites ) {
@@ -36,10 +34,7 @@ void apply_z_parallax_and_roof_fade( frame_25d &frame ) noexcept
         const float cy = s.dst_rect[1] + s.dst_rect[3] * 0.5f;
 
         if( dz < 0 ) {
-            // Lower Z-level: subtle depth parallax + cool air perspective fog.
-            const float parallax = std::clamp( static_cast<float>( dz ) * 0.045f, -0.18f, 0.0f );
-            s.dst_rect[0] += ( cx - vp_cx ) * parallax;
-            s.dst_rect[1] += ( cy - vp_cy ) * parallax;
+            // Lower Z-level: cool air perspective fog (real 3D Z height provides parallax).
             const float fog = std::clamp( static_cast<float>( -dz ) * 0.14f, 0.0f, 0.58f );
             s.color_mod[0] = s.color_mod[0] * ( 1.0f - fog ) + 0.24f * fog;
             s.color_mod[1] = s.color_mod[1] * ( 1.0f - fog ) + 0.30f * fog;

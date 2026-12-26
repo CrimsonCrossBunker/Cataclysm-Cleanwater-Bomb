@@ -24,6 +24,7 @@ struct context_25d {
     SDL_Renderer *renderer = nullptr;
 
     SDL_GPUGraphicsPipeline *sprite_mrt_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *sprite_mrt_overlay_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *lighting_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *water_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *particles_pipeline = nullptr;
@@ -56,6 +57,8 @@ struct context_25d {
     SDL_GPUTexture *albedo_hdr = nullptr;
     SDL_GPUTexture *emissive_hdr = nullptr;
     SDL_GPUTexture *gbuffer = nullptr;
+    SDL_GPUTexture *world_pos_rt = nullptr;
+    SDL_GPUTexture *depth_tex = nullptr;
     SDL_GPUTexture *lit_hdr = nullptr;
     SDL_GPUTexture *scene_hdr = nullptr;
     std::array<SDL_GPUTexture *, BLOOM_LEVELS> bloom_a{};

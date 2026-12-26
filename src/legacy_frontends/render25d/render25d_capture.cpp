@@ -178,6 +178,7 @@ bool capture_submit_sprite( const sprite_draw_command &command,
     entry.flip_flags = flip_bits;
     entry.height_25d = mat.height_25d;
     entry.material_flag = mat.material_flag;
+    entry.geom = mat.geom;
     entry.z_delta = tls_z_delta;
     entry.tile_x = tls_hint.tile_x;
     entry.tile_y = tls_hint.tile_y;

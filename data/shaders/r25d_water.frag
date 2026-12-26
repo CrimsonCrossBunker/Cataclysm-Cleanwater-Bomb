@@ -3,6 +3,7 @@
 layout(set = 2, binding = 0) uniform sampler2D u_lit;
 layout(set = 2, binding = 1) uniform sampler2D u_gbuffer;
 layout(set = 2, binding = 2) uniform sampler2D u_tile_grid;
+layout(set = 2, binding = 3) uniform sampler2D u_world_pos;
 
 layout(set = 3, binding = 0) uniform WaterParams {
     vec4 viewport_and_tile;
@@ -52,9 +53,12 @@ void main()
     }
 
     vec4 gbuf = texture( u_gbuffer, v_uv );
-    vec2 px = v_uv * viewport_and_tile.xy;
-    vec2 tile_px = max( viewport_and_tile.zw, vec2( 1.0 ) );
-    vec2 tile_coord = ( px - grid_bounds.xy ) / tile_px;
+    vec4 wpos = texture( u_world_pos, v_uv );
+    if( wpos.w <= 0.001 ) {
+        out_scene = base;
+        return;
+    }
+    vec2 tile_coord = wpos.xy;
     vec2 grid_sz = max( grid_bounds.zw, vec2( 1.0 ) );
     vec2 grid_uv = clamp( ( tile_coord + vec2( 0.5 ) ) / grid_sz, vec2( 0.0 ), vec2( 1.0 ) );
     vec4 cell = texture( u_tile_grid, grid_uv );

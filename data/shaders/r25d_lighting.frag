@@ -4,6 +4,7 @@ layout(set = 2, binding = 0) uniform sampler2D u_albedo;
 layout(set = 2, binding = 1) uniform sampler2D u_emissive;
 layout(set = 2, binding = 2) uniform sampler2D u_gbuffer;
 layout(set = 2, binding = 3) uniform sampler2D u_tile_grid;
+layout(set = 2, binding = 4) uniform sampler2D u_world_pos;
 
 layout(set = 3, binding = 0) uniform LightingParams {
     vec4 viewport_and_tile;
@@ -71,9 +72,9 @@ float dda_shadow_ray( vec2 start_tile, vec2 dir, float max_dist, int steps )
     return clamp( 1.0 - occ, 0.08, 1.0 );
 }
 
-float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float height_25d )
+float compute_sun_visibility( vec2 tile_coord, vec2 sun_dir, float world_h )
 {
-    if( sun_color.a < 0.5 || sun_params.w < 0.04 || height_25d > 0.55 ) {
+    if( sun_color.a < 0.5 || sun_params.w < 0.04 || world_h > 0.55 ) {
         return 1.0;
     }
     vec2 n_dir = normalize( sun_dir + vec2( 1.0e-5, 0.0 ) );
@@ -116,10 +117,11 @@ float compute_indoor_window_sun( vec2 tile_coord, vec2 sun_dir )
     return 0.0;
 }
 
-float compute_contact_ao( vec2 tile_coord, float mat_flag, float height_25d )
+float compute_contact_ao( vec2 tile_coord, float mat_flag, float world_h )
 {
+    // Crisp ground-contact darkening along the base of vertical 3D walls.
     if( mat_flag >= 0.22 && mat_flag < 0.35 ) {
-        return 1.0;
+        return mix( 0.58, 1.0, smoothstep( 0.0, 0.32, world_h ) );
     }
     vec2 base_t = floor( tile_coord );
     vec2 frac_t = fract( tile_coord );
@@ -135,7 +137,7 @@ float compute_contact_ao( vec2 tile_coord, float mat_flag, float height_25d )
     ao -= w_w * smoothstep( 0.42, 0.0, frac_t.x ) * 0.32;
     ao -= w_e * smoothstep( 0.58, 1.0, frac_t.x ) * 0.32;
 
-    if( mat_flag > 0.65 && mat_flag < 0.85 && height_25d < 0.25 ) {
+    if( mat_flag > 0.65 && mat_flag < 0.85 && world_h < 0.25 ) {
         float foot = smoothstep( 0.58, 0.98, frac_t.y );
         ao -= foot * 0.18;
     }
@@ -147,34 +149,34 @@ void main()
     vec4 albedo_s = texture( u_albedo, v_uv );
     vec4 emissive_s = texture( u_emissive, v_uv );
     vec4 gbuf = texture( u_gbuffer, v_uv );
+    vec4 wpos = texture( u_world_pos, v_uv );
 
     vec3 albedo = max( albedo_s.rgb, vec3( 0.0 ) );
     vec3 emissive = max( emissive_s.rgb, vec3( 0.0 ) );
-    if( albedo_s.a < 0.005 || gbuf.a > 0.92 ) {
+    if( albedo_s.a < 0.005 || gbuf.a > 0.92 || wpos.w <= 0.001 ) {
         out_lit = vec4( albedo + emissive, albedo_s.a );
         return;
     }
 
-    vec2 px = v_uv * viewport_and_tile.xy;
-    vec2 tile_px = max( viewport_and_tile.zw, vec2( 1.0 ) );
-    vec2 tile_coord = ( px - grid_bounds.xy ) / tile_px;
+    vec2 tile_coord = wpos.xy;
+    float world_h = wpos.z;
+    float view_depth = wpos.w;
     vec4 cell = sample_grid_cell( tile_coord );
     float outdoors = cell.g;
 
-    vec3 normal = normalize( vec3( gbuf.rg * 2.0 - 1.0, 1.0 ) );
-    float height_25d = gbuf.b;
-    float ao = compute_contact_ao( tile_coord, gbuf.a, height_25d );
+    vec3 normal = normalize( gbuf.rgb * 2.0 - 1.0 );
+    float ao = compute_contact_ao( tile_coord, gbuf.a, world_h );
 
     vec2 sun_dir_2d = sun_params.xy;
     float outdoor_vis = outdoors > 0.02
-        ? compute_sun_visibility( tile_coord, sun_dir_2d, height_25d )
+        ? compute_sun_visibility( tile_coord, sun_dir_2d, world_h )
         : 0.0;
     float indoor_vis = ( outdoors < 0.98 && gbuf.a < 0.20 )
         ? compute_indoor_window_sun( tile_coord, sun_dir_2d )
         : 0.12;
     float sun_vis = mix( indoor_vis, outdoor_vis, outdoors );
-    vec3 sun_n = normalize( vec3( sun_dir_2d, max( sun_params.z, 0.25 ) ) );
-    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.55 + 0.64, 0.42, 1.22 );
+    vec3 sun_n = normalize( vec3( sun_dir_2d.x, max( sun_params.z, 0.28 ), sun_dir_2d.y ) );
+    float sun_ndotl = clamp( dot( normal, sun_n ) * 0.65 + 0.45, 0.25, 1.25 );
     vec3 sun_contrib = sun_color.rgb * sun_params.w * sun_vis * sun_ndotl;
 
     vec3 point_contrib = vec3( 0.0 );
@@ -186,34 +188,36 @@ void main()
         }
         vec4 lp = lights_pos_rad[i];
         vec4 lc = lights_col_flicker[i];
-        vec2 to_l = lp.xy - px;
+        vec2 to_l = lp.xy - tile_coord;
         float dist = length( to_l );
-        float rad = max( lp.z, 1.0 );
+        float rad = max( lp.z, 0.5 );
         if( dist >= rad ) {
             continue;
         }
         float att = pow( 1.0 - dist / rad, 1.75 );
         float flicker = 1.0 + lc.a * sin( t_sec * 7.3 + float( i ) * 3.17 ) * 0.14;
-        vec2 l_tile = ( lp.xy - grid_bounds.xy ) / tile_px;
-        float l_dist_tiles = length( l_tile - tile_coord );
         float occ = 1.0;
-        if( sun_color.a > 0.5 && l_dist_tiles > 0.65 && gbuf.a < 0.20 ) {
-            occ = dda_shadow_ray( tile_coord, normalize( l_tile - tile_coord ),
-                                  min( l_dist_tiles - 0.35, 12.0 ), 14 );
+        if( sun_color.a > 0.5 && dist > 0.65 && gbuf.a < 0.20 ) {
+            occ = dda_shadow_ray( tile_coord, normalize( to_l ),
+                                  min( dist - 0.35, 12.0 ), 14 );
         }
-        vec3 l_dir3 = normalize( vec3( to_l / max( dist, 1.0 ), 0.55 ) );
-        float l_ndotl = clamp( dot( normal, l_dir3 ) * 0.35 + 0.80, 0.55, 1.15 );
+        vec3 l_dir3 = normalize( vec3( to_l.x, max( 0.65 - world_h, 0.15 ), to_l.y ) );
+        float l_ndotl = clamp( dot( normal, l_dir3 ) * 0.55 + 0.55, 0.35, 1.25 );
         point_contrib += lc.rgb * ( lp.w * att * flicker * occ * l_ndotl );
     }
 
     vec3 ambient = ambient_color.rgb * mix( 0.45, 1.0, outdoors ) * ao;
     vec3 lit = albedo * ( ambient + sun_contrib + point_contrib ) + emissive;
 
-    if( light_meta.y > 0.5 ) {
-        // Debug mode: tint shadow/AO/emissive diagnostics on right half.
-        if( v_uv.x > 0.5 ) {
-            lit = vec3( sun_vis, ao, clamp( length( emissive ), 0.0, 1.0 ) );
-        }
+    // Subtle HD-2D atmospheric distance haze on far outdoor tiles.
+    float focus_depth = max( light_meta.z, 1.0 );
+    float dist_ratio = clamp( ( view_depth - focus_depth * 0.95 ) / max( focus_depth * 0.90, 1.0 ),
+                              0.0, 1.0 );
+    vec3 haze_col = mix( vec3( 0.07, 0.10, 0.18 ), vec3( 0.52, 0.58, 0.72 ), sun_params.w );
+    lit = mix( lit, haze_col, dist_ratio * 0.16 * outdoors );
+
+    if( light_meta.y > 0.5 && v_uv.x > 0.5 ) {
+        lit = vec3( sun_vis, ao, clamp( world_h * 0.75, 0.0, 1.0 ) );
     }
     out_lit = vec4( max( lit, vec3( 0.0 ) ), albedo_s.a );
 }

@@ -22,6 +22,7 @@ namespace render25d
 
 struct material_profile {
     material_kind kind = material_kind::ground;
+    geom_hint geom = geom_hint::flat;
     float height_25d = 0.0f;
     float material_flag = 0.0f;
     std::array<float, 4> emissive{ 0.0f, 0.0f, 0.0f, 0.0f };

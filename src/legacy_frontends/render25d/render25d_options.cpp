@@ -34,12 +34,22 @@ void register_options( options_manager &mgr )
                  to_translation( "2.5D GPU particles and shockwaves" ),
                  to_translation( "Enable GPU-driven sparks, embers, dust motes, and impact shockwaves in the 2.5D renderer." ),
                  true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_HD2D", page_id,
+                 to_translation( "HD-2D 3D perspective camera" ),
+                 to_translation( "Enable 48-degree tilted perspective, 3D extruded walls and furniture, standing pixel billboards, and hardware depth buffer." ),
+                 true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_DOF", page_id,
+                 to_translation( "HD-2D tilt-shift depth of field" ),
+                 to_translation( "Enable miniature diorama focus blur at far and near screen edges in HD-2D mode." ),
+                 true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "RENDER25D_DEBUG", page_id,
                  to_translation( "2.5D debug visualization" ),
                  to_translation( "Show intermediate buffer debug overlays for the 2.5D modern lighting renderer." ),
                  false, options_manager::COPT_CURSES_HIDE );
 
         mgr.get_option( "RENDER25D_MODERN" ).setPrerequisite( "USE_TILES" );
+        mgr.get_option( "RENDER25D_HD2D" ).setPrerequisite( "RENDER25D_MODERN" );
+        mgr.get_option( "RENDER25D_DOF" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_SHADOWS" ).setPrerequisite( "RENDER25D_MODERN" );
         mgr.get_option( "RENDER25D_BLOOM" ).setPrerequisite( "RENDER25D_MODERN" );
         mgr.get_option( "RENDER25D_WATER" ).setPrerequisite( "RENDER25D_MODERN" );

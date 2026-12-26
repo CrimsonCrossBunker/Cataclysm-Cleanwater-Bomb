@@ -192,18 +192,20 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
     vb_descs[0].pitch = 2 * sizeof( float );
     vb_descs[0].input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
     vb_descs[1].slot = 1;
-    vb_descs[1].pitch = sizeof( gpu_sprite_instance );
+    vb_descs[1].pitch = sizeof( gpu_quad_3d );
     vb_descs[1].input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
 
-    SDL_GPUVertexAttribute attrs[6]{};
+    SDL_GPUVertexAttribute attrs[8]{};
     attrs[0] = { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0 };
     attrs[1] = { 1, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0 };
     attrs[2] = { 2, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16 };
     attrs[3] = { 3, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 32 };
     attrs[4] = { 4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 48 };
     attrs[5] = { 5, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 64 };
+    attrs[6] = { 6, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 80 };
+    attrs[7] = { 7, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 96 };
 
-    SDL_GPUColorTargetDescription rt[3]{};
+    SDL_GPUColorTargetDescription rt[4]{};
     rt[0].format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
     rt[0].blend_state.enable_blend = true;
     rt[0].blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
@@ -225,6 +227,9 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
     rt[2].format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     rt[2].blend_state.enable_blend = false;
 
+    rt[3].format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+    rt[3].blend_state.enable_blend = false;
+
     SDL_GPUGraphicsPipelineCreateInfo pi{};
     pi.vertex_shader = vs;
     pi.fragment_shader = fs;
@@ -232,17 +237,24 @@ bool create_sprite_mrt_pipeline( context_25d &ctx )
     pi.vertex_input_state.vertex_buffer_descriptions = vb_descs;
     pi.vertex_input_state.num_vertex_buffers = 2;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 6;
+    pi.vertex_input_state.num_vertex_attributes = 8;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pi.depth_stencil_state.enable_depth_test = true;
+    pi.depth_stencil_state.enable_depth_write = true;
+    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     pi.target_info.color_target_descriptions = rt;
-    pi.target_info.num_color_targets = 3;
+    pi.target_info.num_color_targets = 4;
+    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    pi.target_info.has_depth_stencil_target = true;
 
     ctx.sprite_mrt_pipeline = SDL_CreateGPUGraphicsPipeline( ctx.device, &pi );
+    pi.depth_stencil_state.enable_depth_write = false;
+    ctx.sprite_mrt_overlay_pipeline = SDL_CreateGPUGraphicsPipeline( ctx.device, &pi );
     SDL_ReleaseGPUShader( ctx.device, vs );
     SDL_ReleaseGPUShader( ctx.device, fs );
-    if( !ctx.sprite_mrt_pipeline ) {
+    if( !ctx.sprite_mrt_pipeline || !ctx.sprite_mrt_overlay_pipeline ) {
         DebugLog( D_ERROR, DC_ALL ) << "render25d: sprite MRT pipeline failed: "
                                     << SDL_GetError();
         return false;
@@ -356,10 +368,10 @@ bool create_post_pipelines( context_25d &ctx )
         return false;
     }
     ctx.lighting_pipeline = create_fullscreen_pipeline(
-                                ctx.device, vs, "r25d_lighting.frag", 1, 4,
+                                ctx.device, vs, "r25d_lighting.frag", 1, 5,
                                 SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
     ctx.water_pipeline = create_fullscreen_pipeline(
-                             ctx.device, vs, "r25d_water.frag", 1, 3,
+                             ctx.device, vs, "r25d_water.frag", 1, 4,
                              SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
     ctx.bloom_extract_pipeline = create_fullscreen_pipeline(
                                      ctx.device, vs, "r25d_bloom_extract.frag", 1, 2,
@@ -368,7 +380,7 @@ bool create_post_pipelines( context_25d &ctx )
                                   ctx.device, vs, "r25d_bloom_blur.frag", 1, 1,
                                   SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT );
     ctx.tonemap_pipeline = create_fullscreen_pipeline(
-                               ctx.device, vs, "r25d_tonemap.frag", 1, 6,
+                               ctx.device, vs, "r25d_tonemap.frag", 1, 7,
                                SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM );
     SDL_ReleaseGPUShader( ctx.device, vs );
     return ctx.lighting_pipeline && ctx.water_pipeline && ctx.bloom_extract_pipeline &&
@@ -425,7 +437,8 @@ bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
     if( ctx.init_failed ) {
         return false;
     }
-    if( ctx.sprite_mrt_pipeline && ctx.lighting_pipeline && ctx.water_pipeline &&
+    if( ctx.sprite_mrt_pipeline && ctx.sprite_mrt_overlay_pipeline &&
+        ctx.lighting_pipeline && ctx.water_pipeline &&
         ctx.particles_pipeline && ctx.bloom_extract_pipeline &&
         ctx.bloom_blur_pipeline && ctx.tonemap_pipeline && ctx.quad_vb &&
         ctx.nearest_sampler && ctx.linear_sampler &&

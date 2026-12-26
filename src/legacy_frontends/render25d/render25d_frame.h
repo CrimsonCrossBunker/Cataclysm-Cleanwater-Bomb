@@ -22,6 +22,28 @@ enum class material_kind : std::uint8_t {
     overlay
 };
 
+enum class geom_hint : std::uint8_t {
+    flat = 0,
+    wall_tall,
+    wall_half,
+    furniture,
+    vehicle,
+    billboard,
+    overlay
+};
+
+struct camera_3d_state {
+    std::array<float, 16> view_proj{};
+    float cam_center_px_x = 0.0f;
+    float cam_center_px_y = 0.0f;
+    float grid_offset_x = 0.0f;
+    float grid_offset_y = 0.0f;
+    float focus_depth = 30.0f;
+    float eye_y = 20.0f;
+    float eye_z = 20.0f;
+    bool hd2d_enabled = true;
+};
+
 struct sprite_25d {
     SDL_GPUTexture *atlas_gpu = nullptr;
     int sprite_index = -1;
@@ -33,6 +55,7 @@ struct sprite_25d {
     float flip_flags = 0.0f;
     float height_25d = 0.0f;
     float material_flag = 0.0f;
+    geom_hint geom = geom_hint::flat;
     int z_delta = 0;
     int tile_x = 0;
     int tile_y = 0;
@@ -130,17 +153,19 @@ struct frame_25d {
     }
 };
 
-// Packed vertex instance matching data/shaders/r25d_sprite.vert locations 1..5.
-struct gpu_sprite_instance {
-    float dst_rect[4];
-    float uv_rect[4];
-    float color_mod[4];
-    float emissive[4];
-    float meta[4];
+// Packed 3D quad instance matching data/shaders/r25d_sprite.vert locations 1..7.
+struct gpu_quad_3d {
+    float origin_w[4];     // xyz = 3D corner at a_corner=(0,0), w = 0
+    float right_w[4];      // xyz = +u edge vector, w = 0
+    float down_w[4];       // xyz = +v edge vector, w = 0
+    float normal_flag[4];  // xyz = unit 3D face normal, w = material_flag
+    float uv_rect[4];      // u0, v0, u1, v1
+    float color_mod[4];    // rgba
+    float emissive[4];     // rgb + strength
 };
 
-static_assert( sizeof( gpu_sprite_instance ) == 80,
-               "gpu_sprite_instance must stay tightly packed at 80 bytes" );
+static_assert( sizeof( gpu_quad_3d ) == 112,
+               "gpu_quad_3d must stay tightly packed at 112 bytes" );
 
 } // namespace render25d
 
