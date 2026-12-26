@@ -500,7 +500,17 @@ shared_ptr_fast<uilist_impl> uilist::query( bool loop, int timeout, bool allow_u
 bool uilist::query_setup()
 {
 #if defined(__ANDROID__)
-    if( get_option<bool>( "ANDROID_NATIVE_UI" ) && !entries.empty() && !desired_bounds ) {
+    const android_native_ui::native_list_eligibility native_cfg = {
+        get_option<bool>( "ANDROID_NATIVE_UI" ),
+        !entries.empty(),
+        desired_bounds.has_value(),
+        callback != nullptr,
+        !additional_actions.empty(),
+        allow_anykey,
+        allow_additional,
+        !categories.empty(),
+    };
+    if( android_native_ui::can_use_native_single_choice_list( native_cfg ) ) {
         if( !started ) {
             calc_data();
             started = true;
