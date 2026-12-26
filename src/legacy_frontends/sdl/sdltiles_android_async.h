@@ -5,6 +5,7 @@
 #if defined(TILES)
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -33,6 +34,20 @@ namespace sdltiles_shared
 SDL_ScaleMode resolve_display_buffer_scale_mode(
     std::string_view scaling_mode_opt, int buf_w, int buf_h,
     int dst_w, int dst_h, bool is_android ) noexcept;
+
+/**
+ * Pure policy: an async published gameplay frame satisfies a pending recovery
+ * redraw only when no modal/overlay UI adaptor sits above the main viewport.
+ */
+bool should_complete_recovery_redraw_after_published_frame(
+    bool recovery_redraw_pending, std::size_t ui_stack_size ) noexcept;
+
+/**
+ * Pure policy: only schedule a deferred font/shader prewarm when GPU texture
+ * resources were actually rebuilt, avoiding stalls on resize-only events.
+ */
+bool should_schedule_recovery_prewarm(
+    std::uint64_t before_textures_gen, std::uint64_t after_textures_gen ) noexcept;
 
 /**
  * Build a named gameplay action payload for the sim_thread input queue and

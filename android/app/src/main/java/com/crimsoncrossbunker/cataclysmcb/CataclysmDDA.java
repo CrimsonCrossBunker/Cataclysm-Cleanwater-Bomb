@@ -109,6 +109,12 @@ public class CataclysmDDA extends SDLActivity {
     private boolean deleteButtonMode = false;
     private AndroidHudOverlay hudOverlay;
     private String pendingHudExportJson;
+    private String lastAppliedSystemUiMode = null;
+    private boolean darkWindowChromeApplied = false;
+    private final Runnable restoreDisplayRunnable = () -> {
+        applySystemUiMode();
+        requestDisplayRefresh();
+    };
 
     public String getUserDirectory() {
         return StoragePaths.getUserDirectory(getApplicationContext()).getAbsolutePath();
@@ -190,10 +196,11 @@ public class CataclysmDDA extends SDLActivity {
     private void restoreDisplayAfterLayout() {
         // Returning from a portrait editor can resize the landscape window
         // after onResume/onWindowFocusChanged have already run.
-        getWindow().getDecorView().post(() -> {
-            applySystemUiMode();
-            requestDisplayRefresh();
-        });
+        View decor = getWindow().getDecorView();
+        if (decor != null) {
+            decor.removeCallbacks(restoreDisplayRunnable);
+            decor.post(restoreDisplayRunnable);
+        }
     }
 
     private String normalizeSystemUiMode(String mode) {
@@ -215,7 +222,10 @@ public class CataclysmDDA extends SDLActivity {
         } else {
             mode = SYSTEM_UI_MODE_FULLSCREEN;
         }
-        preferences.edit().putString(PREF_SYSTEM_UI_MODE, mode).apply();
+        if (!preferences.contains(PREF_SYSTEM_UI_MODE)
+                || !mode.equals(preferences.getString(PREF_SYSTEM_UI_MODE, null))) {
+            preferences.edit().putString(PREF_SYSTEM_UI_MODE, mode).apply();
+        }
         return mode;
     }
 
@@ -224,6 +234,9 @@ public class CataclysmDDA extends SDLActivity {
     }
 
     private void applyDarkWindowChrome() {
+        if (darkWindowChromeApplied && mLayout != null) {
+            return;
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -237,12 +250,14 @@ public class CataclysmDDA extends SDLActivity {
         }
         if (mLayout != null) {
             mLayout.setBackgroundColor(Color.BLACK);
+            darkWindowChromeApplied = true;
         }
     }
 
     private void applySystemUiMode(String rawMode) {
         applyDarkWindowChrome();
         String mode = normalizeSystemUiMode(rawMode);
+        boolean modeChanged = !mode.equals(lastAppliedSystemUiMode);
         boolean hideSystemBars = !SYSTEM_UI_MODE_SYSTEM_BARS.equals(mode);
         boolean edgeToEdge = SYSTEM_UI_MODE_EDGE_TO_EDGE.equals(mode);
 
@@ -258,7 +273,9 @@ public class CataclysmDDA extends SDLActivity {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(!hideSystemBars);
+            if (modeChanged) {
+                getWindow().setDecorFitsSystemWindows(!hideSystemBars);
+            }
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
                 controller.setSystemBarsAppearance(
@@ -273,11 +290,13 @@ public class CataclysmDDA extends SDLActivity {
                     controller.show(WindowInsets.Type.systemBars());
                 }
             }
-            View decor = getWindow().getDecorView();
-            if (decor != null) {
-                decor.requestApplyInsets();
+            if (modeChanged) {
+                View decor = getWindow().getDecorView();
+                if (decor != null) {
+                    decor.requestApplyInsets();
+                }
             }
-        } else {
+        } else if (modeChanged || hideSystemBars) {
             View decor = getWindow().getDecorView();
             if (hideSystemBars) {
                 decor.setSystemUiVisibility(
@@ -292,14 +311,17 @@ public class CataclysmDDA extends SDLActivity {
             }
         }
 
-        if (hideSystemBars) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+        if (modeChanged) {
+            if (hideSystemBars) {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+            }
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        lastAppliedSystemUiMode = mode;
     }
 
     private void setImeInsetListener() {
