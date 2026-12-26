@@ -348,8 +348,8 @@ content.add(content.Recipe {
     :tool_charges("metalworking_tongs_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :quality("HAMMER", 3, 1)
     :requirement("mc_steel_standard", 4)
@@ -366,6 +366,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing", { time_multiplier = 1, skill_penalty = 0 })
     :proficiency("prof_tempering", { time_multiplier = 1, skill_penalty = 0 })
     :byproduct("scrap", 2)
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {

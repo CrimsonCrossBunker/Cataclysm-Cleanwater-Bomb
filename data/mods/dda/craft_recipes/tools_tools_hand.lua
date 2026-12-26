@@ -823,8 +823,8 @@ content.add(content.Recipe {
     :tool_charges("hotcut_any", 1, true)
     :tool_charges("quench_tank_any", 1, true)
     :tool_any({
-            { id = "water", count = 120 },
-            { id = "water_clean", count = 120 }
+            { id = "water", charges = 120 },
+            { id = "water_clean", charges = 120 }
         })
     :component_any({
             { id = "plastic_chunk", count = 1 },
@@ -840,6 +840,7 @@ content.add(content.Recipe {
     :proficiency("prof_blacksmithing")
     :proficiency("prof_toolsmithing")
     :proficiency("prof_tempering")
+    :byproduct("water", 120)
 )
 
 content.add(content.Recipe {
