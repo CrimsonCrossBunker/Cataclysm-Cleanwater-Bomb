@@ -300,6 +300,9 @@ bool acquire_top_level_input_on_sim_thread(
             continue;
         }
         if( out_item.requires_ui_sync ) {
+#if defined(TILES)
+            sdltiles_shared::flush_android_pending_shortcut_mutations_on_sim();
+#endif
             ccb::sim::session::set_top_level_input_state( false, false );
         }
         return true;
