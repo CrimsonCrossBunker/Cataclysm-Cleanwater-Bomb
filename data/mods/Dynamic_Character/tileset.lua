@@ -91,6 +91,7 @@ ccb.services.tileset.register {
                         { id = "walk", fg = nil },
                         { id = "crouch", fg = 2 },
                         { id = "run", fg = nil },
+                        { id = "prone", fg = 4 },
                     },
                 },
                 {
@@ -102,6 +103,7 @@ ccb.services.tileset.register {
                         { id = "walk", fg = nil },
                         { id = "crouch", fg = 3 },
                         { id = "run", fg = nil },
+                        { id = "prone", fg = 5 },
                     },
                 },
             },
