@@ -118,6 +118,36 @@ void ScopedLoadingProgress::update( const int completed, const int total,
     set_loading_progress( true, completed, total, label );
 }
 
+void begin_modal_ui_session() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->begin_modal_ui_session();
+    }
+}
+
+void end_modal_ui_session() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->end_modal_ui_session();
+    }
+}
+
+bool is_modal_ui_session_active() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->is_modal_ui_session_active();
+}
+
+ScopedModalUiSession::ScopedModalUiSession() noexcept
+{
+    begin_modal_ui_session();
+}
+
+ScopedModalUiSession::~ScopedModalUiSession() noexcept
+{
+    end_modal_ui_session();
+}
+
 void invoke_sync_on_ui_thread( std::function<void()> fn )
 {
     if( !fn ) {

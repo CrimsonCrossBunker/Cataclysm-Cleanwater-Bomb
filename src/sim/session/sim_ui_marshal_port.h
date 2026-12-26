@@ -71,6 +71,11 @@ class ISimUiMarshaler
         virtual LoadingProgressSnapshot read_loading_progress() const noexcept {
             return {};
         }
+        virtual void begin_modal_ui_session() noexcept {}
+        virtual void end_modal_ui_session() noexcept {}
+        virtual bool is_modal_ui_session_active() const noexcept {
+            return false;
+        }
         virtual void invoke_sync_on_ui_thread( std::function<void()> fn ) = 0;
         virtual void post_async_to_ui_thread( std::function<void()> fn ) = 0;
         virtual void request_viewport_invalidation() noexcept = 0;
@@ -127,6 +132,21 @@ class ScopedLoadingProgress
     private:
         bool active_ = false;
 };
+
+void begin_modal_ui_session() noexcept;
+void end_modal_ui_session() noexcept;
+bool is_modal_ui_session_active() noexcept;
+
+class ScopedModalUiSession
+{
+    public:
+        ScopedModalUiSession() noexcept;
+        ~ScopedModalUiSession() noexcept;
+
+        ScopedModalUiSession( const ScopedModalUiSession & ) = delete;
+        ScopedModalUiSession &operator=( const ScopedModalUiSession & ) = delete;
+};
+
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;

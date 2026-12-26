@@ -78,6 +78,7 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
@@ -391,7 +392,7 @@ int query_efile_operation( const Character *p, const item_location &used_edevice
 }
 
 bool dispatch_efile_menu_choice( Character *p, item_location &used_edevice,
-                                const int choice, efile_action &new_action, efile_combo &new_combo )
+                                 const int choice, efile_action &new_action, efile_combo &new_combo )
 {
     switch( choice ) {
         case efd_combo_bm:
@@ -473,6 +474,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
+    const ccb::sim::session::ScopedModalUiSession modal_ui_guard;
     item_location used_edevice( *p, it );
     const int choice = query_efile_operation( p, used_edevice );
     efile_action new_action = efile_action::EF_INVALID;

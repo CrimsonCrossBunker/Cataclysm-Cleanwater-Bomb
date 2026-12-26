@@ -783,7 +783,8 @@ bool present_published_gameplay_frame_from_ui_loop()
 #endif
         return false;
     }
-    last_loading = loading_now; last_gp_overlay = gp_overlay;
+    last_loading = loading_now;
+    last_gp_overlay = gp_overlay;
 #if defined(__ANDROID__)
     last_android_overlay = android_overlay;
 #endif

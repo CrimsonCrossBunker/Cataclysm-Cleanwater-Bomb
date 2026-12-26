@@ -557,7 +557,10 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
                             : 16667;
             }
             if( ccb::sim::session::on_sim_thread() ) {
-                if( !ccb::legacy_frontends::is_tileset_render_active() ) {
+                if( !ccb::legacy_frontends::is_tileset_render_active() ||
+                    ccb::sim::session::is_process_quit_requested() ||
+                    ccb::sim::session::has_queued_hot_gameplay_input() ||
+                    ccb::sim::session::peek_key_interrupt_from_sim() ) {
                     return false;
                 }
                 g->publish_gameplay_render_snapshot( false, false );

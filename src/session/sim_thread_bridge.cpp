@@ -181,6 +181,27 @@ void SimThreadBridge::request_viewport_invalidation() noexcept
     notify_ui_waiter_if_sleeping();
 }
 
+void SimThreadBridge::begin_modal_ui_session() noexcept
+{
+    modal_ui_session_depth_.fetch_add( 1, std::memory_order_acq_rel );
+}
+
+void SimThreadBridge::end_modal_ui_session() noexcept
+{
+    const int prev = modal_ui_session_depth_.fetch_sub( 1, std::memory_order_acq_rel );
+    if( prev <= 1 ) {
+        if( prev < 1 ) {
+            modal_ui_session_depth_.store( 0, std::memory_order_release );
+        }
+        notify_ui_waiter_if_sleeping();
+    }
+}
+
+bool SimThreadBridge::is_modal_ui_session_active() const noexcept
+{
+    return modal_ui_session_depth_.load( std::memory_order_acquire ) > 0;
+}
+
 void SimThreadBridge::signal_cancel_from_ui() noexcept
 {
     cancel_requested_.store( true, std::memory_order_release );

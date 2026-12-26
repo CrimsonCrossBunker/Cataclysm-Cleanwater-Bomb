@@ -144,12 +144,15 @@ void run_ui_pump_loop(
         const auto now = std::chrono::steady_clock::now();
         const std::uint64_t cur_invalidation_seq = bridge.viewport_invalidation_seq();
         if( post_sync_hold_active ) {
-            if( now >= post_sync_hold_until ||
-                bridge.is_top_level_input_ready() ||
-                cur_invalidation_seq != post_sync_invalidation_seq ) {
+            const bool modal_session = bridge.is_modal_ui_session_active();
+            if( bridge.is_top_level_input_ready() ||
+                cur_invalidation_seq != post_sync_invalidation_seq ||
+                ( !modal_session && now >= post_sync_hold_until ) ) {
                 post_sync_hold_active = false;
             } else {
-                bridge.wait_for_ui_work_until( post_sync_hold_until );
+                const auto hold_deadline =
+                    modal_session ? ( now + clamped_period ) : post_sync_hold_until;
+                bridge.wait_for_ui_work_until( hold_deadline );
                 continue;
             }
         }

@@ -439,6 +439,52 @@ void test_vsync_paced_render_avoids_half_framerate_stall()
     REQUIRE( stats.ui_frames_total >= 11 );
 }
 
+void test_scoped_modal_ui_session_holds_past_50ms_and_releases_on_exit()
+{
+    std::atomic<int> renders_during_modal{ 0 };
+    std::atomic<bool> in_modal_gap{ false };
+    std::atomic<bool> rendered_after_exit{ false };
+    std::atomic<bool> allow_finish{ false };
+    std::chrono::steady_clock::time_point exit_tp{};
+    std::atomic<int64_t> wake_latency_ms{ 9999 };
+
+    ( void )ccb::session::run_with_sim_thread(
+    [&]() {
+        {
+            const ccb::sim::session::ScopedModalUiSession modal_guard;
+            ccb::sim::session::invoke_sync_on_ui_thread( []() {} );
+            in_modal_gap.store( true, std::memory_order_release );
+            // Exceed the 50 ms fallback hold to prove deterministic zero-flicker hold.
+            std::this_thread::sleep_for( std::chrono::milliseconds( 85 ) );
+            in_modal_gap.store( false, std::memory_order_release );
+            ccb::sim::session::invoke_sync_on_ui_thread( []() {} );
+            exit_tp = std::chrono::steady_clock::now();
+        }
+        while( !allow_finish.load( std::memory_order_acquire ) ) {
+            std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+        }
+    },
+    [&]( bool & rendered ) {
+        if( in_modal_gap.load( std::memory_order_acquire ) ) {
+            renders_during_modal.fetch_add( 1, std::memory_order_relaxed );
+        } else if( exit_tp.time_since_epoch().count() != 0 &&
+                   !rendered_after_exit.load( std::memory_order_relaxed ) ) {
+            wake_latency_ms.store(
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - exit_tp ).count(),
+                std::memory_order_release );
+            rendered_after_exit.store( true, std::memory_order_release );
+            allow_finish.store( true, std::memory_order_release );
+        }
+        rendered = true;
+    },
+    std::chrono::microseconds( 16667 ) );
+
+    REQUIRE( renders_during_modal.load( std::memory_order_relaxed ) == 0 );
+    REQUIRE( rendered_after_exit.load( std::memory_order_acquire ) );
+    REQUIRE( wake_latency_ms.load( std::memory_order_acquire ) < 75 );
+}
+
 } // namespace
 
 int main()
@@ -453,6 +499,7 @@ int main()
     test_top_level_input_ready_wakes_sleeping_ui_thread();
     test_back_to_back_sync_calls_suppress_intermediate_render();
     test_post_sync_hold_releases_on_invalidation_and_input_ready();
+    test_scoped_modal_ui_session_holds_past_50ms_and_releases_on_exit();
     test_vsync_paced_render_avoids_half_framerate_stall();
     std::printf( "sim_thread_bridge_test: all assertions passed\n" );
     return 0;
