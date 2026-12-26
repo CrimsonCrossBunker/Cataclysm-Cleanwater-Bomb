@@ -20,9 +20,11 @@
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_ops.h"
 #include "domains/character/character.h"
+#include "domains/systems/safe_reference.h"
 
 namespace
 {
@@ -76,6 +78,7 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
             if( liquid_handler::handle_liquid( who, milk, target, nullptr, 1, nullptr, nullptr, -1,
                                                source_mon, true ) ) {
                 milked_item->second--;
+                milked_units += 1;
                 if( milked_item->second == 0 ) {
                     who.add_msg_if_player( _( "The %s's udders run dry." ), source_mon->get_name() );
                 }
@@ -100,24 +103,45 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
     if( milking_tie ) {
         source_mon->remove_effect( effect_tied );
     }
-    auto milked_item = source_mon->ammo.find( source_mon->type->starting_ammo.begin()->first );
+    const itype_id milk_id = source_mon->type->starting_ammo.begin()->first;
+    auto milked_item = source_mon->ammo.find( milk_id );
     if( milked_item == source_mon->ammo.end() ) {
         debugmsg( "animal has no milkable ammo type" );
         return;
     }
+    int remaining_units = milked_item->second;
     if( milked_item->second <= 0 ) {
-        debugmsg( "started milking but udders are now empty before milking finishes" );
-        return;
+        if( milked_units <= 0 ) {
+            debugmsg( "started milking but udders are now empty before milking finishes" );
+            return;
+        }
+    } else {
+        item milk( milked_item->first, calendar::now( who.world() ), milked_item->second );
+        ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
+        const int before_units = milked_item->second;
+        if( liquid_handler::handle_liquid( who, milk, target, nullptr, 1, nullptr, nullptr, -1,
+                                           source_mon ) ) {
+            milked_item->second = milk.charges > 0 ? milk.charges : 0;
+            if( milked_item->second == 0 ) {
+                who.add_msg_if_player( _( "The %s's udders run dry." ), source_mon->get_name() );
+            }
+            if( before_units > milked_item->second ) {
+                milked_units += before_units - milked_item->second;
+            }
+        }
+        remaining_units = milked_item->second;
     }
-    item milk( milked_item->first, calendar::now( who.world() ), milked_item->second );
-    ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
-    if( liquid_handler::handle_liquid( who, milk, target, nullptr, 1, nullptr, nullptr, -1,
-                                       source_mon ) ) {
-        milked_item->second = 0;
-        if( milk.charges > 0 ) {
-            milked_item->second = milk.charges;
-        } else {
-            who.add_msg_if_player( _( "The %s's udders run dry." ), source_mon->get_name() );
+    if( milked_units > 0 ) {
+        ccb::sim::scripting::IDomainScriptPort &script_port =
+            ccb::sim::scripting::domain_script_port( who.world() );
+        if( script_port.has_native_hook( "on_monster_milk" ) ) {
+            script_port.dispatch_native_hook( "on_monster_milk", {
+                { "character", static_cast<const Character *>( &who ) },
+                { "monster", static_cast<const Creature *>( source_mon ) },
+                { "item", ccb::sim::scripting::DomainCallbackId{ "item", milk_id.str() } },
+                { "amount", milked_units },
+                { "remaining", remaining_units }
+            } );
         }
     }
 }
@@ -161,6 +185,7 @@ void milk_activity_actor::serialize( JsonOut &jsout ) const
     }
     jsout.member( "moves_per_unit", moves_per_unit );
     jsout.member( "next_unit_move", next_unit_move );
+    jsout.member( "milked_units", milked_units );
 
     jsout.end_object();
 }
@@ -198,6 +223,7 @@ std::unique_ptr<activity_actor> milk_activity_actor::deserialize( JsonValue &jsi
 
         data.read( "moves_per_unit", actor.moves_per_unit );
         data.read( "next_unit_move", actor.next_unit_move );
+        data.read( "milked_units", actor.milked_units );
     } else {
         std::string temp;
         data.read( "string_values", temp );
@@ -305,6 +331,37 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
+    const std::vector<shearing_roll> shear_roll = shear_data.roll_all( *mon );
+    std::vector<ccb::sim::scripting::MonsterDropEntry> drops;
+    drops.reserve( shear_roll.size() );
+    for( const shearing_roll &roll : shear_roll ) {
+        drops.push_back( { roll.result.str(), roll.amount, false } );
+    }
+    int cooldown_turns = to_turns<int>( calendar::season_length( who.world() ) );
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::domain_script_port( who.world() );
+    if( script_port.has_native_hook( "on_monster_shear" ) ) {
+        const safe_reference<Creature> mon_ref = mon->get_safe_reference();
+        const character_action_guard actor_guard( who );
+        const ccb::sim::scripting::MonsterShearPlan plan =
+            script_port.dispatch_monster_shear( who, *mon, drops, cooldown_turns );
+        if( !actor_guard || !mon_ref || mon->is_dead() ) {
+            act.set_to_null();
+            return;
+        }
+        if( !plan.allowed ) {
+            if( shearing_tie ) {
+                mon->remove_effect( effect_tied );
+            }
+            act.set_to_null();
+            return;
+        }
+        if( plan.drops_replaced ) {
+            drops = plan.drops;
+        }
+        cooldown_turns = plan.cooldown_turns;
+    }
+
     map &mp = target_map( who );
 
     add_msg_if_player_sees( who,
@@ -313,25 +370,30 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
                                 who.disp_name( false, true ),
                                 mon->unique_name.empty() ? mon->disp_name() : mon->unique_name ) );
 
-    const std::vector<shearing_roll> shear_roll = shear_data.roll_all( *mon );
-    for( const shearing_roll &roll : shear_roll ) {
-        if( roll.result->count_by_charges() ) {
-            item shear_item( roll.result, calendar::now( who.world() ), roll.amount );
+    for( const ccb::sim::scripting::MonsterDropEntry &entry : drops ) {
+        const itype_id drop_id( entry.item_id );
+        if( entry.amount <= 0 || !drop_id.is_valid() ) {
+            continue;
+        }
+        if( drop_id->count_by_charges() ) {
+            item shear_item( drop_id, calendar::now( who.world() ), entry.amount );
             mp.add_item_or_charges( who.pos_bub(), shear_item );
             add_msg_if_player_sees( who, shear_item.display_name() );
         } else {
-            item shear_item( roll.result, calendar::now( who.world() ) );
-            for( int i = 0; i < roll.amount; ++i ) {
+            item shear_item( drop_id, calendar::now( who.world() ) );
+            for( int i = 0; i < entry.amount; ++i ) {
                 mp.add_item_or_charges( who.pos_bub(), shear_item );
             }
             add_msg_if_player_sees( who,
                                     //~ %1$s - item, %2$d - amount
                                     string_format( _( "%1$s x%2$d" ),
-                                                   shear_item.display_name(), roll.amount ) );
+                                                   shear_item.display_name(), entry.amount ) );
         }
     }
 
-    mon->add_effect( effect_sheared, calendar::season_length( who.world() ) );
+    if( cooldown_turns > 0 ) {
+        mon->add_effect( effect_sheared, time_duration::from_turns( cooldown_turns ) );
+    }
     if( shearing_tie ) {
         mon->remove_effect( effect_tied );
     }

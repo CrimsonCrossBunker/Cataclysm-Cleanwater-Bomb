@@ -55,6 +55,8 @@
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/systems/safe_reference.h" // IWYU pragma: export
+#include "sim/scripting/domain_script_husbandry_types.h" // IWYU pragma: export
+#include "sim/scripting/domain_script_types.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
 #include "sim/world/world_sim_ops.h" // IWYU pragma: export
 #include "domains/dialogue/talker.h" // IWYU pragma: export
@@ -100,6 +102,14 @@ sol::table collect_enchantment_vision_target(
     runtime &owner, const const_dialogue &dialogue,
     const enchantment_vision_target_inputs &requested );
 
+struct hook_callback_entry {
+    std::shared_ptr<runtime> owner;
+    std::string handler_id;
+    int priority;
+};
+
+std::vector<hook_callback_entry> collect_hook_callbacks( std::string_view name );
+
 void apply_platform_hook_table( std::string_view name, const sol::table &table,
                                 cata::lua_platform::native_hook_result &aggregate,
                                 bool &stop, bool shared_results );
@@ -110,6 +120,37 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
                               const damage_event_participants *damage = nullptr );
 
 } // namespace cata::lua_platform::detail
+
+namespace cata::lua_platform
+{
+
+ccb::sim::scripting::MonsterRefillUddersPlan dispatch_monster_refill_udders(
+    const Creature &monster, std::string_view item_id,
+    int current_amount, int default_amount, int cooldown_turns );
+ccb::sim::scripting::MonsterShearPlan dispatch_monster_shear(
+    const Character &actor, const Creature &monster,
+    const std::vector<ccb::sim::scripting::MonsterDropEntry> &default_drops,
+    int default_cooldown_turns );
+ccb::sim::scripting::ButcheryHarvestPlan dispatch_butchery_harvest(
+    const Character &actor, const item &corpse,
+    std::string_view monster_type_id, std::string_view action,
+    const std::vector<ccb::sim::scripting::MonsterDropEntry> &default_products );
+ccb::sim::scripting::MonsterBeforeReproducePlan dispatch_monster_before_reproduce(
+    const Creature &monster, std::int64_t due_turn,
+    std::string_view season, bool season_match,
+    bool native_will_spawn, int default_count,
+    int default_next_interval_turns );
+void dispatch_monster_reproduce(
+    const Creature &parent,
+    const std::vector<const Creature *> &offspring,
+    const std::vector<const item *> &eggs,
+    ccb::sim::scripting::DomainPoint3 position, std::int64_t due_turn );
+void dispatch_egg_hatch(
+    const item &egg,
+    const std::vector<const Creature *> &offspring,
+    ccb::sim::scripting::DomainPoint3 position );
+
+} // namespace cata::lua_platform
 
 #endif // CATA_ENABLE_LUA_PLATFORM
 

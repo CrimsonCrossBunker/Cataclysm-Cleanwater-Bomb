@@ -177,7 +177,7 @@ void append_creature_and_world_hook_specs( std::vector<script_hook_spec> &specs 
         },
         {
             "on_mon_death", script_hook_mode::observe,
-            { "monster", "killer" }
+            { "monster", "killer", "corpse", "monster_vars" }
         },
         {
             "on_mon_effect", script_hook_mode::observe,
@@ -194,9 +194,26 @@ void append_creature_and_world_hook_specs( std::vector<script_hook_spec> &specs 
     } );
 }
 
-void append_monster_and_action_hook_specs( std::vector<script_hook_spec> &specs )
+void append_monster_hook_specs( std::vector<script_hook_spec> &specs )
 {
     specs.insert( specs.end(), {
+        {
+            "on_butchery_harvest", script_hook_mode::intercept,
+            { "character", "corpse", "monster_type", "action", "products" },
+            { "allow", "products" }
+        },
+        {
+            "on_egg_hatch", script_hook_mode::observe,
+            { "egg", "offspring", "position" }
+        },
+        {
+            "on_monster_before_reproduce", script_hook_mode::intercept,
+            {
+                "monster", "due_time", "season", "season_match",
+                "native_will_spawn", "count", "next_interval_turns"
+            },
+            { "allow", "count", "next_interval_turns" }
+        },
         {
             "on_monster_do_turn", script_hook_mode::observe,
             { "monster" }
@@ -214,6 +231,27 @@ void append_monster_and_action_hook_specs( std::vector<script_hook_spec> &specs 
             { "monster" }
         },
         {
+            "on_monster_milk", script_hook_mode::observe,
+            { "character", "monster", "item", "amount", "remaining" }
+        },
+        {
+            "on_monster_refill_udders", script_hook_mode::intercept,
+            {
+                "monster", "item", "current_amount", "default_amount",
+                "cooldown_turns"
+            },
+            { "allow", "amount", "cooldown_turns" }
+        },
+        {
+            "on_monster_reproduce", script_hook_mode::observe,
+            { "monster", "offspring", "eggs", "position", "due_time" }
+        },
+        {
+            "on_monster_shear", script_hook_mode::intercept,
+            { "character", "monster", "drops", "cooldown_turns" },
+            { "allow", "drops", "cooldown_turns" }
+        },
+        {
             "on_monster_spawn", script_hook_mode::observe,
             { "monster", "source" }
         },
@@ -229,6 +267,12 @@ void append_monster_and_action_hook_specs( std::vector<script_hook_spec> &specs 
             "on_monster_upgraded", script_hook_mode::observe,
             { "monster", "from_type", "to_type", "position", "reason" }
         },
+    } );
+}
+
+void append_action_hook_specs( std::vector<script_hook_spec> &specs )
+{
+    specs.insert( specs.end(), {
         {
             "on_mortar_fired", script_hook_mode::observe,
             { "character", "source", "target", "furniture", "ammunition" }
@@ -295,7 +339,8 @@ std::vector<script_hook_spec> build_script_hook_specs()
     std::vector<script_hook_spec> specs;
     append_character_hook_specs( specs );
     append_creature_and_world_hook_specs( specs );
-    append_monster_and_action_hook_specs( specs );
+    append_monster_hook_specs( specs );
+    append_action_hook_specs( specs );
     return specs;
 }
 

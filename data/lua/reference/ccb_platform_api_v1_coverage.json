@@ -1103,16 +1103,16 @@
   ],
   "platform_sync": {
     "contract_export_roots_missing_from_inventory": [],
-    "luals_class_count": 1494,
-    "luals_function_count": 2098,
+    "luals_class_count": 1507,
+    "luals_function_count": 2109,
     "method_parity": {
-      "declared_table_function_count": 1415,
+      "declared_table_function_count": 1426,
       "declared_usertype_member_count": 1181,
       "ghost_table_functions": [],
       "ghost_usertype_members": [],
       "missing_table_functions": [],
       "missing_usertype_members": [],
-      "native_table_function_count": 1415,
+      "native_table_function_count": 1426,
       "native_usertype_member_count": 1181,
       "synchronized": true,
       "unmapped_native_registrations": []
@@ -1120,7 +1120,7 @@
     "native_export_root_count": 183,
     "native_export_roots_declared": 183,
     "native_export_roots_in_public_contract": 183,
-    "native_registration_file_count": 411,
+    "native_registration_file_count": 413,
     "public_contract_export_root_count": 183,
     "synchronized": true,
     "unmatched_native_export_roots": []

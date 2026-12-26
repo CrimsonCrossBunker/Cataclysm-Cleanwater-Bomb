@@ -37,6 +37,7 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
@@ -579,6 +580,105 @@ static void collect_butchery_harvest_entry( const butchery_harvest_loop_context 
     ctx.practice++;
 }
 
+static std::string_view butcher_action_name( const butcher_type action )
+{
+    switch( action ) {
+        case butcher_type::BLEED:
+            return "BLEED";
+        case butcher_type::QUICK:
+            return "QUICK";
+        case butcher_type::FULL:
+            return "FULL";
+        case butcher_type::FIELD_DRESS:
+            return "FIELD_DRESS";
+        case butcher_type::SKIN:
+            return "SKIN";
+        case butcher_type::QUARTER:
+            return "QUARTER";
+        case butcher_type::DISMEMBER:
+            return "DISMEMBER";
+        case butcher_type::DISSECT:
+            return "DISSECT";
+        case butcher_type::NUM_TYPES:
+            break;
+    }
+    return "FULL";
+}
+
+static void rebuild_butchery_products_from_plan(
+    const butcher_type action, const item &corpse_item,
+    const tripoint_bub_ms &corpse_loc, Character &you,
+    const std::vector<ccb::sim::scripting::MonsterDropEntry> &entries,
+    std::vector<butchery_product> &products )
+{
+    products.clear();
+    const harvest_entry empty_entry;
+    for( const ccb::sim::scripting::MonsterDropEntry &entry : entries ) {
+        const itype_id drop_id( entry.item_id );
+        if( entry.amount <= 0 || !drop_id.is_valid() ) {
+            continue;
+        }
+        const itype *const drop = item::find_type( drop_id );
+        const tripoint_bub_ms loc = entry.drop_at_actor ? you.pos_bub() : corpse_loc;
+        if( drop->phase == phase_id::LIQUID || drop->count_by_charges() ) {
+            const bool collect = action == butcher_type::BLEED && drop->phase == phase_id::LIQUID;
+            for( item &obj : create_charge_items( drop, entry.amount, empty_entry, &corpse_item, you ) ) {
+                products.push_back( { std::move( obj ), loc, collect } );
+            }
+            continue;
+        }
+        item obj( drop, calendar::now( you.world() ) );
+        if( ccb::domains::items::has_temperature( obj ) ) {
+            ccb::domains::items::set_item_temperature( obj, corpse_item.temperature );
+            if( ccb::domains::items::goes_bad( obj ) ) {
+                ccb::domains::items::set_rot( obj, ccb::domains::items::get_rot( corpse_item ) );
+            }
+        }
+        if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+            activity_helpers::mark_activity_item( obj, you );
+        }
+        for( int i = 0; i < entry.amount; ++i ) {
+            products.push_back( { obj, loc } );
+        }
+    }
+}
+
+template<typename ContinueFn>
+static bool apply_butchery_harvest_hook(
+    const butchery_data &bt, const item &corpse_item, const mtype &mt,
+    const tripoint_bub_ms &corpse_loc, Character &you,
+    std::vector<butchery_product> &products, ContinueFn &&continuing )
+{
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::domain_script_port( you.world() );
+    if( !script_port.has_native_hook( "on_butchery_harvest" ) || !bt.corpse ||
+        bt.corpse.get_item() == nullptr ) {
+        return true;
+    }
+    std::vector<ccb::sim::scripting::MonsterDropEntry> defaults;
+    defaults.reserve( products.size() );
+    for( const butchery_product &prod : products ) {
+        defaults.push_back( {
+            prod.value.typeId().str(),
+            prod.value.count_by_charges() ? std::max( 1, prod.value.charges ) : 1,
+            prod.position == you.pos_bub() &&prod.position != corpse_loc
+        } );
+    }
+    const ccb::sim::scripting::ButcheryHarvestPlan plan =
+        script_port.dispatch_butchery_harvest(
+            you, *bt.corpse.get_item(), mt.id.str(), butcher_action_name( bt.b_type ), defaults );
+    if( !continuing() ) {
+        return false;
+    }
+    if( !plan.allowed ) {
+        products.clear();
+    } else if( plan.products_replaced ) {
+        rebuild_butchery_products_from_plan(
+            bt.b_type, corpse_item, corpse_loc, you, plan.products, products );
+    }
+    return true;
+}
+
 std::optional<bool> butchery_detail::collect_butchery_products( const butchery_data &bt,
         Character &you,
         std::vector<butchery_product> &products )
@@ -683,6 +783,9 @@ std::optional<bool> butchery_detail::collect_butchery_products( const butchery_d
         return std::nullopt;
     }
     collect_butchery_hidden_items( action, corpse_item, tool_quality, you, products );
+    if( !apply_butchery_harvest_hook( bt, corpse_item, mt, corpse_loc, you, products, continuing ) ) {
+        return std::nullopt;
+    }
     you.invalidate_crafting_inventory();
     return true;
 }

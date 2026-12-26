@@ -1638,6 +1638,11 @@
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_husbandry.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_nearby.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
@@ -2328,6 +2333,11 @@
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_husbandry.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\magic\magic_casting.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
@@ -2570,6 +2580,11 @@
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_specs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\husbandry_handlers.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
