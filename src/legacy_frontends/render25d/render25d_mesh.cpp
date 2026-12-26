@@ -52,6 +52,74 @@ constexpr std::array<const char *, MESH_COUNT> MESH_FILENAMES = {{
         "f_washer.glb",
         "f_dumpster.glb",
         "f_desk.glb",
+        // Batch 3
+        "f_indoor_plant.glb",
+        "f_stool.glb",
+        "f_filing_cabinet.glb",
+        "f_shower.glb",
+        "f_rack_coat.glb",
+        "f_armchair.glb",
+        "f_glass_fridge.glb",
+        "f_bathtub.glb",
+        "f_safe.glb",
+        "f_displaycase.glb",
+        "f_wardrobe.glb",
+        "f_water_heater.glb",
+        "f_workbench.glb",
+        "f_fireplace.glb",
+        "f_generator.glb",
+        "f_vending.glb",
+        // Batch 4
+        "t_tree.glb",
+        "t_tree_pine.glb",
+        "t_shrub.glb",
+        "f_boulder.glb",
+        "f_rubble.glb",
+        "f_pallet.glb",
+        "f_standing_tank.glb",
+        "f_home_furnace.glb",
+        "f_woodstove.glb",
+        "f_sandbag.glb",
+        "f_street_light.glb",
+        "f_mailbox.glb",
+        "f_hydrant.glb",
+        "f_camp_chair.glb",
+        "f_arcade_machine.glb",
+        "f_pool_table.glb",
+        // Batch 5
+        "f_metal_crate.glb",
+        "f_machinery_electronic.glb",
+        "f_machinery_heavy.glb",
+        "f_atm.glb",
+        "f_gas_pump.glb",
+        "f_air_conditioner.glb",
+        "f_foot_locker.glb",
+        "f_clothing_rail.glb",
+        "f_coffee_table.glb",
+        "f_floor_lamp.glb",
+        "f_treadmill.glb",
+        "f_hospital_bed.glb",
+        "f_lab_bench.glb",
+        "f_pinball_machine.glb",
+        "f_statue.glb",
+        "f_barrel.glb",
+        // Batch 6
+        "f_piano.glb",
+        "f_tv.glb",
+        "f_bar_shelf.glb",
+        "f_grill.glb",
+        "f_hay.glb",
+        "f_tombstone.glb",
+        "f_road_barrier.glb",
+        "f_jersey_barrier.glb",
+        "f_planter.glb",
+        "f_mannequin.glb",
+        "f_wheelchair.glb",
+        "f_autodoc.glb",
+        "f_anvil.glb",
+        "f_water_pump.glb",
+        "f_camp_tent.glb",
+        "f_sign_post.glb",
     }
 };
 
@@ -569,91 +637,181 @@ bool ensure_mesh_inst_capacity( detail::context_25d &ctx, const std::size_t coun
     return ml.inst_capacity > 0;
 }
 
-mesh_match_result resolve_shelter_mesh( const std::string_view sprite_id ) noexcept
+struct mesh_rule {
+    const char *needle;
+    const char *exclude;
+    mesh_asset_id id;
+};
+
+template<std::size_t N>
+mesh_asset_id match_rule_table( const std::array<mesh_rule, N> &rules,
+                                const std::string_view sprite_id ) noexcept
 {
-    if( has_substr( sprite_id, "locker" ) ) {
-        return { MESH_LOCKER, false };
+    for( const mesh_rule &r : rules ) {
+        if( has_substr( sprite_id, r.needle ) &&
+            ( r.exclude == nullptr || !has_substr( sprite_id, r.exclude ) ) ) {
+            return r.id;
+        }
     }
-    if( has_substr( sprite_id, "bench" ) ) {
-        return { MESH_BENCH, false };
-    }
-    if( has_substr( sprite_id, "table" ) &&
-        !has_substr( sprite_id, "pool_table" ) &&
-        !has_substr( sprite_id, "air_hockey" ) ) {
-        return { MESH_TABLE, false };
-    }
-    if( has_substr( sprite_id, "chair" ) ) {
-        return { MESH_CHAIR, false };
-    }
-    if( has_substr( sprite_id, "trashcan" ) || has_substr( sprite_id, "trash_can" ) ) {
-        return { MESH_TRASHCAN, false };
-    }
-    if( has_substr( sprite_id, "console" ) || has_substr( sprite_id, "terminal" ) ||
-        has_substr( sprite_id, "computer" ) ) {
-        return { MESH_CONSOLE, has_substr( sprite_id, "broken" ) };
-    }
-    if( has_substr( sprite_id, "fridge" ) || has_substr( sprite_id, "freezer" ) ) {
-        return { MESH_FRIDGE, false };
-    }
-    if( has_substr( sprite_id, "bookcase" ) || has_substr( sprite_id, "bookshelf" ) ) {
-        return { MESH_BOOKCASE, false };
-    }
-    if( has_substr( sprite_id, "bulletin" ) ) {
-        return { MESH_BULLETIN, false };
-    }
-    if( has_substr( sprite_id, "cupboard" ) || has_substr( sprite_id, "cabinet" ) ||
-        has_substr( sprite_id, "dresser" ) ) {
-        return { MESH_CUPBOARD, false };
-    }
-    return {};
+    return MESH_NONE;
 }
 
-mesh_match_result resolve_house_mesh( const std::string_view sprite_id ) noexcept
-{
-    const bool is_other_rack = has_substr( sprite_id, "coat" ) || has_substr( sprite_id, "gun" ) ||
-                               has_substr( sprite_id, "wine" ) || has_substr( sprite_id, "clothes" );
-    if( ( has_substr( sprite_id, "rack" ) && !is_other_rack ) ||
-        has_substr( sprite_id, "utility_shelf" ) ||
-        ( has_substr( sprite_id, "shelf" ) && !has_substr( sprite_id, "bookshelf" ) ) ) {
-        return { MESH_RACK, false };
+constexpr std::array<mesh_rule, 15> TERRAIN_MESH_RULES = {{
+        { "t_tree_pine", nullptr, MESH_TREE_PINE },
+        { "tree_pine", nullptr, MESH_TREE_PINE },
+        { "spruce", nullptr, MESH_TREE_PINE },
+        { "conifer", nullptr, MESH_TREE_PINE },
+        { "t_tree", "stump", MESH_TREE },
+        { "_tree", "stump", MESH_TREE },
+        { "shrub", nullptr, MESH_SHRUB },
+        { "bush", nullptr, MESH_SHRUB },
+        { "water_pump", nullptr, MESH_WATER_PUMP },
+        { "gas_pump", nullptr, MESH_GAS_PUMP },
+        { "diesel_pump", nullptr, MESH_GAS_PUMP },
+        { "_atm", nullptr, MESH_ATM },
+        { "hydrant", nullptr, MESH_HYDRANT },
+        { "sign", "design", MESH_SIGN_POST },
+        { "mailbox", nullptr, MESH_MAILBOX },
     }
-    if( has_substr( sprite_id, "counter" ) ) {
-        return { MESH_COUNTER, false };
+};
+
+constexpr std::array<mesh_rule, 132> FURNITURE_MESH_RULES = {{
+        // Specific compound overrides before generic furniture keywords.
+        { "pool_table", nullptr, MESH_POOL_TABLE },
+        { "coffee_table", nullptr, MESH_COFFEE_TABLE },
+        { "autodoc", nullptr, MESH_AUTODOC },
+        { "hospital_bed", nullptr, MESH_HOSPITAL_BED },
+        { "metal_crate", nullptr, MESH_METAL_CRATE },
+        { "foot_locker", nullptr, MESH_FOOT_LOCKER },
+        { "filing_cabinet", nullptr, MESH_FILING_CABINET },
+        { "glass_fridge", nullptr, MESH_GLASS_FRIDGE },
+        { "rack_coat", nullptr, MESH_RACK_COAT },
+        { "coat_rack", nullptr, MESH_RACK_COAT },
+        { "clothes_rack", nullptr, MESH_CLOTHING_RAIL },
+        { "wine_rack", nullptr, MESH_BAR_SHELF },
+        { "bar_shelf", nullptr, MESH_BAR_SHELF },
+        { "woodstove", nullptr, MESH_WOODSTOVE },
+        { "brazier", nullptr, MESH_WOODSTOVE },
+        { "camp_chair", nullptr, MESH_CAMP_CHAIR },
+        { "armchair", nullptr, MESH_ARMCHAIR },
+        { "lab_bench", nullptr, MESH_LAB_BENCH },
+        { "workbench", nullptr, MESH_WORKBENCH },
+        { "street_light", nullptr, MESH_STREET_LIGHT },
+        { "floor_lamp", nullptr, MESH_FLOOR_LAMP },
+        { "_lamp", nullptr, MESH_FLOOR_LAMP },
+        { "arcade", nullptr, MESH_ARCADE_MACHINE },
+        { "pinball", nullptr, MESH_PINBALL_MACHINE },
+        { "vending", nullptr, MESH_VENDING },
+        { "indoor_plant", nullptr, MESH_INDOOR_PLANT },
+        { "planter", nullptr, MESH_PLANTER },
+        { "flowerbed", nullptr, MESH_PLANTER },
+        { "region_flower", nullptr, MESH_PLANTER },
+        { "stool", nullptr, MESH_STOOL },
+        { "shower", nullptr, MESH_SHOWER },
+        { "bathtub", nullptr, MESH_BATHTUB },
+        { "safe", "unsafe", MESH_SAFE },
+        { "displaycase", nullptr, MESH_DISPLAYCASE },
+        { "glass_cabinet", nullptr, MESH_DISPLAYCASE },
+        { "wardrobe", nullptr, MESH_WARDROBE },
+        { "water_heater", nullptr, MESH_WATER_HEATER },
+        { "fireplace", nullptr, MESH_FIREPLACE },
+        { "generator", nullptr, MESH_GENERATOR },
+        { "boulder", nullptr, MESH_BOULDER },
+        { "rubble", nullptr, MESH_RUBBLE },
+        { "wreckage", nullptr, MESH_RUBBLE },
+        { "pallet", nullptr, MESH_PALLET },
+        { "standing_tank", nullptr, MESH_STANDING_TANK },
+        { "_vat", nullptr, MESH_STANDING_TANK },
+        { "home_furnace", nullptr, MESH_HOME_FURNACE },
+        { "furnace", nullptr, MESH_HOME_FURNACE },
+        { "sandbag", nullptr, MESH_SANDBAG },
+        { "mailbox", nullptr, MESH_MAILBOX },
+        { "hydrant", nullptr, MESH_HYDRANT },
+        { "machinery_electronic", nullptr, MESH_MACHINERY_ELECTRONIC },
+        { "control_station", nullptr, MESH_MACHINERY_ELECTRONIC },
+        { "capacitor", nullptr, MESH_MACHINERY_ELECTRONIC },
+        { "server", nullptr, MESH_MACHINERY_ELECTRONIC },
+        { "machinery_heavy", nullptr, MESH_MACHINERY_HEAVY },
+        { "machinery_light", nullptr, MESH_MACHINERY_HEAVY },
+        { "drill_press", nullptr, MESH_MACHINERY_HEAVY },
+        { "lathe", nullptr, MESH_MACHINERY_HEAVY },
+        { "_atm", nullptr, MESH_ATM },
+        { "gas_pump", nullptr, MESH_GAS_PUMP },
+        { "diesel_pump", nullptr, MESH_GAS_PUMP },
+        { "air_conditioner", nullptr, MESH_AIR_CONDITIONER },
+        { "clothing_rail", nullptr, MESH_CLOTHING_RAIL },
+        { "treadmill", nullptr, MESH_TREADMILL },
+        { "ergometer", nullptr, MESH_TREADMILL },
+        { "exercise", nullptr, MESH_TREADMILL },
+        { "statue", nullptr, MESH_STATUE },
+        { "birdbath", nullptr, MESH_STATUE },
+        { "barrel", nullptr, MESH_BARREL },
+        { "55gal", nullptr, MESH_BARREL },
+        { "keg", nullptr, MESH_BARREL },
+        { "piano", nullptr, MESH_PIANO },
+        { "_organ", nullptr, MESH_PIANO },
+        { "_tv", nullptr, MESH_TV },
+        { "television", nullptr, MESH_TV },
+        { "home_theater", nullptr, MESH_TV },
+        { "grill", nullptr, MESH_GRILL },
+        { "barbecue", nullptr, MESH_GRILL },
+        { "smoker", nullptr, MESH_GRILL },
+        { "_hay", nullptr, MESH_HAY },
+        { "straw", nullptr, MESH_HAY },
+        { "tombstone", nullptr, MESH_TOMBSTONE },
+        { "headstone", nullptr, MESH_TOMBSTONE },
+        { "grave_stone", nullptr, MESH_TOMBSTONE },
+        { "barricade", nullptr, MESH_ROAD_BARRIER },
+        { "traffic_cone", nullptr, MESH_ROAD_BARRIER },
+        { "road_barrier", nullptr, MESH_ROAD_BARRIER },
+        { "jersey_barrier", nullptr, MESH_JERSEY_BARRIER },
+        { "concrete_barrier", nullptr, MESH_JERSEY_BARRIER },
+        { "roadblock", nullptr, MESH_JERSEY_BARRIER },
+        { "mannequin", nullptr, MESH_MANNEQUIN },
+        { "wheelchair", nullptr, MESH_WHEELCHAIR },
+        { "anvil", nullptr, MESH_ANVIL },
+        { "forge", nullptr, MESH_ANVIL },
+        { "kiln", nullptr, MESH_ANVIL },
+        { "water_pump", nullptr, MESH_WATER_PUMP },
+        { "tent", "content", MESH_CAMP_TENT },
+        { "sign", "design", MESH_SIGN_POST },
+        // Generic furniture matches (Batch 1 & Batch 2).
+        { "locker", nullptr, MESH_LOCKER },
+        { "bench", nullptr, MESH_BENCH },
+        { "table", "air_hockey", MESH_TABLE },
+        { "chair", nullptr, MESH_CHAIR },
+        { "trashcan", nullptr, MESH_TRASHCAN },
+        { "trash_can", nullptr, MESH_TRASHCAN },
+        { "console", nullptr, MESH_CONSOLE },
+        { "terminal", nullptr, MESH_CONSOLE },
+        { "computer", nullptr, MESH_CONSOLE },
+        { "fridge", nullptr, MESH_FRIDGE },
+        { "freezer", nullptr, MESH_FRIDGE },
+        { "bookcase", nullptr, MESH_BOOKCASE },
+        { "bookshelf", nullptr, MESH_BOOKCASE },
+        { "bulletin", nullptr, MESH_BULLETIN },
+        { "cupboard", nullptr, MESH_CUPBOARD },
+        { "cabinet", nullptr, MESH_CUPBOARD },
+        { "dresser", nullptr, MESH_CUPBOARD },
+        { "rack", "gun", MESH_RACK },
+        { "utility_shelf", nullptr, MESH_RACK },
+        { "shelf", nullptr, MESH_RACK },
+        { "counter", nullptr, MESH_COUNTER },
+        { "desk", nullptr, MESH_DESK },
+        { "crate", nullptr, MESH_CRATE },
+        { "cardboard_box", nullptr, MESH_CARDBOARD_BOX },
+        { "sink", nullptr, MESH_SINK },
+        { "sofa", nullptr, MESH_SOFA },
+        { "couch", nullptr, MESH_SOFA },
+        { "oven", nullptr, MESH_OVEN },
+        { "stove", nullptr, MESH_OVEN },
+        { "bed", "garden", MESH_BED },
+        { "toilet", nullptr, MESH_TOILET },
+        { "washer", nullptr, MESH_WASHER },
+        { "dryer", nullptr, MESH_WASHER },
+        { "dumpster", nullptr, MESH_DUMPSTER },
     }
-    if( has_substr( sprite_id, "desk" ) ) {
-        return { MESH_DESK, false };
-    }
-    if( has_substr( sprite_id, "crate" ) ) {
-        return { MESH_CRATE, false };
-    }
-    if( has_substr( sprite_id, "cardboard_box" ) ) {
-        return { MESH_CARDBOARD_BOX, false };
-    }
-    if( has_substr( sprite_id, "sink" ) ) {
-        return { MESH_SINK, false };
-    }
-    if( has_substr( sprite_id, "sofa" ) || has_substr( sprite_id, "couch" ) ) {
-        return { MESH_SOFA, false };
-    }
-    if( has_substr( sprite_id, "oven" ) || has_substr( sprite_id, "stove" ) ) {
-        return { MESH_OVEN, false };
-    }
-    if( has_substr( sprite_id, "bed" ) &&
-        !has_substr( sprite_id, "flowerbed" ) &&
-        !has_substr( sprite_id, "garden" ) ) {
-        return { MESH_BED, false };
-    }
-    if( has_substr( sprite_id, "toilet" ) ) {
-        return { MESH_TOILET, false };
-    }
-    if( has_substr( sprite_id, "washer" ) || has_substr( sprite_id, "dryer" ) ) {
-        return { MESH_WASHER, false };
-    }
-    if( has_substr( sprite_id, "dumpster" ) ) {
-        return { MESH_DUMPSTER, false };
-    }
-    return {};
-}
+};
 
 } // namespace
 
@@ -662,14 +820,21 @@ mesh_match_result resolve_mesh_id( const TILE_CATEGORY category,
                                    const bool is_fg,
                                    const bool /*is_memory*/ ) noexcept
 {
-    if( category != TILE_CATEGORY::FURNITURE || !is_fg ) {
+    if( !is_fg ) {
         return {};
     }
-    const mesh_match_result shelter = resolve_shelter_mesh( sprite_id );
-    if( shelter.id != MESH_NONE ) {
-        return shelter;
+    if( category == TILE_CATEGORY::TERRAIN ) {
+        if( has_substr( sprite_id, "stump" ) || has_substr( sprite_id, "log" ) ||
+            has_substr( sprite_id, "trunk" ) ) {
+            return {};
+        }
+        return { match_rule_table( TERRAIN_MESH_RULES, sprite_id ), false };
     }
-    return resolve_house_mesh( sprite_id );
+    if( category != TILE_CATEGORY::FURNITURE ) {
+        return {};
+    }
+    const mesh_asset_id id = match_rule_table( FURNITURE_MESH_RULES, sprite_id );
+    return { id, id == MESH_CONSOLE && has_substr( sprite_id, "broken" ) };
 }
 
 namespace detail

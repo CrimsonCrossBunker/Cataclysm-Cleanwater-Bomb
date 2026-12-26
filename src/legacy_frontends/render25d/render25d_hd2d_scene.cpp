@@ -153,32 +153,114 @@ bool is_cell_seen( const frame_25d &frame, const std::size_t idx ) noexcept
 float mesh_slab_height( const std::uint16_t mesh_id ) noexcept
 {
     switch( mesh_id ) {
+        case MESH_TV:
+            return 0.40f;
+        case MESH_FOOT_LOCKER:
+            return 0.42f;
         case MESH_BENCH:
             return 0.44f;
+        case MESH_COFFEE_TABLE:
+            return 0.45f;
+        case MESH_HAY:
+            return 0.46f;
         case MESH_SOFA:
+        case MESH_PALLET:
             return 0.48f;
         case MESH_BED:
             return 0.50f;
+        case MESH_AUTODOC:
+            return 0.54f;
         case MESH_CARDBOARD_BOX:
             return 0.56f;
+        case MESH_HOSPITAL_BED:
+            return 0.62f;
         case MESH_TABLE:
             return 0.72f;
         case MESH_DESK:
+        case MESH_METAL_CRATE:
             return 0.76f;
         case MESH_CRATE:
+        case MESH_LAB_BENCH:
             return 0.78f;
+        case MESH_POOL_TABLE:
+        case MESH_SAFE:
+            return 0.80f;
         case MESH_RACK:
+        case MESH_AIR_CONDITIONER:
+        case MESH_ANVIL:
             return 0.82f;
+        case MESH_WORKBENCH:
+            return 0.85f;
         case MESH_SINK:
             return 0.86f;
         case MESH_CUPBOARD:
         case MESH_COUNTER:
         case MESH_WASHER:
+        case MESH_GRILL:
+        case MESH_BARREL:
             return 0.88f;
         case MESH_OVEN:
             return 0.90f;
+        case MESH_DISPLAYCASE:
+            return 0.92f;
+        case MESH_FILING_CABINET:
+            return 1.24f;
         default:
             return 0.0f;
+    }
+}
+
+bool is_organic_hash_mesh( const std::uint16_t mesh_id ) noexcept
+{
+    switch( mesh_id ) {
+        case MESH_TREE:
+        case MESH_TREE_PINE:
+        case MESH_SHRUB:
+        case MESH_BOULDER:
+        case MESH_RUBBLE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool is_symmetric_mesh( const std::uint16_t mesh_id ) noexcept
+{
+    switch( mesh_id ) {
+        case MESH_TRASHCAN:
+        case MESH_TABLE:
+        case MESH_CRATE:
+        case MESH_CARDBOARD_BOX:
+        case MESH_INDOOR_PLANT:
+        case MESH_STOOL:
+        case MESH_RACK_COAT:
+        case MESH_WATER_HEATER:
+        case MESH_STANDING_TANK:
+        case MESH_PALLET:
+        case MESH_HYDRANT:
+        case MESH_FLOOR_LAMP:
+        case MESH_BARREL:
+        case MESH_MANNEQUIN:
+        case MESH_HAY:
+        case MESH_ANVIL:
+        case MESH_WATER_PUMP:
+        case MESH_STATUE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool is_row_aligned_mesh( const std::uint16_t mesh_id ) noexcept
+{
+    switch( mesh_id ) {
+        case MESH_BENCH:
+        case MESH_SANDBAG:
+        case MESH_JERSEY_BARRIER:
+        case MESH_ROAD_BARRIER:
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -296,14 +378,20 @@ float compute_mesh_yaw( const sprite_25d &s, const hd2d_grid_info &info,
     if( std::abs( s.angle_rad ) >= 1.0e-3f ) {
         return s.angle_rad;
     }
-    if( s.mesh_id == MESH_BENCH ) {
-        const bool ns = info.is_bench( gx, gy - 1 ) || info.is_bench( gx, gy + 1 );
-        const bool ew = info.is_bench( gx - 1, gy ) || info.is_bench( gx + 1, gy );
-        return ( ns && !ew ) ? ( PI_F * 0.5f ) : 0.0f;
+    if( is_organic_hash_mesh( s.mesh_id ) ) {
+        const std::uint32_t hx = ( static_cast<std::uint32_t>( s.tile_x ) * 73856093u ) ^
+                                 ( static_cast<std::uint32_t>( s.tile_y ) * 19349663u );
+        return static_cast<float>( hx % 32u ) * ( 2.0f * PI_F / 32.0f );
     }
-    if( s.mesh_id == MESH_TRASHCAN || s.mesh_id == MESH_TABLE ||
-        s.mesh_id == MESH_CRATE || s.mesh_id == MESH_CARDBOARD_BOX ) {
+    if( is_symmetric_mesh( s.mesh_id ) ) {
         return 0.0f;
+    }
+    if( is_row_aligned_mesh( s.mesh_id ) ) {
+        const bool ns = ( info.mesh_id_at( gx, gy - 1 ) == s.mesh_id ) ||
+                        ( info.mesh_id_at( gx, gy + 1 ) == s.mesh_id );
+        const bool ew = ( info.mesh_id_at( gx - 1, gy ) == s.mesh_id ) ||
+                        ( info.mesh_id_at( gx + 1, gy ) == s.mesh_id );
+        return ( ns && !ew ) ? ( PI_F * 0.5f ) : 0.0f;
     }
     const bool ns_same = ( info.mesh_id_at( gx, gy - 1 ) == s.mesh_id ) ||
                          ( info.mesh_id_at( gx, gy + 1 ) == s.mesh_id );
