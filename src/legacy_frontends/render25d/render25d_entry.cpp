@@ -623,6 +623,8 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     if( !ctx->frame.capture_valid ) {
         return false;
     }
+    ctx->frame.tile_w = tilecontext->get_tile_width();
+    ctx->frame.tile_h = tilecontext->get_tile_height();
     return render_captured_frame( renderer, dest, view_p, *ctx );
 }
 
@@ -647,6 +649,8 @@ bool draw_published_terrain_window( SDL_Renderer *renderer,
     if( !ok || !ctx->frame.capture_valid ) {
         return false;
     }
+    ctx->frame.tile_w = tilecontext->get_tile_width();
+    ctx->frame.tile_h = tilecontext->get_tile_height();
     const auto hdr = tilecontext->latest_snapshot_header();
     const tripoint_bub_ms view_p = hdr.has_value() ? hdr->ter_view_p : tripoint_bub_ms::zero;
     return render_captured_frame( renderer, dest, view_p, *ctx );

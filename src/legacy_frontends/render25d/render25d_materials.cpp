@@ -200,16 +200,10 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.geom = geom_hint::flat;
             prof.height_25d = 0.0f;
         } else {
-            const bool is_boxy = contains_any( sprite_id, {
-                "table", "counter", "desk", "crate", "box", "locker", "fridge", "freezer",
-                "rack", "shelf", "bookcase", "cabinet", "dresser", "bed", "sofa", "couch",
-                "bench", "stove", "oven", "washer", "dryer", "safe", "vending", "console",
-                "terminal", "computer", "control", "arcade", "tank", "barrel", "bin",
-                "trashcan", "toilet", "sink", "bathtub", "brazier", "fireplace", "forge",
-                "kiln", "sandbag", "barricade"
-            } );
-            prof.kind = is_boxy ? material_kind::wall : material_kind::entity;
-            prof.geom = is_boxy ? geom_hint::furniture : geom_hint::billboard;
+            // Furniture sprites have pre-drawn front faces and transparent borders;
+            // standing billboards preserve authentic art without broken cube seams.
+            prof.kind = material_kind::entity;
+            prof.geom = geom_hint::billboard;
             if( contains_any( sprite_id, { "console", "terminal", "computer", "control" } ) ) {
                 prof.kind = material_kind::emissive_prop;
                 prof.emissive = { 0.30f, 0.88f, 1.0f, 1.55f };
@@ -249,12 +243,9 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             prof.emissive = { 1.0f, 0.88f, 0.62f, 1.95f };
         }
     } else if( category == TILE_CATEGORY::VEHICLE_PART ) {
+        // Keep vehicle parts as layered, rotated flat quads so chassis/glass align seamlessly.
         prof.kind = material_kind::entity;
-        const bool is_boxy_veh = is_fg && contains_any( sprite_id, {
-            "board", "door", "quarterpanel", "windshield", "stowboard",
-            "cargo", "box", "fridge", "tank", "turret", "engine", "hood", "trunk"
-        } );
-        prof.geom = is_boxy_veh ? geom_hint::vehicle : geom_hint::flat;
+        prof.geom = geom_hint::flat;
         if( contains_any( sprite_id, { "headlight", "floodlight", "flashlight_on",
                                        "lantern_on", "lamp" } ) ) {
             prof.kind = material_kind::emissive_prop;

@@ -14,16 +14,14 @@ namespace
 {
 
 constexpr float PI_F = 3.14159265f;
-constexpr float HD2D_PITCH_RAD = 48.0f * PI_F / 180.0f;
-constexpr float HD2D_FOV_Y_RAD = 28.0f * PI_F / 180.0f;
+constexpr float HD2D_PITCH_RAD = 50.0f * PI_F / 180.0f;
+constexpr float HD2D_FOV_Y_RAD = 32.0f * PI_F / 180.0f;
 constexpr float BILLBOARD_TILT_COS = 0.9659258f; // cos(15 deg)
 constexpr float BILLBOARD_TILT_SIN = 0.2588190f; // sin(15 deg)
 constexpr float LEVEL_HEIGHT = 1.15f;
 constexpr float WALL_TALL_H = 1.15f;
 constexpr float WALL_HALF_H = 0.72f;
 constexpr float WALL_CUTAWAY_H = 0.38f;
-constexpr float FURN_BOX_H = 0.52f;
-constexpr float VEH_BOX_H = 0.50f;
 
 struct hd2d_grid_info {
     int gw = 0;
@@ -53,10 +51,6 @@ float box_height_for_geom( const geom_hint geom ) noexcept
             return WALL_TALL_H;
         case geom_hint::wall_half:
             return WALL_HALF_H;
-        case geom_hint::furniture:
-            return FURN_BOX_H;
-        case geom_hint::vehicle:
-            return VEH_BOX_H;
         default:
             return 0.0f;
     }
@@ -133,6 +127,36 @@ void push_quad( std::vector<gpu_quad_3d> &out,
         batches.push_back( { s.atlas_gpu, sc.emissive, sc.normal, idx, 1 } );
     } else {
         batches.back().count += 1;
+    }
+}
+
+void emit_flat_quad( std::vector<gpu_quad_3d> &out,
+                     std::vector<quad_batch_3d> &batches,
+                     const sprite_25d &s,
+                     const sidecar_textures &sc,
+                     const float wx0, const float wz0,
+                     const float w, const float h,
+                     const float y,
+                     const std::array<float, 4> &uv )
+{
+    if( std::abs( s.angle_rad ) > 1.0e-4f ) {
+        const float cx = wx0 + w * 0.5f;
+        const float cz = wz0 + h * 0.5f;
+        const float ca = std::cos( s.angle_rad );
+        const float sa = std::sin( s.angle_rad );
+        const std::array<float, 3> right{ w * ca, 0.0f, w * sa };
+        const std::array<float, 3> down{ -h * sa, 0.0f, h * ca };
+        const std::array<float, 3> origin{
+            cx - 0.5f * ( right[0] + down[0] ),
+            y,
+            cz - 0.5f * ( right[2] + down[2] )
+        };
+        push_quad( out, batches, s, sc, origin, right, down,
+        { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+    } else {
+        push_quad( out, batches, s, sc,
+        { wx0, y, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
+        { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
     }
 }
 
@@ -323,7 +347,7 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame, const bool hd2d_enabl
         const float cos_p = std::cos( HD2D_PITCH_RAD );
         const float f = 1.0f / std::tan( HD2D_FOV_Y_RAD * 0.5f );
         const float aspect = vp_w / vp_h;
-        const float dist = std::max( 1.05f * vis_y, 8.0f );
+        const float dist = std::max( 0.98f * vis_y, 8.0f );
         const float near_z = 1.0f;
         const float far_z = std::max( dist * 4.0f, 160.0f );
         const float a = far_z / ( far_z - near_z );
@@ -398,9 +422,7 @@ void build_hd2d_quads( const frame_25d &frame,
 
         if( !cam.hd2d_enabled ) {
             const float y = floor_y + static_cast<float>( ortho_seq++ ) * 0.0002f;
-            push_quad( out, batches, s, sc,
-            { wx0, y, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
-            { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+            emit_flat_quad( out, batches, s, sc, wx0, wz0, w, h, y, uv );
             continue;
         }
 
@@ -408,11 +430,13 @@ void build_hd2d_quads( const frame_25d &frame,
             float y_bias = 0.04f;
             if( s.geom == geom_hint::flat && info.in_bounds( gx, gy ) ) {
                 const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
-                y_bias = static_cast<float>( info.ground_layer[cidx]++ ) * 0.0015f;
+                const float layer = static_cast<float>( info.ground_layer[cidx]++ );
+                // Lift flat non-ground layers (e.g. rotated vehicle parts) above road surface.
+                y_bias = ( s.material_flag > 0.1f )
+                         ? ( 0.05f + layer * 0.004f )
+                         : ( layer * 0.0015f );
             }
-            push_quad( out, batches, s, sc,
-            { wx0, floor_y + y_bias, wz0 }, { w, 0.0f, 0.0f }, { 0.0f, 0.0f, h },
-            { 0.0f, 1.0f, 0.0f }, uv, s.color_mod );
+            emit_flat_quad( out, batches, s, sc, wx0, wz0, w, h, floor_y + y_bias, uv );
         } else if( s.geom == geom_hint::billboard ) {
             float z_bias = 0.0f;
             if( info.in_bounds( gx, gy ) ) {
