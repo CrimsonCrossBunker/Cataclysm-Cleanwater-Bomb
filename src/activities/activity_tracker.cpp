@@ -144,18 +144,16 @@ void activity_tracker::log_activity( const time_point &now, float new_level )
 
 void activity_tracker::new_turn( const time_point &now, bool sleeping )
 {
-    // CTLG #26 (9f81b471d, fairyarmadillo) & #2759 (4a6bb05c, b280bd73, aattss), CC-BY-SA-3.0:
-    // high-impact effort produces fatigue beyond its calorie cost.
-    // These are millicalories of additional weariness settled once per active turn.
+    // Adapted from CTLG #26 (9f81b471d, fairyarmadillo) & #2759 (4a6bb05c, b280bd73, aattss), CC-BY-SA-3.0.
+    // CCB balance calibration: scale extra weariness per active turn to realistic EPOC/anaerobic overhead
+    // (~10-29% of BMR burn for active through explosive tiers; 0 for moderate and brisk).
     float fatigue_per_level = 0.0f;
     if( current_activity > EXTRA_EXERCISE ) {
-        fatigue_per_level = 120.0f;
+        fatigue_per_level = 6.0f;
     } else if( current_activity > ACTIVE_EXERCISE ) {
-        fatigue_per_level = 50.0f;
+        fatigue_per_level = 4.0f;
     } else if( current_activity > BRISK_EXERCISE ) {
-        fatigue_per_level = 25.0f;
-    } else if( current_activity > MODERATE_EXERCISE ) {
-        fatigue_per_level = 12.5f;
+        fatigue_per_level = 2.0f;
     }
     tracker += std::lround( current_activity * fatigue_per_level );
     float base_activity_level = sleeping ? SLEEP_EXERCISE : NO_EXERCISE;
