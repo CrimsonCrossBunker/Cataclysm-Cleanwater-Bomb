@@ -239,6 +239,49 @@ static bool client_activate_item_impl( ccb::sim::WorldRuntime &rt, const item_lo
     return true;
 }
 
+bool send_bionic_inventory_activity( ccb::sim::WorldRuntime &rt, const bionic_id &type,
+                                     unsigned int uid, bionic_action action,
+                                     const bionic_activation_choices &selected )
+{
+    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
+    view.set_execution( activity_execution::presentation );
+    if( !begin_client_inventory_activity( rt, view ) ) {
+        return true;
+    }
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
+        out.member( "kind", action == bionic_action::activate ? "bionic_activation" :
+                    "bionic_deactivation" );
+        out.member( "bionic_uid", uid );
+        out.member( "bionic_type", type );
+        if( selected.target ) {
+            out.member( "target", *selected.target );
+        }
+        if( selected.martial_style ) {
+            out.member( "martial_style", *selected.martial_style );
+        }
+        if( selected.water_corpse ) {
+            out.member( "water_corpse", *selected.water_corpse );
+        }
+        out.member( "weapon", selected.weapon );
+        if( selected.remote_vehicle ) {
+            out.member( "remote_vehicle_action", selected.remote_vehicle->remote_vehicle_action );
+            out.member( "remote_vehicle_uid", selected.remote_vehicle->remote_vehicle_uid );
+        }
+        if( selected.radio ) {
+            out.member( "radio", *selected.radio );
+        }
+        if( selected.unwield ) {
+            out.member( "unwield" );
+            out.start_object();
+            out.member( "action", selected.unwield->action );
+            out.member( "container", selected.unwield->container );
+            out.member( "pocket", selected.unwield->pocket );
+            out.end_object();
+        }
+    } );
+    return true;
+}
+
 std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bionic &bio,
         bionic_action action, const bionic_activation_choices *choices )
 {
@@ -265,10 +308,19 @@ std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bion
         avatar_action::fire_ranged_bionic( who, *gun, bio.get_uid() );
         return true;
     }
-    if( !supports_owned_bionic_action( bio, action ) ) {
-        ccb::sim::messages::push( &rt, m_info,
-                                  _( "This bionic action is not supported in multiplayer yet." ) );
+    if( action == bionic_action::activate && !bio.info().activated &&
+        !bio.info().activate_remove_cbm ) {
         return false;
+    }
+    if( !supports_owned_bionic_action( bio, action ) ) {
+        const std::string prompt_text = action == bionic_action::activate ?
+                                        _( "Activate this bionic?" ) :
+                                        _( "Deactivate this bionic?" );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
+                ccb::protocol::ChoiceSpec::confirm( "mp::bionic_action", prompt_text ) );
+        if( ans != nullptr && ( !ans->confirmed || ans->cancelled ) ) {
+            return false;
+        }
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     const unsigned int uid = bio.get_uid();
@@ -286,43 +338,7 @@ std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bion
           !valid_bionic_activation_choices( who, **current, *selected ) ) ) {
         return false;
     }
-    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
-    view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( rt, view ) ) {
-        return true;
-    }
-    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
-        out.member( "kind", action == bionic_action::activate ? "bionic_activation" :
-                    "bionic_deactivation" );
-        out.member( "bionic_uid", uid );
-        out.member( "bionic_type", type );
-        if( selected->target ) {
-            out.member( "target", *selected->target );
-        }
-        if( selected->martial_style ) {
-            out.member( "martial_style", *selected->martial_style );
-        }
-        if( selected->water_corpse ) {
-            out.member( "water_corpse", *selected->water_corpse );
-        }
-        out.member( "weapon", selected->weapon );
-        if( selected->remote_vehicle ) {
-            out.member( "remote_vehicle_action", selected->remote_vehicle->remote_vehicle_action );
-            out.member( "remote_vehicle_uid", selected->remote_vehicle->remote_vehicle_uid );
-        }
-        if( selected->radio ) {
-            out.member( "radio", *selected->radio );
-        }
-        if( selected->unwield ) {
-            out.member( "unwield" );
-            out.start_object();
-            out.member( "action", selected->unwield->action );
-            out.member( "container", selected->unwield->container );
-            out.member( "pocket", selected->unwield->pocket );
-            out.end_object();
-        }
-    } );
-    return true;
+    return send_bionic_inventory_activity( rt, type, uid, action, *selected );
 }
 } // namespace
 
