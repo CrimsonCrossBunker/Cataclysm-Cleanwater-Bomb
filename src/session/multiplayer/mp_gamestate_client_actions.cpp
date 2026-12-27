@@ -216,7 +216,7 @@ void client_cancel_firearm_activity( ccb::sim::WorldRuntime &rt, bool unload_ras
     out.member( "request", session.client_firearm.next_request++ );
     out.member( "unload_ras", unload_ras );
     out.end_object();
-    client_send( session, encoded.str() );
+    client_send( session, stamp_client_action_seq( session, encoded.str() ) );
     rt.u().set_moves( 0 );
     client_mark_action_sent( session );
 }
@@ -263,7 +263,7 @@ void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &
     out.member( "grant_seq", session.client_turn.client_last_grant_seq );
     out.end_object();
     view.phase = firearm_view_phase::pending;
-    client_send( session, encoded.str() );
+    client_send( session, stamp_client_action_seq( session, encoded.str() ) );
     who.set_moves( 0 );
     client_mark_action_sent( session );
 }
@@ -309,7 +309,7 @@ bool client_name_monster( ccb::sim::WorldRuntime &rt, const monster &subject,
     out.member( "peek_request", request );
     out.member( "name", name );
     out.end_object();
-    client_send( session, text.str() );
+    client_send( session, stamp_client_action_seq( session, text.str() ) );
     return true;
 }
 
@@ -351,7 +351,7 @@ void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &inten
     out.member( "inventory_revision", session.client_pickup.revision );
     out.member( "grant_seq", session.client_turn.client_last_grant_seq );
     out.end_object();
-    client_send( session, encoded.str() );
+    client_send( session, stamp_client_action_seq( session, encoded.str() ) );
     who.set_moves( 0 );
     client_mark_action_sent( session );
 }
@@ -417,7 +417,7 @@ void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &ta
         }
     }
     out.end_object();
-    client_send( session, text.str() );
+    client_send( session, stamp_client_action_seq( session, text.str() ) );
     who.set_moves( 0 );
     client_mark_action_sent( session );
 }
