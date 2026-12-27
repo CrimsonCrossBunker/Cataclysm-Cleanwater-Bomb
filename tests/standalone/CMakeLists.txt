@@ -487,3 +487,9 @@ if(WIN32)
 endif()
 add_test(NAME sim_thread_bridge COMMAND sim_thread_bridge_test)
 set_tests_properties(sim_thread_bridge PROPERTIES TIMEOUT 30)
+
+add_executable(dedicated_server_contracts_test
+    dedicated_server_contracts_test.cpp
+    "${CCB_ROOT}/src/session/dedicated_server_config.cpp")
+target_include_directories(dedicated_server_contracts_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME dedicated_server_contracts COMMAND dedicated_server_contracts_test)
