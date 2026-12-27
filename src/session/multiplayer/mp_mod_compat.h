@@ -3,6 +3,9 @@
 #define CATA_SRC_MP_MOD_COMPAT_H
 
 #include <string>
+#include <vector>
+
+#include "domains/systems/type_id.h"
 
 class mod_manager;
 
@@ -27,6 +30,12 @@ mod_coop mod_coop_status( const std::string &ident, const mod_manager *mman = nu
 
 // The co-op note for a mod, or "" when none.  Plain text (no color tags).
 std::string mod_coop_note( const std::string &ident, const mod_manager *mman = nullptr );
+
+// Ordered "id@version" keys and deterministic 64-hex content hash preserving load order.
+std::vector<std::string> ordered_mod_tokens( const mod_manager &mman,
+        const std::vector<mod_id> &active_mods );
+std::string compute_content_hash( const mod_manager &mman,
+                                  const std::vector<mod_id> &active_mods );
 
 } // namespace cata_mp
 
