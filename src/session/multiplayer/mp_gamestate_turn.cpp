@@ -70,6 +70,44 @@ static void activate_resident_region( ccb::sim::WorldRuntime &rt, map &terrain )
     }
     terrain.spawn_monsters( true, true, &loaded );
 }
+static void handle_missing_remote_actor( ccb::sim::WorldRuntime &rt,
+        remote_player_session &recipient )
+{
+    recipient.turn.granted_this_turn = false;
+    const npc *retained = recipient.actor.retained( *rt.npc_lifetimes() );
+    if( retained && !retained->is_dead_state() ) {
+        // Temporary unload or removal from the tracker is not death. Do
+        // not grant actions until native loading restores this same actor.
+        return;
+    }
+    if( recipient.turn.proxy_was_alive ) {
+        mp_log( "[cdda-mp] PROXY-DIED: notifying client and disconnecting" );
+        if( auto srv = get_active_server( *rt.multiplayer_session() ) ) {
+            srv->post_send( recipient.admission, "{\"type\":\"you_died\"}\n" );
+            std::this_thread::sleep_for( std::chrono::milliseconds( 200 ) );
+        }
+        recipient.turn.proxy_was_alive = false;
+        remove_remote_player( rt, recipient );
+    }
+}
+
+static void send_remote_turn_sync( ccb::sim::WorldRuntime &rt,
+                                   remote_player_session &recipient )
+{
+    auto srv = get_active_server( *rt.multiplayer_session() );
+    if( !srv ) {
+        return;
+    }
+    const std::string mapm = build_map_sync( rt, recipient );
+    if( !mapm.empty() ) {
+        srv->post_send( recipient.admission, mapm + "\n" );
+    }
+    srv->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
+    const std::string om = build_overmap_sync( rt, recipient );
+    if( !om.empty() ) {
+        srv->post_send( recipient.admission, om + "\n" );
+    }
+}
 } // namespace
 
 namespace ccb::internal::mp_split
@@ -83,30 +121,7 @@ void grant_remote_turn( ccb::sim::WorldRuntime &rt, remote_player_session &recip
     }
     npc *remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
-        recipient.turn.granted_this_turn = false;
-        const npc *retained = recipient.actor.retained( *rt.npc_lifetimes() );
-        if( retained && !retained->is_dead_state() ) {
-            // Temporary unload or removal from the tracker is not death. Do
-            // not grant actions until native loading restores this same actor.
-            return;
-        }
-
-        // If we previously had a live proxy and it's now gone, treat it as a
-        // death (monsters on the host's side killed the NPC representing the
-        // client).  Notify the client cleanly so they get a "You died." flow
-        // instead of a silent "Lost connection to server" 20 seconds later
-        // when something else times out.  Then tear down the host-side state.
-        if( recipient.turn.proxy_was_alive ) {
-            mp_log( "[cdda-mp] PROXY-DIED: notifying client and disconnecting" );
-            if( auto srv = get_active_server( *rt.multiplayer_session() ) ) {
-                srv->post_send( recipient.admission, "{\"type\":\"you_died\"}\n" );
-                // Brief flush window so the packet leaves before the socket
-                // is torn down — same pattern as notify_client_host_died.
-                std::this_thread::sleep_for( std::chrono::milliseconds( 200 ) );
-            }
-            recipient.turn.proxy_was_alive = false;
-            remove_remote_player( rt, recipient );
-        }
+        handle_missing_remote_actor( rt, recipient );
         return;
     }
     recipient.turn.proxy_was_alive = true;
@@ -119,52 +134,20 @@ void grant_remote_turn( ccb::sim::WorldRuntime &rt, remote_player_session &recip
         remote->set_moves( recipient.turn.remote_moves );
     }
     recipient.turn.client_acted_this_turn = false;
-    // The native character phase already replenished AP and applied effect
-    // penalties. Grant that resulting budget, including carried action debt.
     recipient.turn.granted_this_turn = ( recipient.turn.remote_moves > 0 );
     if( recipient.turn.granted_this_turn ) {
         recipient.turn.grant_seq = ++rt.multiplayer_session()->grant_sequence;
+        recipient.wait_started_at = std::chrono::steady_clock::now();
     }
-    const player_activity &ha = rt.u().mind().activity;
-    // turn= is the shared game clock (the client logs calendar_turn in its state
-    // packets) — use it to align the host and client logs by game turn, immune to
-    // wall-clock skew.  Safe to read here: grant_client_turn runs on the game
-    // thread.
+    const bool host_has_avatar = !is_server_mode( *rt.multiplayer_session() );
+    const std::string host_act = ( host_has_avatar && rt.u().mind().activity ) ?
+                                 rt.u().mind().activity.id().str() : "none";
     mp_log( "[cdda-mp] grant_client_turn: remote_moves=" + std::to_string(
                 recipient.turn.remote_moves ) +
             " seq=" + std::to_string( recipient.turn.grant_seq ) +
             " turn=" + std::to_string( to_turn<int>( calendar::now( rt ) ) ) +
-            " host_act=" + ( ha ? ha.id().str() : "none" ) );
-    // The owned-character world phase regenerates stamina once, independently
-    // of grant delivery or AP debt; do not regenerate it again here.
-    auto srv = get_active_server( *rt.multiplayer_session() );
-    if( srv ) {
-        // NOTE: do NOT throttle this broadcast during fast-forward. The grant
-        // itself (g_remote_moves / g_grant_seq) is delivered to the client INSIDE
-        // serialize_remote_player_state — skipping the broadcast skips the grant,
-        // which starved the client of grants and deadlocked both sides (client
-        // waits for a grant that never comes; host waits for its ack). The FF
-        // wire-flood/drift needs a fix that throttles only the heavy map/state
-        // delta while still delivering every grant — reverted 2026-06-21.
-        // Send map terrain BEFORE the position update so the client's
-        // MAPBUFFER already has correct tiles (e.g. bridge deck at z=1)
-        // by the time client_teleport_avatar fires update_map.  If map_sync
-        // arrives after remote_player_state the client loads stale disk tiles
-        // (t_open_air) first, gravity_check fires, and the client falls.
-        const std::string mapm = build_map_sync( rt, recipient );
-        if( !mapm.empty() ) {
-            srv->post_send( recipient.admission, mapm + "\n" );
-        }
-        srv->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
-        // Stream the host's overmap region so the client's far-map (cities/
-        // roads/biomes) matches instead of its own non-deterministic regen.
-        // Returns "" unless this is the first sync or the host moved a step,
-        // so it's cheap on the steady-state path.
-        const std::string om = build_overmap_sync( rt, recipient );
-        if( !om.empty() ) {
-            srv->post_send( recipient.admission, om + "\n" );
-        }
-    }
+            " host_act=" + host_act );
+    send_remote_turn_sync( rt, recipient );
 }
 
 bool remote_turns_pending( const world_session &session )
@@ -275,102 +258,53 @@ void finish_remote_character_turn( npc &actor )
         return;
     }
     world_session &session = *rt->multiplayer_session();
-    if( auto *peer = session.find_remote( actor.getID() ) ) {
-        if( peer->actor.owns_instance( &actor, *rt->npc_lifetimes() ) ) {
-            peer->turn.remote_moves = actor.get_moves();
-            if( peer->inventory_before_turn ) {
-                const auto update = make_inventory_turn_update( actor, *peer->inventory_before_turn,
-                                    peer->pickup );
-                peer->inventory_before_turn.reset();
-                if( update ) {
-                    if( const auto server = get_active_server( session ) ) {
-                        server->post_send( peer->admission, *update + "\n" );
-                    }
-                }
-            }
+    auto *peer = session.find_remote( actor.getID() );
+    if( !peer || !peer->actor.owns_instance( &actor, *rt->npc_lifetimes() ) ) {
+        return;
+    }
+    peer->turn.remote_moves = actor.get_moves();
+    if( !peer->inventory_before_turn ) {
+        return;
+    }
+    const auto update = make_inventory_turn_update( actor, *peer->inventory_before_turn,
+                        peer->pickup );
+    peer->inventory_before_turn.reset();
+    if( update ) {
+        if( const auto server = get_active_server( session ) ) {
+            server->post_send( peer->admission, *update + "\n" );
         }
     }
 }
 
 void grant_client_turn( ccb::sim::WorldRuntime &rt )
 {
-    // Capture the world seed each host turn (game-thread read of get_seed)
-    // so the network thread can put it in the join 'welcome' without touching
-    // game state. Runs before the connected-check so it's current the moment a
-    // client joins. Seed is constant for a session; the store is idempotent.
     world_session &session = *rt.multiplayer_session();
     const auto *sim = rt.sim_ops();
     const auto *ops = rt.session_domain_ops();
+    const auto srv = get_active_server( session );
+    const bool host_has_avatar = !is_server_mode( session ) && ( !srv || srv->host_has_avatar() );
     session.host_info.seed = sim != nullptr ? sim->seed() : 0;
     session.host_info.north_america_world = ops != nullptr && ops->north_america_world( rt );
-    // Capture the host avatar's OMT for the join 'welcome' so a client spawns into
-    // the host's area, not its own scenario start_location.
-    mp_capture_host_omt( session, rt.u().pos_abs_omt() );
+    session.host_info.current_turn = to_turn<int>( calendar::now( rt ) );
+    if( host_has_avatar ) {
+        mp_capture_host_omt( session, rt.u().pos_abs_omt() );
+        mp_set_host_player_name( session, rt.u().identity().name );
+    }
     if( WORLD *cur = rt.current_world() ) {
         mp_set_host_world_name( session, cur->world_name );
         session.host_info.world = cur->identity();
     }
-    // Cache the host's character name for the join 'welcome' so the client's
-    // join dialog can show whose game it is. Runs before the connected-check so
-    // it's current the moment a client probes.
-    mp_set_host_player_name( session, rt.u().identity().name );
     session.hosting.update_welcome( session.host_info );
     for( auto it = session.remote_players.begin(); it != session.remote_players.end(); ) {
-        cata_mp::remote_player_session &recipient = *it++->second;
+        remote_player_session &recipient = *it++->second;
         grant_remote_turn( rt, recipient );
     }
 }
 
-void wait_for_client_action( ccb::sim::WorldRuntime &rt )
-{
-    // Every admitted player with a positive action budget must finish this
-    // turn. A reply, disconnect or AP debt affects only its own participant.
-    process_mp_events( rt );
-    world_session &session = *rt.multiplayer_session();
-    if( !remote_turns_pending( session ) ) {
-        return;
-    }
-    session.host_waiting_for_clients = true;
-    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    std::string previous_activity = rt.u().mind().activity ?
-                                    rt.u().mind().activity.id().str() : "";
-    const auto *ops = rt.session_domain_ops();
-    while( ( ops == nullptr || !ops->is_quitting( rt ) ) && remote_turns_pending( session ) ) {
-        get_mp_queue( session ).wait_for_event( std::chrono::milliseconds( 16 ) );
-        process_mp_events( rt );
-        if( !remote_turns_pending( session ) ) {
-            break;
-        }
-        const std::string activity = rt.u().mind().activity ?
-                                     rt.u().mind().activity.id().str() : "";
-        if( activity != previous_activity ) {
-            host_broadcast_post_action( rt );
-            previous_activity = activity;
-        }
-        // Keep zoom, activity cancellation and window events responsive without
-        // introducing a blocking gameplay input poll into the network wait.
-        ccb::sim::session::pump_input_events();
-        handle_key_blocking_activity( 16 );
-        ccb::sim::session::ensure_mp_hud();
-        ccb::sim::session::pump_input_events();
-        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if( std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - session.presentation.last_redraw ).count() > 100 ) {
-            ccb::sim::session::redraw_viewport();
-            session.presentation.last_redraw = now;
-        }
-    }
-    session.host_waiting_for_clients = false;
-    session.host_wait_elapsed_ms = static_cast<int>(
-                                       std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now() - start ).count() );
-    ccb::sim::session::invalidate_main_ui();
-    ccb::sim::session::redraw_viewport();
-}
-
 bool host_is_in_wait_activity( const ccb::sim::WorldRuntime &rt )
 {
-    if( !is_hosting( *rt.multiplayer_session() ) ) {
+    const world_session &session = *rt.multiplayer_session();
+    if( !is_hosting( session ) || is_server_mode( session ) ) {
         return false;
     }
     return is_wait_activity( rt.u().mind().activity.id().str() );
@@ -424,14 +358,17 @@ bool should_fast_forward( const ccb::sim::WorldRuntime &rt )
     if( !is_hosting( session ) && !is_client_mode( session ) ) {
         return false;
     }
-    const Character &u = rt.u();
-    const player_activity &activity = u.mind().activity;
-    if( !u.has_effect( effect_sleep ) &&
-        ( !activity || !is_passive_activity( activity.id().str() ) ) ) {
-        return false;
+    const auto srv = get_active_server( session );
+    const bool host_has_avatar = !is_server_mode( session ) && ( !srv || srv->host_has_avatar() );
+    if( host_has_avatar ) {
+        const Character &u = rt.u();
+        const player_activity &activity = u.mind().activity;
+        if( !u.has_effect( effect_sleep ) &&
+            ( !activity || !is_passive_activity( activity.id().str() ) ) ) {
+            return false;
+        }
     }
     if( is_client_mode( session ) ) {
-        // The client cannot infer group readiness from the host alone.
         return session.client_turn.group_fast_forward;
     }
     bool participants = false;
@@ -547,7 +484,7 @@ void notify_client_host_died( world_session &session )
 void mp_after_quicksave( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
-    if( is_host_mode( session ) && is_hosting( session ) ) {
+    if( is_mp_mode( session ) && is_hosting( session ) ) {
         ccb::sim::messages::push( &rt, m_good,
                                   _( "The shared world and guest characters have been saved." ) );
     } else if( is_client_mode( session ) ) {
@@ -559,7 +496,7 @@ void mp_after_quicksave( ccb::sim::WorldRuntime &rt )
 
 void mp_notify_session_ending( world_session &session )
 {
-    if( is_host_mode( session ) ) {
+    if( is_mp_mode( session ) ) {
         auto srv = get_active_server( session );
         if( srv ) {
             srv->post_broadcast( "{\"type\":\"session_ending\",\"from\":\"host\"}\n" );
