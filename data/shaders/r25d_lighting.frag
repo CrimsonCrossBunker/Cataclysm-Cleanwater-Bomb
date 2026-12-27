@@ -15,7 +15,7 @@ layout(set = 3, binding = 0) uniform LightingParams {
     vec4 sun_params;       // xy = sun_dir, z = sun_elev, w = daylight
     vec4 sun_color;        // rgb = color, a = shadows_on
     vec4 ambient_color;    // rgb = color, a = time_sec
-    vec4 light_meta;       // x = num_lights, y = debug_on, z = focus_depth, w = far_terrain_on
+    vec4 light_meta;       // x = num_lights, y = debug_on, z = focus_depth, w = horizon_v (-10 if far off)
     vec4 cam_eye_params;   // xyz = eye_pos, w = ssao_on
     vec4 lights_pos_rad[32];
     vec4 lights_col_flicker[32];
@@ -145,8 +145,10 @@ void main()
     vec3 albedo = max( albedo_s.rgb, vec3( 0.0 ) );
     vec3 emissive = max( emissive_s.rgb, vec3( 0.0 ) );
     if( albedo_s.a < 0.005 || wpos.w <= 0.001 ) {
-        if( light_meta.w > 0.5 ) {
+        if( light_meta.w > -5.0 && v_uv.y <= light_meta.w ) {
             out_lit = vec4( compute_sky_horizon( v_uv.y, sun_params.w, sun_color.rgb ), 1.0 );
+        } else if( light_meta.w > -5.0 ) {
+            out_lit = vec4( vec3( 0.02, 0.022, 0.028 ), 1.0 );
         } else {
             out_lit = vec4( albedo + emissive, albedo_s.a );
         }

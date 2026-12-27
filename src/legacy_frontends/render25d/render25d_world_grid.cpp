@@ -7,7 +7,10 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -24,10 +27,13 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/calendar_queries.h"
 #include "domains/systems/options.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -38,7 +44,7 @@ namespace
 {
 
 constexpr float PI_F = 3.14159265f;
-constexpr int GRID_MARGIN_TILES = 10;
+constexpr int SNAP_HALF_EXTENT = 54;
 constexpr std::size_t MAX_POINT_LIGHTS = 32;
 constexpr float TERRAIN_LEVEL_HEIGHT = 1.38f;
 constexpr double TERRAIN_VERT_SCALE = TERRAIN_LEVEL_HEIGHT / north_america::floor_height_m;
@@ -49,32 +55,101 @@ constexpr int OMT_SPAN_X = SEEX * 2;
 constexpr int OMT_SPAN_Y = SEEY * 2;
 constexpr int OMT_CORNERS_X = OMT_SPAN_X + 1;
 constexpr int OMT_CORNERS_Y = OMT_SPAN_Y + 1;
+constexpr int LOD_OMT_RADIUS = 24;
+constexpr int LOD_ELEV_STEP = 12;
+
+struct published_light {
+    int tx = 0;
+    int ty = 0;
+    float radius_tiles = 1.0f;
+    float intensity = 0.0f;
+    std::array<float, 3> color{ 1.0f, 0.92f, 0.78f };
+    float flicker = 0.0f;
+};
+
+struct light_candidate {
+    int tx = 0;
+    int ty = 0;
+    float luminance = 0.0f;
+    std::array<float, 3> color{ 1.0f, 0.92f, 0.78f };
+    float flicker = 0.0f;
+};
+
+struct published_world_25d {
+    int view_z = 0;
+    int player_bub_x = 0;
+    int player_bub_y = 0;
+    int grid_w = 0;
+    int grid_h = 0;
+    int grid_min_x = 0;
+    int grid_min_y = 0;
+    int abs_origin_x = 0;
+    int abs_origin_y = 0;
+    int cam_abs_x = 0;
+    int cam_abs_y = 0;
+    float sun_dir_x = 0.45f;
+    float sun_dir_y = -0.65f;
+    float sun_elevation = 0.65f;
+    float daylight = 1.0f;
+    float rain_intensity = 0.0f;
+    float snow_intensity = 0.0f;
+    float sun_multiplier = 1.0f;
+    std::array<float, 3> sun_color{ 1.0f, 0.96f, 0.86f };
+    std::array<float, 3> ambient_color{ 0.28f, 0.34f, 0.48f };
+    std::vector<std::uint8_t> grid_rgba;
+    std::vector<cell_semantics_25d> cell_meta;
+    std::vector<published_light> lights;
+    bool terrain_height_active = false;
+    bool far_terrain_active = false;
+    double terrain_ref_m = 0.0;
+    std::vector<float> terrain_corners;
+    std::vector<float> terrain_flat_y;
+    std::vector<std::uint8_t> terrain_mode;
+    std::vector<float> water_depth;
+    std::shared_ptr<const lod_world_atlas> lod_atlas;
+};
+
+struct snapshot_slot {
+    std::mutex mu;
+    std::shared_ptr<const published_world_25d> current;
+};
+
+snapshot_slot &get_snapshot_slot()
+{
+    static snapshot_slot slot;
+    return slot;
+}
 
 struct omt_elev_block {
     std::array<double, OMT_CORNERS_X *OMT_CORNERS_Y> metres{};
 };
 
-struct elev_cache_state {
+struct sim_caches {
     const WORLD *world = nullptr;
     std::string dimension;
-    std::unordered_map<point_abs_omt, omt_elev_block> blocks;
+    std::unordered_map<point_abs_omt, omt_elev_block> elev_blocks;
+    std::shared_ptr<const lod_world_atlas> lod_atlas;
+    point_abs_omt lod_center_omt;
+    bool lod_valid = false;
+    bool lod_elev_on = false;
+    std::uint64_t next_atlas_serial = 1;
 };
 
-elev_cache_state &get_elev_cache()
+sim_caches &get_sim_caches()
 {
-    static elev_cache_state cache;
-    return cache;
+    static sim_caches c;
+    return c;
 }
 
 double sample_cached_elevation( const ccb::sim::WorldRuntime *runtime,
                                 const point_abs_ms &pos )
 {
-    elev_cache_state &cache = get_elev_cache();
+    sim_caches &cache = get_sim_caches();
     const point_abs_omt tile = project_to<coords::omt>( pos );
-    auto it = cache.blocks.find( tile );
-    if( it == cache.blocks.end() ) {
-        if( cache.blocks.size() >= 2048 ) {
-            cache.blocks.clear();
+    auto it = cache.elev_blocks.find( tile );
+    if( it == cache.elev_blocks.end() ) {
+        if( cache.elev_blocks.size() >= 2048 ) {
+            cache.elev_blocks.clear();
         }
         const point_abs_ms start = project_to<coords::ms>( tile );
         const double h00 = north_america::surface_elevation( runtime, start );
@@ -95,7 +170,7 @@ double sample_cached_elevation( const ccb::sim::WorldRuntime *runtime,
                     top + ( bot - top ) * fy;
             }
         }
-        it = cache.blocks.emplace( tile, block ).first;
+        it = cache.elev_blocks.emplace( tile, block ).first;
     }
     const point_abs_ms start = project_to<coords::ms>( tile );
     const int lx = std::clamp( pos.x() - start.x(), 0, OMT_SPAN_X );
@@ -103,32 +178,119 @@ double sample_cached_elevation( const ccb::sim::WorldRuntime *runtime,
     return it->second.metres[static_cast<std::size_t>( ly ) * OMT_CORNERS_X + lx];
 }
 
-struct light_candidate {
-    int tx = 0;
-    int ty = 0;
-    float luminance = 0.0f;
-    std::array<float, 3> color{ 1.0f, 0.92f, 0.78f };
-    float flicker = 0.0f;
-};
-
-void compute_camera_origin( frame_25d &frame, const tripoint_bub_ms &view_p ) noexcept
+bool contains_sv( const std::string_view text, const std::string_view needle ) noexcept
 {
-    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
-    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
-    for( const sprite_25d &s : frame.sprites ) {
-        if( s.z_delta == view_p.z() && s.material_flag < 0.1f ) {
-            frame.grid_origin_px_x = s.dst_rect[0] - static_cast<float>( s.tile_x ) * tw;
-            frame.grid_origin_px_y = s.dst_rect[1] - static_cast<float>( s.tile_y ) * th;
-            return;
-        }
-    }
-    frame.grid_origin_px_x = static_cast<float>( frame.viewport_w ) * 0.5f -
-                             static_cast<float>( view_p.x() ) * tw - tw * 0.5f;
-    frame.grid_origin_px_y = static_cast<float>( frame.viewport_h ) * 0.5f -
-                             static_cast<float>( view_p.y() ) * th - th * 0.5f;
+    return text.find( needle ) != std::string_view::npos;
 }
 
-void compute_sun_and_ambient( frame_25d &frame, const level_cache &cache ) noexcept
+std::uint8_t classify_omt_biome( const north_america::terrain wk, const std::string_view id ) noexcept
+{
+    if( wk == north_america::terrain::ocean ) {
+        return 1;
+    }
+    if( wk == north_america::terrain::lake ) {
+        return 2;
+    }
+    if( wk == north_america::terrain::river ) {
+        return 3;
+    }
+    if( contains_sv( id, "ocean" ) || contains_sv( id, "sea" ) ||
+        contains_sv( id, "lake" ) || contains_sv( id, "river" ) ||
+        contains_sv( id, "pond" ) ) {
+        return 2;
+    }
+    if( contains_sv( id, "forest" ) || contains_sv( id, "woods" ) ||
+        contains_sv( id, "orchard" ) || contains_sv( id, "grove" ) ) {
+        return 4;
+    }
+    if( contains_sv( id, "swamp" ) || contains_sv( id, "marsh" ) ||
+        contains_sv( id, "bog" ) || contains_sv( id, "wetland" ) ) {
+        return 5;
+    }
+    if( contains_sv( id, "road" ) || contains_sv( id, "highway" ) ||
+        contains_sv( id, "bridge" ) || contains_sv( id, "street" ) ) {
+        return 6;
+    }
+    if( contains_sv( id, "house" ) || contains_sv( id, "store" ) ||
+        contains_sv( id, "shop" ) || contains_sv( id, "apt" ) ||
+        contains_sv( id, "office" ) || contains_sv( id, "factory" ) ||
+        contains_sv( id, "warehouse" ) || contains_sv( id, "garage" ) ||
+        contains_sv( id, "hospital" ) || contains_sv( id, "school" ) ||
+        contains_sv( id, "mall" ) ) {
+        return 7;
+    }
+    if( contains_sv( id, "parking" ) || contains_sv( id, "urban" ) ||
+        contains_sv( id, "concrete" ) || contains_sv( id, "plaza" ) ) {
+        return 8;
+    }
+    return 0;
+}
+
+std::shared_ptr<const lod_world_atlas> ensure_sim_lod_atlas(
+    const ccb::sim::WorldRuntime *runtime,
+    const point_abs_omt &center_omt,
+    const bool elev_on,
+    const bool na_active )
+{
+    sim_caches &sc = get_sim_caches();
+    if( sc.lod_valid && sc.lod_atlas && sc.lod_center_omt == center_omt &&
+        sc.lod_elev_on == elev_on ) {
+        return sc.lod_atlas;
+    }
+    auto atlas = std::make_shared<lod_world_atlas>();
+    atlas->serial = sc.next_atlas_serial++;
+    atlas->omt_origin_x = center_omt.x() - LOD_OMT_RADIUS;
+    atlas->omt_origin_y = center_omt.y() - LOD_OMT_RADIUS;
+    atlas->omt_w = LOD_OMT_RADIUS * 2 + 1;
+    atlas->omt_h = LOD_OMT_RADIUS * 2 + 1;
+    atlas->elev_active = elev_on;
+    atlas->elev_step = LOD_ELEV_STEP;
+    const point_abs_omt omt_min( atlas->omt_origin_x, atlas->omt_origin_y );
+
+    std::vector<north_america::terrain> water;
+    if( na_active ) {
+        water = north_america::cached_terrain_rect( runtime, omt_min, atlas->omt_w, atlas->omt_h );
+    }
+    const std::size_t omt_cells = static_cast<std::size_t>( atlas->omt_w * atlas->omt_h );
+    atlas->biome.resize( omt_cells, 0 );
+    for( int dy = 0; dy < atlas->omt_h; ++dy ) {
+        for( int dx = 0; dx < atlas->omt_w; ++dx ) {
+            const std::size_t i = static_cast<std::size_t>( dy * atlas->omt_w + dx );
+            const north_america::terrain wk = water.empty() ? north_america::terrain::land : water[i];
+            const oter_id &om_ter = overmap_buffer.ter_existing(
+                                        tripoint_abs_omt( omt_min + point( dx, dy ), 0 ) );
+            atlas->biome[i] = classify_omt_biome( wk, om_ter.id().str() );
+        }
+    }
+
+    const point_abs_ms ms_min = project_to<coords::ms>( omt_min );
+    atlas->elev_origin_x = ms_min.x();
+    atlas->elev_origin_y = ms_min.y();
+    atlas->elev_w = ( atlas->omt_w * OMT_SPAN_X ) / LOD_ELEV_STEP + 1;
+    atlas->elev_h = ( atlas->omt_h * OMT_SPAN_Y ) / LOD_ELEV_STEP + 1;
+    atlas->elev_m.assign( static_cast<std::size_t>( atlas->elev_w * atlas->elev_h ), 0.0f );
+    if( elev_on ) {
+        for( int ey = 0; ey < atlas->elev_h; ++ey ) {
+            for( int ex = 0; ex < atlas->elev_w; ++ex ) {
+                const point_abs_ms abs_p( atlas->elev_origin_x + ex * LOD_ELEV_STEP,
+                                          atlas->elev_origin_y + ey * LOD_ELEV_STEP );
+                const point_abs_omt omt = project_to<coords::omt>( abs_p );
+                const int ox = std::clamp( omt.x() - atlas->omt_origin_x, 0, atlas->omt_w - 1 );
+                const int oy = std::clamp( omt.y() - atlas->omt_origin_y, 0, atlas->omt_h - 1 );
+                const bool is_ocean = atlas->biome[static_cast<std::size_t>( oy * atlas->omt_w + ox )] == 1;
+                const float h = is_ocean ? 0.0f : static_cast<float>( north_america::dem_elevation( abs_p ).value_or( 0.0 ) );
+                atlas->elev_m[static_cast<std::size_t>( ey * atlas->elev_w + ex )] = h;
+            }
+        }
+    }
+    sc.lod_atlas = atlas;
+    sc.lod_center_omt = center_omt;
+    sc.lod_elev_on = elev_on;
+    sc.lod_valid = true;
+    return atlas;
+}
+
+void fill_sun_and_weather( published_world_25d &out, const level_cache &cache ) noexcept
 {
     const float daylight = std::clamp( cache.natural_light_level_cache / LIGHT_AMBIENT_LIT,
                                        0.0f, 1.0f );
@@ -139,27 +301,46 @@ void compute_sun_and_ambient( frame_25d &frame, const level_cache &cache ) noexc
     const float visual_alt = sun_up ? std::clamp( alt, 0.35f, 0.90f ) : 0.45f;
     const float visual_az = sun_up ? az : az + PI_F;
 
-    frame.sun_dir_x = -std::sin( visual_az ) * std::cos( visual_alt );
-    frame.sun_dir_y = std::cos( visual_az ) * std::cos( visual_alt );
-    frame.sun_elevation = std::sin( visual_alt );
-    frame.daylight = daylight;
+    out.sun_dir_x = -std::sin( visual_az ) * std::cos( visual_alt );
+    out.sun_dir_y = std::cos( visual_az ) * std::cos( visual_alt );
+    out.sun_elevation = std::sin( visual_alt );
+    out.daylight = daylight;
 
-    // Warm golden sunlight vs cool sky-blue ambient for crisp Eastward-style separation.
     const float golden = sun_up ? std::clamp( 1.0f - ( alt / 0.65f ), 0.0f, 1.0f ) : 0.0f;
     if( sun_up ) {
-        frame.sun_color = {
-            1.02f + golden * 0.34f,
-            0.96f + golden * 0.04f,
-            0.86f - golden * 0.32f
-        };
-        frame.ambient_color = {
-            0.28f - golden * 0.04f,
-            0.34f - golden * 0.02f,
-            0.48f - golden * 0.04f
-        };
+        out.sun_color = { 1.02f + golden * 0.34f, 0.96f + golden * 0.04f, 0.86f - golden * 0.32f };
+        out.ambient_color = { 0.28f - golden * 0.04f, 0.34f - golden * 0.02f, 0.48f - golden * 0.04f };
     } else {
-        frame.sun_color = { 0.14f, 0.20f, 0.36f };
-        frame.ambient_color = { 0.10f, 0.13f, 0.22f };
+        out.sun_color = { 0.14f, 0.20f, 0.36f };
+        out.ambient_color = { 0.10f, 0.13f, 0.22f };
+    }
+
+    const weather_manager &weather = get_weather();
+    if( !weather.weather_id.is_valid() ) {
+        return;
+    }
+    const weather_type &wt = weather.weather_id.obj();
+    out.sun_multiplier = std::clamp( wt.sun_multiplier, 0.15f, 1.0f );
+    const float amb_mult = std::clamp( wt.light_multiplier, 0.45f, 1.0f );
+    float precip = 0.0f;
+    switch( wt.precip ) {
+        case precip_class::very_light:
+            precip = 0.30f;
+            break;
+        case precip_class::light:
+            precip = 0.60f;
+            break;
+        case precip_class::heavy:
+            precip = 1.00f;
+            break;
+        default:
+            break;
+    }
+    out.rain_intensity = wt.rains ? precip : 0.0f;
+    out.snow_intensity = wt.rains ? 0.0f : precip;
+    for( int i = 0; i < 3; ++i ) {
+        out.sun_color[i] *= out.sun_multiplier;
+        out.ambient_color[i] *= amb_mult;
     }
 }
 
@@ -187,8 +368,7 @@ cell_semantics_25d sample_cell_semantics( const map &here, const tripoint_bub_ms
     if( ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
         sem.ter_flags |= ter_sem::DEEP_WATER;
     }
-    if( ter.has_flag( ter_furn_flag::TFLAG_ROAD ) ||
-        ter.has_flag( ter_furn_flag::TFLAG_RAIL ) ) {
+    if( ter.has_flag( ter_furn_flag::TFLAG_ROAD ) || ter.has_flag( ter_furn_flag::TFLAG_RAIL ) ) {
         sem.ter_flags |= ter_sem::ROAD;
     }
     if( opaque ) {
@@ -231,33 +411,61 @@ cell_semantics_25d sample_cell_semantics( const map &here, const tripoint_bub_ms
     return sem;
 }
 
-void build_tile_grid_and_lights( frame_25d &frame, const map &here,
-                                 const level_cache &cache, const int view_z )
+void classify_terrain_cliffs( published_world_25d &out ) noexcept
 {
-    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
-    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
-    const int vis_min_x = static_cast<int>( std::floor( -frame.grid_origin_px_x / tw ) );
-    const int vis_min_y = static_cast<int>( std::floor( -frame.grid_origin_px_y / th ) );
-    const int vis_max_x = static_cast<int>( std::ceil(
-            ( static_cast<float>( frame.viewport_w ) - frame.grid_origin_px_x ) / tw ) );
-    const int vis_max_y = static_cast<int>( std::ceil(
-            ( static_cast<float>( frame.viewport_h ) - frame.grid_origin_px_y ) / th ) );
+    const int gw = out.grid_w;
+    const int gh = out.grid_h;
+    const int cw = gw + 1;
+    std::vector<float> centers( static_cast<std::size_t>( gw * gh ), 0.0f );
+    for( int gy = 0; gy < gh; ++gy ) {
+        for( int gx = 0; gx < gw; ++gx ) {
+            const std::size_t r0 = static_cast<std::size_t>( gy * cw + gx );
+            const std::size_t r1 = r0 + static_cast<std::size_t>( cw );
+            centers[static_cast<std::size_t>( gy * gw + gx )] =
+                0.25f * ( out.terrain_corners[r0] + out.terrain_corners[r0 + 1] +
+                          out.terrain_corners[r1] + out.terrain_corners[r1 + 1] );
+        }
+    }
+    static constexpr std::array<point, 4> DIRS = { point::east, point::south, point::west, point::north };
+    for( int gy = 0; gy < gh; ++gy ) {
+        for( int gx = 0; gx < gw; ++gx ) {
+            const std::size_t cidx = static_cast<std::size_t>( gy * gw + gx );
+            if( out.terrain_mode[cidx] != 0 ) {
+                continue;
+            }
+            const float c_h = centers[cidx];
+            for( const point &step : DIRS ) {
+                const int nx = gx + step.x;
+                const int ny = gy + step.y;
+                if( nx < 0 || ny < 0 || nx >= gw || ny >= gh ) {
+                    continue;
+                }
+                if( std::abs( c_h - centers[static_cast<std::size_t>( ny * gw + nx )] ) >= CLIFF_HEIGHT_DIFF ) {
+                    out.terrain_mode[cidx] = 1;
+                    out.terrain_flat_y[cidx] = c_h;
+                    break;
+                }
+            }
+        }
+    }
+}
 
-    const int min_x = std::clamp( vis_min_x - GRID_MARGIN_TILES, 0, MAPSIZE_X - 1 );
-    const int min_y = std::clamp( vis_min_y - GRID_MARGIN_TILES, 0, MAPSIZE_Y - 1 );
-    const int max_x = std::clamp( vis_max_x + GRID_MARGIN_TILES, min_x, MAPSIZE_X - 1 );
-    const int max_y = std::clamp( vis_max_y + GRID_MARGIN_TILES, min_y, MAPSIZE_Y - 1 );
+void fill_published_grid_and_lights( published_world_25d &out, const map &here,
+                                     const level_cache &cache, const tripoint_bub_ms &view_p )
+{
+    const int min_x = std::clamp( view_p.x() - SNAP_HALF_EXTENT, 0, MAPSIZE_X - 1 );
+    const int min_y = std::clamp( view_p.y() - SNAP_HALF_EXTENT, 0, MAPSIZE_Y - 1 );
+    const int max_x = std::clamp( view_p.x() + SNAP_HALF_EXTENT, min_x, MAPSIZE_X - 1 );
+    const int max_y = std::clamp( view_p.y() + SNAP_HALF_EXTENT, min_y, MAPSIZE_Y - 1 );
     const int gw = max_x - min_x + 1;
     const int gh = max_y - min_y + 1;
 
-    frame.grid_w = gw;
-    frame.grid_h = gh;
-    frame.grid_min_x = min_x;
-    frame.grid_min_y = min_y;
-    frame.grid_origin_px_x += static_cast<float>( min_x ) * tw;
-    frame.grid_origin_px_y += static_cast<float>( min_y ) * th;
-    frame.grid_rgba.assign( static_cast<std::size_t>( gw * gh ) * 4, 0 );
-    frame.cell_meta.assign( static_cast<std::size_t>( gw * gh ), cell_semantics_25d{} );
+    out.grid_w = gw;
+    out.grid_h = gh;
+    out.grid_min_x = min_x;
+    out.grid_min_y = min_y;
+    out.grid_rgba.assign( static_cast<std::size_t>( gw * gh ) * 4, 0 );
+    out.cell_meta.assign( static_cast<std::size_t>( gw * gh ), cell_semantics_25d{} );
 
     const float local_thresh = std::max( cache.natural_light_level_cache + 1.8f, 4.8f );
     std::vector<light_candidate> candidates;
@@ -265,7 +473,7 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
     for( int y = min_y; y <= max_y; ++y ) {
         for( int x = min_x; x <= max_x; ++x ) {
             const point_bub_ms pt( x, y );
-            const tripoint_bub_ms tp( x, y, view_z );
+            const tripoint_bub_ms tp( x, y, view_p.z() );
             const bool opaque = cache.transparency_cache[pt] <= LIGHT_TRANSPARENCY_SOLID;
             const bool outdoors = cache.outside_cache[pt];
             const ter_t &ter = here.ter( tp ).obj();
@@ -275,35 +483,23 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
                                ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER );
             const bool has_furn = here.has_furn( tp );
             const optional_vpart_position vp = here.veh_at( tp );
-            const cell_semantics_25d sem = sample_cell_semantics(
-                                               here, tp, ter, opaque, is_tree, water, has_furn, vp );
-
-            uint8_t caster_h = 0;
-            if( opaque && !is_tree ) {
-                caster_h = 255;
-            } else if( is_tree ) {
-                caster_h = 190;
-            } else if( has_furn || vp ) {
-                caster_h = 115;
-            }
-            const bool seen = cache.seen_cache[pt] > 0.01f;
-
             const std::size_t cidx = static_cast<std::size_t>( ( y - min_y ) * gw + ( x - min_x ) );
-            frame.cell_meta[cidx] = sem;
+            out.cell_meta[cidx] = sample_cell_semantics(
+                                      here, tp, ter, opaque, is_tree, water, has_furn, vp );
+
+            const uint8_t caster_h = ( opaque && !is_tree ) ? 255 : ( is_tree ? 190 : ( ( has_furn || vp ) ? 115 : 0 ) );
+            const bool seen = cache.seen_cache[pt] > 0.01f;
             const std::size_t idx = cidx * 4;
-            frame.grid_rgba[idx + 0] = caster_h;
-            frame.grid_rgba[idx + 1] = outdoors ? 255 : 0;
-            frame.grid_rgba[idx + 2] = water ? 200 : 0;
-            frame.grid_rgba[idx + 3] = seen ? 255 : 0;
+            out.grid_rgba[idx + 0] = caster_h;
+            out.grid_rgba[idx + 1] = outdoors ? 255 : 0;
+            out.grid_rgba[idx + 2] = water ? 200 : 0;
+            out.grid_rgba[idx + 3] = seen ? 255 : 0;
 
             const float lum = cache.lm[pt].max();
             if( lum < local_thresh || !seen ) {
                 continue;
             }
-            light_candidate cand;
-            cand.tx = x;
-            cand.ty = y;
-            cand.luminance = lum;
+            light_candidate cand{ x, y, lum, { 1.0f, 0.92f, 0.78f }, 0.0f };
             const light_color_rgb &col = cache.light_color_cache[pt];
             if( col.is_colored() ) {
                 const float peak = std::max( { col.r, col.g, col.b, 0.001f } );
@@ -323,217 +519,233 @@ void build_tile_grid_and_lights( frame_25d &frame, const map &here,
     []( const light_candidate & a, const light_candidate & b ) {
         return a.luminance > b.luminance;
     } );
-
-    const float origin_x0 = frame.grid_origin_px_x - static_cast<float>( min_x ) * tw;
-    const float origin_y0 = frame.grid_origin_px_y - static_cast<float>( min_y ) * th;
-    const tripoint_bub_ms player_pos = get_player_character().pos_bub();
-    frame.player_px_x = origin_x0 + ( static_cast<float>( player_pos.x() ) + 0.5f ) * tw;
-    frame.player_px_y = origin_y0 + ( static_cast<float>( player_pos.y() ) + 0.5f ) * th;
     for( const light_candidate &cand : candidates ) {
-        if( frame.lights.size() >= MAX_POINT_LIGHTS ) {
+        if( out.lights.size() >= MAX_POINT_LIGHTS ) {
             break;
         }
         bool merged = false;
-        const float px = origin_x0 + ( static_cast<float>( cand.tx ) + 0.5f ) * tw;
-        const float py = origin_y0 + ( static_cast<float>( cand.ty ) + 0.5f ) * th;
-        for( const light_25d &existing : frame.lights ) {
-            const float dx = existing.x - px;
-            const float dy = existing.y - py;
-            if( dx * dx + dy * dy < ( tw * 2.2f ) * ( tw * 2.2f ) ) {
+        for( const published_light &ex : out.lights ) {
+            const float dx = static_cast<float>( ex.tx - cand.tx );
+            const float dy = static_cast<float>( ex.ty - cand.ty );
+            if( dx * dx + dy * dy < 2.2f * 2.2f ) {
                 merged = true;
                 break;
             }
         }
-        if( merged ) {
-            continue;
-        }
-        light_25d light;
-        light.x = px;
-        light.y = py;
-        light.radius = std::clamp( cand.luminance * 0.65f, 3.0f, 12.0f ) * tw;
-        light.intensity = std::clamp( ( cand.luminance - 2.0f ) / 10.0f, 0.35f, 1.35f );
-        light.color = cand.color;
-        light.flicker = cand.flicker;
-        light.cast_shadows = true;
-        frame.lights.push_back( light );
-    }
-}
-
-void compute_weather_modulation( frame_25d &frame ) noexcept
-{
-    const weather_manager &weather = get_weather();
-    if( !weather.weather_id.is_valid() ) {
-        frame.rain_intensity = 0.0f;
-        frame.snow_intensity = 0.0f;
-        frame.sun_multiplier = 1.0f;
-        return;
-    }
-    const weather_type &wt = weather.weather_id.obj();
-    frame.sun_multiplier = std::clamp( wt.sun_multiplier, 0.15f, 1.0f );
-    const float amb_mult = std::clamp( wt.light_multiplier, 0.45f, 1.0f );
-    float precip = 0.0f;
-    switch( wt.precip ) {
-        case precip_class::very_light:
-            precip = 0.30f;
-            break;
-        case precip_class::light:
-            precip = 0.60f;
-            break;
-        case precip_class::heavy:
-            precip = 1.00f;
-            break;
-        default:
-            precip = 0.0f;
-            break;
-    }
-    frame.rain_intensity = wt.rains ? precip : 0.0f;
-    frame.snow_intensity = wt.rains ? 0.0f : precip;
-    frame.sun_color[0] *= frame.sun_multiplier;
-    frame.sun_color[1] *= frame.sun_multiplier;
-    frame.sun_color[2] *= frame.sun_multiplier;
-    frame.ambient_color[0] *= amb_mult;
-    frame.ambient_color[1] *= amb_mult;
-    frame.ambient_color[2] *= amb_mult;
-}
-
-void classify_terrain_cliffs( frame_25d &frame ) noexcept
-{
-    const int gw = frame.grid_w;
-    const int gh = frame.grid_h;
-    const int cw = gw + 1;
-    std::vector<float> centers( static_cast<std::size_t>( gw * gh ), 0.0f );
-    for( int gy = 0; gy < gh; ++gy ) {
-        for( int gx = 0; gx < gw; ++gx ) {
-            const std::size_t r0 = static_cast<std::size_t>( gy * cw + gx );
-            const std::size_t r1 = r0 + static_cast<std::size_t>( cw );
-            centers[static_cast<std::size_t>( gy * gw + gx )] =
-                0.25f * ( frame.terrain_corners[r0] + frame.terrain_corners[r0 + 1] +
-                          frame.terrain_corners[r1] + frame.terrain_corners[r1 + 1] );
-        }
-    }
-    static constexpr std::array<point, 4> DIRS = { point::east, point::south, point::west, point::north };
-    for( int gy = 0; gy < gh; ++gy ) {
-        for( int gx = 0; gx < gw; ++gx ) {
-            const std::size_t cidx = static_cast<std::size_t>( gy * gw + gx );
-            if( frame.terrain_mode[cidx] != 0 ) {
-                continue;
-            }
-            const float c_h = centers[cidx];
-            for( const point &step : DIRS ) {
-                const int nx = gx + step.x;
-                const int ny = gy + step.y;
-                if( nx < 0 || ny < 0 || nx >= gw || ny >= gh ) {
-                    continue;
-                }
-                const float n_h = centers[static_cast<std::size_t>( ny * gw + nx )];
-                if( std::abs( c_h - n_h ) >= CLIFF_HEIGHT_DIFF ) {
-                    frame.terrain_mode[cidx] = 1;
-                    frame.terrain_flat_y[cidx] = c_h;
-                    break;
-                }
-            }
+        if( !merged ) {
+            out.lights.push_back( {
+                cand.tx, cand.ty,
+                std::clamp( cand.luminance * 0.65f, 3.0f, 12.0f ),
+                std::clamp( ( cand.luminance - 2.0f ) / 10.0f, 0.35f, 1.35f ),
+                cand.color, cand.flicker
+            } );
         }
     }
 }
 
-void populate_terrain_heightfield( frame_25d &frame, const map &here,
-                                   const tripoint_bub_ms &view_p )
+void fill_published_heightfield( published_world_25d &out, const map &here,
+                                 const tripoint_bub_ms &view_p )
 {
     const ccb::sim::WorldRuntime *const runtime =
         here.world() != nullptr ? here.world() : ( g ? &g->runtime() : nullptr );
     const WORLD *const world = world_generator ? world_generator->current_world : nullptr;
     const std::string dimension = g ? g->get_dimension_prefix().str() : std::string();
-    elev_cache_state &cache = get_elev_cache();
-    if( world != cache.world || dimension != cache.dimension ) {
-        cache.blocks.clear();
-        cache.world = world;
-        cache.dimension = dimension;
+    sim_caches &sc = get_sim_caches();
+    if( world != sc.world || dimension != sc.dimension ) {
+        sc.elev_blocks.clear();
+        sc.lod_atlas.reset();
+        sc.lod_valid = false;
+        sc.world = world;
+        sc.dimension = dimension;
     }
 
     const tripoint_abs_ms center_abs = here.get_abs( view_p );
     const tripoint_abs_ms origin_abs = here.get_abs(
-                                           tripoint_bub_ms( frame.grid_min_x, frame.grid_min_y, 0 ) );
-    frame.cam_abs_x = center_abs.x();
-    frame.cam_abs_y = center_abs.y();
-    frame.abs_origin_x = origin_abs.x();
-    frame.abs_origin_y = origin_abs.y();
+                                           tripoint_bub_ms( out.grid_min_x, out.grid_min_y, 0 ) );
+    out.cam_abs_x = center_abs.x();
+    out.cam_abs_y = center_abs.y();
+    out.abs_origin_x = origin_abs.x();
+    out.abs_origin_y = origin_abs.y();
 
+    const bool na_active = north_america::active( runtime );
     const bool elev_on = north_america::elevation_active( runtime );
     const bool hd2d_on = get_option<bool>( "RENDER25D_HD2D" );
-    frame.terrain_height_active = hd2d_on && get_option<bool>( "RENDER25D_TERRAIN_HEIGHT" ) &&
-                                  elev_on && view_p.z() >= 0;
-    frame.far_terrain_active = hd2d_on && get_option<bool>( "RENDER25D_FAR_TERRAIN" ) &&
-                               view_p.z() >= 0;
+    out.terrain_height_active = hd2d_on && get_option<bool>( "RENDER25D_TERRAIN_HEIGHT" ) &&
+                                elev_on && view_p.z() >= 0;
+    out.far_terrain_active = hd2d_on && get_option<bool>( "RENDER25D_FAR_TERRAIN" ) &&
+                             view_p.z() >= 0;
 
     if( elev_on && view_p.z() >= 0 ) {
         if( const graded_surface *grade = here.get_surface_grade( tripoint_bub_ms( view_p.xy(), 0 ) ) ) {
-            frame.terrain_ref_m = grade->centimetres / 100.0;
+            out.terrain_ref_m = grade->centimetres / 100.0;
         } else {
-            frame.terrain_ref_m = sample_cached_elevation( runtime, center_abs.xy() );
+            out.terrain_ref_m = sample_cached_elevation( runtime, center_abs.xy() );
         }
-    } else {
-        frame.terrain_ref_m = 0.0;
     }
-
-    if( !frame.terrain_height_active || frame.grid_w <= 0 || frame.grid_h <= 0 ) {
+    if( out.far_terrain_active ) {
+        out.lod_atlas = ensure_sim_lod_atlas(
+                            runtime, project_to<coords::omt>( center_abs.xy() ), elev_on, na_active );
+    }
+    if( !out.terrain_height_active || out.grid_w <= 0 || out.grid_h <= 0 ) {
         return;
     }
 
-    const int gw = frame.grid_w;
-    const int gh = frame.grid_h;
+    const int gw = out.grid_w;
+    const int gh = out.grid_h;
     const int cw = gw + 1;
     const std::size_t cell_count = static_cast<std::size_t>( gw * gh );
-    frame.terrain_corners.resize( static_cast<std::size_t>( cw * ( gh + 1 ) ) );
-    frame.terrain_flat_y.assign( cell_count, std::numeric_limits<float>::quiet_NaN() );
-    frame.terrain_mode.assign( cell_count, 0 );
-    frame.water_depth.assign( cell_count, 0.0f );
+    out.terrain_corners.resize( static_cast<std::size_t>( cw * ( gh + 1 ) ) );
+    out.terrain_flat_y.assign( cell_count, std::numeric_limits<float>::quiet_NaN() );
+    out.terrain_mode.assign( cell_count, 0 );
+    out.water_depth.assign( cell_count, 0.0f );
 
     for( int cy = 0; cy <= gh; ++cy ) {
         for( int cx = 0; cx <= gw; ++cx ) {
-            const point_abs_ms wp( origin_abs.x() + cx, origin_abs.y() + cy );
-            const double metres = sample_cached_elevation( runtime, wp );
-            frame.terrain_corners[static_cast<std::size_t>( cy * cw + cx )] =
-                static_cast<float>( ( metres - frame.terrain_ref_m ) * TERRAIN_VERT_SCALE );
+            const double m = sample_cached_elevation(
+                                 runtime, point_abs_ms( origin_abs.x() + cx, origin_abs.y() + cy ) );
+            out.terrain_corners[static_cast<std::size_t>( cy * cw + cx )] =
+                static_cast<float>( ( m - out.terrain_ref_m ) * TERRAIN_VERT_SCALE );
         }
     }
-
     for( int gy = 0; gy < gh; ++gy ) {
         for( int gx = 0; gx < gw; ++gx ) {
-            const tripoint_bub_ms surf_p( frame.grid_min_x + gx, frame.grid_min_y + gy, 0 );
+            const tripoint_bub_ms surf_p( out.grid_min_x + gx, out.grid_min_y + gy, 0 );
             const ter_t &surf_ter = here.ter( surf_p ).obj();
             const std::size_t cidx = static_cast<std::size_t>( gy * gw + gx );
             if( surf_ter.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
-                frame.water_depth[cidx] = DEEP_WATER_DEPTH;
+                out.water_depth[cidx] = DEEP_WATER_DEPTH;
             } else if( surf_ter.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ||
                        surf_ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
                        surf_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ) {
-                frame.water_depth[cidx] = SHALLOW_WATER_DEPTH;
+                out.water_depth[cidx] = SHALLOW_WATER_DEPTH;
             }
             if( const graded_surface *grade = here.get_surface_grade( surf_p ) ) {
-                frame.terrain_flat_y[cidx] = static_cast<float>(
-                                                 ( grade->centimetres / 100.0 - frame.terrain_ref_m ) *
-                                                 TERRAIN_VERT_SCALE );
+                out.terrain_flat_y[cidx] = static_cast<float>(
+                                               ( grade->centimetres / 100.0 - out.terrain_ref_m ) *
+                                               TERRAIN_VERT_SCALE );
                 const bool is_transport = surf_ter.has_flag( ter_furn_flag::TFLAG_ROAD ) ||
                                           surf_ter.has_flag( ter_furn_flag::TFLAG_RAIL );
-                frame.terrain_mode[cidx] = is_transport ? 2 : 1;
+                out.terrain_mode[cidx] = is_transport ? 2 : 1;
             }
         }
     }
-    classify_terrain_cliffs( frame );
+    classify_terrain_cliffs( out );
+}
+
+void compute_camera_origin( const frame_25d &frame, const tripoint_bub_ms &view_p,
+                            float &origin_x0, float &origin_y0 ) noexcept
+{
+    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
+    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
+    for( const sprite_25d &s : frame.sprites ) {
+        if( s.z_delta == view_p.z() && s.material_flag < 0.1f ) {
+            origin_x0 = s.dst_rect[0] - static_cast<float>( s.tile_x ) * tw;
+            origin_y0 = s.dst_rect[1] - static_cast<float>( s.tile_y ) * th;
+            return;
+        }
+    }
+    origin_x0 = static_cast<float>( frame.viewport_w ) * 0.5f -
+                static_cast<float>( view_p.x() ) * tw - tw * 0.5f;
+    origin_y0 = static_cast<float>( frame.viewport_h ) * 0.5f -
+                static_cast<float>( view_p.y() ) * th - th * 0.5f;
 }
 
 } // namespace
 
+void publish_world_snapshot( const map &here, const Character &player,
+                             const tripoint_bub_ms &view_p )
+{
+    auto snap = std::make_shared<published_world_25d>();
+    snap->view_z = view_p.z();
+    const tripoint_bub_ms ppos = player.pos_bub();
+    snap->player_bub_x = ppos.x();
+    snap->player_bub_y = ppos.y();
+    const level_cache &cache = here.get_cache_ref( view_p.z() );
+    fill_sun_and_weather( *snap, cache );
+    fill_published_grid_and_lights( *snap, here, cache, view_p );
+    fill_published_heightfield( *snap, here, view_p );
+
+    snapshot_slot &slot = get_snapshot_slot();
+    std::lock_guard<std::mutex> lock( slot.mu );
+    slot.current = std::move( snap );
+}
+
+void clear_world_snapshot()
+{
+    snapshot_slot &slot = get_snapshot_slot();
+    std::lock_guard<std::mutex> lock( slot.mu );
+    slot.current.reset();
+}
+
 void populate_world_lighting_and_grid( frame_25d &frame, const tripoint_bub_ms &view_p )
 {
+    std::shared_ptr<const published_world_25d> snap;
+    {
+        snapshot_slot &slot = get_snapshot_slot();
+        std::lock_guard<std::mutex> lock( slot.mu );
+        snap = slot.current;
+    }
     frame.view_z = view_p.z();
-    compute_camera_origin( frame, view_p );
-    const map &here = get_map();
-    const level_cache &cache = here.get_cache_ref( view_p.z() );
-    compute_sun_and_ambient( frame, cache );
-    compute_weather_modulation( frame );
-    build_tile_grid_and_lights( frame, here, cache, view_p.z() );
-    populate_terrain_heightfield( frame, here, view_p );
+    const float tw = static_cast<float>( std::max( frame.tile_w, 1 ) );
+    const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
+    float origin_x0 = 0.0f;
+    float origin_y0 = 0.0f;
+    compute_camera_origin( frame, view_p, origin_x0, origin_y0 );
+    if( !snap ) {
+        frame.grid_origin_px_x = origin_x0;
+        frame.grid_origin_px_y = origin_y0;
+        frame.player_px_x = origin_x0 + ( static_cast<float>( view_p.x() ) + 0.5f ) * tw;
+        frame.player_px_y = origin_y0 + ( static_cast<float>( view_p.y() ) + 0.5f ) * th;
+        return;
+    }
+
+    frame.grid_w = snap->grid_w;
+    frame.grid_h = snap->grid_h;
+    frame.grid_min_x = snap->grid_min_x;
+    frame.grid_min_y = snap->grid_min_y;
+    frame.grid_origin_px_x = origin_x0 + static_cast<float>( snap->grid_min_x ) * tw;
+    frame.grid_origin_px_y = origin_y0 + static_cast<float>( snap->grid_min_y ) * th;
+    frame.player_px_x = origin_x0 + ( static_cast<float>( snap->player_bub_x ) + 0.5f ) * tw;
+    frame.player_px_y = origin_y0 + ( static_cast<float>( snap->player_bub_y ) + 0.5f ) * th;
+    frame.abs_origin_x = snap->abs_origin_x;
+    frame.abs_origin_y = snap->abs_origin_y;
+    frame.cam_abs_x = snap->cam_abs_x;
+    frame.cam_abs_y = snap->cam_abs_y;
+
+    frame.sun_dir_x = snap->sun_dir_x;
+    frame.sun_dir_y = snap->sun_dir_y;
+    frame.sun_elevation = snap->sun_elevation;
+    frame.daylight = snap->daylight;
+    frame.sun_color = snap->sun_color;
+    frame.ambient_color = snap->ambient_color;
+    frame.rain_intensity = snap->rain_intensity;
+    frame.snow_intensity = snap->snow_intensity;
+    frame.sun_multiplier = snap->sun_multiplier;
+
+    frame.grid_rgba = snap->grid_rgba;
+    frame.cell_meta = snap->cell_meta;
+    frame.terrain_height_active = snap->terrain_height_active;
+    frame.far_terrain_active = snap->far_terrain_active;
+    frame.terrain_ref_m = snap->terrain_ref_m;
+    frame.terrain_corners = snap->terrain_corners;
+    frame.terrain_flat_y = snap->terrain_flat_y;
+    frame.terrain_mode = snap->terrain_mode;
+    frame.water_depth = snap->water_depth;
+    frame.lod_atlas = snap->lod_atlas;
+
+    frame.lights.clear();
+    frame.lights.reserve( snap->lights.size() );
+    for( const published_light &pl : snap->lights ) {
+        light_25d l;
+        l.x = origin_x0 + ( static_cast<float>( pl.tx ) + 0.5f ) * tw;
+        l.y = origin_y0 + ( static_cast<float>( pl.ty ) + 0.5f ) * th;
+        l.radius = pl.radius_tiles * tw;
+        l.intensity = pl.intensity;
+        l.color = pl.color;
+        l.flicker = pl.flicker;
+        l.cast_shadows = true;
+        frame.lights.push_back( l );
+    }
 }
 
 } // namespace render25d

@@ -18,7 +18,7 @@ layout(location = 3) out vec2 v_abs_xz;
 void main()
 {
     vec3 wp = vec3( a_pos.x + u_lod_origin.x,
-                    ( a_pos.y + u_lod_origin.y ) * u_lod_origin.w,
+                    ( a_pos.y + u_lod_origin.y ) * u_lod_origin.w - 0.10,
                     a_pos.z + u_lod_origin.z );
     vec4 clip_p = u_view_proj * vec4( wp, 1.0 );
 

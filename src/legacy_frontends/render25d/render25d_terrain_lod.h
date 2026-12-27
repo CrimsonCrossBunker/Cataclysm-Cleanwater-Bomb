@@ -7,13 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
-#include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-
-struct WORLD;
 
 namespace render25d
 {
@@ -67,8 +64,7 @@ struct lod_terrain_state {
     std::size_t tb_capacity = 0;
     Uint32 index_count = 0;
 
-    const WORLD *world = nullptr;
-    std::string dimension;
+    std::uint64_t atlas_serial = 0;
     int cache_origin_x = 0;
     int cache_origin_y = 0;
     bool origin_valid = false;
@@ -80,11 +76,6 @@ struct lod_terrain_state {
     std::vector<Uint32> pending_indices;
     bool pending_upload = false;
     std::uint64_t last_upload_hash = 0;
-    int last_cut_min_x = 0;
-    int last_cut_min_y = 0;
-    int last_cut_max_x = 0;
-    int last_cut_max_y = 0;
-    bool last_elev_on = false;
 };
 
 bool ensure_lod_terrain_pipeline( context_25d &ctx );

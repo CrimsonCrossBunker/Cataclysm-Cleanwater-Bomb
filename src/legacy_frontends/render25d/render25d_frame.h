@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 struct SDL_GPUTexture;
@@ -170,6 +171,22 @@ struct rect_25d {
     std::array<std::uint8_t, 4> color{ 0, 0, 0, 255 };
 };
 
+struct lod_world_atlas {
+    std::uint64_t serial = 0;
+    int omt_origin_x = 0;
+    int omt_origin_y = 0;
+    int omt_w = 0;
+    int omt_h = 0;
+    int elev_origin_x = 0;
+    int elev_origin_y = 0;
+    int elev_w = 0;
+    int elev_h = 0;
+    int elev_step = 12;
+    bool elev_active = false;
+    std::vector<std::uint8_t> biome; // omt_w * omt_h: 0=field,1=ocean,2=lake,3=river,4=forest,5=swamp,6=road,7=urban,8=concrete
+    std::vector<float> elev_m;       // elev_w * elev_h (raw DEM elevation metres, 0 on ocean)
+};
+
 struct frame_25d {
     int viewport_w = 0;
     int viewport_h = 0;
@@ -207,6 +224,7 @@ struct frame_25d {
     std::vector<float> terrain_flat_y;       // grid_w * grid_h (NaN if natural slope)
     std::vector<std::uint8_t> terrain_mode;  // 0=natural, 1=flat/cliff, 2=road/rail
     std::vector<float> water_depth;          // grid_w * grid_h (0 dry, 0.24 shallow, 0.62 deep)
+    std::shared_ptr<const lod_world_atlas> lod_atlas;
     std::vector<std::uint8_t> grid_rgba;
     std::vector<cell_semantics_25d> cell_meta;
     std::vector<sprite_25d> sprites;
@@ -230,6 +248,7 @@ struct frame_25d {
         terrain_flat_y.clear();
         terrain_mode.clear();
         water_depth.clear();
+        lod_atlas.reset();
         terrain_height_active = false;
         far_terrain_active = false;
         abs_origin_x = 0;

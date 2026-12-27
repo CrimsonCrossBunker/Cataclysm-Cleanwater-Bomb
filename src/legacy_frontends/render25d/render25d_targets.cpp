@@ -1,4 +1,5 @@
 #include "legacy_frontends/render25d/render25d_gpu.h"
+#include "legacy_frontends/render25d/render25d_world_grid.h"
 
 #if defined(TILES)
 
@@ -303,6 +304,7 @@ void teardown_context( context_25d &ctx )
     ctx.effects.clear();
     release_mesh_library( ctx );
     release_lod_terrain( ctx );
+    clear_world_snapshot();
     release_targets( ctx );
     if( ctx.device ) {
         release_gpu_pipe( ctx.device, ctx.shadow_pipeline );

@@ -5,10 +5,14 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 #include "domains/systems/options.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/render25d/render25d_gpu.h"
 #include "legacy_frontends/render25d/render25d_hd2d_scene.h"
@@ -341,7 +345,12 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     ubo.light_meta[0] = static_cast<float>( n_lights );
     ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
     ubo.light_meta[2] = cam.focus_depth;
-    ubo.light_meta[3] = ( cam.hd2d_enabled && f.far_terrain_active ) ? 1.0f : 0.0f;
+    float horizon_v = -10.0f;
+    if( cam.hd2d_enabled && f.far_terrain_active ) {
+        const float half_tan = std::tan( cam.fov_y_rad * 0.5f );
+        horizon_v = 0.5f - 0.5f * ( std::tan( cam.pitch_rad ) / std::max( half_tan, 0.01f ) ) + 0.04f;
+    }
+    ubo.light_meta[3] = horizon_v;
     ubo.cam_eye_params[0] = cam.eye_x;
     ubo.cam_eye_params[1] = cam.eye_y;
     ubo.cam_eye_params[2] = cam.eye_z;
@@ -707,6 +716,7 @@ bool draw_terrain_window( SDL_Renderer *renderer,
     }
     ctx->frame.tile_w = tilecontext->get_tile_width();
     ctx->frame.tile_h = tilecontext->get_tile_height();
+    publish_world_snapshot( get_map(), get_player_character(), view_p );
     return render_captured_frame( renderer, dest, view_p, *ctx );
 }
 
@@ -793,7 +803,7 @@ bool handle_orbit_motion( const float dx, const float dy ) noexcept
     while( ctx.live_yaw_deg < -180.0f ) {
         ctx.live_yaw_deg += 360.0f;
     }
-    ctx.live_pitch_deg = std::clamp( ctx.live_pitch_deg + dy * 0.25f, 20.0f, 80.0f );
+    ctx.live_pitch_deg = std::clamp( ctx.live_pitch_deg + dy * 0.25f, 10.0f, 80.0f );
     ctx.pitch_custom = true;
     return true;
 }

@@ -566,7 +566,7 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame,
     cam.grid_offset_y = ( cam.cam_center_px_y - frame.grid_origin_px_y ) / th;
     cam.aspect = vp_w / vp_h;
     cam.fov_y_rad = HD2D_FOV_Y_RAD;
-    cam.pitch_rad = std::clamp( pitch_deg, 20.0f, 80.0f ) * PI_F / 180.0f;
+    cam.pitch_rad = std::clamp( pitch_deg, 10.0f, 80.0f ) * PI_F / 180.0f;
     cam.yaw_rad = yaw_deg * PI_F / 180.0f;
 
     cam.view_proj.fill( 0.0f );
