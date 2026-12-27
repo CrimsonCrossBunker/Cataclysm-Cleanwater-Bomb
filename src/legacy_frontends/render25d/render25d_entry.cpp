@@ -619,7 +619,8 @@ bool render_captured_frame( SDL_Renderer *renderer,
 
     if( !detail::ensure_instance_capacity( ctx, opaque_quads.size() ) ||
         !detail::ensure_particle_capacity( ctx, particle_instances.size() ) ||
-        !detail::ensure_tile_grid_texture( ctx, ctx.frame.grid_w, ctx.frame.grid_h ) ) {
+        !detail::ensure_tile_grid_texture( ctx, ctx.frame.grid_w, ctx.frame.grid_h ) ||
+        !detail::prepare_lod_terrain( ctx, cam ) ) {
         return false;
     }
 
@@ -631,7 +632,7 @@ bool render_captured_frame( SDL_Renderer *renderer,
     }
     if( !upload_frame_resources( ctx, cmd, opaque_quads, particle_instances ) ||
         !detail::upload_mesh_instances( ctx, cmd, mesh_instances ) ||
-        !detail::update_and_upload_lod_terrain( ctx, cmd, cam ) ||
+        !detail::upload_lod_terrain( ctx, cmd ) ||
         !run_shadow_map_pass( ctx, cmd, cam, opaque_batches, mesh_batches, shadows_on ) ||
         !run_mrt_sprite_pass( ctx, cmd, cam, opaque_batches, overlay_batches, mesh_batches ) ||
         !run_lighting_pass( ctx, cmd, cam, shadows_on, ssao_on, debug_on ) ||

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string_view>
@@ -31,7 +32,8 @@ constexpr float LOD_VERT_SCALE = static_cast<float>( LOD_LEVEL_HEIGHT / north_am
 constexpr int CHUNK_CELLS = 8;
 constexpr int CHUNK_VERTS_SIDE = CHUNK_CELLS + 1;
 constexpr std::size_t MAX_CACHED_CHUNKS = 512;
-constexpr int MAX_CHUNKS_BUILT_PER_FRAME = 16;
+constexpr int MAX_CHUNKS_BUILT_PER_FRAME = 4;
+constexpr double MAX_BUILD_MS_PER_FRAME = 2.5;
 constexpr int ORIGIN_RESET_DIST = 4096;
 
 struct lod_ring_def {
@@ -71,27 +73,65 @@ struct biome_sample {
     float mat_flag;
 };
 
-biome_sample classify_biome_color( const ccb::sim::WorldRuntime *runtime,
-                                   const point_abs_ms &abs_ms,
-                                   const double elev_m,
-                                   const bool na_active )
-{
-    const point_abs_omt omt = project_to<coords::omt>( abs_ms );
-    if( na_active ) {
-        const north_america::terrain wk = north_america::detail::water_kind_at( runtime, omt );
-        if( wk == north_america::terrain::ocean ) {
-            return { { 0.14f, 0.27f, 0.42f }, 0.86f };
+struct chunk_biome_cache {
+    point_abs_omt omt_min;
+    int omt_w = 0;
+    int omt_h = 0;
+    std::vector<north_america::terrain> water;
+    std::vector<oter_id> oters;
+
+    void fill( const ccb::sim::WorldRuntime *runtime,
+               const point_abs_omt &min_p, const point_abs_omt &max_p,
+               const bool na_active ) {
+        omt_min = min_p;
+        omt_w = max_p.x() - min_p.x() + 1;
+        omt_h = max_p.y() - min_p.y() + 1;
+        if( na_active ) {
+            water = north_america::cached_terrain_rect( runtime, min_p, omt_w, omt_h );
+        } else {
+            water.clear();
         }
-        if( wk == north_america::terrain::lake ) {
-            return { { 0.18f, 0.31f, 0.43f }, 0.86f };
-        }
-        if( wk == north_america::terrain::river ) {
-            return { { 0.17f, 0.34f, 0.40f }, 0.86f };
+        oters.resize( static_cast<std::size_t>( omt_w * omt_h ) );
+        for( int dy = 0; dy < omt_h; ++dy ) {
+            for( int dx = 0; dx < omt_w; ++dx ) {
+                oters[static_cast<std::size_t>( dy * omt_w + dx )] =
+                    overmap_buffer.ter_existing( tripoint_abs_omt( min_p + point( dx, dy ), 0 ) );
+            }
         }
     }
 
-    const oter_id &om_ter = overmap_buffer.ter_existing( tripoint_abs_omt( omt, 0 ) );
-    const std::string_view id = om_ter.id().str();
+    north_america::terrain water_at( const point_abs_omt &omt ) const noexcept {
+        if( water.empty() ) {
+            return north_america::terrain::land;
+        }
+        const int dx = std::clamp( omt.x() - omt_min.x(), 0, omt_w - 1 );
+        const int dy = std::clamp( omt.y() - omt_min.y(), 0, omt_h - 1 );
+        return water[static_cast<std::size_t>( dy * omt_w + dx )];
+    }
+
+    const oter_id &oter_at( const point_abs_omt &omt ) const noexcept {
+        const int dx = std::clamp( omt.x() - omt_min.x(), 0, omt_w - 1 );
+        const int dy = std::clamp( omt.y() - omt_min.y(), 0, omt_h - 1 );
+        return oters[static_cast<std::size_t>( dy * omt_w + dx )];
+    }
+};
+
+biome_sample classify_biome_color( const chunk_biome_cache &bc,
+                                   const point_abs_omt &omt,
+                                   const double elev_m,
+                                   const north_america::terrain wk )
+{
+    if( wk == north_america::terrain::ocean ) {
+        return { { 0.14f, 0.27f, 0.42f }, 0.86f };
+    }
+    if( wk == north_america::terrain::lake ) {
+        return { { 0.18f, 0.31f, 0.43f }, 0.86f };
+    }
+    if( wk == north_america::terrain::river ) {
+        return { { 0.17f, 0.34f, 0.40f }, 0.86f };
+    }
+
+    const std::string_view id = bc.oter_at( omt ).id().str();
     if( contains_sv( id, "ocean" ) || contains_sv( id, "sea" ) ||
         contains_sv( id, "lake" ) || contains_sv( id, "river" ) ||
         contains_sv( id, "pond" ) ) {
@@ -143,10 +183,18 @@ biome_sample classify_biome_color( const ccb::sim::WorldRuntime *runtime,
 
 double sample_lod_elev( const ccb::sim::WorldRuntime *runtime,
                         const point_abs_ms &p,
-                        const bool elev_on )
+                        const int lod,
+                        const bool elev_on,
+                        const north_america::terrain wk )
 {
     if( !elev_on ) {
         return 0.0;
+    }
+    if( lod >= 1 ) {
+        if( wk == north_america::terrain::ocean ) {
+            return 0.0;
+        }
+        return north_america::dem_elevation( p ).value_or( 0.0 );
     }
     return north_america::surface_elevation( runtime, p );
 }
@@ -209,14 +257,24 @@ lod_chunk_data build_lod_chunk( const lod_terrain_state &st,
     chunk.verts.reserve( CHUNK_VERTS_SIDE * CHUNK_VERTS_SIDE + 4 * CHUNK_CELLS * 4 );
     chunk.indices.reserve( CHUNK_CELLS * CHUNK_CELLS * 6 + 4 * CHUNK_CELLS * 6 );
 
+    const point_abs_omt omt_min = project_to<coords::omt>(
+                                      point_abs_ms( st.cache_origin_x + base_rx, st.cache_origin_y + base_ry ) );
+    const point_abs_omt omt_max = project_to<coords::omt>(
+                                      point_abs_ms( st.cache_origin_x + base_rx + chunk_span,
+                                              st.cache_origin_y + base_ry + chunk_span ) );
+    chunk_biome_cache bc;
+    bc.fill( runtime, omt_min, omt_max, na_active );
+
     for( int vy = 0; vy < CHUNK_VERTS_SIDE; ++vy ) {
         for( int vx = 0; vx < CHUNK_VERTS_SIDE; ++vx ) {
             const int rx = base_rx + vx * step;
             const int ry = base_ry + vy * step;
             const point_abs_ms abs_p( st.cache_origin_x + rx, st.cache_origin_y + ry );
-            const double em = sample_lod_elev( runtime, abs_p, elev_on );
+            const point_abs_omt omt = project_to<coords::omt>( abs_p );
+            const north_america::terrain wk = bc.water_at( omt );
+            const double em = sample_lod_elev( runtime, abs_p, key.lod, elev_on, wk );
             elev[static_cast<std::size_t>( vy * CHUNK_VERTS_SIDE + vx )] = em;
-            const biome_sample bm = classify_biome_color( runtime, abs_p, em, na_active );
+            const biome_sample bm = classify_biome_color( bc, omt, em, wk );
             lod_terrain_vertex v{};
             v.pos[0] = static_cast<float>( rx );
             v.pos[1] = static_cast<float>( em );
@@ -298,6 +356,7 @@ bool ensure_lod_buffers( context_25d &ctx, const std::size_t vb_bytes, const std
         vb_bytes <= st.vb_capacity && ib_bytes <= st.ib_capacity && total_tb <= st.tb_capacity ) {
         return true;
     }
+    SDL_WaitForGPUIdle( ctx.device );
     if( vb_bytes > st.vb_capacity || !st.vb ) {
         if( st.vb ) {
             SDL_ReleaseGPUBuffer( ctx.device, st.vb );
@@ -343,6 +402,9 @@ void reset_lod_cache( lod_terrain_state &st, const WORLD *world,
 {
     st.chunks.clear();
     st.lru.clear();
+    st.pending_verts.clear();
+    st.pending_indices.clear();
+    st.pending_upload = false;
     st.world = world;
     st.dimension = dim;
     st.cache_origin_x = ox;
@@ -533,11 +595,11 @@ bool ensure_lod_terrain_pipeline( context_25d &ctx )
     return true;
 }
 
-bool update_and_upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
-                                    const camera_3d_state &cam )
+bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam )
 {
     lod_terrain_state &st = ctx.lod_terrain;
     st.active_this_frame = cam.hd2d_enabled && ctx.frame.far_terrain_active && st.pipeline != nullptr;
+    st.pending_upload = false;
     if( !st.active_this_frame ) {
         return true;
     }
@@ -566,6 +628,7 @@ bool update_and_upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     const std::vector<cand_chunk> visible = collect_visible_lod_chunks(
             cam_rx, cam_ry, cut_min_x, cut_min_y, cut_max_x, cut_max_y );
 
+    const auto t_start = std::chrono::steady_clock::now();
     int built = 0;
     std::uint64_t vis_hash = 14695981039346656037ULL;
     vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( cut_min_x ) );
@@ -578,7 +641,9 @@ bool update_and_upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     for( const cand_chunk &c : visible ) {
         auto it = st.chunks.find( c.key );
         if( it == st.chunks.end() ) {
-            if( built >= MAX_CHUNKS_BUILT_PER_FRAME ) {
+            const double elapsed_ms = std::chrono::duration<double, std::milli>(
+                                          std::chrono::steady_clock::now() - t_start ).count();
+            if( built >= MAX_CHUNKS_BUILT_PER_FRAME || elapsed_ms >= MAX_BUILD_MS_PER_FRAME ) {
                 continue;
             }
             evict_lru_if_needed( st );
@@ -600,28 +665,42 @@ bool update_and_upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
         return true;
     }
 
-    std::vector<lod_terrain_vertex> all_verts;
-    std::vector<Uint32> all_indices;
-    all_verts.reserve( ready.size() * CHUNK_VERTS_SIDE * CHUNK_VERTS_SIDE );
-    all_indices.reserve( ready.size() * CHUNK_CELLS * CHUNK_CELLS * 6 );
+    st.pending_verts.clear();
+    st.pending_indices.clear();
+    st.pending_verts.reserve( ready.size() * CHUNK_VERTS_SIDE * CHUNK_VERTS_SIDE );
+    st.pending_indices.reserve( ready.size() * CHUNK_CELLS * CHUNK_CELLS * 6 );
     for( const lod_chunk_key &k : ready ) {
         const lod_chunk_data &chunk = st.chunks.at( k );
         const int step = LOD_RINGS[static_cast<std::size_t>( k.lod )].step;
         const int span = CHUNK_CELLS * step;
         append_visible_chunk( chunk, k.cx * span, k.cy * span, step, k.lod == 0,
                               cut_min_x, cut_min_y, cut_max_x, cut_max_y,
-                              all_verts, all_indices );
+                              st.pending_verts, st.pending_indices );
     }
-    if( !all_indices.empty() && !upload_lod_mesh_buffers( ctx, cmd, all_verts, all_indices ) ) {
+    if( !st.pending_indices.empty() &&
+        !ensure_lod_buffers( ctx, st.pending_verts.size() * sizeof( lod_terrain_vertex ),
+                             st.pending_indices.size() * sizeof( Uint32 ) ) ) {
         return false;
     }
-    st.index_count = static_cast<Uint32>( all_indices.size() );
+    st.pending_upload = !st.pending_indices.empty();
+    st.index_count = static_cast<Uint32>( st.pending_indices.size() );
     st.last_upload_hash = vis_hash;
     st.last_cut_min_x = cut_min_x;
     st.last_cut_min_y = cut_min_y;
     st.last_cut_max_x = cut_max_x;
     st.last_cut_max_y = cut_max_y;
     return true;
+}
+
+bool upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd )
+{
+    lod_terrain_state &st = ctx.lod_terrain;
+    if( !st.active_this_frame || !st.pending_upload || st.pending_indices.empty() ) {
+        return true;
+    }
+    const bool ok = upload_lod_mesh_buffers( ctx, cmd, st.pending_verts, st.pending_indices );
+    st.pending_upload = false;
+    return ok;
 }
 
 void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,

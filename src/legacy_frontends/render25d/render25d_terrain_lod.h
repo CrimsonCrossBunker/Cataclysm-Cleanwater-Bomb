@@ -76,6 +76,9 @@ struct lod_terrain_state {
 
     std::unordered_map<lod_chunk_key, lod_chunk_data, lod_chunk_key_hash> chunks;
     std::list<lod_chunk_key> lru;
+    std::vector<lod_terrain_vertex> pending_verts;
+    std::vector<Uint32> pending_indices;
+    bool pending_upload = false;
     std::uint64_t last_upload_hash = 0;
     int last_cut_min_x = 0;
     int last_cut_min_y = 0;
@@ -85,8 +88,8 @@ struct lod_terrain_state {
 };
 
 bool ensure_lod_terrain_pipeline( context_25d &ctx );
-bool update_and_upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
-                                    const camera_3d_state &cam );
+bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam );
+bool upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd );
 void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
                                 SDL_GPUCommandBuffer *cmd, const camera_3d_state &cam );
 void release_lod_terrain( context_25d &ctx );
