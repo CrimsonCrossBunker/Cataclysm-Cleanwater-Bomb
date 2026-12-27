@@ -22,9 +22,9 @@ constexpr float LOD_VERT_SCALE = LOD_LEVEL_HEIGHT / 4.0f;
 constexpr int CHUNK_CELLS = 8;
 constexpr int CHUNK_VERTS_SIDE = CHUNK_CELLS + 1;
 constexpr int OMT_SPAN = 24;
-constexpr std::size_t MAX_CACHED_CHUNKS = 1024;
-constexpr int MAX_CHUNKS_BUILT_PER_FRAME = 180;
-constexpr double MAX_BUILD_MS_PER_FRAME = 10.0;
+constexpr std::size_t MAX_CACHED_CHUNKS = 1536;
+constexpr int MAX_CHUNKS_BUILT_PER_FRAME = 240;
+constexpr double MAX_BUILD_MS_PER_FRAME = 12.0;
 
 struct lod_ring_def {
     int step;
@@ -33,10 +33,13 @@ struct lod_ring_def {
     float skirt_drop_m;
 };
 
-constexpr std::array<lod_ring_def, 3> LOD_RINGS = {{
-        { 4, 0, 128, 2.0f },
-        { 8, 128, 256, 4.5f },
-        { 16, 256, 512, 10.0f },
+constexpr std::array<lod_ring_def, 6> LOD_RINGS = {{
+        {   4,    0,  128,   2.0f },
+        {   8,  128,  256,   4.5f },
+        {  16,  256,  512,  10.0f },
+        {  32,  512, 1280,  26.0f },
+        {  64, 1280, 2816,  60.0f },
+        { 128, 2816, 6144, 130.0f },
     }
 };
 
@@ -44,6 +47,7 @@ struct lod_terrain_uniforms {
     float view_proj[16];
     float grid_offset[4];
     float lod_origin[4];
+    float world_meta[4];
 };
 
 std::uint64_t fnv_mix( std::uint64_t h, const std::uint64_t v ) noexcept
@@ -86,51 +90,135 @@ double sample_atlas_elev( const lod_world_atlas &atlas, const int abs_x, const i
     return static_cast<double>( top + ( bot - top ) * ty );
 }
 
-biome_sample sample_atlas_biome( const lod_world_atlas &atlas, const int abs_x, const int abs_y,
-                                 const double elev_m ) noexcept
+double hash2d( const double ix, const double iy ) noexcept
 {
-    std::uint8_t b = 0;
-    if( !atlas.biome.empty() && atlas.omt_w > 0 && atlas.omt_h > 0 ) {
-        const int ox = std::clamp( floor_div( abs_x, OMT_SPAN ) - atlas.omt_origin_x, 0, atlas.omt_w - 1 );
-        const int oy = std::clamp( floor_div( abs_y, OMT_SPAN ) - atlas.omt_origin_y, 0, atlas.omt_h - 1 );
-        b = atlas.biome[static_cast<std::size_t>( oy * atlas.omt_w + ox )];
+    double p = std::sin( ix * 127.1 + iy * 311.7 ) * 43758.5453123;
+    return p - std::floor( p );
+}
+
+double vnoise2d( const double x, const double y ) noexcept
+{
+    const double ix = std::floor( x );
+    const double iy = std::floor( y );
+    double fx = x - ix;
+    double fy = y - iy;
+    fx = fx * fx * ( 3.0 - 2.0 * fx );
+    fy = fy * fy * ( 3.0 - 2.0 * fy );
+    const double a = hash2d( ix, iy );
+    const double b = hash2d( ix + 1.0, iy );
+    const double c = hash2d( ix, iy + 1.0 );
+    const double d = hash2d( ix + 1.0, iy + 1.0 );
+    return ( a + ( b - a ) * fx ) + ( ( c - a ) + ( a - b - c + d ) * fx ) * fy;
+}
+
+double ridged_alpine_fbm( const double ax, const double ay ) noexcept
+{
+    static constexpr std::array<double, 4> PERIODS = { 1400.0, 620.0, 260.0, 115.0 };
+    static constexpr std::array<double, 4> WEIGHTS = { 0.48, 0.28, 0.15, 0.09 };
+    double sum = 0.0;
+    for( std::size_t i = 0; i < 4; ++i ) {
+        const double inv = 1.0 / PERIODS[i];
+        const double n = vnoise2d( ax * inv + static_cast<double>( i ) * 17.3,
+                                   ay * inv - static_cast<double>( i ) * 11.7 );
+        double r = 1.0 - std::abs( 2.0 * n - 1.0 );
+        r *= r;
+        sum += r * WEIGHTS[i];
     }
+    return sum - 0.34;
+}
+
+double sample_dem_slope( const lod_world_atlas &atlas, const int ax, const int ay ) noexcept
+{
+    const double ex0 = sample_atlas_elev( atlas, ax - 96, ay );
+    const double ex1 = sample_atlas_elev( atlas, ax + 96, ay );
+    const double ey0 = sample_atlas_elev( atlas, ax, ay - 96 );
+    const double ey1 = sample_atlas_elev( atlas, ax, ay + 96 );
+    return std::hypot( ex1 - ex0, ey1 - ey0 ) / 192.0;
+}
+
+std::array<float, 3> biome_rgb_for_code( const std::uint8_t b ) noexcept
+{
     switch( b ) {
         case 1:
-            return { { 0.14f, 0.27f, 0.42f }, 0.86f };
+            return { 0.11f, 0.22f, 0.36f };
         case 2:
-            return { { 0.18f, 0.31f, 0.43f }, 0.86f };
+            return { 0.14f, 0.28f, 0.40f };
         case 3:
-            return { { 0.17f, 0.34f, 0.40f }, 0.86f };
+            return { 0.15f, 0.31f, 0.39f };
         case 4:
-            return { { 0.22f, 0.30f, 0.17f }, 0.82f };
+            return { 0.19f, 0.28f, 0.16f };
         case 5:
-            return { { 0.24f, 0.26f, 0.18f }, 0.82f };
+            return { 0.22f, 0.25f, 0.17f };
         case 6:
-            return { { 0.19f, 0.19f, 0.20f }, 0.82f };
+            return { 0.18f, 0.18f, 0.19f };
         case 7:
-            return { { 0.40f, 0.37f, 0.33f }, 0.82f };
+            return { 0.36f, 0.33f, 0.30f };
         case 8:
-            return { { 0.34f, 0.34f, 0.33f }, 0.82f };
+            return { 0.31f, 0.31f, 0.30f };
         default:
-            break;
+            return { 0.31f, 0.35f, 0.21f };
     }
-    std::array<float, 3> grass{ 0.34f, 0.37f, 0.23f };
-    if( elev_m > 900.0 ) {
-        const float rock_t = static_cast<float>( std::clamp( ( elev_m - 900.0 ) / 900.0, 0.0, 1.0 ) );
-        const std::array<float, 3> rock{ 0.39f, 0.36f, 0.33f };
-        for( int i = 0; i < 3; ++i ) {
-            grass[i] += ( rock[i] - grass[i] ) * rock_t;
+}
+
+std::uint8_t sample_far_water_at( const lod_world_atlas &atlas, const int abs_x, const int abs_y ) noexcept
+{
+    if( atlas.far_water.empty() || atlas.far_water_w <= 0 || atlas.far_water_h <= 0 ) {
+        return 0;
+    }
+    const int omtx = floor_div( abs_x, OMT_SPAN );
+    const int omty = floor_div( abs_y, OMT_SPAN );
+    const int fx = static_cast<int>( std::lround( static_cast<double>( omtx - atlas.far_water_origin_x ) /
+                                                  static_cast<double>( atlas.far_water_stride ) ) );
+    const int fy = static_cast<int>( std::lround( static_cast<double>( omty - atlas.far_water_origin_y ) /
+                                                  static_cast<double>( atlas.far_water_stride ) ) );
+    if( fx < 0 || fy < 0 || fx >= atlas.far_water_w || fy >= atlas.far_water_h ) {
+        return 0;
+    }
+    return atlas.far_water[static_cast<std::size_t>( fy * atlas.far_water_w + fx )];
+}
+
+biome_sample sample_atlas_biome( const lod_world_atlas &atlas, const int abs_x, const int abs_y,
+                                 const double /*elev_m*/ ) noexcept
+{
+    if( !atlas.biome.empty() && atlas.omt_w > 2 && atlas.omt_h > 2 ) {
+        const float gx = static_cast<float>( abs_x ) / static_cast<float>( OMT_SPAN ) - 0.5f -
+                         static_cast<float>( atlas.omt_origin_x );
+        const float gy = static_cast<float>( abs_y ) / static_cast<float>( OMT_SPAN ) - 0.5f -
+                         static_cast<float>( atlas.omt_origin_y );
+        if( gx >= 0.0f && gy >= 0.0f &&
+            gx <= static_cast<float>( atlas.omt_w - 1 ) &&
+            gy <= static_cast<float>( atlas.omt_h - 1 ) ) {
+            const int nx = std::clamp( floor_div( abs_x, OMT_SPAN ) - atlas.omt_origin_x, 0, atlas.omt_w - 1 );
+            const int ny = std::clamp( floor_div( abs_y, OMT_SPAN ) - atlas.omt_origin_y, 0, atlas.omt_h - 1 );
+            const std::uint8_t nb = atlas.biome[static_cast<std::size_t>( ny * atlas.omt_w + nx )];
+            if( nb == 1 || nb == 2 || nb == 3 ) {
+                return { biome_rgb_for_code( nb ), 0.86f };
+            }
+            const int ox0 = std::min( static_cast<int>( gx ), atlas.omt_w - 2 );
+            const int oy0 = std::min( static_cast<int>( gy ), atlas.omt_h - 2 );
+            const float tx = gx - static_cast<float>( ox0 );
+            const float ty = gy - static_cast<float>( oy0 );
+            const auto b_at = [&]( const int x, const int y ) -> std::array<float, 3> {
+                return biome_rgb_for_code( atlas.biome[static_cast<std::size_t>( y * atlas.omt_w + x )] );
+            };
+            const auto c00 = b_at( ox0, oy0 );
+            const auto c10 = b_at( ox0 + 1, oy0 );
+            const auto c01 = b_at( ox0, oy0 + 1 );
+            const auto c11 = b_at( ox0 + 1, oy0 + 1 );
+            std::array<float, 3> rgb{};
+            for( int c = 0; c < 3; ++c ) {
+                const float top = c00[c] + ( c10[c] - c00[c] ) * tx;
+                const float bot = c01[c] + ( c11[c] - c01[c] ) * tx;
+                rgb[c] = top + ( bot - top ) * ty;
+            }
+            return { rgb, ( nb == 4 ) ? 0.80f : 0.82f };
         }
     }
-    if( elev_m > 1800.0 ) {
-        const float snow_t = static_cast<float>( std::clamp( ( elev_m - 1800.0 ) / 700.0, 0.0, 1.0 ) );
-        const std::array<float, 3> snow{ 0.72f, 0.75f, 0.79f };
-        for( int i = 0; i < 3; ++i ) {
-            grass[i] += ( snow[i] - grass[i] ) * snow_t;
-        }
+    const std::uint8_t fw = sample_far_water_at( atlas, abs_x, abs_y );
+    if( fw == 1 || fw == 2 || fw == 3 ) {
+        return { biome_rgb_for_code( fw ), 0.86f };
     }
-    return { grass, 0.82f };
+    return { { 0.25f, 0.31f, 0.19f }, 0.80f };
 }
 
 void push_skirt_edge( lod_chunk_data &chunk, const std::uint32_t i0, const std::uint32_t i1,
@@ -175,15 +263,28 @@ lod_chunk_data build_lod_chunk( const lod_terrain_state &st, const lod_world_atl
     chunk.verts.reserve( CHUNK_VERTS_SIDE * CHUNK_VERTS_SIDE + 4 * CHUNK_CELLS * 4 );
     chunk.indices.reserve( CHUNK_CELLS * CHUNK_CELLS * 6 + 4 * CHUNK_CELLS * 6 );
 
+    static constexpr std::array<double, 6> RING_DETAIL_W = { 0.0, 0.25, 0.58, 0.88, 1.0, 1.0 };
+    const double ring_w = RING_DETAIL_W[static_cast<std::size_t>( std::clamp( key.lod, 0, 5 ) )];
     for( int vy = 0; vy < CHUNK_VERTS_SIDE; ++vy ) {
         for( int vx = 0; vx < CHUNK_VERTS_SIDE; ++vx ) {
             const int rx = base_rx + vx * step;
             const int ry = base_ry + vy * step;
             const int ax = st.cache_origin_x + rx;
             const int ay = st.cache_origin_y + ry;
-            const double em = sample_atlas_elev( atlas, ax, ay );
+            const double base_em = sample_atlas_elev( atlas, ax, ay );
+            const biome_sample bm = sample_atlas_biome( atlas, ax, ay, base_em );
+            double em = base_em;
+            if( key.lod >= 1 && bm.mat_flag <= 0.84f ) {
+                const double dem_slope = sample_dem_slope( atlas, ax, ay );
+                const double rugged_amp = std::clamp( dem_slope * 2.4, 0.0, 1.0 ) * 145.0 +
+                                          std::clamp( ( base_em - 450.0 ) / 1400.0, 0.0, 1.0 ) * 160.0 + 4.0;
+                em = base_em + ridged_alpine_fbm( static_cast<double>( ax ), static_cast<double>( ay ) ) *
+                     rugged_amp * ring_w;
+                if( base_em >= 0.0 && em < 0.0 ) {
+                    em = 0.0;
+                }
+            }
             elev[static_cast<std::size_t>( vy * CHUNK_VERTS_SIDE + vx )] = em;
-            const biome_sample bm = sample_atlas_biome( atlas, ax, ay, em );
             chunk.verts.push_back( {
                 { static_cast<float>( rx ), static_cast<float>( em ), static_cast<float>( ry ) },
                 { 0.0f, 1.0f, 0.0f },
@@ -192,6 +293,7 @@ lod_chunk_data build_lod_chunk( const lod_terrain_state &st, const lod_world_atl
         }
     }
 
+    const float normal_boost = ( key.lod >= 3 ) ? 1.35f : 1.0f;
     for( int vy = 0; vy < CHUNK_VERTS_SIDE; ++vy ) {
         for( int vx = 0; vx < CHUNK_VERTS_SIDE; ++vx ) {
             const int x0 = std::max( vx - 1, 0 );
@@ -200,8 +302,8 @@ lod_chunk_data build_lod_chunk( const lod_terrain_state &st, const lod_world_atl
             const int y1 = std::min( vy + 1, CHUNK_VERTS_SIDE - 1 );
             const float dx_span = static_cast<float>( std::max( ( x1 - x0 ) * step, 1 ) );
             const float dz_span = static_cast<float>( std::max( ( y1 - y0 ) * step, 1 ) );
-            const float sx = static_cast<float>( ( elev[vy * CHUNK_VERTS_SIDE + x1] - elev[vy * CHUNK_VERTS_SIDE + x0] ) * LOD_VERT_SCALE ) / dx_span;
-            const float sz = static_cast<float>( ( elev[y1 * CHUNK_VERTS_SIDE + vx] - elev[y0 * CHUNK_VERTS_SIDE + vx] ) * LOD_VERT_SCALE ) / dz_span;
+            const float sx = static_cast<float>( ( elev[vy * CHUNK_VERTS_SIDE + x1] - elev[vy * CHUNK_VERTS_SIDE + x0] ) * LOD_VERT_SCALE ) * normal_boost / dx_span;
+            const float sz = static_cast<float>( ( elev[y1 * CHUNK_VERTS_SIDE + vx] - elev[y0 * CHUNK_VERTS_SIDE + vx] ) * LOD_VERT_SCALE ) * normal_boost / dz_span;
             const float len = std::sqrt( sx * sx + 1.0f + sz * sz );
             lod_terrain_vertex &v = chunk.verts[static_cast<std::size_t>( vy * CHUNK_VERTS_SIDE + vx )];
             v.normal[0] = -sx / len;
@@ -558,6 +660,12 @@ void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
     ubo.lod_origin[1] = static_cast<float>( -ctx.frame.terrain_ref_m );
     ubo.lod_origin[2] = static_cast<float>( st.cache_origin_y - ctx.frame.abs_origin_y ) - cam.grid_offset_y;
     ubo.lod_origin[3] = LOD_VERT_SCALE;
+    const int wrapped_x = ( ( st.cache_origin_x % 4096 ) + 4096 ) % 4096;
+    const int wrapped_y = ( ( st.cache_origin_y % 4096 ) + 4096 ) % 4096;
+    ubo.world_meta[0] = static_cast<float>( wrapped_x );
+    ubo.world_meta[1] = static_cast<float>( wrapped_y );
+    ubo.world_meta[2] = ctx.frame.time_sec;
+    ubo.world_meta[3] = 0.0f;
 
     SDL_BindGPUGraphicsPipeline( pass, st.pipeline );
     SDL_PushGPUVertexUniformData( cmd, 0, &ubo, sizeof( ubo ) );

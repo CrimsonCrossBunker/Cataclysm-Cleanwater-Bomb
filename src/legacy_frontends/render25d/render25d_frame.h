@@ -185,6 +185,12 @@ struct lod_world_atlas {
     bool elev_active = false;
     std::vector<std::uint8_t> biome; // omt_w * omt_h: 0=field,1=ocean,2=lake,3=river,4=forest,5=swamp,6=road,7=urban,8=concrete
     std::vector<float> elev_m;       // elev_w * elev_h (raw DEM elevation metres, 0 on ocean)
+    int far_water_origin_x = 0;      // OMT origin X
+    int far_water_origin_y = 0;      // OMT origin Y
+    int far_water_w = 0;
+    int far_water_h = 0;
+    int far_water_stride = 8;        // OMTs per sample (8 OMT = 192m)
+    std::vector<std::uint8_t> far_water; // 0=land, 1=ocean, 2=lake, 3=river
 };
 
 struct frame_25d {

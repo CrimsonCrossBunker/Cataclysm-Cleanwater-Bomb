@@ -566,7 +566,7 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame,
     cam.grid_offset_y = ( cam.cam_center_px_y - frame.grid_origin_px_y ) / th;
     cam.aspect = vp_w / vp_h;
     cam.fov_y_rad = HD2D_FOV_Y_RAD;
-    cam.pitch_rad = std::clamp( pitch_deg, 10.0f, 80.0f ) * PI_F / 180.0f;
+    cam.pitch_rad = std::clamp( pitch_deg, 6.0f, 80.0f ) * PI_F / 180.0f;
     cam.yaw_rad = yaw_deg * PI_F / 180.0f;
 
     cam.view_proj.fill( 0.0f );
@@ -585,9 +585,9 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame,
         const float d_max_x = 0.46f * vis_y / std::max( x_top_ratio, 0.10f );
         const float dist = std::clamp( std::min( d_max_y, d_max_x ), 8.0f, 240.0f );
 
-        const float near_z = 1.0f;
+        const float near_z = frame.far_terrain_active ? 1.5f : 1.0f;
         const float far_z = frame.far_terrain_active
-                            ? std::max( dist * 6.0f, 640.0f )
+                            ? std::max( dist * 6.0f, 9200.0f )
                             : std::max( dist * 4.0f, 160.0f );
         const float a = far_z / ( far_z - near_z );
 

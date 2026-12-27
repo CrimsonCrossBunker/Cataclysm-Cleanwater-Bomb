@@ -49,6 +49,9 @@ struct lighting_uniforms {
     float ambient_color[4];
     float light_meta[4];
     float cam_eye_params[4];
+    float cam_right[4]; // xyz = camera right, w = tan(fov_y/2) * aspect
+    float cam_up[4];    // xyz = camera up,    w = tan(fov_y/2)
+    float cam_fwd[4];   // xyz = camera fwd,   w = static_cast<float>( f.terrain_ref_m )
     float lights_pos_rad[MAX_LIGHTS][4];
     float lights_col_flicker[MAX_LIGHTS][4];
 };
@@ -345,17 +348,30 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     ubo.light_meta[0] = static_cast<float>( n_lights );
     ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
     ubo.light_meta[2] = cam.focus_depth;
-    float horizon_v = -10.0f;
-    if( cam.hd2d_enabled && f.far_terrain_active ) {
-        const float half_tan = std::tan( cam.fov_y_rad * 0.5f );
-        const float edge_pitch = std::max( cam.pitch_rad - std::atan2( cam.eye_y, 450.0f ), 0.0f );
-        horizon_v = 0.5f - 0.5f * ( std::tan( edge_pitch ) / std::max( half_tan, 0.01f ) ) + 0.03f;
-    }
-    ubo.light_meta[3] = horizon_v;
+    ubo.light_meta[3] = ( cam.hd2d_enabled && f.far_terrain_active ) ? 1.0f : -10.0f;
     ubo.cam_eye_params[0] = cam.eye_x;
     ubo.cam_eye_params[1] = cam.eye_y;
     ubo.cam_eye_params[2] = cam.eye_z;
     ubo.cam_eye_params[3] = ( cam.hd2d_enabled && ssao_on ) ? 1.0f : 0.0f;
+    {
+        const float sin_p = std::sin( cam.pitch_rad );
+        const float cos_p = std::cos( cam.pitch_rad );
+        const float sin_y = std::sin( cam.yaw_rad );
+        const float cos_y = std::cos( cam.yaw_rad );
+        const float half_tan = std::tan( cam.fov_y_rad * 0.5f );
+        ubo.cam_right[0] = cos_y;
+        ubo.cam_right[1] = 0.0f;
+        ubo.cam_right[2] = -sin_y;
+        ubo.cam_right[3] = half_tan * cam.aspect;
+        ubo.cam_up[0] = -sin_p * sin_y;
+        ubo.cam_up[1] = cos_p;
+        ubo.cam_up[2] = -sin_p * cos_y;
+        ubo.cam_up[3] = half_tan;
+        ubo.cam_fwd[0] = -cos_p * sin_y;
+        ubo.cam_fwd[1] = -sin_p;
+        ubo.cam_fwd[2] = -cos_p * cos_y;
+        ubo.cam_fwd[3] = static_cast<float>( f.terrain_ref_m );
+    }
     for( std::size_t i = 0; i < n_lights; ++i ) {
         const light_25d &l = f.lights[i];
         ubo.lights_pos_rad[i][0] = ( l.x - f.grid_origin_px_x ) / tw;
@@ -804,7 +820,7 @@ bool handle_orbit_motion( const float dx, const float dy ) noexcept
     while( ctx.live_yaw_deg < -180.0f ) {
         ctx.live_yaw_deg += 360.0f;
     }
-    ctx.live_pitch_deg = std::clamp( ctx.live_pitch_deg + dy * 0.25f, 10.0f, 80.0f );
+    ctx.live_pitch_deg = std::clamp( ctx.live_pitch_deg + dy * 0.25f, 6.0f, 80.0f );
     ctx.pitch_custom = true;
     return true;
 }

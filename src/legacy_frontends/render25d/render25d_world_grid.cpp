@@ -56,7 +56,10 @@ constexpr int OMT_SPAN_Y = SEEY * 2;
 constexpr int OMT_CORNERS_X = OMT_SPAN_X + 1;
 constexpr int OMT_CORNERS_Y = OMT_SPAN_Y + 1;
 constexpr int LOD_OMT_RADIUS = 24;
-constexpr int LOD_ELEV_STEP = 12;
+constexpr int LOD_FAR_RADIUS_M = 6144;
+constexpr int LOD_ELEV_STEP = 96;
+constexpr int LOD_FAR_WATER_STRIDE = 8;
+constexpr int LOD_FAR_WATER_HALF = 32;
 
 struct published_light {
     int tx = 0;
@@ -226,6 +229,63 @@ std::uint8_t classify_omt_biome( const north_america::terrain wk, const std::str
     return 0;
 }
 
+std::uint8_t sample_far_water_ocean( const lod_world_atlas &atlas, const point_abs_omt &omt ) noexcept
+{
+    if( atlas.far_water.empty() || atlas.far_water_w <= 0 || atlas.far_water_h <= 0 ) {
+        return 0;
+    }
+    const int fx = static_cast<int>( std::lround( static_cast<double>( omt.x() - atlas.far_water_origin_x ) /
+                                                  static_cast<double>( atlas.far_water_stride ) ) );
+    const int fy = static_cast<int>( std::lround( static_cast<double>( omt.y() - atlas.far_water_origin_y ) /
+                                                  static_cast<double>( atlas.far_water_stride ) ) );
+    const int cx = std::clamp( fx, 0, atlas.far_water_w - 1 );
+    const int cy = std::clamp( fy, 0, atlas.far_water_h - 1 );
+    return atlas.far_water[static_cast<std::size_t>( cy * atlas.far_water_w + cx )];
+}
+
+void fill_lod_atlas_far_layers( lod_world_atlas &atlas, const point_abs_omt &center_omt,
+                                const bool elev_on, const bool na_active )
+{
+    if( na_active ) {
+        atlas.far_water_stride = LOD_FAR_WATER_STRIDE;
+        atlas.far_water_origin_x = center_omt.x() - LOD_FAR_WATER_HALF * LOD_FAR_WATER_STRIDE;
+        atlas.far_water_origin_y = center_omt.y() - LOD_FAR_WATER_HALF * LOD_FAR_WATER_STRIDE;
+        atlas.far_water_w = LOD_FAR_WATER_HALF * 2 + 1;
+        atlas.far_water_h = LOD_FAR_WATER_HALF * 2 + 1;
+        const std::vector<north_america::terrain> far_w = north_america::raster(
+                    point_abs_omt( atlas.far_water_origin_x, atlas.far_water_origin_y ),
+                    atlas.far_water_w, atlas.far_water_h, LOD_FAR_WATER_STRIDE, /*chart=*/true );
+        atlas.far_water.resize( far_w.size(), 0 );
+        for( std::size_t i = 0; i < far_w.size(); ++i ) {
+            atlas.far_water[i] = far_w[i] == north_america::terrain::ocean ? 1
+                                 : ( far_w[i] == north_america::terrain::lake ? 2
+                                     : ( far_w[i] == north_america::terrain::river ? 3 : 0 ) );
+        }
+    }
+
+    const point_abs_ms center_ms = project_to<coords::ms>( center_omt ) +
+                                   point( OMT_SPAN_X / 2, OMT_SPAN_Y / 2 );
+    atlas.elev_origin_x = center_ms.x() - LOD_FAR_RADIUS_M;
+    atlas.elev_origin_y = center_ms.y() - LOD_FAR_RADIUS_M;
+    atlas.elev_w = ( LOD_FAR_RADIUS_M * 2 ) / LOD_ELEV_STEP + 1;
+    atlas.elev_h = ( LOD_FAR_RADIUS_M * 2 ) / LOD_ELEV_STEP + 1;
+    atlas.elev_m.assign( static_cast<std::size_t>( atlas.elev_w * atlas.elev_h ), 0.0f );
+    if( !elev_on ) {
+        return;
+    }
+    for( int ey = 0; ey < atlas.elev_h; ++ey ) {
+        for( int ex = 0; ex < atlas.elev_w; ++ex ) {
+            const point_abs_ms abs_p( atlas.elev_origin_x + ex * LOD_ELEV_STEP,
+                                      atlas.elev_origin_y + ey * LOD_ELEV_STEP );
+            const point_abs_omt omt = project_to<coords::omt>( abs_p );
+            const bool is_ocean = sample_far_water_ocean( atlas, omt ) == 1;
+            const float h = is_ocean ? 0.0f
+                            : static_cast<float>( north_america::dem_elevation( abs_p ).value_or( 0.0 ) );
+            atlas.elev_m[static_cast<std::size_t>( ey * atlas.elev_w + ex )] = h;
+        }
+    }
+}
+
 std::shared_ptr<const lod_world_atlas> ensure_sim_lod_atlas(
     const ccb::sim::WorldRuntime *runtime,
     const point_abs_omt &center_omt,
@@ -233,8 +293,9 @@ std::shared_ptr<const lod_world_atlas> ensure_sim_lod_atlas(
     const bool na_active )
 {
     sim_caches &sc = get_sim_caches();
-    if( sc.lod_valid && sc.lod_atlas && sc.lod_center_omt == center_omt &&
-        sc.lod_elev_on == elev_on ) {
+    if( sc.lod_valid && sc.lod_atlas && sc.lod_elev_on == elev_on &&
+        std::abs( center_omt.x() - sc.lod_center_omt.x() ) < 8 &&
+        std::abs( center_omt.y() - sc.lod_center_omt.y() ) < 8 ) {
         return sc.lod_atlas;
     }
     auto atlas = std::make_shared<lod_world_atlas>();
@@ -263,26 +324,7 @@ std::shared_ptr<const lod_world_atlas> ensure_sim_lod_atlas(
         }
     }
 
-    const point_abs_ms ms_min = project_to<coords::ms>( omt_min );
-    atlas->elev_origin_x = ms_min.x();
-    atlas->elev_origin_y = ms_min.y();
-    atlas->elev_w = ( atlas->omt_w * OMT_SPAN_X ) / LOD_ELEV_STEP + 1;
-    atlas->elev_h = ( atlas->omt_h * OMT_SPAN_Y ) / LOD_ELEV_STEP + 1;
-    atlas->elev_m.assign( static_cast<std::size_t>( atlas->elev_w * atlas->elev_h ), 0.0f );
-    if( elev_on ) {
-        for( int ey = 0; ey < atlas->elev_h; ++ey ) {
-            for( int ex = 0; ex < atlas->elev_w; ++ex ) {
-                const point_abs_ms abs_p( atlas->elev_origin_x + ex * LOD_ELEV_STEP,
-                                          atlas->elev_origin_y + ey * LOD_ELEV_STEP );
-                const point_abs_omt omt = project_to<coords::omt>( abs_p );
-                const int ox = std::clamp( omt.x() - atlas->omt_origin_x, 0, atlas->omt_w - 1 );
-                const int oy = std::clamp( omt.y() - atlas->omt_origin_y, 0, atlas->omt_h - 1 );
-                const bool is_ocean = atlas->biome[static_cast<std::size_t>( oy * atlas->omt_w + ox )] == 1;
-                const float h = is_ocean ? 0.0f : static_cast<float>( north_america::dem_elevation( abs_p ).value_or( 0.0 ) );
-                atlas->elev_m[static_cast<std::size_t>( ey * atlas->elev_w + ex )] = h;
-            }
-        }
-    }
+    fill_lod_atlas_far_layers( *atlas, center_omt, elev_on, na_active );
     sc.lod_atlas = atlas;
     sc.lod_center_omt = center_omt;
     sc.lod_elev_on = elev_on;
