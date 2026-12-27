@@ -44,7 +44,7 @@ const ter_str_id ter_t_manhole_cover( "t_manhole_cover" );
 
 void finalize_vertical_landing( Character &who, map &here, creature_tracker &creatures,
                                 const tripoint_abs_ms &old_abs_pos,
-                                const tripoint_abs_ms &destination, const int movez,
+                                const tripoint_abs_ms &destination, const int /*movez*/,
                                 const bool rope_ladder, const bool has_vehicle_stairs,
                                 const int64_t deck_vehicle_uid,
                                 const std::vector<shared_ptr_fast<monster>> &monsters_following,
@@ -57,16 +57,14 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
     const tripoint_bub_ms stairs = here.get_bub( destination );
 
     if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
-        who.body_state().grab_point.z() -= movez;
-        if( !push_dir ) {
+        who.body_state().grab_point -= ( pos - old_pos );
+        if( !push_dir || push_dir->z() != 0 ||
+            std::abs( push_dir->x() ) > 1 || std::abs( push_dir->y() ) > 1 ||
+            *push_dir == tripoint_rel_ms::zero ) {
             who.grab( object_type::NONE );
         } else {
-            const tripoint_rel_ms new_rel = pos - old_pos - who.body_state().grab_point;
-            if( push_dir->z() == 0 && std::abs( push_dir->x() ) <= 1 && std::abs( push_dir->y() ) <= 1 &&
-                *push_dir != tripoint_rel_ms::zero ) {
-                ccb::internal::game_split::dispatch_grabbed_move( who, new_rel + *push_dir, false, true,
-                        nullptr );
-            }
+            const tripoint_rel_ms dp = *push_dir - who.body_state().grab_point;
+            ccb::internal::game_split::dispatch_grabbed_move( who, dp, false, true, nullptr );
         }
     }
     if( !lifetime ) {

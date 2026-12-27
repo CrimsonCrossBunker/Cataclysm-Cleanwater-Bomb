@@ -1842,3 +1842,306 @@ TEST_CASE( "glide_start_callback_preserves_its_replacement_activity_and_removes_
     CHECK_FALSE( who.has_effect( efftype_id( "gliding" ) ) );
     CHECK( who.pos_bub() == bottom );
 }
+
+
+namespace
+{
+void finish_activity_now( Character &who )
+{
+    REQUIRE( who.mind().activity );
+    player_activity &act = who.mind().activity;
+    REQUIRE( act.actor );
+    act.moves_left = 0;
+    act.actor->finish( act, who );
+}
+
+void clear_tile_for_stair_drag( map &here, const tripoint_bub_ms &p, const ter_str_id &ter )
+{
+    here.ter_set( p, ter );
+    here.furn_set( p, furn_str_id::NULL_ID() );
+    here.i_clear( p );
+}
+} // namespace
+
+
+TEST_CASE( "furniture_drag_up_stairs_moves_one_z_level_and_keeps_grab",
+           "[vertical_movement_owned][grab_owned]" )
+{
+    reload_fixture fixture;
+    map &here = get_map();
+    const bool use_avatar = GENERATE( false, true );
+    Character &who = use_avatar ? static_cast<Character &>( get_avatar() ) :
+                     static_cast<Character &>( fixture.remote() );
+    if( !use_avatar ) {
+        bind_feedback_player( static_cast<npc &>( who ), 'a', 701 );
+        get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
+    }
+    const tripoint_bub_ms origin_init( 60, 60, 0 );
+    const tripoint_bub_ms dest_init = origin_init + tripoint::above;
+    const tripoint_bub_ms furn_src_init = origin_init + tripoint::north;
+    const tripoint_bub_ms furn_dst_init = dest_init + tripoint::east;
+    clear_tile_for_stair_drag( here, origin_init, ter_str_id( "t_stairs_up" ) );
+    clear_tile_for_stair_drag( here, dest_init, ter_str_id( "t_stairs_down" ) );
+    clear_tile_for_stair_drag( here, furn_src_init, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, furn_dst_init, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, furn_dst_init + tripoint::above, ter_str_id( "t_open_air" ) );
+
+    const tripoint_abs_ms origin_abs = here.get_abs( origin_init );
+    const tripoint_abs_ms dest_abs = here.get_abs( dest_init );
+    const tripoint_abs_ms furn_src_abs = here.get_abs( furn_src_init );
+    const tripoint_abs_ms furn_dst_abs = here.get_abs( furn_dst_init );
+
+    here.furn_set( furn_src_init, furn_str_id( "f_crate_o" ) );
+    here.add_item_or_charges( furn_src_init, item( itype_id( "test_rock" ) ) );
+    who.setpos( here, origin_init, false );
+    who.set_str_base( 50 );
+    who.set_moves( 1000 );
+    who.grab( object_type::FURNITURE, tripoint_rel_ms::north );
+    REQUIRE( who.get_grab_type() == object_type::FURNITURE );
+
+    vertical_move_choices choices;
+    choices.landing = dest_abs;
+    choices.drag_direction = tripoint_rel_ms::east;
+    g->vertical_move( who, 1, false, false, &choices );
+
+    REQUIRE( who.pos_abs() == dest_abs );
+    REQUIRE( who.mind().activity );
+    finish_activity_now( who );
+
+    const tripoint_bub_ms furn_src = here.get_bub( furn_src_abs );
+    const tripoint_bub_ms furn_dst = here.get_bub( furn_dst_abs );
+    CHECK( who.pos_abs() == dest_abs );
+    CHECK( here.furn( furn_dst ) == furn_str_id( "f_crate_o" ) );
+    CHECK_FALSE( here.has_furn( furn_src ) );
+    CHECK_FALSE( here.has_furn( furn_dst + tripoint::above ) );
+    CHECK( here.i_at( furn_src ).empty() );
+    REQUIRE( here.i_at( furn_dst ).size() == 1 );
+    CHECK( here.i_at( furn_dst ).begin()->typeId() == itype_id( "test_rock" ) );
+    CHECK( who.get_grab_type() == object_type::FURNITURE );
+    CHECK( who.body_state().grab_point == tripoint_rel_ms::east );
+    CHECK( ccb::domains::character::grab_matches( who, here ) );
+    CHECK( who.pos_abs() != origin_abs );
+}
+
+
+TEST_CASE( "furniture_drag_down_and_offset_stairs_land_at_expected_tile",
+           "[vertical_movement_owned][grab_owned]" )
+{
+    reload_fixture fixture;
+    npc &who = fixture.remote();
+    bind_feedback_player( who, 'a', 701 );
+    map &here = get_map();
+    get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
+    who.set_str_base( 50 );
+    who.set_moves( 1000 );
+
+    SECTION( "down stairs z=1 to z=0" ) {
+        const tripoint_bub_ms origin( 60, 60, 1 );
+        const tripoint_bub_ms dest( 60, 60, 0 );
+        const tripoint_bub_ms furn_src = origin + tripoint::north;
+        const tripoint_bub_ms furn_dst = dest + tripoint::south;
+        clear_tile_for_stair_drag( here, origin, ter_str_id( "t_stairs_down" ) );
+        clear_tile_for_stair_drag( here, dest, ter_str_id( "t_stairs_up" ) );
+        clear_tile_for_stair_drag( here, furn_src, ter_str_id( "t_floor" ) );
+        clear_tile_for_stair_drag( here, furn_dst, ter_str_id( "t_floor" ) );
+        clear_tile_for_stair_drag( here, furn_dst + tripoint::below, ter_str_id( "t_rock" ) );
+        here.furn_set( furn_src, furn_str_id( "f_chair" ) );
+        who.setpos( here, origin, false );
+        who.grab( object_type::FURNITURE, tripoint_rel_ms::north );
+
+        vertical_move_choices choices;
+        choices.landing = here.get_abs( dest );
+        choices.drag_direction = tripoint_rel_ms::south;
+        g->vertical_move( who, -1, false, false, &choices );
+        REQUIRE( who.pos_bub() == dest );
+        finish_activity_now( who );
+
+        CHECK( here.furn( furn_dst ) == furn_str_id( "f_chair" ) );
+        CHECK_FALSE( here.has_furn( furn_src ) );
+        CHECK( who.get_grab_type() == object_type::FURNITURE );
+        CHECK( who.body_state().grab_point == tripoint_rel_ms::south );
+        CHECK( ccb::domains::character::grab_matches( who, here ) );
+    }
+
+    SECTION( "offset stairs preserve xy alignment" ) {
+        const tripoint_bub_ms origin( 60, 60, 0 );
+        const tripoint_bub_ms dest( 61, 59, 1 );
+        const tripoint_bub_ms furn_src = origin + tripoint::north;
+        const tripoint_bub_ms furn_dst = dest + tripoint::east;
+        clear_tile_for_stair_drag( here, origin, ter_str_id( "t_stairs_up" ) );
+        clear_tile_for_stair_drag( here, dest, ter_str_id( "t_stairs_down" ) );
+        clear_tile_for_stair_drag( here, furn_src, ter_str_id( "t_floor" ) );
+        clear_tile_for_stair_drag( here, furn_dst, ter_str_id( "t_floor" ) );
+        clear_tile_for_stair_drag( here, furn_dst + tripoint::above, ter_str_id( "t_open_air" ) );
+        here.furn_set( furn_src, furn_str_id( "f_chair" ) );
+        who.setpos( here, origin, false );
+        who.grab( object_type::FURNITURE, tripoint_rel_ms::north );
+
+        vertical_move_choices choices;
+        choices.landing = here.get_abs( dest );
+        choices.drag_direction = tripoint_rel_ms::east;
+        g->vertical_move( who, 1, false, false, &choices );
+        REQUIRE( who.pos_bub() == dest );
+        finish_activity_now( who );
+
+        CHECK( here.furn( furn_dst ) == furn_str_id( "f_chair" ) );
+        CHECK_FALSE( here.has_furn( furn_src ) );
+        CHECK( who.get_grab_type() == object_type::FURNITURE );
+        CHECK( who.body_state().grab_point == tripoint_rel_ms::east );
+        CHECK( ccb::domains::character::grab_matches( who, here ) );
+    }
+}
+
+
+TEST_CASE( "furniture_drag_stairs_releases_grab_on_blocked_or_invalid_direction",
+           "[vertical_movement_owned][grab_owned]" )
+{
+    reload_fixture fixture;
+    npc &who = fixture.remote();
+    bind_feedback_player( who, 'a', 701 );
+    map &here = get_map();
+    get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
+    const tripoint_bub_ms origin( 60, 60, 0 );
+    const tripoint_bub_ms dest = origin + tripoint::above;
+    const tripoint_bub_ms furn_src = origin + tripoint::north;
+    const tripoint_bub_ms furn_dst = dest + tripoint::east;
+    clear_tile_for_stair_drag( here, origin, ter_str_id( "t_stairs_up" ) );
+    clear_tile_for_stair_drag( here, dest, ter_str_id( "t_stairs_down" ) );
+    clear_tile_for_stair_drag( here, furn_src, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, furn_dst, ter_str_id( "t_wall" ) );
+    here.furn_set( furn_src, furn_str_id( "f_chair" ) );
+    who.setpos( here, origin, false );
+    who.set_str_base( 50 );
+    who.set_moves( 1000 );
+    who.grab( object_type::FURNITURE, tripoint_rel_ms::north );
+
+    vertical_move_choices choices;
+    choices.landing = here.get_abs( dest );
+
+    SECTION( "blocked destination on upper floor" ) {
+        choices.drag_direction = tripoint_rel_ms::east;
+        g->vertical_move( who, 1, false, false, &choices );
+        REQUIRE( who.pos_bub() == dest );
+        finish_activity_now( who );
+        CHECK( here.furn( furn_src ) == furn_str_id( "f_chair" ) );
+        CHECK( who.get_grab_type() == object_type::NONE );
+    }
+
+    SECTION( "zero drag direction" ) {
+        choices.drag_direction = tripoint_rel_ms::zero;
+        g->vertical_move( who, 1, false, false, &choices );
+        CHECK( who.pos_bub() == dest );
+        CHECK_FALSE( who.mind().activity );
+        CHECK( who.get_grab_type() == object_type::NONE );
+    }
+
+    SECTION( "cancelled drag direction" ) {
+        choices.drag_direction = std::nullopt;
+        g->vertical_move( who, 1, false, false, &choices );
+        CHECK( who.pos_bub() == dest );
+        CHECK_FALSE( who.mind().activity );
+        CHECK( who.get_grab_type() == object_type::NONE );
+    }
+}
+
+
+TEST_CASE( "vehicle_drag_up_stairs_moves_one_z_level_with_correct_length_offset",
+           "[vertical_movement_owned][grab_owned][vehicle]" )
+{
+    vehicle_control_fixture fixture;
+    npc &who = fixture.remote();
+    bind_feedback_player( who, 'a', 701 );
+    map &here = get_map();
+    get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
+    const tripoint_bub_ms origin( 60, 60, 0 );
+    const tripoint_bub_ms dest = origin + tripoint::above;
+    const tripoint_bub_ms veh_src = origin + tripoint::north;
+    clear_tile_for_stair_drag( here, origin, ter_str_id( "t_stairs_up" ) );
+    clear_tile_for_stair_drag( here, dest, ter_str_id( "t_stairs_down" ) );
+    clear_tile_for_stair_drag( here, veh_src, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, veh_src + tripoint::north, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, dest + tripoint::east, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, dest + tripoint::east + tripoint::above, ter_str_id( "t_open_air" ) );
+    clear_tile_for_stair_drag( here, dest + tripoint::south, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, dest + tripoint( 0, 2, 0 ), ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, dest + tripoint::south + tripoint::above, ter_str_id( "t_open_air" ) );
+
+    who.setpos( here, origin, false );
+    who.set_str_base( 50 );
+    who.set_moves( 1000 );
+
+    SECTION( "single-tile vehicle dragged east" ) {
+        vehicle *veh = here.add_vehicle( vproto_id( "none" ), veh_src, 0_degrees, 0,
+                                         veh_spawn_status::UNDAMAGED );
+        REQUIRE( veh );
+        veh->set_owner( who.get_faction_id() );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+                 vpart_id( "frame" ) ) >= 0 );
+        veh->refresh();
+        ccb::domains::maps::add_vehicle_to_cache( here, veh );
+        who.grab( object_type::VEHICLE, tripoint_rel_ms::north );
+
+        vertical_move_choices choices;
+        choices.landing = here.get_abs( dest );
+        choices.drag_direction = tripoint_rel_ms::east;
+        g->vertical_move( who, 1, false, false, &choices );
+
+        CHECK( who.pos_bub() == dest );
+        CHECK( who.get_grab_type() == object_type::NONE );
+        CHECK( here.veh_at( dest + tripoint::east ) );
+        CHECK_FALSE( here.veh_at( dest + tripoint::east + tripoint::above ) );
+    }
+
+    SECTION( "two-tile vehicle dragged south clears player tile without double offset" ) {
+        vehicle *veh = here.add_vehicle( vproto_id( "none" ), veh_src, 0_degrees, 0,
+                                         veh_spawn_status::UNDAMAGED );
+        REQUIRE( veh );
+        veh->set_owner( who.get_faction_id() );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+                 vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms( 0, -1 ),
+                 vpart_id( "frame" ) ) >= 0 );
+        veh->refresh();
+        ccb::domains::maps::add_vehicle_to_cache( here, veh );
+        who.grab( object_type::VEHICLE, tripoint_rel_ms::north );
+
+        vertical_move_choices choices;
+        choices.landing = here.get_abs( dest );
+        choices.drag_direction = tripoint_rel_ms::south;
+        g->vertical_move( who, 1, false, false, &choices );
+
+        CHECK( who.pos_bub() == dest );
+        CHECK( who.get_grab_type() == object_type::NONE );
+        CHECK_FALSE( here.veh_at( dest ) );
+        CHECK( here.veh_at( dest + tripoint::south ) );
+        CHECK( here.veh_at( dest + tripoint( 0, 2, 0 ) ) );
+        CHECK_FALSE( here.veh_at( dest + tripoint::south + tripoint::above ) );
+    }
+}
+
+
+TEST_CASE( "move_furniture_activity_actor_preserves_stairs_move_across_save",
+           "[vertical_movement_owned][grab_owned]" )
+{
+    reload_fixture fixture;
+    npc &who = fixture.remote();
+    bind_feedback_player( who, 'a', 701 );
+    map &here = get_map();
+    get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
+    const tripoint_bub_ms origin( 60, 60, 1 );
+    const tripoint_bub_ms furn_src( 60, 59, 0 );
+    const tripoint_bub_ms furn_dst( 61, 60, 1 );
+    clear_tile_for_stair_drag( here, origin, ter_str_id( "t_stairs_down" ) );
+    clear_tile_for_stair_drag( here, furn_src, ter_str_id( "t_floor" ) );
+    clear_tile_for_stair_drag( here, furn_dst, ter_str_id( "t_wall" ) );
+    here.furn_set( furn_src, furn_str_id( "f_chair" ) );
+    who.setpos( here, origin, false );
+    who.grab( object_type::FURNITURE, tripoint_rel_ms( 0, -1, -1 ) );
+    who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms( 1, 1, 1 ), false,
+                         std::nullopt, true ) );
+    save_activity( who );
+    finish_activity_now( who );
+    CHECK( who.pos_bub() == origin );
+    CHECK( here.furn( furn_src ) == furn_str_id( "f_chair" ) );
+    CHECK( who.get_grab_type() == object_type::NONE );
+}

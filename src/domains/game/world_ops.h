@@ -241,12 +241,13 @@ bool phasing_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_bu
 bool can_move_furniture( ccb::sim::WorldRuntime &wr, tripoint_bub_ms fdest,
                          const tripoint_rel_ms &dp );
 bool can_move_furniture( ccb::sim::WorldRuntime &wr, Character &who, tripoint_bub_ms fdest,
-                         const tripoint_rel_ms &dp );
+                         const tripoint_rel_ms &dp, bool stairs_move = false );
 int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp );
 int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, Character &who,
-                            const tripoint_rel_ms &dp );
+                            const tripoint_rel_ms &dp, bool stairs_move = false );
 bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp );
-bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_rel_ms &dp );
+bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_rel_ms &dp,
+                        bool stairs_move = false );
 bool walk_move( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest, bool via_ramp = false,
                 bool furniture_move = false );
 bool walk_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_bub_ms &dest,

@@ -320,11 +320,11 @@ bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp )
 }
 
 bool can_move_furniture( ccb::sim::WorldRuntime &wr, Character &who, tripoint_bub_ms fdest,
-                         const tripoint_rel_ms &dp )
+                         const tripoint_rel_ms &dp, const bool stairs_move )
 {
     map &here = wr.current_map();
 
-    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
+    const bool pulling_furniture = !stairs_move && dp.xy() == -who.body_state().grab_point.xy();
     const bool has_floor = ccb::domains::maps::has_floor_or_water( here,  fdest );
     creature_tracker &creatures = *wr.creatures();
     bool is_ramp_or_road = here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, fdest ) ||
@@ -358,7 +358,7 @@ bool can_move_furniture( ccb::sim::WorldRuntime &wr, Character &who, tripoint_bu
 }
 
 int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, Character &who,
-                            const tripoint_rel_ms &dp )
+                            const tripoint_rel_ms &dp, const bool stairs_move )
 {
     map &here = wr.current_map();
     if( !ccb::domains::character::validate_grab( who,  here ) ) {
@@ -373,9 +373,9 @@ int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, Character &who,
         return 0;
     }
 
-    tripoint_bub_ms fdest = fpos + tripoint_rel_ms( dp.xy(), 0 ); // intended destination of furniture.
+    tripoint_bub_ms fdest = fpos + dp; // intended destination of furniture.
 
-    const bool canmove = can_move_furniture( wr, who, fdest, dp );
+    const bool canmove = can_move_furniture( wr, who, fdest, dp, stairs_move );
     const furn_t &furntype = here.furn( fpos ).obj();
     const map_stack &ms = here.i_at( fdest );
     const int dst_items = ms.size();
@@ -549,7 +549,7 @@ bool finish_furn_ground_move( const ccb::sim::WorldRuntime &wr, map &here, Chara
     if( shifting_furniture ) {
         // We didn't move
         tripoint_rel_ms d_sum = who.body_state().grab_point + dp;
-        if( std::abs( d_sum.x() ) < 2 && std::abs( d_sum.y() ) < 2 ) {
+        if( std::abs( d_sum.x() ) < 2 && std::abs( d_sum.y() ) < 2 && std::abs( d_sum.z() ) < 2 ) {
             who.body_state().grab_point = d_sum; // furniture moved relative to us
         } else { // we pushed furniture out of reach
             who.add_msg_if_player( _( "You let go of the %s." ), furntype.name() );
@@ -573,7 +573,8 @@ bool finish_furn_ground_move( const ccb::sim::WorldRuntime &wr, map &here, Chara
 namespace ccb::domains::game
 {
 
-bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_rel_ms &dp )
+bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_rel_ms &dp,
+                        const bool stairs_move )
 {
     map &here = wr.current_map();
     if( !ccb::domains::character::validate_grab( who, here ) ) {
@@ -591,11 +592,11 @@ bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoi
         return false;
     }
 
-    const bool pushing_furniture = dp.xy() == who.body_state().grab_point.xy();
-    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
-    const bool shifting_furniture = !pushing_furniture && !pulling_furniture;
+    const bool pushing_furniture = !stairs_move && dp.xy() == who.body_state().grab_point.xy();
+    const bool pulling_furniture = !stairs_move && dp.xy() == -who.body_state().grab_point.xy();
+    const bool shifting_furniture = stairs_move || ( !pushing_furniture && !pulling_furniture );
     const tripoint_bub_ms fdest = fpos + dp;
-    const bool canmove = can_move_furniture( wr, who, fdest, dp );
+    const bool canmove = can_move_furniture( wr, who, fdest, dp, stairs_move );
 
     const furn_t furntype = here.furn( fpos ).obj();
     const int src_items = here.i_at( fpos ).size();
@@ -625,6 +626,9 @@ bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoi
 
     if( check_furn_move_constraints( who, furntype, canmove, str_req, str, src_item_ok,
                                      only_liquid_items, dst_items ) ) {
+        if( stairs_move ) {
+            who.grab( object_type::NONE );
+        }
         return true;
     }
 
@@ -640,7 +644,8 @@ bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoi
         who.add_msg_if_player( _( "You load the furniture onto the vehicle." ) );
         tripoint_rel_ms new_grab_pt( fdest - ( who.pos_bub() +
                                                ( shifting_furniture ? tripoint_rel_ms::zero : dp ) ) );
-        if( std::abs( new_grab_pt.x() ) < 2 && std::abs( new_grab_pt.y() ) < 2 ) {
+        if( std::abs( new_grab_pt.x() ) < 2 && std::abs( new_grab_pt.y() ) < 2 &&
+            std::abs( new_grab_pt.z() ) < 2 ) {
             who.grab( object_type::FURNITURE_ON_VEHICLE, new_grab_pt );
             ccb::domains::character::rebind_grab( who, here, fdest );
         }
@@ -676,7 +681,8 @@ bool grabbed_move( ccb::sim::WorldRuntime &, Character &who, const tripoint_rel_
         const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
-                             choices ? std::make_optional( *choices ) : std::nullopt ) );
+                             choices ? std::make_optional( *choices ) : std::nullopt,
+                             stairs_move ) );
         if( lifetime ) {
             who.mind().activity.set_execution( execution );
         }
@@ -729,7 +735,8 @@ bool dispatch_grabbed_move( Character &who, const tripoint_rel_ms &dp, const boo
         const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
-                             choices ? std::make_optional( *choices ) : std::nullopt ) );
+                             choices ? std::make_optional( *choices ) : std::nullopt,
+                             stairs_move ) );
         if( lifetime ) {
             who.mind().activity.set_execution( execution );
         }
