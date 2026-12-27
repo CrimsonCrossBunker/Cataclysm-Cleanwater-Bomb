@@ -264,6 +264,7 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
     if( !source.is_wielding( weapon ) ) {
         if( !source.wield( weapon ) ) {
             debugmsg( "ERROR: npc tried to equip a weapon it couldn't wield" );
+            source.move_pause();
         }
         return;
     }
@@ -272,6 +273,7 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
     Creature *critter = rt->creatures()->creature_at( location );
     if( !critter ) {
         debugmsg( "ERROR: npc tried to attack null critter" );
+        source.move_pause();
         return;
     }
     int target_distance = rl_dist( source.pos_bub(), location );
@@ -480,6 +482,7 @@ void npc_attack_activate_item::use( npc &source, const tripoint_bub_ms &/*locati
         if( !source.wield( activatable_item ) ) {
             debugmsg( "%s can't wield %s it tried to activate", source.disp_name(),
                       activatable_item.display_name() );
+            source.move_pause();
         }
         return;
     }
@@ -487,6 +490,7 @@ void npc_attack_activate_item::use( npc &source, const tripoint_bub_ms &/*locati
     if( !wielded ) {
         debugmsg( "%s lost %s before activating it", source.disp_name(),
                   activatable_item.display_name() );
+        source.move_pause();
         return;
     }
     source.activate_item( *wielded );

@@ -642,6 +642,7 @@ void npc::do_reload( const item_location &it )
 
     if( !it ) {
         debugmsg( "do_reload failed: %s tried to reload a none", identity_.name );
+        move_pause();
         return;
     }
 
@@ -649,6 +650,7 @@ void npc::do_reload( const item_location &it )
 
     if( !reload_opt ) {
         debugmsg( "do_reload failed: no usable ammo for %s", it->tname() );
+        move_pause();
         return;
     }
 
@@ -666,6 +668,7 @@ void npc::do_reload( const item_location &it )
                                       reload_opt.pocket_index ) ) {
         debugmsg( "do_reload failed: item %s could not be reloaded with %ld charge(s) of %s",
                   it->tname(), qty, ammo_name );
+        move_pause();
         return;
     }
 

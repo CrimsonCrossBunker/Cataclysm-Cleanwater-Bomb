@@ -294,7 +294,8 @@ static npc_action address_npc_safe_needs( npc &who, map &here, const float dange
 
     const Character *sleep_leader = who.follower_leader();
     const bool leader_sleeping = sleep_leader && sleep_leader->in_sleep_state();
-    const bool could_sleep = danger <= 0.01 &&
+    const bool could_sleep = ccb::domains::character::needs_food( who ) &&
+                             danger <= 0.01 &&
                              ( who.get_sleepiness() >= sleepiness_levels::TIRED ||
                                ( who.is_walking_with() && leader_sleeping &&
                                  who.get_sleepiness() > ( sleepiness_levels::TIRED / 2 ) ) );

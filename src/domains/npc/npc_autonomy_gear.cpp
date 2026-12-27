@@ -79,10 +79,13 @@ void npc::refresh_autonomous_inventory( bool force )
     autonomy.healing_units = 0;
     const bool expedition = is_travelling() || ( assigned_camp &&
                             rl_dist( pos_abs_omt(), *assigned_camp ) > 6 );
-    autonomy.food_target = npc_autonomy::expedition_stock( std::clamp( ccb::domains::character::get_bmr(
-                               *this ), 1200, 6000 ),
-                           expedition );
-    autonomy.water_target = npc_autonomy::expedition_stock( 240, expedition );
+    const bool tracks_food = ccb::domains::character::needs_food( *this );
+    autonomy.food_target = tracks_food
+                           ? npc_autonomy::expedition_stock( std::clamp( ccb::domains::character::get_bmr(
+                                   *this ), 1200, 6000 ),
+                               expedition )
+                           : 0;
+    autonomy.water_target = tracks_food ? npc_autonomy::expedition_stock( 240, expedition ) : 0;
     autonomy.healing_target = hp_percentage() < 60 ? 8 : expedition ? 8 : 6;
     autonomy.magazine_target = expedition ? 3 : 2;
     autonomy.air_hazard = false;
@@ -167,7 +170,8 @@ int npc::autonomous_pickup_quantity( const item &it )
                          autonomy.healing_target ) );
     }
     if( it.is_food() ) {
-        if( !ccb::domains::character::will_eat( *this,  it ).success() ) {
+        if( !ccb::domains::character::needs_food( *this ) ||
+            !ccb::domains::character::will_eat( *this,  it ).success() ) {
             return 0;
         }
         const int food = npc_autonomy::missing_units( autonomy.food_kcal, autonomy.food_target,

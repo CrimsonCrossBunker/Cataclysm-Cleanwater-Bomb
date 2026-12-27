@@ -97,6 +97,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     if( !source.is_wielding( gun ) ) {
         if( !source.wield( gun ) ) {
             debugmsg( "ERROR: npc tried to equip a weapon it couldn't wield" );
+            source.move_pause();
         }
         return;
     }
@@ -395,6 +396,7 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
     if( !source.is_wielding( thrown_item ) && !keep_wielded ) {
         if( !source.wield( thrown_item ) ) {
             debugmsg( "ERROR: npc tried to equip a weapon it couldn't wield" );
+            source.move_pause();
         }
         return;
     }
@@ -436,6 +438,7 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
         thrown = keep_wielded ? source.i_rem( &thrown_item ) : source.remove_weapon();
     }
     if( !context || thrown.is_null() ) {
+        source.move_pause();
         return;
     }
     // Removing a wielded item emits an event that may retire or move the NPC.

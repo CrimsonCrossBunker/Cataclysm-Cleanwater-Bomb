@@ -243,6 +243,57 @@ void npc::find_item()
     }
 }
 
+static void finish_npc_pickup( npc &who, const map &here, viewer &player_view,
+                               std::list<item> &picked_up )
+{
+    const bool u_see = player_view.sees( here, who ) || player_view.sees( here, who.wanted_item_pos );
+    if( u_see ) {
+        if( picked_up.size() == 1 ) {
+            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s." ), who.get_name(),
+                                      picked_up.front().tname() );
+        } else if( picked_up.size() == 2 ) {
+            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s and a %3$s." ), who.get_name(),
+                                      picked_up.front().tname(),
+                                      picked_up.back().tname() );
+        } else if( picked_up.size() > 2 ) {
+            ccb::sim::messages::push( here.world(),  _( "%s picks up several items." ), who.get_name() );
+        } else {
+            ccb::sim::messages::push( here.world(),
+                                      _( "%s looks around nervously, as if searching for something." ), who.get_name() );
+        }
+    }
+
+    if( picked_up.empty() ) {
+        if( who.is_player_ally() ) {
+            if( who.autonomy.failed_loot.size() >= 8 ) {
+                who.autonomy.failed_loot.erase( who.autonomy.failed_loot.begin() );
+            }
+            who.autonomy.failed_loot[here.get_abs( who.wanted_item_pos )] =
+                calendar::now( who.world() ) + 1_minutes;
+        }
+        who.fetching_item = false;
+        who.wanted_item = {};
+        who.move_pause();
+        return;
+    }
+
+    for( item &it : picked_up ) {
+        int itval = who.value( it );
+        if( itval < who.worst_item_value ) {
+            who.worst_item_value = itval;
+        }
+        who.i_add( it );
+        who.mod_moves( -who.get_speed() );
+    }
+    if( who.is_player_ally() ) {
+        who.refresh_autonomous_inventory( true );
+    }
+
+    who.fetching_item = false;
+    who.wanted_item = {};
+    who.has_new_items = true;
+}
+
 void npc::pick_up_item()
 {
     if( is_hallucination() ) {
@@ -319,6 +370,7 @@ void npc::pick_up_item()
 
     // We're adjacent to the item; grab it!
 
+    const int moves_before_pickup = moves;
     auto picked_up = pick_up_item_map( wanted_item_pos );
     if( picked_up.empty() && has_cargo ) {
         picked_up = pick_up_item_vehicle( vp->vehicle(), vp->part_index() );
@@ -332,43 +384,13 @@ void npc::pick_up_item()
             // but we want the item picker to find new items
             fetching_item = false;
             wanted_item = {};
+            if( moves == moves_before_pickup && !mind_.activity ) {
+                move_pause();
+            }
             return;
         }
     }
-    viewer &player_view = *rt->player_view();
-    // Describe the pickup to the player
-    bool u_see = player_view.sees( here, *this ) || player_view.sees( here, wanted_item_pos );
-    if( u_see ) {
-        if( picked_up.size() == 1 ) {
-            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s." ), get_name(),
-                                      picked_up.front().tname() );
-        } else if( picked_up.size() == 2 ) {
-            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s and a %3$s." ), get_name(),
-                                      picked_up.front().tname(),
-                                      picked_up.back().tname() );
-        } else if( picked_up.size() > 2 ) {
-            ccb::sim::messages::push( here.world(),  _( "%s picks up several items." ), get_name() );
-        } else {
-            ccb::sim::messages::push( here.world(),
-                                      _( "%s looks around nervously, as if searching for something." ), get_name() );
-        }
-    }
-
-    for( item &it : picked_up ) {
-        int itval = value( it );
-        if( itval < worst_item_value ) {
-            worst_item_value = itval;
-        }
-        i_add( it );
-        mod_moves( -get_speed() );
-    }
-    if( is_player_ally() && !picked_up.empty() ) {
-        refresh_autonomous_inventory( true );
-    }
-
-    fetching_item = false;
-    wanted_item = {};
-    has_new_items = true;
+    finish_npc_pickup( *this, here, *rt->player_view(), picked_up );
 }
 
 template <typename T>
