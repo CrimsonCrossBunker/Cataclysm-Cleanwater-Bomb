@@ -569,6 +569,88 @@ helpers.expand_text("Your mind steadies.", actor)
         ):
             self.assertIn(expected, output)
 
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_recipe_categories_and_named_colors_extract_unprefixed_and_ctx(
+        self,
+    ):
+        cat_file = self.root / "recipe_categories.lua"
+        cat_file.write_text(
+            """
+register_entries {
+    {
+        id = "CC_*",
+        calls = {
+            { "subcategory", "CSC_*_FAVORITE" },
+            { "subcategory", "CSC_*_NESTED" },
+        },
+    },
+    {
+        id = "CC_WEAPON",
+        calls = {
+            { "subcategory", "CSC_ALL" },
+            { "subcategory", "CSC_WEAPON_BASHING" },
+        },
+    },
+    {
+        id = "CC_ANIMALS",
+        calls = {
+            { "subcategory", "CSC_ANIMALS_BOVINE ARMOR" },
+        },
+    },
+    { id = "CC_NONCRAFT" },
+}
+""",
+            encoding="utf-8",
+        )
+        ext_cat = self.root / "recipes_categories.data.lua"
+        ext_cat.write_text(
+            """
+local ccb = require("ccb")
+local content = ccb.content
+ccb.content.define_recipe_category {
+    id = "CC_ELECTRONIC",
+    copy_from = "CC_ELECTRONIC",
+    extend_subcategories = { "CSC_ELECTRONIC_CBMS" },
+    delete_subcategories = { "CSC_ELECTRONIC_OBSOLETE" },
+}
+local warp = content.RecipeCategory { id = "CC_WARP" }
+warp:subcategory("CSC_WARP_GEAR")
+""",
+            encoding="utf-8",
+        )
+        colors_file = self.root / "named_colors.lua"
+        colors_file.write_text(
+            """
+local NAMED_COLORS = {
+    { "Cataclysm Red", 98, 38, 37, 255 },
+}
+ccb.content.NamedColor { name = "Signal yellow", red = 1, green = 2, blue = 3 }
+""",
+            encoding="utf-8",
+        )
+        output = extract([cat_file, ext_cat, colors_file])
+        for expected in (
+            'msgid "WEAPON"',
+            'msgid "ALL"',
+            'msgid "BASHING"',
+            'msgid "FAVORITE"',
+            'msgid "NESTED"',
+            'msgid "ANIMALS"',
+            'msgid "BOVINE ARMOR"',
+            'msgid "ELECTRONIC"',
+            'msgid "CBMS"',
+            'msgid "WARP"',
+            'msgid "GEAR"',
+            'msgctxt "named_color"\nmsgid "Cataclysm Red"',
+            'msgctxt "named_color"\nmsgid "Signal yellow"',
+        ):
+            self.assertIn(expected, output)
+        self.assertNotIn("NONCRAFT", output)
+        self.assertNotIn("OBSOLETE", output)
+        self.assertNotIn("CC_WEAPON", output)
+
 
 if __name__ == "__main__":
     unittest.main()
