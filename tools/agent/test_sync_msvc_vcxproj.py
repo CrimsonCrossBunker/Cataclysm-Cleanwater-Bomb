@@ -28,6 +28,7 @@ FORBIDDEN_RETIRED_TOKENS = (
     "platform_headless.cpp",
     "lua_platform_disabled.cpp",
     "headless_main.cpp",
+    "server_main.cpp",
 )
 
 

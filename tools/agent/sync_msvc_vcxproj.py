@@ -30,6 +30,7 @@ LIBMZ_EXCLUDED_CPP = frozenset(
     {
         "src/scripting/lua_platform/lua_platform_disabled.cpp",
         "src/session/headless_main.cpp",
+        "src/session/server_main.cpp",
         "src/legacy_frontends/curses/ncurses_def.cpp",
         "src/legacy_frontends/curses/wincurse.cpp",
         "src/legacy_frontends/curses/platform_headless.cpp",
