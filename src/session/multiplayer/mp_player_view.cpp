@@ -1,4 +1,5 @@
 #include "session/multiplayer/mp_player_view.h"
+#include "session/multiplayer/mp_session_state_api.h"
 #include "domains/systems/math_parser_diag_value.h"
 
 #include <map>
@@ -37,7 +38,8 @@
 namespace cata_mp
 {
 void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
-                        const peer_observation &observation, std::string &appearance_baseline )
+                        const peer_observation &observation, std::string &appearance_baseline,
+                        const mp_roster_entry *roster_meta )
 {
     std::ostringstream appearance_text;
     JsonOut appearance( appearance_text );
@@ -58,6 +60,16 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
 
     out.start_object();
     out.member( "player", id.str() );
+    if( roster_meta != nullptr ) {
+        out.member( "peer_id", roster_meta->peer_id );
+        out.member( "character_id", roster_meta->character_id );
+        out.member( "hp_cur", roster_meta->hp_cur );
+        out.member( "hp_max", roster_meta->hp_max );
+        out.member( "morale", roster_meta->morale );
+        out.member( "ping_ms", roster_meta->ping_ms );
+        out.member( "ready", roster_meta->ready );
+        out.member( "waiting_choice", roster_meta->waiting_choice );
+    }
     out.member( "name", actor.identity().name );
     out.member( "position", actor.pos_abs() );
     out.member( "in_vehicle", actor.body_state().in_vehicle );
@@ -104,10 +116,101 @@ void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view )
     view.actor.reset();
 }
 
+namespace
+{
+
+npc *ensure_player_view_actor( ccb::sim::WorldRuntime &rt, const JsonObject &message,
+                               player_view &view, const tripoint_abs_ms &position,
+                               bool &created )
+{
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
+    if( actor ) {
+        return actor;
+    }
+    auto fresh = make_shared_fast<npc>();
+    fresh->bind_world( &rt );
+    fresh->normalize();
+    ccb::domains::character::setID( *( fresh ), ccb::domains::game::assign_npc_id( rt ) );
+    fresh->set_value( "mp_proxy", std::string( "1" ) );
+    fresh->set_value( "mp_player_id", message.get_string( "player" ) );
+    fresh->spawn_at_precise( position );
+    view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
+    created = true;
+    rt.overmaps()->insert_npc( fresh );
+    ccb::domains::game::load_npcs( rt );
+    return fresh.get();
+}
+
+void position_player_view_actor( ccb::sim::WorldRuntime &rt, map &here, npc &actor,
+                                 const tripoint_abs_ms &position, bool in_vehicle )
+{
+    if( here.inbounds( position ) &&
+        ( rt.creatures() == nullptr || !rt.creatures()->shared_from( actor ) ) ) {
+        actor.spawn_at_precise( position );
+        ccb::domains::game::load_npcs( rt );
+    }
+    if( rt.creatures() != nullptr && rt.creatures()->shared_from( actor ) &&
+        here.inbounds( position ) ) {
+        if( actor.body_state().in_vehicle &&
+            here.veh_at( actor.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            ccb::domains::maps::unboard_vehicle( here, actor.pos_bub() );
+        }
+        actor.setpos( here, here.get_bub( position ) );
+        if( in_vehicle &&
+            here.veh_at( actor.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            ccb::domains::maps::board_vehicle( here, actor.pos_bub(), &actor );
+        }
+    } else {
+        actor.spawn_at_precise( position );
+    }
+}
+
+void apply_player_view_appearance( npc &actor, const JsonObject &appearance )
+{
+    appearance.allow_omitted_members();
+    actor.set_gender( appearance.get_bool( "male" ), false );
+    const std::vector<trait_id> previous = actor.get_mutations();
+    for( const trait_id &trait : previous ) {
+        actor.unset_mutation( trait );
+    }
+    for( const JsonObject mutation : appearance.get_array( "mutations" ) ) {
+        mutation.allow_omitted_members();
+        const trait_id id( mutation.get_string( "id" ) );
+        const std::string variant = mutation.get_string( "variant" );
+        if( id.is_valid() ) {
+            actor.set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
+        }
+    }
+    ccb::domains::character::load_carried_items( actor, appearance.get_object( "carried" ) );
+}
+
+void apply_player_view_stats( const JsonObject &message, npc &actor, player_view &view )
+{
+    auto &observation = view.observation;
+    observation.partner_name_cached = actor.identity().name;
+    observation.partner_activity = message.get_string( "activity" );
+    observation.partner_help_target = message.get_string( "help_target", "" );
+    observation.partner_activity_pct = message.get_int( "activity_pct" );
+    observation.partner_activity_moves_total = message.get_int( "activity_moves" );
+    observation.mp_remote_player_luminance = message.get_float( "luminance" );
+    observation.partner_hp_cur = 0;
+    observation.partner_hp_max = 0;
+    for( const JsonObject hp : message.get_array( "hp" ) ) {
+        hp.allow_omitted_members();
+        const bodypart_str_id part( hp.get_string( "part" ) );
+        if( part.is_valid() && actor.has_part( part.id() ) ) {
+            actor.set_part_hp_max( part.id(), hp.get_int( "maximum" ) );
+            actor.set_part_hp_cur( part.id(), hp.get_int( "current" ) );
+        }
+        observation.partner_hp_cur += hp.get_int( "current" );
+        observation.partner_hp_max += hp.get_int( "maximum" );
+    }
+}
+
+} // namespace
+
 void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, player_view &view )
 {
-    // Rebuilding display objects must not consume the authoritative simulation
-    // stream, including normalization and mutation-driven body reconstruction.
     message.bind_world( &rt );
     message.allow_omitted_members();
     tripoint_abs_ms position;
@@ -124,41 +227,9 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
             remove_player_view( rt, view );
         }
     } );
-    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
-    if( !actor ) {
-        auto fresh = make_shared_fast<npc>();
-        fresh->bind_world( &rt );
-        fresh->normalize();
-        ccb::domains::character::setID( *( fresh ), ccb::domains::game::assign_npc_id( rt ) );
-        fresh->set_value( "mp_proxy", std::string( "1" ) );
-        fresh->set_value( "mp_player_id", message.get_string( "player" ) );
-        fresh->spawn_at_precise( position );
-        view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
-        created = true;
-        rt.overmaps()->insert_npc( fresh );
-        ccb::domains::game::load_npcs( rt );
-        actor = fresh.get();
-    }
+    npc *actor = ensure_player_view_actor( rt, message, view, position, created );
     actor->identity().name = message.get_string( "name" );
-    if( here.inbounds( position ) &&
-        ( rt.creatures() == nullptr || !rt.creatures()->shared_from( *actor ) ) ) {
-        actor->spawn_at_precise( position );
-        ccb::domains::game::load_npcs( rt );
-    }
-    if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
-        here.inbounds( position ) ) {
-        if( actor->body_state().in_vehicle &&
-            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
-        }
-        actor->setpos( here, here.get_bub( position ) );
-        if( message.get_bool( "in_vehicle" ) &&
-            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            ccb::domains::maps::board_vehicle( here,  actor->pos_bub(), actor );
-        }
-    } else {
-        actor->spawn_at_precise( position );
-    }
+    position_player_view_actor( rt, here, *actor, position, message.get_bool( "in_vehicle" ) );
     actor->body_state().controlling_vehicle = message.get_bool( "controlling_vehicle" );
     actor->facing = message.get_bool( "facing_left" ) ? FacingDirection::LEFT : FacingDirection::RIGHT;
     const move_mode_id mode( message.get_string( "move_mode" ) );
@@ -174,45 +245,12 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
 
     const bool previous_gender = actor->get_gender();
     if( message.has_object( "appearance" ) ) {
-        const JsonObject appearance = message.get_object( "appearance" );
-        appearance.allow_omitted_members();
-        actor->set_gender( appearance.get_bool( "male" ), false );
-        const std::vector<trait_id> previous = actor->get_mutations();
-        for( const trait_id &trait : previous ) {
-            actor->unset_mutation( trait );
-        }
-        for( const JsonObject mutation : appearance.get_array( "mutations" ) ) {
-            mutation.allow_omitted_members();
-            const trait_id id( mutation.get_string( "id" ) );
-            const std::string variant = mutation.get_string( "variant" );
-            if( id.is_valid() ) {
-                actor->set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
-            }
-        }
-        ccb::domains::character::load_carried_items( *( actor ),  appearance.get_object( "carried" ) );
+        apply_player_view_appearance( *actor, message.get_object( "appearance" ) );
     }
-    auto &observation = view.observation;
-    observation.partner_name_cached = actor->identity().name;
-    observation.partner_activity = message.get_string( "activity" );
-    observation.partner_help_target = message.get_string( "help_target", "" );
-    observation.partner_activity_pct = message.get_int( "activity_pct" );
-    observation.partner_activity_moves_total = message.get_int( "activity_moves" );
-    observation.mp_remote_player_luminance = message.get_float( "luminance" );
-    observation.partner_hp_cur = 0;
-    observation.partner_hp_max = 0;
-    for( const JsonObject hp : message.get_array( "hp" ) ) {
-        hp.allow_omitted_members();
-        const bodypart_str_id part( hp.get_string( "part" ) );
-        if( part.is_valid() && actor->has_part( part.id() ) ) {
-            actor->set_part_hp_max( part.id(), hp.get_int( "maximum" ) );
-            actor->set_part_hp_cur( part.id(), hp.get_int( "current" ) );
-        }
-        observation.partner_hp_cur += hp.get_int( "current" );
-        observation.partner_hp_max += hp.get_int( "maximum" );
-    }
+    apply_player_view_stats( message, *actor, view );
     applied = true;
     if( !created ) {
-        ccb::domains::character::notify_gender_change( *actor,  previous_gender );
+        ccb::domains::character::notify_gender_change( *actor, previous_gender );
     }
 }
 
