@@ -24,6 +24,8 @@
 #include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_internal.h"
+#include "session/multiplayer/mp_player_view.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"
@@ -483,4 +485,95 @@ TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[mul
     CHECK( rng_get_engine() == rng );
     CHECK( actor.get_moves() == 0 );
     CHECK( cata_mp::is_client_waiting_for_ack() );
+}
+
+TEST_CASE( "mp_client_handles_avatarless_server_roster_and_culls_local_npcs",
+           "[multiplayer][client_replication][dedicated_server][regression]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    auto &session = g->multiplayer_session();
+    session.reset();
+    const on_out_of_scope cleanup( [&]() {
+        session.reset();
+        clear_npcs();
+        get_creature_tracker().clear();
+    } );
+    cata_mp::set_client_mode( true );
+    npc &stray = spawn_npc( { 64, 60 }, "test_talker" );
+    const character_id stray_id = stray.getID();
+    npc p1;
+    p1.bind_world( &g->runtime() );
+    p1.normalize();
+    p1.identity().name = "PeerOne";
+    p1.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 61, 60, 0 ) ) );
+    npc p2;
+    p2.bind_world( &g->runtime() );
+    p2.normalize();
+    p2.identity().name = "PeerTwo";
+    p2.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 60, 0 ) ) );
+
+    std::ostringstream oss;
+    JsonOut out( oss );
+    out.start_object();
+    out.member( "type", "state" );
+    out.member( "host_has_avatar", false );
+    out.member( "host_player", "" );
+    out.member( "host_actor_id", -1 );
+    out.member( "self_player", std::string( 32, '1' ) );
+    out.member( "self_actor_id", 10 );
+    out.member( "players" );
+    out.start_array();
+    cata_mp::peer_observation obs;
+    std::string base1;
+    std::string base2;
+    cata_mp::mp_roster_entry m1{ 11, std::string( 32, '2' ), 20, "PeerOne", p1.pos_abs(), 80, 80, 0, "walk", "", 0, 14, true, false };
+    cata_mp::mp_roster_entry m2{ 12, std::string( 32, '3' ), 21, "PeerTwo", p2.pos_abs(), 75, 80, 0, "walk", "", 0, 29, false, true };
+    cata_mp::write_player_view( out, cata_mp::player_id( std::string( 32, '2' ) ), p1, obs, base1,
+                                &m1 );
+    cata_mp::write_player_view( out, cata_mp::player_id( std::string( 32, '3' ) ), p2, obs, base2,
+                                &m2 );
+    out.end_array();
+    out.end_object();
+
+    REQUIRE( cata_mp::client_apply_message( oss.str() ) );
+    CHECK_FALSE( cata_mp::mp_client_host_has_avatar( session ) );
+    CHECK_FALSE( session.client_host_spawned );
+    CHECK( session.initial_state_culled );
+    CHECK( ccb::internal::mp_split::mp_host_view_actor( g->runtime() ) == nullptr );
+    CHECK( session.client_player_views.size() == 2 );
+    const auto roster = cata_mp::mp_client_roster_snapshot( session );
+    REQUIRE( roster.size() == 3 );
+    for( const auto &entry : roster ) {
+        CHECK_FALSE( entry.is_host );
+    }
+    ccb::internal::mp_split::mp_cull_local_npcs( g->runtime() );
+    CHECK( g->critter_by_id<npc>( stray_id ) == nullptr );
+    CHECK( session.client_player_views.size() == 2 );
+}
+
+TEST_CASE( "mp_client_handles_structured_reject_and_server_shutdown",
+           "[multiplayer][client_replication][dedicated_server][regression]" )
+{
+    auto &session = g->multiplayer_session();
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
+    const on_out_of_scope cleanup( [&]() {
+        session.reset();
+    } );
+    session.reset();
+    g->sim_world().uquit = QUIT_NO;
+    cata_mp::set_client_mode( true );
+    REQUIRE( cata_mp::client_apply_message(
+                 R"({"type":"reject","code":"mod_mismatch","reason":"Missing mod ccb"})" ) );
+    CHECK( cata_mp::mp_client_reject_code( session ) == "mod_mismatch" );
+    CHECK( cata_mp::mp_client_disconnect_reason( session ) == "Missing mod ccb" );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
+
+    session.reset();
+    g->sim_world().uquit = QUIT_NO;
+    cata_mp::set_client_mode( true );
+    REQUIRE( cata_mp::client_apply_message(
+                 R"({"type":"server_shutdown","reason":"Maintenance window"})" ) );
+    CHECK( cata_mp::mp_client_disconnect_reason( session ) == "Maintenance window" );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
 }
