@@ -370,7 +370,9 @@ void run_suffix_veh_field_items( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld 
     }
     explosion_handler::process_explosions( wr );
     wr.weather()->clear_local_temp_cache();
-    ccb::domains::maps::creature_in_field( m, sw.u );
+    if( hooks == nullptr || !hooks->is_server_mode( wr ) ) {
+        ccb::domains::maps::creature_in_field( m, sw.u );
+    }
     timings.sounds_ms = timed_phase_ms( slow_ms, [&]() {
         sounds::process_sounds( wr );
     } );
@@ -390,21 +392,24 @@ void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWo
     timings.mon_info_ms = timed_phase_ms( slow_ms, [&]() {
         mon_info_update( wr );
     } );
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
     bool process_turn_ok = true;
-    timings.proc_turn_ms = timed_phase_ms( slow_ms, [&]() {
-        process_turn_ok = sw.local_player_control_ptr->process_turn();
-    } );
-    if( !process_turn_ok ) {
-        return;
+    if( !server_mode ) {
+        timings.proc_turn_ms = timed_phase_ms( slow_ms, [&]() {
+            process_turn_ok = sw.local_player_control_ptr->process_turn();
+        } );
+        if( !process_turn_ok ) {
+            return;
+        }
+        timings.memory_ms = timed_phase_ms( slow_ms, [&]() {
+            update_avatar_memory( sw.u, wr );
+        } );
     }
-    timings.memory_ms = timed_phase_ms( slow_ms, [&]() {
-        update_avatar_memory( sw.u, wr );
-    } );
-    if( has_regions || ( levz >= 0 && !sw.u.is_underwater() ) ) {
+    if( has_regions || ( levz >= 0 && ( server_mode || !sw.u.is_underwater() ) ) ) {
         handle_weather_effects( *wr.weather(), wr.weather()->weather_id );
     }
     timings.env_ms = timed_phase_ms( slow_ms, [&]() {
-        const bool actor_valid = update_character_environment( sw.u, wr );
+        const bool actor_valid = !server_mode && update_character_environment( sw.u, wr );
         constexpr int64_t kMoralePeriod = to_turns<int64_t>( 1_minutes );
         const int64_t turn_bucket =
             to_turns<int64_t>( calendar::now( wr ) - calendar::turn_zero ) % kMoralePeriod;
@@ -426,67 +431,9 @@ void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWo
     } );
 }
 
-void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
+static void update_prefix_weather_and_light( ccb::sim::WorldRuntime &wr,
+        weather_manager &weather, map &m, const ccb::sim::SimWorld &sw )
 {
-    CATA_PROFILE_SCOPE();
-    const double slow_ms = slow_turn_threshold_ms();
-    const auto prefix_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
-                           : std::chrono::steady_clock::time_point{};
-    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    weather_manager &weather = *wr.weather();
-    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
-    const bool is_client = hooks != nullptr && hooks->is_client_mode( wr );
-    ccb::sim::scripting::IDomainScriptPort &script_port =
-        ccb::sim::scripting::active_domain_script_port( &wr );
-    const double on_turn_ms = script_port.is_enabled()
-    ? timed_phase_ms( slow_ms, [&]() {
-        script_port.on_turn();
-    } )
-        : 0.0;
-    if( sw.swapping_dimensions ) {
-        sw.swapping_dimensions = false;
-    }
-    ccb::sim::session::play_active_music();
-    weather.clear_local_temp_cache();
-    if( sw.npcs_dirty ) {
-        load_npcs( wr );
-    }
-    wr.timed_events()->process();
-    wr.item_wakeups()->process( calendar::now( wr ) );
-    if( calendar::once_every( wr, 1_hours ) ) {
-        get_craft_reservations( &wr ).sweep_expired_records();
-    }
-    wr.missions()->process_all();
-    map &m = wr.current_map();
-    if( calendar::once_every( wr, 1_days ) && !sw.u.in_sleep_state() ) {
-        ccb::domains::character::maybe_gain_insensitivity( sw.u );
-    }
-    update_player_vehicle_theft_and_position( m, sw, is_client );
-    if( sw.u.is_mounted() ) {
-        ccb::domains::character::check_mount_is_spooked( sw.u );
-    }
-    overmapbuffer &omb = *wr.overmaps();
-    if( calendar::once_every( wr, 1_days ) ) {
-        omb.process_mongroups();
-    }
-    omb.move_hordes();
-    if( !is_client &&
-        calendar::once_every( wr, time_duration::from_minutes( 2.5 ) ) ) {
-        omb.move_nemesis();
-    }
-    sw.debug_hour_timer.print_time( &wr );
-    sw.local_player_control_ptr->update_body();
-    ccb::internal::game_io_split::poll_async_save_completion( wr );
-    if( mapbuffer *const mb = wr.submaps() ) {
-        mb->drain_retired_submaps( 256U );
-    }
-    const double autosave_ms = ( !is_client &&
-                                 options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
-                                 !sw.u.is_dead_state() )
-    ? timed_phase_ms( slow_ms, [&]() {
-        autosave_on_schedule_or_pressure( wr, hooks, m );
-    } )
-        : 0.0;
     const weather_type_id prev_weather = weather.weather_id;
     const float prev_surface_light = sw.latest_lightlevels[0];
     weather.update_weather();
@@ -509,24 +456,99 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
             ccb::domains::maps::set_lightmap_cache_dirty( m, z );
         }
     }
-    perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
-    if( hooks != nullptr && hooks->is_server_mode( wr ) ) {
+}
+
+static void finish_prefix_avatar_and_sound( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld &sw,
+        bool server_mode )
+{
+    if( server_mode ) {
         sw.u.set_moves( 0 );
         sw.u.set_hunger( 0 );
         sw.u.set_thirst( 0 );
         sw.u.set_sleep_deprivation( 0 );
         sw.u.set_stamina( sw.u.get_stamina_max() );
         sw.u.healall( 100 );
-    }
-    if( !sw.suppress_prefix_avatar_activity ) {
+    } else if( !sw.suppress_prefix_avatar_activity ) {
         process_avatar_activity( sw.u, wr );
     }
     process_npc_sounds( wr, sw.u );
-    ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::sound );
-    sounds::process_sound_markers( &sw.u );
-    if( sw.u.is_deaf() ) {
-        sfx::do_hearing_loss( -1, &wr );
+    if( !server_mode ) {
+        ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::sound );
+        sounds::process_sound_markers( &sw.u );
+        if( sw.u.is_deaf() ) {
+            sfx::do_hearing_loss( -1, &wr );
+        }
     }
+}
+
+void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
+{
+    CATA_PROFILE_SCOPE();
+    const double slow_ms = slow_turn_threshold_ms();
+    const auto prefix_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                           : std::chrono::steady_clock::time_point{};
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    weather_manager &weather = *wr.weather();
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool is_client = hooks != nullptr && hooks->is_client_mode( wr );
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::active_domain_script_port( &wr );
+    const double on_turn_ms = script_port.is_enabled()
+    ? timed_phase_ms( slow_ms, [&]() {
+        script_port.on_turn();
+    } )
+        : 0.0;
+    if( sw.swapping_dimensions ) {
+        sw.swapping_dimensions = false;
+    }
+    ccb::sim::session::play_active_music();
+    weather.clear_local_temp_cache();
+    if( sw.npcs_dirty ) {
+        load_npcs( wr );
+    }
+    wr.timed_events()->process();
+    wr.item_wakeups()->process( calendar::now( wr ) );
+    if( calendar::once_every( wr, 1_hours ) ) {
+        get_craft_reservations( &wr ).sweep_expired_records();
+    }
+    wr.missions()->process_all();
+    map &m = wr.current_map();
+    if( !server_mode ) {
+        if( calendar::once_every( wr, 1_days ) && !sw.u.in_sleep_state() ) {
+            ccb::domains::character::maybe_gain_insensitivity( sw.u );
+        }
+        update_player_vehicle_theft_and_position( m, sw, is_client );
+        if( sw.u.is_mounted() ) {
+            ccb::domains::character::check_mount_is_spooked( sw.u );
+        }
+    }
+    overmapbuffer &omb = *wr.overmaps();
+    if( calendar::once_every( wr, 1_days ) ) {
+        omb.process_mongroups();
+    }
+    omb.move_hordes();
+    if( !is_client && calendar::once_every( wr, time_duration::from_minutes( 2.5 ) ) ) {
+        omb.move_nemesis();
+    }
+    sw.debug_hour_timer.print_time( &wr );
+    if( !server_mode ) {
+        sw.local_player_control_ptr->update_body();
+    }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    if( mapbuffer *const mb = wr.submaps() ) {
+        mb->drain_retired_submaps( 256U );
+    }
+    const double autosave_ms = ( !is_client &&
+                                 options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
+                                 !sw.u.is_dead_state() )
+    ? timed_phase_ms( slow_ms, [&]() {
+        autosave_on_schedule_or_pressure( wr, hooks, m );
+    } )
+        : 0.0;
+    update_prefix_weather_and_light( wr, weather, m, sw );
+    perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
+    finish_prefix_avatar_and_sound( wr, sw, server_mode );
     if( slow_ms > 0.0 ) {
         const double total_ms = elapsed_ms_since( prefix_t0 );
         if( total_ms >= slow_ms ) {
@@ -547,18 +569,20 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
                            : std::chrono::steady_clock::time_point{};
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
     if( hooks != nullptr && hooks->is_hosting( wr ) ) {
         hooks->refresh_resident_regions( wr, false );
     }
     map &m = wr.current_map();
-    if( sw.driving_view_offset.x() != 0 || sw.driving_view_offset.y() != 0 ) {
+    if( !server_mode &&
+        ( sw.driving_view_offset.x() != 0 || sw.driving_view_offset.y() != 0 ) ) {
         vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
         calc_driving_offset( wr, veh );
     }
     scent_map &scent = *wr.scent();
     overmapbuffer &omb = *wr.overmaps();
     const double scent_floor_ms = timed_phase_ms( slow_ms, [&]() {
-        if( !sw.u.has_flag( json_flag_NO_SCENT ) ) {
+        if( !server_mode && !sw.u.has_flag( json_flag_NO_SCENT ) ) {
             scent.set( sw.u.pos_bub(), sw.u.body_state().scent,
                        ccb::domains::character::get_type_of_scent( sw.u ) );
             omb.set_scent( sw.u.pos_abs_omt(), sw.u.body_state().scent );
@@ -577,7 +601,9 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         ccb::domains::maps::build_map_cache( m, levz, true );
     } );
     const double room_heat_ms = timed_phase_ms( slow_ms, [&]() {
-        wr.weather()->update_room_heat( m, sw.u.pos_bub( m ) );
+        if( !server_mode ) {
+            wr.weather()->update_room_heat( m, sw.u.pos_bub( m ) );
+        }
     } );
     const double monmove_ms = timed_phase_ms( slow_ms, [&]() {
         wr.creatures()->precompute_all_zones();
