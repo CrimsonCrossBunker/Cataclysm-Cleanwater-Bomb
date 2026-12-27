@@ -75,6 +75,7 @@ class move_furniture_activity_actor : public activity_actor
     private:
         tripoint_rel_ms dp;
         bool via_ramp;
+        bool stairs_move = false;
         character_id operator_id;
         uint64_t grab_generation = 0;
         tripoint_abs_ms origin;
@@ -86,8 +87,9 @@ class move_furniture_activity_actor : public activity_actor
 
     public:
         move_furniture_activity_actor( const tripoint_rel_ms &dp, bool via_ramp,
-                                       std::optional<walk_move_choices> choices = std::nullopt ) :
-            dp( dp ), via_ramp( via_ramp ), choices( std::move( choices ) ) {}
+                                       std::optional<walk_move_choices> choices = std::nullopt,
+                                       bool stairs_move = false ) :
+            dp( dp ), via_ramp( via_ramp ), stairs_move( stairs_move ), choices( std::move( choices ) ) {}
         const activity_id &get_type() const override {
             static const activity_id ACT_FURNITURE_MOVE( "ACT_FURNITURE_MOVE" );
             return ACT_FURNITURE_MOVE;

@@ -174,23 +174,22 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     // width will never touch us and never need us to move the center point.
     // In fact, we can just use the minimum value. The maximum values will stick out, but can't touch us (by definition)
     if( y_bounds.x < 0 ) {
-        point_rel_ms diff_from_player_pos = dp.xy() - who.body_state().grab_point.xy();
-        if( diff_from_player_pos.x() > 0 ) {
-            diff_from_player_pos.x() = diff_from_player_pos.x() + std::abs( y_bounds.x );
-        } else if( diff_from_player_pos.x() < 0 ) {
-            diff_from_player_pos.x() = diff_from_player_pos.x() - std::abs( y_bounds.x );
-        } else if( diff_from_player_pos.y() > 0 ) {
-            diff_from_player_pos.y() = diff_from_player_pos.y() + std::abs( y_bounds.x );
-        } else if( diff_from_player_pos.y() < 0 ) {
-            diff_from_player_pos.y() = diff_from_player_pos.y() - std::abs( y_bounds.x );
-        }
-
-        new_dp = dp + diff_from_player_pos;
+        const point_rel_ms push_dir_xy = dp.xy() + who.body_state().grab_point.xy();
+        const int extra = std::abs( y_bounds.x );
+        point_rel_ms extra_offset(
+            ( push_dir_xy.x() > 0 ? extra : ( push_dir_xy.x() < 0 ? -extra : 0 ) ),
+            ( push_dir_xy.y() > 0 ? extra : ( push_dir_xy.y() < 0 ? -extra : 0 ) ) );
+        new_dp = dp + extra_offset;
     }
 
     // Needs to adjust dp to account for vehicle size. e.g. we don't want to put a 1x3 bike right next to us, it'll clip through us!
     // Also we need to change rotation of the vehicle so it always faces away from our current pos. (allowing a degree of choice in how you push/pull something up stairs
     // But we can't turn it while down there, and we can't turn it after putting it up? (I think??)
+    ccb::domains::vehicles::topology::precalc_mounts( *grabbed_vehicle, 1,
+            grabbed_vehicle->face.dir(), grabbed_vehicle->pivot_anchor[0] );
+    for( vehicle_part &prt : grabbed_vehicle->parts ) {
+        prt.precalc[1].z() = prt.precalc[0].z();
+    }
     const std::string vehicle_name = grabbed_vehicle->disp_name();
     ccb::domains::maps::displace_vehicle( here,  *grabbed_vehicle, new_dp );
     // TODO: Vehicle should angle away.

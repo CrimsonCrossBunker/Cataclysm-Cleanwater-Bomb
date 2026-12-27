@@ -323,7 +323,7 @@ std::unique_ptr<activity_actor> robot_control_activity_actor::deserialize( JsonV
 
 namespace
 {
-bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
+bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp, const bool stairs_move )
 {
     map &here = target_map( who );
     const character_action_guard lifetime( who );
@@ -339,20 +339,29 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     const int64_t source_vehicle = from->vehicle().uid().get_value();
     const auto destination = position + dp;
     if( who.world() == nullptr ||
-        !ccb::domains::game::can_move_furniture( *who.world(), who, destination, dp ) ) {
+        !ccb::domains::game::can_move_furniture( *who.world(), who, destination, dp, stairs_move ) ) {
         who.add_msg_if_player( m_warning, _( "Can't drag to there." ) );
+        if( stairs_move ) {
+            who.grab( object_type::NONE );
+        }
         return true;
     }
-    const bool shifting = dp.xy() != who.body_state().grab_point.xy() &&
-                          dp.xy() != -who.body_state().grab_point.xy();
+    const bool shifting = stairs_move || ( dp.xy() != who.body_state().grab_point.xy() &&
+                                           dp.xy() != -who.body_state().grab_point.xy() );
     optional_vpart_position to = here.veh_at( destination );
     const auto tiedown = from->part_with_feature( "FURNITURE_TIEDOWN", true );
     if( !tiedown ) {
+        if( stairs_move ) {
+            who.grab( object_type::NONE );
+        }
         return true;
     }
     if( to ) {
         const auto receiving = to->part_with_feature( "FURNITURE_TIEDOWN", true );
         if( !receiving ) {
+            if( stairs_move ) {
+                who.grab( object_type::NONE );
+            }
             return true;
         }
         item from_base( tiedown->part().get_base() );
@@ -379,7 +388,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     }
     if( shifting ) {
         const auto offset = who.body_state().grab_point + dp;
-        if( std::abs( offset.x() ) < 2 && std::abs( offset.y() ) < 2 ) {
+        if( std::abs( offset.x() ) < 2 && std::abs( offset.y() ) < 2 && std::abs( offset.z() ) < 2 ) {
             who.body_state().grab_point = offset;
         } else {
             who.grab( object_type::NONE );
@@ -463,6 +472,9 @@ bool move_furniture_activity_actor::bind_target( Character &who )
 void move_furniture_activity_actor::start( player_activity &act, Character &who )
 {
     if( !bind_target( who ) ) {
+        if( stairs_move ) {
+            who.grab( object_type::NONE );
+        }
         act.set_to_null();
         return;
     }
@@ -473,7 +485,7 @@ void move_furniture_activity_actor::start( player_activity &act, Character &who 
                                    std::pow( source.furniture->move_str_req, 2.0 ) * 10 );
         }
     } else if( who.world() != nullptr ) {
-        moves = ccb::domains::game::grabbed_furn_move_time( *who.world(), who, dp );
+        moves = ccb::domains::game::grabbed_furn_move_time( *who.world(), who, dp, stairs_move );
     }
     act.moves_left = moves;
     act.moves_total = moves;
@@ -482,7 +494,7 @@ void move_furniture_activity_actor::start( player_activity &act, Character &who 
 void move_furniture_activity_actor::finish( player_activity &act, Character &who )
 {
     if( !bind_target( who ) ) {
-        if( owns_grab( who ) ) {
+        if( owns_grab( who ) || stairs_move ) {
             who.grab( object_type::NONE );
         }
         act.set_to_null();
@@ -491,12 +503,13 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     const character_action_guard lifetime( who );
     const tripoint_rel_ms step = dp;
     const bool ramp = via_ramp;
+    const bool on_stairs = stairs_move;
     const auto decisions = choices;
     const activity_execution execution = act.execution();
     const auto held_destination = source.position + dp;
-    const bool stay = source.loaded_furniture ? move_loaded_furniture( who, dp ) :
+    const bool stay = source.loaded_furniture ? move_loaded_furniture( who, dp, on_stairs ) :
                       ( who.world() != nullptr &&
-                        ccb::domains::game::grabbed_furn_move( *who.world(), who, dp ) );
+                        ccb::domains::game::grabbed_furn_move( *who.world(), who, dp, on_stairs ) );
     if( !lifetime || act.actor.get() != this ) {
         return;
     }
@@ -505,7 +518,7 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     // activity. Never erase that successor or access this actor after clearing.
     act.set_to_null();
     who.mind().activity.set_execution( execution );
-    if( !stay && who.world() != nullptr ) {
+    if( !stay && !on_stairs && who.world() != nullptr ) {
         ccb::domains::game::walk_move( *who.world(), who, who.pos_bub() + step, ramp, true,
                                        decisions ? &*decisions : nullptr );
         if( lifetime && ccb::domains::character::grab_generation( who ) == held_generation &&
@@ -520,12 +533,15 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
                 who.grab( object_type::NONE );
             }
         }
+    } else if( on_stairs && lifetime && who.get_grab_type() != object_type::NONE &&
+               who.body_state().grab_point.z() != 0 ) {
+        who.grab( object_type::NONE );
     }
 }
 
 void move_furniture_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( owns_grab( who ) ) {
+    if( owns_grab( who ) || stairs_move ) {
         who.add_msg_if_player( m_warning, _( "You let go of the grabbed object." ) );
         who.grab( object_type::NONE );
     }
@@ -536,6 +552,9 @@ void move_furniture_activity_actor::serialize( JsonOut &out ) const
     out.start_object();
     out.member( "dp", dp );
     out.member( "via_ramp", via_ramp );
+    if( stairs_move ) {
+        out.member( "stairs_move", stairs_move );
+    }
     out.member( "operator", operator_id );
     out.member( "grab_generation", grab_generation );
     out.member( "origin", origin );
@@ -552,6 +571,7 @@ std::unique_ptr<activity_actor> move_furniture_activity_actor::deserialize( Json
     const JsonObject data = value.get_object();
     data.read( "dp", actor.dp );
     data.read( "via_ramp", actor.via_ramp );
+    data.read( "stairs_move", actor.stairs_move );
     data.read( "operator", actor.operator_id );
     data.read( "grab_generation", actor.grab_generation );
     data.read( "origin", actor.origin );
