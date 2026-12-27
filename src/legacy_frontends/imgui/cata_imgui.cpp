@@ -808,10 +808,8 @@ std::vector<std::string> cataimgui::fold_text_to_width(
             result.push_back( line );
             continue;
         }
-        int cols = std::clamp(
-                       static_cast<int>( std::floor( wrap_width * static_cast<double>( line_cols ) /
-                                         static_cast<double>( line_px ) ) ),
-                       1, line_cols - 1 );
+        const double scaled_cols = wrap_width * static_cast<double>( line_cols ) / line_px;
+        int cols = std::clamp( static_cast<int>( std::floor( scaled_cols ) ), 1, line_cols - 1 );
         std::vector<std::string> wrapped = foldstring( line, cols );
         for( int attempt = 0; attempt < 4; ++attempt ) {
             float max_px = 0.0F;
@@ -821,9 +819,8 @@ std::vector<std::string> cataimgui::fold_text_to_width(
             if( max_px <= wrap_width + 0.5F || cols <= 1 ) {
                 break;
             }
-            const int shrunk = std::max(
-                                   1, static_cast<int>( std::floor( cols * static_cast<double>( wrap_width ) /
-                                                        static_cast<double>( max_px ) ) ) );
+            const double scaled_shrink = cols * static_cast<double>( wrap_width ) / max_px;
+            const int shrunk = std::max( 1, static_cast<int>( std::floor( scaled_shrink ) ) );
             cols = std::min( cols - 1, shrunk );
             wrapped = foldstring( line, cols );
         }

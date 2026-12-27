@@ -461,7 +461,7 @@ TEST_CASE( "towel", "[iuse][towel]" )
     GIVEN( "avatar is wet" ) {
         // Saturate torso, head, and both arms
         ccb::domains::character::drench( dummy,  100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
-                      false );
+                                         false );
         REQUIRE( dummy.get_part_wetness( bodypart_id( "torso" ) ) > 0 );
         REQUIRE( dummy.get_part_wetness( bodypart_id( "head" ) ) > 0 );
         REQUIRE( dummy.get_part_wetness( bodypart_id( "arm_l" ) ) > 0 );
@@ -499,7 +499,7 @@ TEST_CASE( "towel", "[iuse][towel]" )
 
     GIVEN( "avatar has poor morale due to being wet" ) {
         ccb::domains::character::drench( dummy,  100, { body_part_torso, body_part_head, body_part_arm_l, body_part_arm_r },
-                      false );
+                                         false );
         dummy.add_morale( morale_wet, -10, -10, 1_hours, 1_hours );
         REQUIRE( dummy.has_morale( morale_wet ) == -10 );
 
