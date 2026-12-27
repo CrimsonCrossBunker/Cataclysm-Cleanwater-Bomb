@@ -104,10 +104,22 @@
 
 namespace
 {
-map &target_map( const Character *who )
+ccb::sim::WorldRuntime *resolve_world( const Character *who, const item *it )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
+    if( who != nullptr && who->world() != nullptr ) {
+        return who->world();
+    }
+    if( it != nullptr && it->runtime_state().world != nullptr ) {
+        return const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world );
+    }
+    return nullptr;
+}
+
+map &target_map( const Character *who, const item *it = nullptr )
+{
+    ccb::sim::WorldRuntime *const wr = resolve_world( who, it );
+    if( wr != nullptr && wr->active_map_context() != nullptr ) {
+        return wr->current_map();
     }
     throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
@@ -215,9 +227,8 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
 
 std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = target_map( p );
-
     if( p && p->is_worn( *it ) ) {
+        map &here = target_map( p, it );
         if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             // In case if failed the previous tick.
             it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *( it ) ) );
@@ -298,7 +309,7 @@ std::optional<int> iuse::papr_mask( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = target_map( p );
+    map &here = target_map( p, it );
     // calculate amount of absorbed gas per filter charge
     const field &gasfield = here.field_at( pos );
     for( const auto &dfield : gasfield ) {
@@ -324,19 +335,23 @@ std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub
         ccb::domains::items::ammo_consume_in_pocket( *( it ),  "papr_blower_filter", 1, here, pos );
         it->set_var( "gas_absorbed", 0 );
         if( ccb::domains::items::ammo_remaining_in_pocket( *( it ),  "papr_blower_filter" ) < 10 ) {
-            p->add_msg_player_or_npc(
-                m_bad,
-                _( "Your %s is struggling to filter gas!" ),
-                _( "<npcname>'s PAPR blower is struggling to filter gas!" )
-                , it->tname() );
+            if( p != nullptr ) {
+                p->add_msg_player_or_npc(
+                    m_bad,
+                    _( "Your %s is struggling to filter gas!" ),
+                    _( "<npcname>'s PAPR blower is struggling to filter gas!" )
+                    , it->tname() );
+            }
         }
     }
     if( ccb::domains::items::ammo_remaining_in_pocket( *( it ),  "papr_blower_filter" ) == 0 ) {
-        p->add_msg_player_or_npc(
-            m_bad,
-            _( "Your %s requires new filters!" ),
-            _( "<npcname> needs new PAPR blower filters!" )
-            , it->tname() );
+        if( p != nullptr ) {
+            p->add_msg_player_or_npc(
+                m_bad,
+                _( "Your %s requires new filters!" ),
+                _( "<npcname> needs new PAPR blower filters!" )
+                , it->tname() );
+        }
         it->deactivate();
     }
     return 0;
@@ -356,11 +371,11 @@ std::optional<int> iuse::scba_mask( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( target_map( p ).has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
+    if( target_map( p, it ).has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
         it->unset_flag( flag_NO_UNWIELD );
         ccb::domains::items::ammo_unset( *( it ) );
         it->active = false;
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
+        ccb::sim::messages::push( resolve_world( p, it ), m_good,
                                   _( "%s automatically turned off!" ), it->tname() );
         return 0;
     }
@@ -493,12 +508,12 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
     }
 }
 
-std::optional<int> iuse::foodperson_voice( Character *p, item *, const tripoint_bub_ms &pos )
+std::optional<int> iuse::foodperson_voice( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
-        const SpeechBubble &speech = get_speech( "foodperson_mask",
-                                     ( p != nullptr ? p->world() : nullptr ) );
-        sounds::sound( p != nullptr ? p->world() : nullptr, pos, speech.volume,
+    ccb::sim::WorldRuntime *const world = resolve_world( p, it );
+    if( calendar::once_every( world, 1_minutes ) ) {
+        const SpeechBubble &speech = get_speech( "foodperson_mask", world );
+        sounds::sound( world, pos, speech.volume,
                        sounds::sound_t::alarm, speech.text.translated(), true, "speech",
                        "foodperson_mask" );
     }

@@ -104,11 +104,14 @@
 
 namespace
 {
-map &target_map( const Character *who )
+map &target_map( const Character *who, const item *it = nullptr )
 {
-    ccb::sim::WorldRuntime *const wr = who != nullptr ? who->world() : nullptr;
+    const ccb::sim::WorldRuntime *const wr =
+        ( who != nullptr && who->world() != nullptr )
+        ? who->world()
+        : ( it != nullptr ? it->runtime_state().world : nullptr );
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    return wr->current_map();
+    return const_cast<ccb::sim::WorldRuntime *>( wr )->current_map();
 }
 
 std::string exosuit_pocket_name( const item_pocket *pkt )
@@ -432,7 +435,7 @@ ret_val<void> use_function::can_call( const Character &p, const item &it,
 std::optional<int> use_function::call( Character *p, item &it,
                                        const tripoint_bub_ms &pos ) const
 {
-    return use_function::call( p, it, &target_map( p ), pos );
+    return use_function::call( p, it, &target_map( p, &it ), pos );
 }
 
 namespace

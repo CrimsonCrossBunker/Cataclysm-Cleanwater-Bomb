@@ -786,6 +786,60 @@ void cataimgui::draw_colored_text( const std::string &original_text, nc_color &c
     ImGui::PopStyleColor();
 }
 
+std::vector<std::string> cataimgui::fold_text_to_width(
+    const std::string &text, const float wrap_width,
+    const std::function<float( std::string_view )> &measure_width )
+{
+    const std::vector<std::string> explicit_lines = foldstring( text, 0 );
+    if( wrap_width <= 0.0F || !measure_width ) {
+        return explicit_lines;
+    }
+
+    std::vector<std::string> result;
+    for( const std::string &line : explicit_lines ) {
+        const std::string cleaned = remove_color_tags( line );
+        const float line_px = measure_width( cleaned );
+        if( cleaned.empty() || line_px <= wrap_width + 0.5F ) {
+            result.push_back( line );
+            continue;
+        }
+        const int line_cols = utf8_width( cleaned );
+        if( line_cols <= 1 ) {
+            result.push_back( line );
+            continue;
+        }
+        int cols = std::clamp(
+                       static_cast<int>( std::floor( wrap_width * static_cast<double>( line_cols ) /
+                                         static_cast<double>( line_px ) ) ),
+                       1, line_cols - 1 );
+        std::vector<std::string> wrapped = foldstring( line, cols );
+        for( int attempt = 0; attempt < 4; ++attempt ) {
+            float max_px = 0.0F;
+            for( const std::string &sub : wrapped ) {
+                max_px = std::max( max_px, measure_width( remove_color_tags( sub ) ) );
+            }
+            if( max_px <= wrap_width + 0.5F || cols <= 1 ) {
+                break;
+            }
+            const int shrunk = std::max(
+                                   1, static_cast<int>( std::floor( cols * static_cast<double>( wrap_width ) /
+                                                        static_cast<double>( max_px ) ) ) );
+            cols = std::min( cols - 1, shrunk );
+            wrapped = foldstring( line, cols );
+        }
+        result.insert( result.end(), wrapped.begin(), wrapped.end() );
+    }
+    return result;
+}
+
+std::vector<std::string> cataimgui::fold_text_to_width(
+    const std::string &text, const float wrap_width )
+{
+    return fold_text_to_width( text, wrap_width, []( std::string_view s ) {
+        return ImGui::CalcTextSize( s.data(), s.data() + s.size() ).x;
+    } );
+}
+
 void cataimgui::draw_colored_text( const std::string &original_text,
                                    float wrap_width, bool *is_selected, bool *is_focused, bool *is_hovered )
 {
@@ -799,13 +853,7 @@ void cataimgui::draw_colored_text( const std::string &original_text,
     int startColorStackCount = GImGui->ColorStack.Size;
     ImGuiID itemId = GImGui->CurrentWindow->IDStack.back();
 
-    size_t chars_per_line = size_t( wrap_width );
-    if( chars_per_line == 0 ) {
-        chars_per_line = SIZE_MAX;
-    }
-    size_t char_width = size_t( ImGui::CalcTextSize( " " ).x );
-    chars_per_line /= char_width;
-    std::vector<std::string> folded_msg = foldstring( text, chars_per_line );
+    const std::vector<std::string> folded_msg = fold_text_to_width( text, wrap_width );
 
     for( const std::string &line : folded_msg ) {
         const auto color_segments = split_by_color( line );
@@ -969,13 +1017,7 @@ size_t cataimgui::get_string_width( const std::string_view str )
 size_t cataimgui::get_string_height( const std::string_view str, const float wrap_width )
 {
     const std::string new_str = remove_color_tags( str );
-    size_t chars_per_line = size_t( wrap_width );
-    if( chars_per_line == 0 ) {
-        chars_per_line = SIZE_MAX;
-    }
-    size_t char_width = size_t( ImGui::CalcTextSize( " " ).x );
-    chars_per_line /= char_width;
-    const std::vector<std::string> folded_msg = foldstring( new_str, chars_per_line );
+    const std::vector<std::string> folded_msg = fold_text_to_width( new_str, wrap_width );
 
     return folded_msg.size() * ImGui::GetTextLineHeightWithSpacing();
 }

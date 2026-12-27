@@ -767,3 +767,66 @@ TEST_CASE( "gasmask_filter_drains_on_full_absorption", "[iuse][gasmask]" )
     CHECK( worn_mask->ammo_remaining() == charges_before - 1 );
     CHECK( worn_mask->get_var( "gas_absorbed", -1 ) == 0 );
 }
+
+TEST_CASE( "ground_active_iuse_ticks_do_not_require_carrier", "[iuse][gasmask]" )
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = get_player_character().pos_bub( here );
+    here.i_clear( pos );
+
+    SECTION( "active gasmask ticks on ground and deactivates when empty" ) {
+        item mask( itype_mask_gas, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+        REQUIRE( mask.put_in( item( itype_gasfilter_med, calendar::turn, item::default_charges_tag{},
+                                    &g->runtime() ), pocket_type::MAGAZINE_WELL ).success() );
+        mask.active = true;
+        mask.set_var( "overwrite_env_resist", 15 );
+        item &ground_mask = here.add_item_or_charges( pos, mask );
+        REQUIRE( ground_mask.active );
+
+        REQUIRE_NOTHROW( ground_mask.type->tick( nullptr, ground_mask, &here, pos ) );
+        CHECK( ground_mask.active );
+        CHECK( ground_mask.get_var( "overwrite_env_resist", 0 ) == 15 );
+
+        REQUIRE_NOTHROW( iuse::gasmask( nullptr, &ground_mask, pos ) );
+        CHECK( ground_mask.active );
+
+        ground_mask.remove_items_with( []( const item & it ) {
+            return it.typeId() == itype_gasfilter_med;
+        } );
+        REQUIRE( ground_mask.ammo_remaining() == 0 );
+        REQUIRE_NOTHROW( ground_mask.type->tick( nullptr, ground_mask, &here, pos ) );
+        CHECK_FALSE( ground_mask.active );
+        CHECK( ground_mask.get_var( "overwrite_env_resist", -1 ) == 0 );
+    }
+
+    SECTION( "active papr blower ticks on ground without null dereference" ) {
+        item blower( itype_id( "basic_papr_belt_on" ), calendar::turn, item::default_charges_tag{},
+                     &g->runtime() );
+        blower.active = true;
+        blower.set_var( "gas_absorbed", 60 );
+        item &ground_blower = here.add_item_or_charges( pos, blower );
+        REQUIRE( ground_blower.active );
+
+        REQUIRE_NOTHROW( ground_blower.type->tick( nullptr, ground_blower, &here, pos ) );
+        CHECK( ground_blower.get_var( "gas_absorbed", -1 ) == 0 );
+
+        ground_blower.remove_items_with( []( const item & it ) {
+            return it.typeId() == itype_gasfilter_med;
+        } );
+        REQUIRE_NOTHROW( ground_blower.type->tick( nullptr, ground_blower, &here, pos ) );
+        CHECK_FALSE( ground_blower.active );
+    }
+
+    SECTION( "active remotevehcontrol deactivates cleanly without operator" ) {
+        item controller( itype_id( "remotevehcontrol" ), calendar::turn, item::default_charges_tag{},
+                         &g->runtime() );
+        controller.active = true;
+        item &ground_ctrl = here.add_item_or_charges( pos, controller );
+        REQUIRE( ground_ctrl.active );
+
+        REQUIRE_NOTHROW( iuse::remoteveh_tick( nullptr, &ground_ctrl, pos ) );
+        CHECK_FALSE( ground_ctrl.active );
+    }
+
+    here.i_clear( pos );
+}

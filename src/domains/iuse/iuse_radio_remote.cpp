@@ -104,10 +104,16 @@
 
 namespace
 {
-map &target_map( const Character *who )
+map &target_map( const Character *who, const item *it = nullptr )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
+    ccb::sim::WorldRuntime *const wr =
+        ( who != nullptr && who->world() != nullptr )
+        ? who->world()
+        : ( it != nullptr && it->runtime_state().world != nullptr
+            ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world )
+            : nullptr );
+    if( wr != nullptr && wr->active_map_context() != nullptr ) {
+        return wr->current_map();
     }
     throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
@@ -432,7 +438,12 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
 
 std::optional<int> iuse::remoteveh_tick( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = target_map( p );
+    // A dropped controller has no operator; it must never alter the host player.
+    if( !p ) {
+        it->active = false;
+        return 0;
+    }
+    map &here = target_map( p, it );
 
     vehicle *remote = p ? get_remote_vehicle( *p, here ) : nullptr;
     bool stop = false;

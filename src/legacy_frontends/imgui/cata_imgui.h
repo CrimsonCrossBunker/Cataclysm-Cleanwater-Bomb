@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -178,6 +179,12 @@ void draw_colored_text( const std::string &original_text, nc_color &color,
 void draw_colored_text( const std::string &original_text,
                         float wrap_width = 0.0F, bool *is_selected = nullptr,
                         bool *is_focused = nullptr, bool *is_hovered = nullptr );
+
+std::vector<std::string> fold_text_to_width(
+    const std::string &text, float wrap_width,
+    const std::function<float( std::string_view )> &measure_width );
+std::vector<std::string> fold_text_to_width(
+    const std::string &text, float wrap_width );
 
 // calculates how much space the text takes horizontally, in pixels, without color tags
 size_t get_string_width( std::string_view str );

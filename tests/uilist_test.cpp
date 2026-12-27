@@ -1,7 +1,16 @@
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include <imgui/imgui.h>
 
 #include "catch/catch.hpp"
 
+#include "domains/systems/catacharset.h"
+#include "domains/systems/output_text.h"
+#include "domains/systems/wcwidth.h"
+#include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/menus/android_native_ui.h"
 #include "legacy_frontends/menus/uilist.h"
 
@@ -75,6 +84,67 @@ TEST_CASE( "android_native_ui_formats_list_entry_with_ctxt_and_desc", "[ui][uili
                "Hidden description.",
                false ) ==
            "Brawling" );
+}
+
+namespace
+{
+float measure_cjk_16_ascii_12( std::string_view text )
+{
+    // Each full-width CJK code point (width 2) renders at 16px, ASCII (width 1) at 12px.
+    float px = 0.0F;
+    const char *p = text.data();
+    int remaining = static_cast<int>( text.size() );
+    while( remaining > 0 ) {
+        const uint32_t cp = UTF8_getch( &p, &remaining );
+        px += mk_wcwidth( cp ) >= 2 ? 16.0F : 12.0F;
+    }
+    return px;
+}
+} // namespace
+
+TEST_CASE( "fold_text_to_width_does_not_prematurely_wrap_cjk_prompt", "[ui][uilist]" )
+{
+    const std::string prompt = "对窗帘做什么？";
+    // 7 CJK chars * 16px = 112px <= 145px (old space_width=12px gave 145/12 = 12 < utf8_width 14).
+    const std::vector<std::string> lines = cataimgui::fold_text_to_width(
+            prompt, 145.0F, measure_cjk_16_ascii_12 );
+
+    REQUIRE( lines.size() == 1 );
+    CHECK( lines[0] == prompt );
+}
+
+TEST_CASE( "fold_text_to_width_wraps_long_cjk_text_to_pixel_budget", "[ui][uilist]" )
+{
+    std::string long_text;
+    for( int i = 0; i < 24; ++i ) {
+        long_text += "窗";
+    }
+    const std::vector<std::string> lines = cataimgui::fold_text_to_width(
+            long_text, 160.0F, measure_cjk_16_ascii_12 );
+
+    REQUIRE( lines.size() == 3 );
+    for( const std::string &line : lines ) {
+        CHECK( measure_cjk_16_ascii_12( remove_color_tags( line ) ) <= 160.5F );
+    }
+}
+
+TEST_CASE( "fold_text_to_width_preserves_color_tags_and_explicit_newlines", "[ui][uilist]" )
+{
+    const std::string colored = "<color_yellow>line1\nline2</color>";
+    const std::vector<std::string> lines = cataimgui::fold_text_to_width(
+            colored, 200.0F, measure_cjk_16_ascii_12 );
+
+    REQUIRE( lines.size() == 2 );
+    CHECK( remove_color_tags( lines[0] ) == "line1" );
+    CHECK( remove_color_tags( lines[1] ) == "line2" );
+    CHECK( lines[0].find( "<color_yellow>" ) != std::string::npos );
+    CHECK( lines[1].find( "<color_yellow>" ) != std::string::npos );
+
+    const std::vector<std::string> unwrapped = cataimgui::fold_text_to_width(
+                colored, 0.0F, measure_cjk_16_ascii_12 );
+    REQUIRE( unwrapped.size() == 2 );
+    CHECK( remove_color_tags( unwrapped[0] ) == "line1" );
+    CHECK( remove_color_tags( unwrapped[1] ) == "line2" );
 }
 
 TEST_CASE( "android_native_ui_skips_positioned_or_interactive_uilists",
