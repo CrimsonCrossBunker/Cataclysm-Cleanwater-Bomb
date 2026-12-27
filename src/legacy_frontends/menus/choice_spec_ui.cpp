@@ -56,38 +56,11 @@ std::optional<protocol::world_coord> parse_world_coord( const std::string &s )
     return std::nullopt;
 }
 
-protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &spec,
-        const std::string &prompt )
+protocol::ChoiceAnswer present_climb_or_adjacent_target(
+    const protocol::ChoiceSpec &spec, const std::string &prompt, map &here )
 {
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
-    map &here = get_map();
-
-    if( spec.prompt_key == "relative_dir" ) {
-        const bool allow_vertical = spec.choice_id == "game::peek_dir";
-        const std::optional<tripoint_rel_ms> dir =
-            menus::prompt_push_direction( prompt, allow_vertical );
-        if( !dir ) {
-            ans.cancelled = true;
-            return ans;
-        }
-        ans.confirmed = true;
-        ans.target_coord = protocol::world_coord{ dir->x(), dir->y(), dir->z() };
-        return ans;
-    }
-
-    if( spec.choice_id == "npctalk::query_omt" ) {
-        return choice_ui_detail::present_overmap_coord_spec( spec, prompt );
-    }
-
-    if( spec.choice_id.rfind( "ranged::", 0 ) == 0 && g != nullptr ) {
-        return choice_ui_detail::present_ranged_target_spec( spec, prompt );
-    }
-
-    if( choice_ui_detail::is_free_tile_look_around_choice( spec.choice_id ) ) {
-        return choice_ui_detail::present_look_around_spec( spec, prompt );
-    }
-
     if( spec.prompt_key == "climb_landing" && !spec.options.empty() ) {
         std::vector<tripoint_bub_ms> pts;
         for( const protocol::ChoiceOption &opt : spec.options ) {
@@ -152,6 +125,41 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
     ans.confirmed = true;
     ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
     return ans;
+}
+
+protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt )
+{
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    map &here = get_map();
+
+    if( spec.prompt_key == "relative_dir" ) {
+        const bool allow_vertical = spec.choice_id == "game::peek_dir";
+        const std::optional<tripoint_rel_ms> dir =
+            menus::prompt_push_direction( prompt, allow_vertical );
+        if( !dir ) {
+            ans.cancelled = true;
+            return ans;
+        }
+        ans.confirmed = true;
+        ans.target_coord = protocol::world_coord{ dir->x(), dir->y(), dir->z() };
+        return ans;
+    }
+
+    if( spec.choice_id == "npctalk::query_omt" ) {
+        return choice_ui_detail::present_overmap_coord_spec( spec, prompt );
+    }
+
+    if( spec.choice_id.rfind( "ranged::", 0 ) == 0 && g != nullptr ) {
+        return choice_ui_detail::present_ranged_target_spec( spec, prompt );
+    }
+
+    if( choice_ui_detail::is_free_tile_look_around_choice( spec.choice_id ) ) {
+        return choice_ui_detail::present_look_around_spec( spec, prompt );
+    }
+
+    return present_climb_or_adjacent_target( spec, prompt, here );
 }
 
 void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
@@ -437,6 +445,7 @@ void bind_local_interactive_choices() noexcept
     if( g != nullptr && !cata_mp::is_server_mode() ) {
         g->runtime().set_interactive_choice_handler(
             present_choice_spec, use_rich_interactive_choices( &g->runtime() ) );
+        cata_mp::mp_set_choice_handler( g->multiplayer_session(), present_choice_spec );
     }
 }
 
