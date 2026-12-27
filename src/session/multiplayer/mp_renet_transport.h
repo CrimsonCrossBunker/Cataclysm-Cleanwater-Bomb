@@ -228,6 +228,10 @@ renet_channel renet_channel_for_payload( const std::string &payload );
 const char *renet_channel_name( renet_channel channel );
 std::string renet_payload_route_label( const std::string &payload );
 
+// Format IPv4/IPv6 host/bind address and port into a SocketAddr string ("0.0.0.0:8080", "[::1]:8080").
+std::string normalize_bind_ip( const std::string &bind_ip );
+std::string format_socket_endpoint( const std::string &ip, uint16_t port );
+
 } // namespace cata_mp
 
 #endif // CATA_SRC_MP_RENET_TRANSPORT_H

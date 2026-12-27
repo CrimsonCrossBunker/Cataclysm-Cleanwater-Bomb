@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint> // IWYU pragma: export
+#include <mutex> // IWYU pragma: export
 #include <string> // IWYU pragma: export
 #include <vector> // IWYU pragma: export
 
@@ -14,9 +15,9 @@
 namespace cata_mp::internal_renet_split
 {
 #if defined(_WIN32)
-using library_handle = HMODULE;
+    using library_handle = HMODULE;
 #else
-using library_handle = void *;
+    using library_handle = void *;
 #endif
 
 using create_fn = CcbCoopTransportRuntime * ( * )();
@@ -29,7 +30,7 @@ using status_fn = CcbCoopTransportStatus( * )( const CcbCoopTransportRuntime * )
 using send_fn = uint8_t ( * )( CcbCoopTransportRuntime *, uint64_t, uint8_t, const uint8_t *,
                                uint32_t );
 using mutation_enqueue_batch_fn = CcbCoopMutationQueueStatus( * )( CcbCoopTransportRuntime *,
-    uint32_t, uint32_t, const CcbCoopStringSlice *, uint32_t );
+                                  uint32_t, uint32_t, const CcbCoopStringSlice *, uint32_t );
 using mutation_ack_fn = CcbCoopMutationQueueStatus( * )( CcbCoopTransportRuntime *, uint32_t );
 using mutation_status_fn = CcbCoopMutationQueueStatus( * )( const CcbCoopTransportRuntime * );
 using drain_fn = CcbCoopIncomingBatch( * )( CcbCoopTransportRuntime *, uint32_t );
@@ -42,12 +43,12 @@ using delta_packetize_object_array_fn = CcbCoopByteBuffer( * )(
 using free_bytes_fn = void ( * )( CcbCoopByteBuffer );
 using state_reset_fn = void ( * )( CcbCoopTransportRuntime * );
 using tile_submit_fn = CcbCoopTileDeltaFlags( * )( CcbCoopTransportRuntime *, int32_t, int32_t,
-    int32_t, const uint8_t *, uint32_t, const uint8_t *, uint32_t,
-    const uint8_t *, uint32_t, const uint8_t *, uint32_t,
-    const uint8_t *, uint32_t, const uint8_t *, uint32_t );
+                       int32_t, const uint8_t *, uint32_t, const uint8_t *, uint32_t,
+                       const uint8_t *, uint32_t, const uint8_t *, uint32_t,
+                       const uint8_t *, uint32_t, const uint8_t *, uint32_t );
 using tile_submit_batch_fn = uint32_t ( * )( CcbCoopTransportRuntime *,
-    const CcbCoopTileSnapshotWire *, uint32_t,
-    CcbCoopTileDeltaFlags * );
+                             const CcbCoopTileSnapshotWire *, uint32_t,
+                             CcbCoopTileDeltaFlags * );
 using tile_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 using vehicle_submit_wire_summary_fn = CcbCoopVehicleDeltaFlags( * )(
         CcbCoopTransportRuntime *, uint32_t, int32_t, int32_t, int32_t, int16_t, int16_t,
@@ -55,39 +56,39 @@ using vehicle_submit_wire_summary_fn = CcbCoopVehicleDeltaFlags( * )(
         const uint8_t *, uint32_t, const uint8_t *, uint32_t, const uint8_t *, uint32_t,
         uint32_t );
 using vehicle_submit_motion_fn = CcbCoopVehicleDeltaFlags( * )( CcbCoopTransportRuntime *,
-    uint32_t, int32_t, int32_t, int32_t, int16_t, int16_t,
-    int32_t, int32_t );
+                                 uint32_t, int32_t, int32_t, int32_t, int16_t, int16_t,
+                                 int32_t, int32_t );
 using vehicle_submit_part_entries_fn = uint32_t ( * )( CcbCoopTransportRuntime *, uint32_t,
-    const CcbCoopStringSlice *, uint32_t, uint8_t,
-    uint8_t * );
+                                       const CcbCoopStringSlice *, uint32_t, uint8_t,
+                                       uint8_t * );
 using vehicle_needs_snapshot_fn = uint8_t ( * )( const CcbCoopTransportRuntime *, uint32_t,
-    const uint8_t *, uint32_t );
+                                  const uint8_t *, uint32_t );
 using vehicle_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 using vehicle_query_json_fn = CcbCoopByteBuffer( * )( const CcbCoopTransportRuntime *, uint32_t );
 using actor_submit_basic_fn = CcbCoopActorDeltaFlags( * )( CcbCoopTransportRuntime *, uint64_t,
-    const uint8_t *, uint32_t, uint8_t, int32_t, int32_t, int32_t,
-    int8_t, uint8_t, uint8_t, uint8_t, int32_t, const uint8_t *,
-    uint32_t, int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
-    const uint8_t *, uint32_t );
+                              const uint8_t *, uint32_t, uint8_t, int32_t, int32_t, int32_t,
+                              int8_t, uint8_t, uint8_t, uint8_t, int32_t, const uint8_t *,
+                              uint32_t, int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
+                              const uint8_t *, uint32_t );
 using actor_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 using actor_query_json_fn = CcbCoopByteBuffer( * )( const CcbCoopTransportRuntime *, uint64_t );
 using item_submit_location_fn = CcbCoopItemDeltaFlags( * )( CcbCoopTransportRuntime *,
-    uint8_t, int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
-    uint32_t, uint32_t, const uint8_t *, uint32_t, const uint8_t *,
-    uint32_t );
+                                uint8_t, int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
+                                uint32_t, uint32_t, const uint8_t *, uint32_t, const uint8_t *,
+                                uint32_t );
 using item_submit_slot_entries_fn = uint32_t ( * )( CcbCoopTransportRuntime *, uint8_t,
-    int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
-    const CcbCoopStringSlice *, uint32_t, uint8_t,
-    uint8_t * );
+                                    int32_t, int32_t, int32_t, const uint8_t *, uint32_t,
+                                    const CcbCoopStringSlice *, uint32_t, uint8_t,
+                                    uint8_t * );
 using item_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 using monster_submit_basic_fn = CcbCoopMonsterDeltaFlags( * )( CcbCoopTransportRuntime *,
-    uint32_t, const uint8_t *, uint32_t, int32_t, int32_t, int32_t,
-    int8_t, int32_t, int32_t, int8_t, const uint8_t *, uint32_t );
+                                uint32_t, const uint8_t *, uint32_t, int32_t, int32_t, int32_t,
+                                int8_t, int32_t, int32_t, int8_t, const uint8_t *, uint32_t );
 using monster_remove_fn = CcbCoopMonsterDeltaFlags( * )( CcbCoopTransportRuntime *, uint32_t );
 using monster_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 using activity_submit_fn = CcbCoopActivityDeltaFlags( * )( CcbCoopTransportRuntime *,
-    uint64_t, const uint8_t *, uint32_t, int32_t, int32_t, int32_t,
-    int32_t );
+                           uint64_t, const uint8_t *, uint32_t, int32_t, int32_t, int32_t,
+                           int32_t );
 using activity_count_fn = uint32_t ( * )( const CcbCoopTransportRuntime * );
 
 struct renet_coop_api {
@@ -138,13 +139,16 @@ const uint8_t *bytes_or_null( const std::string &text );
 uint32_t size32( const std::string &text );
 renet_mutation_queue_status to_mutation_status( const CcbCoopMutationQueueStatus &status );
 bool load_coop_library( library_handle &library, std::string &last_error_cache );
-bool load_coop_symbols( library_handle library, renet_coop_api &api, std::string &last_error_cache );
+void unload_coop_library( library_handle &library );
+bool load_coop_symbols( library_handle library, renet_coop_api &api,
+                        std::string &last_error_cache );
 std::vector<uint64_t> parse_u64_json_list( const std::string &json );
 std::vector<std::string> split_newline_packets( const std::string &joined );
+std::string json_get_str( const std::string &json, const std::string &key );
 renet_tile_delta_flags submit_tile_ffi( const renet_coop_api &api, CcbCoopTransportRuntime *runtime,
-        int32_t x, int32_t y, int32_t z, const std::string &terrain, const std::string &furniture,
-        const std::string &items_sig, const std::string &fields_sig, const std::string &trap_sig,
-        const std::string &graffiti_sig );
+                                        int32_t x, int32_t y, int32_t z, const std::string &terrain, const std::string &furniture,
+                                        const std::string &items_sig, const std::string &fields_sig, const std::string &trap_sig,
+                                        const std::string &graffiti_sig );
 std::vector<renet_tile_delta_flags> submit_tile_batch_ffi( const renet_coop_api &api,
         CcbCoopTransportRuntime *runtime, const std::vector<renet_tile_snapshot> &tiles );
 renet_vehicle_delta_flags submit_vehicle_wire_summary_ffi( const renet_coop_api &api,
@@ -182,3 +186,45 @@ renet_activity_delta_flags submit_activity_ffi( const renet_coop_api &api,
         CcbCoopTransportRuntime *runtime, uint64_t actor_id, const std::string &activity,
         int32_t pct, int32_t moves_left, int32_t moves_total, int32_t calendar_turn );
 } // namespace cata_mp::internal_renet_split
+
+namespace cata_mp
+{
+struct renet_context::impl {
+    public:
+        ~impl();
+        void reset();
+        bool available();
+        bool start_host( const std::string &bind_addr );
+        bool start_client( const std::string &server_addr, uint64_t client_id );
+        void stop();
+        void pump();
+        renet_status status();
+        bool send( uint64_t peer_id, renet_channel channel, const std::string &payload );
+        renet_mutation_queue_status mutation_enqueue_batch( uint32_t seq, uint32_t grant_seq,
+                const std::vector<std::string> &packets );
+        renet_mutation_queue_status mutation_ack( uint32_t seq );
+        renet_mutation_queue_status mutation_status();
+        std::vector<renet_packet> drain( uint32_t max_packets );
+        std::string last_error();
+        std::vector<uint64_t> connected_peers();
+        void disconnect_peer( uint64_t peer );
+        std::string stats_json();
+        std::vector<std::string> delta_packetize_object_array(
+            const std::string &type, const std::string &array_member,
+            const std::string &array_json, const std::string &common_fields,
+            const std::string &extra_fields, uint32_t max_packet_bytes );
+
+    private:
+        friend class renet_context;
+        bool ensure_loaded_locked();
+        std::string consume_bytes_locked( CcbCoopByteBuffer bytes );
+        std::string fetch_last_error_locked();
+        static renet_channel to_channel( uint8_t channel );
+
+        std::mutex mutex_;
+        internal_renet_split::library_handle library_ = nullptr;
+        CcbCoopTransportRuntime *runtime_ = nullptr;
+        std::string last_error_cache_;
+        internal_renet_split::renet_coop_api api_;
+};
+} // namespace cata_mp
