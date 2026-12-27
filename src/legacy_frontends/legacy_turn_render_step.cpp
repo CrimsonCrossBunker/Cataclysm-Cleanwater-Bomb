@@ -58,6 +58,7 @@ struct game_mid_step_render_key {
     tripoint_rel_ms view_offset;
     tripoint_bub_ms ter_view_p;
     bool controlling_vehicle = false;
+    bool vehicle_guidance = false;
     bool is_looking = false;
     int pos_z = 0;
     std::uint64_t seen_gen = 0;
@@ -72,6 +73,8 @@ struct game_mid_step_render_key {
     bool auto_pickup = false;
     int veh_velocity = 0;
     int veh_cruise_velocity = 0;
+    units::angle veh_turn_dir = 0_degrees;
+    bool veh_has_turning_arc = false;
     std::uint64_t msg_rev = 0;
     bool has_undisplayed_msgs = false;
     std::size_t sct_size = 0;
@@ -89,18 +92,20 @@ struct game_mid_step_render_key {
 
     bool operator==( const game_mid_step_render_key &rhs ) const noexcept {
         return std::tie( turn_ticks, moves, u_abs, view_offset, ter_view_p, controlling_vehicle,
-                         is_looking, pos_z, seen_gen, vis_gen, light_gen,
+                         vehicle_guidance, is_looking, pos_z, seen_gen, vis_gen, light_gen,
                          trans_dirty, seen_dirty, light_dirty, floor_dirty,
                          move_mode, safe_mode, auto_pickup, veh_velocity, veh_cruise_velocity,
+                         veh_turn_dir, veh_has_turning_arc,
                          msg_rev, has_undisplayed_msgs, sct_size, footsteps_size, has_open_menu,
                          zones_open, overlay_id, lighting_cond,
                          tileset_zoom, vp_tile_w, vp_tile_h, vp_width, vp_height, render_rev ) ==
                std::tie( rhs.turn_ticks, rhs.moves, rhs.u_abs, rhs.view_offset, rhs.ter_view_p,
-                         rhs.controlling_vehicle, rhs.is_looking, rhs.pos_z, rhs.seen_gen,
-                         rhs.vis_gen, rhs.light_gen,
+                         rhs.controlling_vehicle, rhs.vehicle_guidance, rhs.is_looking, rhs.pos_z,
+                         rhs.seen_gen, rhs.vis_gen, rhs.light_gen,
                          rhs.trans_dirty, rhs.seen_dirty, rhs.light_dirty, rhs.floor_dirty,
                          rhs.move_mode, rhs.safe_mode, rhs.auto_pickup,
                          rhs.veh_velocity, rhs.veh_cruise_velocity,
+                         rhs.veh_turn_dir, rhs.veh_has_turning_arc,
                          rhs.msg_rev, rhs.has_undisplayed_msgs, rhs.sct_size, rhs.footsteps_size,
                          rhs.has_open_menu, rhs.zones_open, rhs.overlay_id, rhs.lighting_cond,
                          rhs.tileset_zoom, rhs.vp_tile_w, rhs.vp_tile_h, rhs.vp_width,
@@ -147,6 +152,7 @@ game_mid_step_render_key build_mid_step_render_key(
     key.view_offset = u.mind().view_offset;
     key.ter_view_p = g_inst.ter_view_p;
     key.controlling_vehicle = u.body_state().controlling_vehicle;
+    key.vehicle_guidance = rt.sim_world()->vehicle_guidance;
     key.is_looking = rt.sim_world()->is_looking;
     key.pos_z = u.posz();
     key.seen_gen = m.seen_generation();
@@ -164,6 +170,8 @@ game_mid_step_render_key build_mid_step_render_key(
             const vehicle &veh = vp->vehicle();
             key.veh_velocity = veh.velocity;
             key.veh_cruise_velocity = veh.cruise_velocity;
+            key.veh_turn_dir = veh.turn_dir;
+            key.veh_has_turning_arc = veh.turning_arc.has_value();
         }
     }
     key.msg_rev = ccb::sim::messages::revision( &rt );

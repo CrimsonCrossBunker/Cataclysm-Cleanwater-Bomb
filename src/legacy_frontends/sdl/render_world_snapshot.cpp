@@ -19,6 +19,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/character/player_session_state.h"
+#include "domains/game/world_ops.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_render_view.h"
 #include "domains/creatures/creature_tracker.h"
@@ -746,6 +747,11 @@ void capture_and_publish_render_world_snapshot(
     }
     snap.memory_tiles = producer.cached_memory_tiles;
     snap.footstep_markers = sounds::get_footstep_markers();
+    snap.vehicle_guidance_points.clear();
+    if( snap.header.controlling_vehicle && here.world() != nullptr ) {
+        snap.vehicle_guidance_points =
+            ccb::domains::game::get_vehicle_guidance_points( *here.world() ).guides;
+    }
     snap.weather_overlay = req.weather_overlay;
 
     if( req.capture_minimap ) {
