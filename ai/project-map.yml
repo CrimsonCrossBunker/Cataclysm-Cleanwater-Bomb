@@ -74,6 +74,21 @@ entries:
     validation_ids: [json-load]
     boundaries:
       - Each mod is an independent compatibility surface.
+  - id: dedicated-server
+    paths:
+      - src/session/dedicated_server_admin.h
+      - src/session/dedicated_server_admin.cpp
+      - src/session/dedicated_server_config.h
+      - src/session/dedicated_server_config.cpp
+      - src/session/dedicated_server_runner.h
+      - src/session/dedicated_server_runner.cpp
+      - src/session/server_main.cpp
+    purpose: Standalone zero-UI headless dedicated server (ccb_server) CLI/config, host loop, and server packaging.
+    instructions: src/AGENTS.md
+    validation_ids: [arch-boundaries, dedicated-server-contracts, cmake-configure]
+    boundaries:
+      - ccb_server must link zero SDL3/ImGui/curses/legacy_frontends UI libraries and co-locate libccb_bevy_ecs_coop.
+      - dedicated_server_config.{h,cpp} stays pure C++17 stdlib with zero WorldRuntime/ccb_sim dependencies for Tier 1 standalone testing.
   - id: tests
     paths: [tests/]
     purpose: Catch2 regression and integration tests.
@@ -96,8 +111,8 @@ entries:
     boundaries:
       - Never commit SDK paths, signing material, APKs, or local Gradle state.
   - id: build
-    paths: [CMakeLists.txt, CMakeModules/, Makefile, build-scripts/, .github/workflows/]
-    purpose: Build, validation, packaging, and continuous integration contracts.
+    paths: [CMakeLists.txt, CMakePresets.json, CMakeModules/, Makefile, build-scripts/, .github/workflows/]
+    purpose: Build, validation, packaging, and continuous integration contracts (cataclysm-tiles, ccb_headless, ccb_server).
     instructions: build-scripts/AGENTS.md
     validation_ids: [cmake-configure]
     boundaries:
