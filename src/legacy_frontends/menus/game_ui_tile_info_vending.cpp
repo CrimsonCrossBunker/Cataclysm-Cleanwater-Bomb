@@ -54,6 +54,7 @@
 #include "domains/items/flag.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/game_constants.h"
 #include "legacy_frontends/menus/game_ui.h"
 #include "domains/iexamine/iexamine.h"
@@ -500,104 +501,29 @@ void game::draw_blink_curses()
 
 void game::draw_vehicle_guidance()
 {
-    static const skill_id skill_driving_ui( "driving" );
-    map &here = get_map();
-    const vehicle *veh = controlled_vehicle( sim_world().u, here );
-    if( !vehicle_guidance || !veh || is_looking || sim_world().u.mind().view_offset.z() != 0 ||
-        veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
+    if( use_tiles && !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ) {
         return;
     }
-    const tripoint_bub_ms origin = veh->pos_bub( here );
-    const tripoint_bub_ms center = sim_world().u.pos_bub( here ) + sim_world().u.mind().view_offset;
-    const double heading = to_radians( veh->face.dir() );
-    double left = 0.0;
-    double right = 0.0;
-    double front = 0.0;
-    double rear = 0.0;
-    for( const tripoint_abs_ms &p : veh->get_points() ) {
-        const tripoint_rel_ms d = here.get_bub( p ) - origin;
-        const double longitudinal = d.x() * std::cos( heading ) + d.y() * std::sin( heading );
-        const double lateral = -d.x() * std::sin( heading ) + d.y() * std::cos( heading );
-        left = std::min( left, lateral );
-        right = std::max( right, lateral );
-        rear = std::min( rear, longitudinal );
-        front = std::max( front, longitudinal );
+    const ccb::domains::game::vehicle_guidance_points_result guidance =
+        ccb::domains::game::get_vehicle_guidance_points( runtime() );
+    if( guidance.guides.empty() ) {
+        return;
     }
-    const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
-                                  vehicles::vmiph_per_tile ) ), 0, 60 );
-    const double skill = sim_world().u.get_skill_level( skill_driving_ui );
-    const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
-                                        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
-    std::set<tripoint_bub_ms> guides;
-    std::set<tripoint_bub_ms> estimate;
-    tripoint_bub_ms predicted = origin;
-    tileray ray = veh->face;
-    std::optional<vehicle_turning_arc> arc = veh->turning_arc;
-    if( !arc && veh->turn_dir != ray.dir() ) {
-        ray.init( veh->turn_dir );
-    }
-    for( int step = 0; step <= steps; ++step ) {
-        const double angle = to_radians( ray.dir() );
-        for( const double side : {
-                 left - 1.0, right + 1.0
-             } ) {
-            const tripoint_bub_ms p = predicted + point(
-                                          std::lround( front * std::cos( angle ) - side * std::sin( angle ) ),
-                                          std::lround( front * std::sin( angle ) + side * std::cos( angle ) ) );
-            guides.insert( p );
-        }
-        if( step == steps ) {
-            int min_x = INT_MAX;
-            int max_x = INT_MIN;
-            int min_y = INT_MAX;
-            int max_y = INT_MIN;
-            for( const double along : {
-                     rear, front
-                 } ) {
-                for( const double side : {
-                         left, right
-                     } ) {
-                    const point corner(
-                        std::lround( along * std::cos( angle ) - side * std::sin( angle ) ),
-                        std::lround( along * std::sin( angle ) + side * std::cos( angle ) ) );
-                    min_x = std::min( min_x, corner.x - uncertainty );
-                    max_x = std::max( max_x, corner.x + uncertainty );
-                    min_y = std::min( min_y, corner.y - uncertainty );
-                    max_y = std::max( max_y, corner.y + uncertainty );
-                }
-            }
-            for( int x = min_x; x <= max_x; ++x ) {
-                estimate.insert( predicted + point( x, min_y ) );
-                estimate.insert( predicted + point( x, max_y ) );
-            }
-            for( int y = min_y; y <= max_y; ++y ) {
-                estimate.insert( predicted + point( min_x, y ) );
-                estimate.insert( predicted + point( max_x, y ) );
-            }
-            break;
-        }
-        if( arc ) {
-            const units::angle next = ray.dir() + units::from_radians( arc->advance( angle ) );
-            ray.redirect( next );
-            if( arc->finished() ) {
-                arc.reset();
-            }
-        }
-        ray.advance( veh->velocity < 0 ? -1 : 1 );
-        predicted += point( ray.dx(), ray.dy() );
-    }
-    guides.insert( estimate.begin(), estimate.end() );
+    const tripoint_bub_ms center = sim_world().u.pos_bub( get_map() ) +
+                                   sim_world().u.mind().view_offset;
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
-    for( const tripoint_bub_ms &p : guides ) {
-        if( !here.inbounds( p ) || !is_in_viewport( p ) || !sim_world().u.sees( here, p ) ) {
+    for( const tripoint_bub_ms &p : guidance.guides ) {
+        if( !is_in_viewport( p ) ) {
             continue;
         }
         if( use_tiles ) {
             draw_highlight( p );
         } else {
             const point screen = p.xy().raw() - center.xy().raw() + point( POSX, POSY );
-            const nc_color col = estimate.count( p ) ? c_yellow : c_light_cyan;
-            mvwputch( w_ter, screen, col, estimate.count( p ) ? '?' : '+' );
+            const bool is_est = std::binary_search(
+                                    guidance.estimate.begin(), guidance.estimate.end(), p );
+            const nc_color col = is_est ? c_yellow : c_light_cyan;
+            mvwputch( w_ter, screen, col, is_est ? '?' : '+' );
         }
     }
 }

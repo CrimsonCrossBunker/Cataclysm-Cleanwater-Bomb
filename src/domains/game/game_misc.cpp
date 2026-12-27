@@ -3,9 +3,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -61,6 +63,7 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/map/tileray.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
@@ -359,6 +362,123 @@ std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( const ccb::sim::W
     float r = 10.0f;
     return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
                             sw.u.posz() );
+}
+
+namespace
+{
+
+void append_vehicle_guidance_estimate_box( const tripoint_bub_ms &predicted, const double angle,
+        const double rear, const double front, const double left, const double right,
+        const int uncertainty, std::set<tripoint_bub_ms> &estimate )
+{
+    int min_x = INT_MAX;
+    int max_x = INT_MIN;
+    int min_y = INT_MAX;
+    int max_y = INT_MIN;
+    for( const double along : {
+             rear, front
+         } ) {
+        for( const double side : {
+                 left, right
+             } ) {
+            const point corner(
+                std::lround( along * std::cos( angle ) - side * std::sin( angle ) ),
+                std::lround( along * std::sin( angle ) + side * std::cos( angle ) ) );
+            min_x = std::min( min_x, corner.x - uncertainty );
+            max_x = std::max( max_x, corner.x + uncertainty );
+            min_y = std::min( min_y, corner.y - uncertainty );
+            max_y = std::max( max_y, corner.y + uncertainty );
+        }
+    }
+    for( int x = min_x; x <= max_x; ++x ) {
+        estimate.insert( predicted + point( x, min_y ) );
+        estimate.insert( predicted + point( x, max_y ) );
+    }
+    for( int y = min_y; y <= max_y; ++y ) {
+        estimate.insert( predicted + point( min_x, y ) );
+        estimate.insert( predicted + point( max_x, y ) );
+    }
+}
+
+} // namespace
+
+vehicle_guidance_points_result get_vehicle_guidance_points( const ccb::sim::WorldRuntime &wr )
+{
+    static const skill_id skill_driving_ui( "driving" );
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    const vehicle *veh = controlled_vehicle( sw.u, here );
+    if( !sw.vehicle_guidance || !veh || sw.is_looking || sw.u.mind().view_offset.z() != 0 ||
+        veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
+        return {};
+    }
+    const tripoint_bub_ms origin = veh->pos_bub( here );
+    const double heading = to_radians( veh->face.dir() );
+    double left = 0.0;
+    double right = 0.0;
+    double front = 0.0;
+    double rear = 0.0;
+    for( const tripoint_abs_ms &p : veh->get_points() ) {
+        const tripoint_rel_ms d = here.get_bub( p ) - origin;
+        const double longitudinal = d.x() * std::cos( heading ) + d.y() * std::sin( heading );
+        const double lateral = -d.x() * std::sin( heading ) + d.y() * std::cos( heading );
+        left = std::min( left, lateral );
+        right = std::max( right, lateral );
+        rear = std::min( rear, longitudinal );
+        front = std::max( front, longitudinal );
+    }
+    const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
+                                  ::vehicles::vmiph_per_tile ) ), 0, 60 );
+    const double skill = sw.u.get_skill_level( skill_driving_ui );
+    const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
+                                        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
+    std::set<tripoint_bub_ms> guides;
+    std::set<tripoint_bub_ms> estimate;
+    tripoint_bub_ms predicted = origin;
+    tileray ray = veh->face;
+    std::optional<vehicle_turning_arc> arc = veh->turning_arc;
+    if( !arc && veh->turn_dir != ray.dir() ) {
+        ray.init( veh->turn_dir );
+    }
+    for( int step = 0; step <= steps; ++step ) {
+        const double angle = to_radians( ray.dir() );
+        for( const double side : {
+                 left - 1.0, right + 1.0
+             } ) {
+            const tripoint_bub_ms p = predicted + point(
+                                          std::lround( front * std::cos( angle ) - side * std::sin( angle ) ),
+                                          std::lround( front * std::sin( angle ) + side * std::cos( angle ) ) );
+            guides.insert( p );
+        }
+        if( step == steps ) {
+            append_vehicle_guidance_estimate_box(
+                predicted, angle, rear, front, left, right, uncertainty, estimate );
+            break;
+        }
+        if( arc ) {
+            const units::angle next = ray.dir() + units::from_radians( arc->advance( angle ) );
+            ray.redirect( next );
+            if( arc->finished() ) {
+                arc.reset();
+            }
+        }
+        ray.advance( veh->velocity < 0 ? -1 : 1 );
+        predicted += point( ray.dx(), ray.dy() );
+    }
+    guides.insert( estimate.begin(), estimate.end() );
+    vehicle_guidance_points_result result;
+    result.guides.reserve( guides.size() );
+    result.estimate.reserve( estimate.size() );
+    for( const tripoint_bub_ms &p : guides ) {
+        if( !here.inbounds( p ) || !sw.u.sees( here, p ) ) {
+            continue;
+        }
+        result.guides.push_back( p );
+        if( estimate.count( p ) ) {
+            result.estimate.push_back( p );
+        }
+    }
+    return result;
 }
 
 void toggle_debug_hour_timer( ccb::sim::WorldRuntime &wr )

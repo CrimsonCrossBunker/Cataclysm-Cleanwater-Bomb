@@ -220,6 +220,13 @@ void cata_tiles::draw_post_layer_animations( const render_world_snapshot &snap,
                              snap.header.veh_dir_indicator->xy(),
                              0, 0, lit_level::LIT, false );
     }
+    if( snap.header.controlling_vehicle && !snap.vehicle_guidance_points.empty() ) {
+        for( const tripoint_bub_ms &p : snap.vehicle_guidance_points ) {
+            if( p.z() == center.z() ) {
+                draw_from_id_string( "highlight", p, 0, 0, lit_level::LIT, false );
+            }
+        }
+    }
     if( gamepad::is_active() ) {
         const gamepad::direction dir = gamepad::get_left_stick_direction();
         if( dir != gamepad::direction::NONE ) {

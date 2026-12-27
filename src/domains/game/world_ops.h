@@ -426,6 +426,11 @@ void void_blink_curses( ccb::sim::WorldRuntime &wr );
 bool has_blink_curses( const ccb::sim::WorldRuntime &wr );
 std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( const ccb::sim::WorldRuntime &wr,
         bool next );
+struct vehicle_guidance_points_result {
+    std::vector<tripoint_bub_ms> guides;
+    std::vector<tripoint_bub_ms> estimate;
+};
+vehicle_guidance_points_result get_vehicle_guidance_points( const ccb::sim::WorldRuntime &wr );
 float slip_down_chance( ccb::sim::WorldRuntime &wr, game_climb_maneuver maneuver,
                         climbing_aid_id aid = climbing_aid_id::NULL_ID(), bool show_chance_messages = true );
 float slip_down_chance( ccb::sim::WorldRuntime &wr, const Character &who,

@@ -157,6 +157,7 @@ struct render_world_snapshot {
     std::vector<std::pair<tripoint_bub_ms, render_tile_override_views>> override_views;
     std::shared_ptr<const std::unordered_map<tripoint_bub_ms, memorized_tile>> memory_tiles;
     std::vector<tripoint_bub_ms> footstep_markers;
+    std::vector<tripoint_bub_ms> vehicle_guidance_points;
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_overlay;
     std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap;
     std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar;
