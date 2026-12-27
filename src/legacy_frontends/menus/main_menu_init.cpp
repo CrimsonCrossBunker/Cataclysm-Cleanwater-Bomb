@@ -61,6 +61,7 @@
 #include "domains/map/mapsharing.h"
 #include "domains/systems/messages.h"
 #ifdef MP_ENABLED
+    #include "session/multiplayer/mp_client_conn.h"
     #include "session/multiplayer/mp_gamestate.h"
 #endif
 #include "legacy_frontends/audio/music.h"
@@ -286,7 +287,13 @@ bool main_menu_detail::build_submenu_entries( main_menu &m, const int sel,
         case main_menu_opts::COOP:
             for( int i = 0; static_cast<size_t>( i ) < m.vCoopSubItems.size(); ++i ) {
                 const nc_color clr = main_menu_detail::submenu_option_color( c_light_green, i == m.sel2 );
-                sub_opts.push_back( shortcut_text( clr, m.vCoopSubItems[i] ) );
+                std::string label = shortcut_text( clr, m.vCoopSubItems[i] );
+                if( i == 0 && cata_mp::is_host_mode() ) {
+                    label += colorize( _( " [armed]" ), c_yellow );
+                } else if( i == 1 && cata_mp::is_client_mode() ) {
+                    label += colorize( _( " [connected]" ), c_light_cyan );
+                }
+                sub_opts.push_back( std::move( label ) );
                 xlen = std::max( xlen, utf8_width( sub_opts.back(), true ) );
             }
             return true;

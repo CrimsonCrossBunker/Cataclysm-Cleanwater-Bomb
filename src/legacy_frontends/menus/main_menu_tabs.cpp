@@ -34,11 +34,8 @@
     #include "imgui/imgui.h"
 #endif
 
-#define MP_ENABLED
-
 #include "core/android_ui_mode.h"
 #include "domains/items/auto_pickup.h"
-#include "domains/savegame/async_save_writer.h"
 #include "avatar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -47,6 +44,7 @@
 #include "domains/character/character_id.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/filesystem.h"
@@ -60,9 +58,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapsharing.h"
 #include "domains/systems/messages.h"
-#ifdef MP_ENABLED
-    #include "session/multiplayer/mp_gamestate.h"
-#endif
 #include "legacy_frontends/audio/music.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -70,10 +65,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "legacy_frontends/menus/popup.h"
-#include "domains/game/world_ops.h"
-#include "domains/systems/json.h"
 #include "domains/systems/safemode_ui.h"
-#include "domains/savegame/save_snapshot.h"
 #include "domains/systems/scenario.h"
 #include "legacy_frontends/audio/sdlsound.h"
 #include "domains/systems/sounds.h"
@@ -87,10 +79,9 @@
 #include "legacy_frontends/menus/ui_style_picker.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "domains/systems/wcwidth.h"
+#include "domains/game/world_ops.h"
 #include "domains/game/worldfactory.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "legacy_frontends/worldfactory_ui.h"
-#include "domains/character/char_progression_social_ops.h"
 
 
 namespace
@@ -168,131 +159,15 @@ void show_no_templates_popup()
     popup( _( "No templates found!" ) );
 }
 
-std::optional<int> select_world_tab_option( const std::string &worldname,
-        const std::vector<std::string> &vWorldSubItems )
+WORLD *pick_world_or_queued( const bool show_prompt, const bool empty_only )
 {
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        std::vector<adaptive_imgui_dialog::entry> world_actions;
-        world_actions.reserve( vWorldSubItems.size() );
-        for( size_t index = 0; index < vWorldSubItems.size(); ++index ) {
-            world_actions.push_back( {
-                remove_color_tags( shortcut_text( c_white, vWorldSubItems[index] ) ),
-                std::string(), true, index == 5 || index == 6
-            } );
+    const std::string &queued = main_menu_detail::queued_new_char_world();
+    if( !queued.empty() ) {
+        if( WORLD *const requested = world_generator->get_world( queued ) ) {
+            return requested;
         }
-        return adaptive_imgui_dialog::select(
-                   string_format( _( "Manage world \"%s\"" ), worldname ), world_actions );
     }
-#endif
-    int opt_val = 0;
-    uilist mmenu( string_format( _( "Manage world \"%s\"" ), worldname ), {} );
-    mmenu.border_color = c_white;
-    std::array<char, 9> hotkeys = { 'm', 's', 't', 'c', 'n', 'd', 'r', 'y', 'e' };
-    for( const std::string &it : vWorldSubItems ) {
-        mmenu.entries.emplace_back( opt_val, true, hotkeys[opt_val],
-                                    remove_color_tags( shortcut_text( c_white, it ) ) );
-        ++opt_val;
-    }
-    mmenu.entries.emplace_back( opt_val, true, 'q', _( "<- Back to Main Menu" ), c_yellow, c_yellow );
-    mmenu.query();
-    return mmenu.ret;
-}
-
-bool confirm_world_action( const std::string_view title, const std::string &message,
-                           const std::string &confirm_label, const bool danger )
-{
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        return adaptive_imgui_dialog::confirm(
-                   std::string( title ), message, confirm_label, _( "Cancel" ), danger );
-    }
-#endif
-    ( void )title;
-    ( void )confirm_label;
-    ( void )danger;
-    return query_yn( message );
-}
-
-std::optional<int> select_world_character( const std::string &title,
-        const std::vector<save_t> &saves )
-{
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        std::vector<adaptive_imgui_dialog::entry> character_entries;
-        character_entries.reserve( saves.size() );
-        for( const save_t &s : saves ) {
-            character_entries.push_back( { s.decoded_name(), std::string(), true, false } );
-        }
-        return adaptive_imgui_dialog::select( title, character_entries );
-    }
-#endif
-    uilist character_menu;
-    character_menu.title = title;
-    character_menu.border_color = c_white;
-    int index = 0;
-    for( const save_t &s : saves ) {
-        character_menu.entries.emplace_back( index++, true, MENU_AUTOASSIGN, s.decoded_name() );
-    }
-    character_menu.entries.emplace_back( index, true, 'q', _( "<- Back" ), c_yellow, c_yellow );
-    character_menu.query();
-    if( character_menu.ret < 0 || static_cast<size_t>( character_menu.ret ) >= saves.size() ) {
-        return std::nullopt;
-    }
-    return character_menu.ret;
-}
-
-void copy_world_personal_zones( const std::string &worldname,
-                                std::string &clipboard_personal_zones )
-{
-    WORLD *cur_world = world_generator->get_world( worldname );
-    const std::vector<save_t> &saves = cur_world->world_saves;
-    if( saves.empty() ) {
-        popup( _( "No characters in this world!" ) );
-        return;
-    }
-    const std::optional<int> selected = select_world_character(
-                                            _( "Copy personal zones from which character?" ), saves );
-    if( !selected ) {
-        return;
-    }
-    const cata_path zones_file = cur_world->folder_path() /
-                                 ( saves[*selected].base_path() + ".zones.json" );
-    int zone_count = 0;
-    clipboard_personal_zones = zone_manager::copy_personal_zones( zones_file, zone_count );
-    if( zone_count > 0 ) {
-        popup( n_gettext( "Copied %d personal zone.", "Copied %d personal zones.", zone_count ),
-               zone_count );
-    } else {
-        popup( _( "No personal zones found for this character." ) );
-    }
-}
-
-void paste_world_personal_zones( const std::string &worldname,
-                                 const std::string &clipboard_personal_zones )
-{
-    if( clipboard_personal_zones.empty() ) {
-        popup( _( "No personal zones in clipboard.  Copy personal zones first." ) );
-        return;
-    }
-    WORLD *cur_world = world_generator->get_world( worldname );
-    const std::vector<save_t> &saves = cur_world->world_saves;
-    if( saves.empty() ) {
-        popup( _( "No characters in this world!" ) );
-        return;
-    }
-    const std::optional<int> selected = select_world_character(
-                                            _( "Paste personal zones to which character?" ), saves );
-    if( !selected ) {
-        return;
-    }
-    const cata_path zones_file = cur_world->folder_path() /
-                                 ( saves[*selected].base_path() + ".zones.json" );
-    if( zone_manager::paste_personal_zones( zones_file, clipboard_personal_zones ) ) {
-        popup( _( "Personal zones pasted successfully." ) );
-    } else {
-        popup( _( "Failed to write zones data." ) );
-    }
+    return world_generator->pick_world( show_prompt, empty_only );
 }
 
 bool start_world_for_new_character( WORLD *world )
@@ -304,7 +179,11 @@ bool start_world_for_new_character( WORLD *world )
     }
     world_generator->set_active_world( world );
     try {
-        if( !g->setup() || !ccb::domains::game::load_new_character_world( g->runtime() ) ) {
+        if( !g->setup() ) {
+            return false;
+        }
+        ccb::legacy_frontends::menus::bind_local_interactive_choices();
+        if( !ccb::domains::game::load_new_character_world( g->runtime() ) ) {
             return false;
         }
     } catch( const std::exception &err ) {
@@ -315,6 +194,12 @@ bool start_world_for_new_character( WORLD *world )
 }
 
 } // namespace
+
+std::string &main_menu_detail::queued_new_char_world()
+{
+    static std::string world_name;
+    return world_name;
+}
 
 bool main_menu_detail::new_template_character_tab( main_menu &m )
 {
@@ -354,7 +239,7 @@ bool main_menu_detail::new_template_character_tab( main_menu &m )
             world_generator->set_active_world( nullptr );
         } );
         g->sim_world().gamemode = nullptr;
-        WORLD *world = world_generator->pick_world();
+        WORLD *world = pick_world_or_queued( true, false );
         if( world == nullptr ) {
             continue;
         }
@@ -365,7 +250,11 @@ bool main_menu_detail::new_template_character_tab( main_menu &m )
         }
         world_generator->set_active_world( world );
         try {
-            if( !g->setup() || !ccb::domains::game::load_new_character_world( g->runtime() ) ) {
+            if( !g->setup() ) {
+                continue;
+            }
+            ccb::legacy_frontends::menus::bind_local_interactive_choices();
+            if( !ccb::domains::game::load_new_character_world( g->runtime() ) ) {
                 continue;
             }
         } catch( const std::exception &err ) {
@@ -396,7 +285,7 @@ bool main_menu_detail::new_standard_character_tab( main_menu &m )
     } );
     g->sim_world().gamemode = nullptr;
     const bool is_play_now = m.sel2 == 3 || m.sel2 == 4;
-    WORLD *world = world_generator->pick_world( !is_play_now, is_play_now );
+    WORLD *world = pick_world_or_queued( !is_play_now, is_play_now );
     if( world == nullptr || !start_world_for_new_character( world ) ) {
         return false;
     }
@@ -432,121 +321,13 @@ bool main_menu_detail::new_standard_character_tab( main_menu &m )
 
 bool main_menu::new_character_tab()
 {
+    on_out_of_scope clear_queued_world( []() {
+        main_menu_detail::queued_new_char_world().clear();
+    } );
     if( sel2 == 1 ) {
         return main_menu_detail::new_template_character_tab( *this );
     }
     return main_menu_detail::new_standard_character_tab( *this );
-}
-
-void main_menu_detail::clear_world_saves( main_menu &m, const std::string &worldname,
-        const bool do_delete )
-{
-    const std::vector<std::string> world_names = world_generator->all_worldnames();
-    const auto removed_world = std::find( world_names.begin(), world_names.end(), worldname );
-    const bool shift_last_world_pos = m.last_world_pos > 0 && removed_world != world_names.end() &&
-                                      static_cast<size_t>( std::distance( world_names.begin(), removed_world ) ) <= m.last_world_pos;
-
-    if( g && !ccb::domains::savegame::flush_async_saves( &g->runtime() ) && do_delete ) {
-        popup( _( "Unable to flush pending saves for world \"%s\" before deleting it.  "
-                  "Try again after resolving disk errors." ), worldname );
-        return;
-    }
-    m.savegames.clear();
-    MAPBUFFER.clear();
-    overmap_buffer.clear();
-    if( !world_generator->delete_world( worldname, do_delete ) ) {
-        if( do_delete ) {
-            popup( _( "Unable to delete world \"%s\".  Some files or its folder could not be "
-                      "removed.  Close programs using the save directory, check its permissions, "
-                      "and try again." ), worldname );
-        }
-        return;
-    }
-    if( shift_last_world_pos ) {
-        m.last_world_pos--;
-    }
-    if( do_delete ) {
-        m.sel2 = 0;
-    }
-}
-
-void main_menu_detail::handle_world_tab_action( main_menu &m, const std::string &worldname,
-        const int opt_val )
-{
-    switch( opt_val ) {
-        case 0:
-            worldfactory_ui::show_active_world_mods(
-                *world_generator, world_generator->get_world( worldname )->active_mod_order );
-            break;
-        case 1:
-            world_generator->make_new_world( true, worldname );
-            break;
-        case 2:
-            if( m.load_character_tab( worldname ) ) {
-                avatar &pc = get_avatar();
-                ccb::domains::character::setID( pc, character_id(), true );
-                ccb::domains::character::reset_all_missions( pc );
-                ccb::legacy_frontends::character_to_template( pc, pc.identity().name );
-                pc = avatar();
-                MAPBUFFER.clear();
-                overmap_buffer.clear();
-                m.load_char_templates();
-            }
-            break;
-        case 3:
-            if( world_generator->get_world( worldname )->has_compression_enabled() ) {
-                if( confirm_world_action( _( "Save compression" ), _( "Disable save compression?" ),
-                                          _( "Disable" ), false ) ) {
-                    world_generator->get_world( worldname )->set_compression_enabled( false );
-                }
-            } else if( confirm_world_action( _( "Save compression" ), _( "Enable save compression?" ),
-                                             _( "Enable" ), false ) ) {
-                world_generator->get_world( worldname )->set_compression_enabled( true );
-            }
-            break;
-        case 4:
-            m.snapshots_tab( worldname );
-            break;
-        case 5:
-            if( confirm_world_action( _( "Delete world" ),
-                                      _( "Delete the world and all saves within?" ),
-                                      _( "Delete" ), true ) ) {
-                clear_world_saves( m, worldname, true );
-            }
-            break;
-        case 6:
-            if( confirm_world_action( _( "Reset world" ),
-                                      _( "Remove all saves and regenerate world?" ),
-                                      _( "Reset" ), true ) ) {
-                clear_world_saves( m, worldname, false );
-            }
-            break;
-        case 7:
-            copy_world_personal_zones( worldname, main_menu::clipboard_personal_zones );
-            break;
-        case 8:
-            paste_world_personal_zones( worldname, main_menu::clipboard_personal_zones );
-            break;
-        default:
-            break;
-    }
-}
-
-void main_menu::world_tab( const std::string &worldname )
-{
-    if( sel2 == 0 ) {
-        WORLD *world = world_generator->make_new_world();
-        // NOLINTNEXTLINE(cata-use-localized-sorting)
-        if( world != nullptr && world->world_name < world_generator->all_worldnames()[last_world_pos] ) {
-            last_world_pos++;
-        }
-        return;
-    }
-    const std::optional<int> opt_val = select_world_tab_option( worldname, vWorldSubItems );
-    if( !opt_val || *opt_val < 0 || static_cast<size_t>( *opt_val ) >= vWorldSubItems.size() ) {
-        return;
-    }
-    main_menu_detail::handle_world_tab_action( *this, worldname, *opt_val );
 }
 
 bool main_menu::load_game( std::string const &worldname, save_t const &savegame )
@@ -568,6 +349,7 @@ bool main_menu::load_game( std::string const &worldname, save_t const &savegame 
         if( !g->setup() ) {
             return false;
         }
+        ccb::legacy_frontends::menus::bind_local_interactive_choices();
     } catch( const std::exception &err ) {
         debugmsg( "Error: %s", err.what() );
         return false;
@@ -671,106 +453,4 @@ bool main_menu::load_character_tab( const std::string &worldname )
     }
 
     return main_menu::load_game( worldname, savegames[opt_val] );
-}
-
-
-void main_menu::snapshots_tab( const std::string &worldname )
-{
-    WORLD *world = world_generator->get_world( worldname );
-    if( world == nullptr ) {
-        return;
-    }
-    const cata_path world_dir = world->folder_path();
-
-    while( true ) {
-        const save_snapshot::menu_selection sel =
-            save_snapshot::query_snapshot_menu(
-                world_dir, string_format( _( "Snapshots of \"%s\"" ), worldname ),
-                _( "Restore this snapshot" ) );
-
-        if( sel.action == save_snapshot::menu_action::none ) {
-            return;
-        }
-
-        if( sel.action == save_snapshot::menu_action::create ) {
-            // No live game here: the on-disk world files already are the saved
-            // state, so snapshot the directory directly. Character name / turn
-            // are unknown from the menu, so leave them blank/0.
-            if( save_snapshot::make_snapshot( world_dir, sel.new_name, std::string(), 0 ) ) {
-                popup_getkey( _( "Snapshot \"%s\" saved." ), sel.new_name );
-            } else {
-                popup_getkey( _( "Failed to create the snapshot." ) );
-            }
-            continue;
-        }
-
-        if( sel.action == save_snapshot::menu_action::remove ) {
-            if( query_yn( _( "Permanently delete snapshot \"%s\"?" ), sel.chosen.name ) ) {
-                save_snapshot::delete_snapshot( world_dir, sel.chosen.dir_name );
-            }
-            continue;
-        }
-
-        // menu_action::load (restore)
-        if( !query_yn( _( "Restore snapshot \"%s\"?  This overwrites the world's "
-                          "current save." ), sel.chosen.name ) ) {
-            continue;
-        }
-        if( save_snapshot::restore_snapshot( world_dir, sel.chosen.dir_name ) ) {
-            // Drop any cached map/overmap so a later load reads the restored
-            // files rather than stale buffers, and re-probe compression state.
-            MAPBUFFER.clear();
-            overmap_buffer.clear();
-            world->invalidate_compression_cache();
-            savegames.clear();
-            popup_getkey( _( "Snapshot \"%s\" restored." ), sel.chosen.name );
-        } else {
-            popup_getkey( _( "Failed to restore the snapshot." ) );
-        }
-    }
-}
-
-std::string main_menu::halloween_spider()
-{
-    static const std::string spider =
-        "\\ \\ \\/ / / / / / / /\n"
-        " \\ \\/\\/ / / / / / /\n"
-        "\\ \\/__\\/ / / / / /\n"
-        " \\/____\\/ / / / /\n"
-        "\\/______\\/ / / /\n"
-        "/________\\/ / /\n"
-        "__________\\/ /\n"
-        "___________\\/\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "        |\n"
-        "  , .   |  . ,\n" // NOLINT(cata-text-style)
-        "  { | ,--, | }\n" // NOLINT(cata-text-style)
-        "   \\\\{~~~~}//\n"
-        "  /_/ {<color_c_red>..</color>} \\_\\\n"
-        "  { {      } }\n"
-        "  , ,      , ."; // NOLINT(cata-text-style)
-
-    return spider;
-}
-
-std::string main_menu::halloween_graves()
-{
-    static const std::string graves =
-        "                    _\n"
-        "        -q       __(\")_\n"
-        "         (\\      \\_  _/\n"
-        " .-.   .-''\"'.     |/\n" // NOLINT(cata-text-style)
-        "|RIP|  | RIP |   .-.\n"
-        "|   |  |     |  |RIP|\n"
-        ";   ;  |     | ,'---',"; // NOLINT(cata-text-style)
-
-    return graves;
 }
