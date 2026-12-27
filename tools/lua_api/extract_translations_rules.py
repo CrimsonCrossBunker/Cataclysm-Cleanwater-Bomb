@@ -170,8 +170,34 @@ def _direct_lit(tokens: list[Any], idx: int) -> Any | None:
     return tok
 
 
-def _text_call(raw: str) -> str:
+def _text_call(raw: str, context: str | None = None) -> str:
+    if context is not None:
+        return f'ccb.content.text({raw}, "{context}")'
     return f"ccb.content.text({raw})"
+
+
+def _quote_lua(text: str) -> str:
+    esc = text.replace("\\", "\\\\").replace('"', '\\"')
+    return '"' + esc.replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+def _unprefix_recipe_cat(cat_id: str) -> str | None:
+    if not cat_id.startswith("CC_") or cat_id == "CC_NONCRAFT":
+        return None
+    return cat_id[3:] or None
+
+
+def _unprefix_recipe_subcat(
+    sub_id: str, cat_id: str | None = None
+) -> str | None:
+    if sub_id == "CSC_ALL":
+        return "ALL"
+    if cat_id and cat_id.startswith("CC_"):
+        prefix = f"CSC_{cat_id[3:]}_"
+        if sub_id.startswith(prefix):
+            return sub_id[len(prefix):] or None
+    parts = sub_id.split("_", 2) if sub_id.startswith("CSC_") else []
+    return parts[2] if len(parts) == 3 and parts[2] else None
 
 
 def _plural_call(raw: str, plural_raw: str | None = None) -> str:
@@ -564,100 +590,82 @@ def _collect_static_defines(
                 _add_field(edits, tokens, tbl, f, min_word_len=min_wl)
 
 
+_SIMPLE_PATH_FIELD_RULES = (
+    (("/faction_missions.lua",), "id", tuple(_FACTION_FIELDS)),
+    (("/overmap_land_use_codes.lua",), "code", ("name", "description")),
+    (("/gates.lua",), None, tuple(_GATE_FIELDS)),
+    (("/vehicle_part_locations.lua",), "z_order", ("name", "description")),
+    (("/limb_scores.lua",), "affected_by_wounds", ("name",)),
+    (("/clothing_mods.lua",), None, ("apply_prompt", "remove_prompt")),
+    (("/core_json_flags.lua",), "id", ("name", "info")),
+    (("/pooka_shapeshifting.lua", "/vampire_abilities.lua"), None,
+     tuple(_MOD_MSG_FIELDS)),
+)
+
+
+def _single_lit(tokens: list[Any], tbl: Any, key: str) -> Any | None:
+    idxs = tbl.fields.get(key, [])
+    return _direct_lit(tokens, idxs[0]) if len(idxs) == 1 else None
+
+
 def _collect_native_paths(
     edits: dict[tuple[int, int], str],
     tokens: list[Any],
     tables: dict[int, Any],
     norm_path: str,
 ) -> None:
-    if (
-        "/native_effects/" in norm_path or
-        "/effects/" in norm_path or
+    if "/native_effects/" in norm_path or "/effects/" in norm_path or (
         norm_path.endswith("/effects.lua")
     ):
         for tbl in tables.values():
-            _add_field(edits, tokens, tbl, "apply_memorial_log", memorial=True)
-            _add_field(
-                edits, tokens, tbl, "remove_memorial_log", memorial=True
-            )
+            for f in ("apply_memorial_log", "remove_memorial_log"):
+                _add_field(edits, tokens, tbl, f, memorial=True)
     if norm_path.endswith("/mutation_categories.lua"):
         for tbl in tables.values():
             _add_field(edits, tokens, tbl, "memorial_message", memorial=True)
+    for suffixes, guard, fields in _SIMPLE_PATH_FIELD_RULES:
+        if norm_path.endswith(suffixes):
+            for tbl in tables.values():
+                if guard is None or guard in tbl.fields:
+                    for f in fields:
+                        _add_field(edits, tokens, tbl, f)
     if norm_path.endswith("/dreams.lua"):
         for tbl in tables.values():
             _add_array(edits, tokens, tables, tbl, "messages")
             elems = _array_elems(tokens, tbl)
-            if len(elems) == 2:
-                k = _direct_lit(tokens, elems[0])
-                v = _direct_lit(tokens, elems[1])
-                if (
-                    k and _unquote(k.value) == "message" and
-                    v and _is_translatable(v.value)
-                ):
-                    edits.setdefault((v.start, v.end), _text_call(v.value))
-    if norm_path.endswith("/faction_missions.lua"):
-        for tbl in tables.values():
-            if "id" in tbl.fields:
-                for f in _FACTION_FIELDS:
-                    _add_field(edits, tokens, tbl, f)
-    if norm_path.endswith("/overmap_land_use_codes.lua"):
-        for tbl in tables.values():
-            if "code" in tbl.fields:
-                _add_field(edits, tokens, tbl, "name")
-                _add_field(edits, tokens, tbl, "description")
+            k = _direct_lit(tokens, elems[0]) if len(elems) == 2 else None
+            v = _direct_lit(tokens, elems[1]) if len(elems) == 2 else None
+            if k and _unquote(k.value) == "message" and v and _is_translatable(
+                v.value
+            ):
+                edits.setdefault((v.start, v.end), _text_call(v.value))
     if "/statistics/" in norm_path or norm_path.endswith("/statistics.lua"):
         for tbl in tables.values():
-            d_idxs = tbl.fields.get("description", [])
-            d_tok = (
-                _direct_lit(tokens, d_idxs[0]) if len(d_idxs) == 1 else None
-            )
+            d_tok = _single_lit(tokens, tbl, "description")
             if d_tok is None or not _is_translatable(d_tok.value):
                 continue
-            p_idxs = tbl.fields.get("description_plural", [])
-            p_tok = (
-                _direct_lit(tokens, p_idxs[0]) if len(p_idxs) == 1 else None
+            p_tok = _single_lit(tokens, tbl, "description_plural")
+            repl = (
+                _plural_call(d_tok.value, p_tok.value)
+                if p_tok is not None and _is_translatable(p_tok.value)
+                else _text_call(d_tok.value)
             )
-            if p_tok is not None and _is_translatable(p_tok.value):
-                repl = _plural_call(d_tok.value, p_tok.value)
-            else:
-                repl = _text_call(d_tok.value)
             edits.setdefault((d_tok.start, d_tok.end), repl)
     if norm_path.endswith("/world_option_sliders.lua"):
         for tbl in tables.values():
             if "default_level" in tbl.fields or "level" in tbl.fields:
-                _add_field(edits, tokens, tbl, "name")
-                _add_field(edits, tokens, tbl, "description")
+                for f in ("name", "description"):
+                    _add_field(edits, tokens, tbl, f)
     if norm_path.endswith("/end_screens.lua"):
         for tbl in tables.values():
             _add_field(edits, tokens, tbl, "last_words_label")
             elems = _array_elems(tokens, tbl)
-            if len(elems) == 4:
-                tag = _direct_lit(tokens, elems[0])
-                msg = _direct_lit(tokens, elems[3])
-                if (
-                    tag and _unquote(tag.value) == "info" and
-                    msg and _is_translatable(msg.value)
-                ):
-                    edits.setdefault(
-                        (msg.start, msg.end), _text_call(msg.value)
-                    )
-    if norm_path.endswith("/gates.lua"):
-        for tbl in tables.values():
-            for f in _GATE_FIELDS:
-                _add_field(edits, tokens, tbl, f)
-    if norm_path.endswith("/vehicle_part_locations.lua"):
-        for tbl in tables.values():
-            if "z_order" in tbl.fields:
-                _add_field(edits, tokens, tbl, "name")
-                _add_field(edits, tokens, tbl, "description")
-    if norm_path.endswith("/limb_scores.lua"):
-        for tbl in tables.values():
-            if "affected_by_wounds" in tbl.fields:
-                _add_field(edits, tokens, tbl, "name")
-    if norm_path.endswith("/clothing_mods.lua"):
-        for tbl in tables.values():
-            _add_field(edits, tokens, tbl, "apply_prompt")
-            _add_field(edits, tokens, tbl, "remove_prompt")
+            tag = _direct_lit(tokens, elems[0]) if len(elems) == 4 else None
+            msg = _direct_lit(tokens, elems[3]) if len(elems) == 4 else None
+            if tag and _unquote(tag.value) == "info" and msg and (
+                _is_translatable(msg.value)
+            ):
+                edits.setdefault((msg.start, msg.end), _text_call(msg.value))
     if norm_path.endswith("/speed_descriptions.lua"):
         for tbl in tables.values():
             elems = _array_elems(tokens, tbl)
@@ -675,27 +683,96 @@ def _collect_native_paths(
                     _add_field(
                         edits, tokens, tbl, f, allow_snake=(f == "type_name")
                     )
-    if norm_path.endswith("/core_json_flags.lua"):
-        for tbl in tables.values():
-            if "id" in tbl.fields:
-                _add_field(edits, tokens, tbl, "name")
-                _add_field(edits, tokens, tbl, "info")
     if norm_path.endswith("/overmap_visions.lua"):
         for tbl in tables.values():
             elems = _array_elems(tokens, tbl)
-            if len(elems) == 2 and elems[1] in tables:
-                tag = _direct_lit(tokens, elems[0])
-                if tag is not None and _unquote(tag.value) == "appearance":
-                    _add_field(edits, tokens, tables[elems[1]], "name")
-    if norm_path.endswith(
-        ("/pooka_shapeshifting.lua", "/vampire_abilities.lua")
-    ):
-        for tbl in tables.values():
-            for f in _MOD_MSG_FIELDS:
-                _add_field(edits, tokens, tbl, f)
+            tag = _direct_lit(tokens, elems[0]) if len(elems) == 2 else None
+            if (
+                tag and _unquote(tag.value) == "appearance" and
+                elems[1] in tables
+            ):
+                _add_field(edits, tokens, tables[elems[1]], "name")
     if norm_path.endswith("/dialogue/handlers.lua"):
         for tbl in tables.values():
             _add_field(edits, tokens, tbl, "msg", min_word_len=2)
+
+
+def _emit_subcat_tok(
+    edits: dict[tuple[int, int], str], tok: Any | None, cat_id: str | None
+) -> None:
+    raw = _unquote(tok.value) if tok is not None else None
+    label = _unprefix_recipe_subcat(raw, cat_id) if raw is not None else None
+    if tok is not None and label is not None:
+        edits.setdefault((tok.start, tok.end), _text_call(_quote_lua(label)))
+
+
+def _collect_recipe_categories(
+    edits: dict[tuple[int, int], str],
+    tokens: list[Any],
+    tables: dict[int, Any],
+    norm_path: str,
+) -> None:
+    is_cat_file = norm_path.endswith("/recipe_categories.lua")
+    cat_kinds = frozenset({"define_recipe_category", "RecipeCategory"})
+    for tbl in tables.values():
+        if _match_define(tokens, tbl, cat_kinds) is None and not is_cat_file:
+            continue
+        id_tok = _single_lit(tokens, tbl, "id")
+        cat_id = _unquote(id_tok.value) if id_tok is not None else None
+        cat_label = _unprefix_recipe_cat(cat_id) if cat_id else None
+        if id_tok is not None and cat_label is not None:
+            edits.setdefault(
+                (id_tok.start, id_tok.end), _text_call(_quote_lua(cat_label))
+            )
+        for arr_field in ("subcategories", "extend_subcategories"):
+            for arr_idx in tbl.fields.get(arr_field, []):
+                for elem_idx in _array_elems(tokens, tables.get(arr_idx)):
+                    _emit_subcat_tok(
+                        edits, _direct_lit(tokens, elem_idx), cat_id
+                    )
+        for calls_idx in tbl.fields.get("calls", []):
+            for call_idx in _array_elems(tokens, tables.get(calls_idx)):
+                elems = _array_elems(tokens, tables.get(call_idx))
+                m_tok = (
+                    _direct_lit(tokens, elems[0]) if len(elems) >= 2 else None
+                )
+                if m_tok and _unquote(m_tok.value) == "subcategory":
+                    _emit_subcat_tok(
+                        edits, _direct_lit(tokens, elems[1]), cat_id
+                    )
+    for i, tok in enumerate(tokens):
+        if (
+            tok.kind == "identifier" and tok.value == "subcategory" and
+            i >= 1 and tokens[i - 1].value == ":" and
+            i + 2 < len(tokens) and tokens[i + 1].value == "("
+        ):
+            _emit_subcat_tok(edits, _direct_lit(tokens, i + 2), None)
+
+
+def _collect_named_colors(
+    edits: dict[tuple[int, int], str],
+    tokens: list[Any],
+    tables: dict[int, Any],
+    norm_path: str,
+) -> None:
+    color_kinds = frozenset({"NamedColor", "define_named_color"})
+    for tbl in tables.values():
+        if _match_define(tokens, tbl, color_kinds) is not None:
+            for idx in tbl.fields.get("name", []):
+                tok = _direct_lit(tokens, idx)
+                if tok is not None and _is_translatable(tok.value):
+                    repl = _text_call(tok.value, "named_color")
+                    edits.setdefault((tok.start, tok.end), repl)
+    if norm_path.endswith("/named_colors.lua"):
+        for tbl in tables.values():
+            elems = _array_elems(tokens, tbl)
+            tok = (
+                _direct_lit(tokens, elems[0])
+                if len(elems) in (4, 5) else None
+            )
+            if tok is not None and _is_translatable(tok.value):
+                repl = _text_call(tok.value, "named_color")
+                edits.setdefault((tok.start, tok.end), repl)
 
 
 def collect_rule_edits(
@@ -707,6 +784,8 @@ def collect_rule_edits(
         norm_path = "/" + norm_path
     edits: dict[tuple[int, int], str] = {}
     _collect_static_defines(edits, tokens, tables)
+    _collect_recipe_categories(edits, tokens, tables, norm_path)
+    _collect_named_colors(edits, tokens, tables, norm_path)
     _collect_call_args(edits, tokens, tables, norm_path)
     _collect_native_paths(edits, tokens, tables, norm_path)
     if "/logic/" in norm_path:
