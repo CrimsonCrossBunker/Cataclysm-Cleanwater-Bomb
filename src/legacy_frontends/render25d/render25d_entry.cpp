@@ -644,6 +644,7 @@ bool render_captured_frame( SDL_Renderer *renderer,
     }
 
     if( !detail::ensure_instance_capacity( ctx, opaque_quads.size() ) ||
+        !detail::prepare_mesh_instances( ctx, mesh_instances.size() ) ||
         !detail::ensure_particle_capacity( ctx, particle_instances.size() ) ||
         !detail::ensure_tile_grid_texture( ctx, ctx.frame.grid_w, ctx.frame.grid_h ) ||
         !detail::prepare_lod_terrain( ctx, cam ) ) {

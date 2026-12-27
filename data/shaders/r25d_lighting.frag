@@ -218,12 +218,14 @@ void main()
         vec3 lit = albedo * ( cool_sky + warm_sun );
 
         vec3 sky_col = compute_sky_dome( ray_dir, sun_n, sun_params.w, sun_color.rgb, ambient_color.a );
-        if( gbuf.a > 0.84 ) {
+        if( gbuf.a > 0.85 && gbuf.a < 0.87 ) {
             vec3 view_dir = normalize( cam_eye_params.xyz - world_p );
             float fres = pow( 1.0 - max( dot( normal, view_dir ), 0.0 ), 4.0 );
             vec3 half_w = normalize( sun_n + view_dir );
             float spec_w = pow( max( dot( normal, half_w ), 0.0 ), 96.0 ) * 0.95 * sun_params.w;
             lit = mix( lit, sky_col, clamp( fres * 0.72 + 0.14, 0.0, 0.88 ) ) + sun_color.rgb * spec_w;
+        } else if( gbuf.a >= 0.87 && gbuf.a < 0.885 ) {
+            lit += emissive * ( 1.0 - sun_params.w * 0.75 );
         }
 
         float h_dist = length( world_p.xz );

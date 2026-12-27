@@ -214,12 +214,33 @@ std::uint8_t classify_omt_biome( const north_america::terrain wk, const std::str
         contains_sv( id, "bridge" ) || contains_sv( id, "street" ) ) {
         return 6;
     }
-    if( contains_sv( id, "house" ) || contains_sv( id, "store" ) ||
-        contains_sv( id, "shop" ) || contains_sv( id, "apt" ) ||
-        contains_sv( id, "office" ) || contains_sv( id, "factory" ) ||
-        contains_sv( id, "warehouse" ) || contains_sv( id, "garage" ) ||
-        contains_sv( id, "hospital" ) || contains_sv( id, "school" ) ||
-        contains_sv( id, "mall" ) ) {
+    if( contains_sv( id, "apt" ) || contains_sv( id, "apartment" ) ||
+        contains_sv( id, "office" ) || contains_sv( id, "hospital" ) ||
+        contains_sv( id, "hotel" ) || contains_sv( id, "tower" ) ||
+        contains_sv( id, "bank" ) || contains_sv( id, "police" ) ||
+        contains_sv( id, "lab" ) || contains_sv( id, "prison" ) ||
+        contains_sv( id, "courthouse" ) || contains_sv( id, "college" ) ||
+        contains_sv( id, "univ" ) || contains_sv( id, "condo" ) ||
+        contains_sv( id, "highrise" ) || contains_sv( id, "skyscraper" ) ) {
+        return 10;
+    }
+    if( contains_sv( id, "store" ) || contains_sv( id, "shop" ) ||
+        contains_sv( id, "mall" ) || contains_sv( id, "school" ) ||
+        contains_sv( id, "factory" ) || contains_sv( id, "warehouse" ) ||
+        contains_sv( id, "church" ) || contains_sv( id, "restaurant" ) ||
+        contains_sv( id, "gas" ) || contains_sv( id, "bar" ) ||
+        contains_sv( id, "cafe" ) || contains_sv( id, "library" ) ||
+        contains_sv( id, "fire_station" ) || contains_sv( id, "gym" ) ||
+        contains_sv( id, "clinic" ) || contains_sv( id, "pharmacy" ) ||
+        contains_sv( id, "hardware" ) || contains_sv( id, "grocery" ) ||
+        contains_sv( id, "supermarket" ) || contains_sv( id, "s_" ) ) {
+        return 9;
+    }
+    if( contains_sv( id, "house" ) || contains_sv( id, "cabin" ) ||
+        contains_sv( id, "garage" ) || contains_sv( id, "trailer" ) ||
+        contains_sv( id, "farm" ) || contains_sv( id, "barn" ) ||
+        contains_sv( id, "shelter" ) || contains_sv( id, "evac" ) ||
+        contains_sv( id, "motel" ) ) {
         return 7;
     }
     if( contains_sv( id, "parking" ) || contains_sv( id, "urban" ) ||

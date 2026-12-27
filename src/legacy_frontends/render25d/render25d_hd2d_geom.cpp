@@ -273,6 +273,27 @@ void emit_terrain_ground( const quad_emit_ctx &c, hd2d_grid_info &info,
     }
 }
 
+void emit_terrain_decal( const quad_emit_ctx &c, const hd2d_grid_info &info,
+                         const float y_bias,
+                         std::vector<gpu_quad_3d> &overlay_out,
+                         std::vector<quad_batch_3d> &overlay_batches )
+{
+    if( !info.terrain_active || c.s.z_delta != 0 ) {
+        emit_flat_quad_ex( overlay_out, overlay_batches, c.s, c.sc, c.wx0, c.wz0, c.w, c.h,
+                           c.floor_y + y_bias, c.uv, 1.0f, 0.85f, 0.0f );
+        return;
+    }
+    const float s00 = info.surface_corner_y( c.gx, c.gy, 0, 0 );
+    const float s10 = info.surface_corner_y( c.gx, c.gy, 1, 0 );
+    const float s01 = info.surface_corner_y( c.gx, c.gy, 0, 1 );
+    const float s11 = info.surface_corner_y( c.gx, c.gy, 1, 1 );
+    const float twist = s11 - s10 - s01 + s00;
+    const std::array<float, 3> norm = info.cell_slope_normal( c.gx, c.gy );
+    push_quad_twisted( overlay_out, overlay_batches, c.s, c.sc,
+    { c.wx0, s00 + y_bias, c.wz0 }, { c.w, s10 - s00, 0.0f }, { 0.0f, s01 - s00, c.h },
+    twist, norm, c.uv, c.s.color_mod, 0.85f, 0.0f );
+}
+
 void emit_flat_quad_ex( std::vector<gpu_quad_3d> &out,
                         std::vector<quad_batch_3d> &batches,
                         const sprite_25d &s,

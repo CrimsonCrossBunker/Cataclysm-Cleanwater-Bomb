@@ -25,6 +25,7 @@ enum class material_kind : std::uint8_t {
 
 enum class geom_hint : std::uint8_t {
     flat = 0,
+    decal,
     wall_tall,
     wall_half,
     wall_thin,
@@ -183,7 +184,7 @@ struct lod_world_atlas {
     int elev_h = 0;
     int elev_step = 12;
     bool elev_active = false;
-    std::vector<std::uint8_t> biome; // omt_w * omt_h: 0=field,1=ocean,2=lake,3=river,4=forest,5=swamp,6=road,7=urban,8=concrete
+    std::vector<std::uint8_t> biome; // omt_w * omt_h: 0=field,1=ocean,2=lake,3=river,4=forest,5=swamp,6=road,7=house,8=concrete,9=commercial,10=tall_urban
     std::vector<float> elev_m;       // elev_w * elev_h (raw DEM elevation metres, 0 on ocean)
     int far_water_origin_x = 0;      // OMT origin X
     int far_water_origin_y = 0;      // OMT origin Y
@@ -225,6 +226,11 @@ struct frame_25d {
     int abs_origin_y = 0;
     int cam_abs_x = 0;
     int cam_abs_y = 0;
+    bool near_bounds_valid = false;
+    int near_min_abs_x = 0;
+    int near_max_abs_x = 0;
+    int near_min_abs_y = 0;
+    int near_max_abs_y = 0;
     double terrain_ref_m = 0.0;
     std::vector<float> terrain_corners;      // (grid_w + 1) * (grid_h + 1) raw display Y
     std::vector<float> terrain_flat_y;       // grid_w * grid_h (NaN if natural slope)
@@ -261,6 +267,11 @@ struct frame_25d {
         abs_origin_y = 0;
         cam_abs_x = 0;
         cam_abs_y = 0;
+        near_bounds_valid = false;
+        near_min_abs_x = 0;
+        near_max_abs_x = 0;
+        near_min_abs_y = 0;
+        near_max_abs_y = 0;
         terrain_ref_m = 0.0;
         grid_w = 0;
         grid_h = 0;

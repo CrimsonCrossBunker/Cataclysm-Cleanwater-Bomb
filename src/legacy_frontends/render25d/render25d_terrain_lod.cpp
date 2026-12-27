@@ -11,6 +11,7 @@
 
 #include "domains/systems/debug.h"
 #include "legacy_frontends/render25d/render25d_gpu.h"
+#include "legacy_frontends/render25d/render25d_mesh.h"
 
 namespace render25d::detail
 {
@@ -146,18 +147,53 @@ std::array<float, 3> biome_rgb_for_code( const std::uint8_t b ) noexcept
         case 3:
             return { 0.15f, 0.31f, 0.39f };
         case 4:
-            return { 0.19f, 0.28f, 0.16f };
+            return { 0.18f, 0.25f, 0.14f };
         case 5:
-            return { 0.22f, 0.25f, 0.17f };
+            return { 0.21f, 0.24f, 0.16f };
         case 6:
-            return { 0.18f, 0.18f, 0.19f };
+            return { 0.13f, 0.13f, 0.14f };
         case 7:
-            return { 0.36f, 0.33f, 0.30f };
+            return { 0.25f, 0.29f, 0.17f };
         case 8:
-            return { 0.31f, 0.31f, 0.30f };
+            return { 0.30f, 0.30f, 0.31f };
+        case 9:
+        case 10:
+            return { 0.27f, 0.27f, 0.28f };
         default:
-            return { 0.31f, 0.35f, 0.21f };
+            return { 0.27f, 0.31f, 0.17f };
     }
+}
+
+bool is_natural_biome( const std::uint8_t b ) noexcept
+{
+    return b == 0 || b == 4 || b == 5;
+}
+
+std::uint32_t hash_omt( const int x, const int y, const std::uint32_t salt ) noexcept
+{
+    std::uint32_t h = static_cast<std::uint32_t>( x ) * 374761393u +
+                      static_cast<std::uint32_t>( y ) * 668265263u +
+                      salt * 2147483647u;
+    h = ( h ^ ( h >> 13 ) ) * 1274126177u;
+    return h ^ ( h >> 16 );
+}
+
+double sample_elev_with_relief( const lod_world_atlas &atlas, const int ax, const int ay,
+                                const double ring_w, const bool is_water ) noexcept
+{
+    const double base_em = sample_atlas_elev( atlas, ax, ay );
+    if( ring_w <= 0.0 || is_water ) {
+        return base_em;
+    }
+    const double dem_slope = sample_dem_slope( atlas, ax, ay );
+    const double rugged_amp = std::clamp( dem_slope * 2.4, 0.0, 1.0 ) * 145.0 +
+                              std::clamp( ( base_em - 450.0 ) / 1400.0, 0.0, 1.0 ) * 160.0 + 4.0;
+    double em = base_em + ridged_alpine_fbm( static_cast<double>( ax ), static_cast<double>( ay ) ) *
+                rugged_amp * ring_w;
+    if( base_em >= 0.0 && em < 0.0 ) {
+        em = 0.0;
+    }
+    return em;
 }
 
 std::uint8_t sample_far_water_at( const lod_world_atlas &atlas, const int abs_x, const int abs_y ) noexcept
@@ -194,12 +230,25 @@ biome_sample sample_atlas_biome( const lod_world_atlas &atlas, const int abs_x, 
             if( nb == 1 || nb == 2 || nb == 3 ) {
                 return { biome_rgb_for_code( nb ), 0.86f };
             }
+            if( nb == 6 ) {
+                return { { 0.13f, 0.13f, 0.14f }, 0.83f };
+            }
+            if( nb == 8 ) {
+                return { { 0.30f, 0.30f, 0.31f }, 0.84f };
+            }
+            if( nb == 7 ) {
+                return { { 0.25f, 0.29f, 0.17f }, 0.82f };
+            }
+            if( nb == 9 || nb == 10 ) {
+                return { { 0.27f, 0.27f, 0.28f }, 0.84f };
+            }
             const int ox0 = std::min( static_cast<int>( gx ), atlas.omt_w - 2 );
             const int oy0 = std::min( static_cast<int>( gy ), atlas.omt_h - 2 );
             const float tx = gx - static_cast<float>( ox0 );
             const float ty = gy - static_cast<float>( oy0 );
             const auto b_at = [&]( const int x, const int y ) -> std::array<float, 3> {
-                return biome_rgb_for_code( atlas.biome[static_cast<std::size_t>( y * atlas.omt_w + x )] );
+                const std::uint8_t c = atlas.biome[static_cast<std::size_t>( y * atlas.omt_w + x )];
+                return biome_rgb_for_code( is_natural_biome( c ) ? c : nb );
             };
             const auto c00 = b_at( ox0, oy0 );
             const auto c10 = b_at( ox0 + 1, oy0 );
@@ -273,17 +322,9 @@ lod_chunk_data build_lod_chunk( const lod_terrain_state &st, const lod_world_atl
             const int ay = st.cache_origin_y + ry;
             const double base_em = sample_atlas_elev( atlas, ax, ay );
             const biome_sample bm = sample_atlas_biome( atlas, ax, ay, base_em );
-            double em = base_em;
-            if( key.lod >= 1 && bm.mat_flag <= 0.84f ) {
-                const double dem_slope = sample_dem_slope( atlas, ax, ay );
-                const double rugged_amp = std::clamp( dem_slope * 2.4, 0.0, 1.0 ) * 145.0 +
-                                          std::clamp( ( base_em - 450.0 ) / 1400.0, 0.0, 1.0 ) * 160.0 + 4.0;
-                em = base_em + ridged_alpine_fbm( static_cast<double>( ax ), static_cast<double>( ay ) ) *
-                     rugged_amp * ring_w;
-                if( base_em >= 0.0 && em < 0.0 ) {
-                    em = 0.0;
-                }
-            }
+            const double em = ( key.lod >= 1 && bm.mat_flag <= 0.84f )
+                              ? sample_elev_with_relief( atlas, ax, ay, ring_w, false )
+                              : base_em;
             elev[static_cast<std::size_t>( vy * CHUNK_VERTS_SIDE + vx )] = em;
             chunk.verts.push_back( {
                 { static_cast<float>( rx ), static_cast<float>( em ), static_cast<float>( ry ) },
@@ -491,6 +532,162 @@ bool upload_lod_mesh_buffers( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     return true;
 }
 
+void push_lod_quad( std::vector<lod_terrain_vertex> &verts, std::vector<Uint32> &indices,
+                    const std::array<float, 3> &p0, const std::array<float, 3> &p1,
+                    const std::array<float, 3> &p2, const std::array<float, 3> &p3,
+                    const std::array<float, 3> &normal, const std::array<float, 3> &rgb,
+                    const float mat_flag )
+{
+    const Uint32 base = static_cast<Uint32>( verts.size() );
+    verts.push_back( { { p0[0], p0[1], p0[2] }, { normal[0], normal[1], normal[2] }, { rgb[0], rgb[1], rgb[2], mat_flag } } );
+    verts.push_back( { { p1[0], p1[1], p1[2] }, { normal[0], normal[1], normal[2] }, { rgb[0], rgb[1], rgb[2], mat_flag } } );
+    verts.push_back( { { p2[0], p2[1], p2[2] }, { normal[0], normal[1], normal[2] }, { rgb[0], rgb[1], rgb[2], mat_flag } } );
+    verts.push_back( { { p3[0], p3[1], p3[2] }, { normal[0], normal[1], normal[2] }, { rgb[0], rgb[1], rgb[2], mat_flag } } );
+    indices.insert( indices.end(), { base, base + 1, base + 2, base, base + 2, base + 3 } );
+}
+
+void push_lod_box( std::vector<lod_terrain_vertex> &verts, std::vector<Uint32> &indices,
+                   const float rx0, const float rx1, const float rz0, const float rz1,
+                   const float y_bot, const float y_top,
+                   const std::array<float, 3> &wall_rgb, const std::array<float, 3> &roof_rgb,
+                   const bool emit_roof )
+{
+    push_lod_quad( verts, indices, { rx0, y_bot, rz1 }, { rx1, y_bot, rz1 },
+                   { rx1, y_top, rz1 }, { rx0, y_top, rz1 }, { 0.0f, 0.0f, 1.0f }, wall_rgb, 0.88f );
+    push_lod_quad( verts, indices, { rx1, y_bot, rz0 }, { rx0, y_bot, rz0 },
+                   { rx0, y_top, rz0 }, { rx1, y_top, rz0 }, { 0.0f, 0.0f, -1.0f }, wall_rgb, 0.88f );
+    push_lod_quad( verts, indices, { rx1, y_bot, rz1 }, { rx1, y_bot, rz0 },
+                   { rx1, y_top, rz0 }, { rx1, y_top, rz1 }, { 1.0f, 0.0f, 0.0f }, wall_rgb, 0.88f );
+    push_lod_quad( verts, indices, { rx0, y_bot, rz0 }, { rx0, y_bot, rz1 },
+                   { rx0, y_top, rz1 }, { rx0, y_top, rz0 }, { -1.0f, 0.0f, 0.0f }, wall_rgb, 0.88f );
+    if( emit_roof ) {
+        push_lod_quad( verts, indices, { rx0, y_top, rz0 }, { rx1, y_top, rz0 },
+                       { rx1, y_top, rz1 }, { rx0, y_top, rz1 }, { 0.0f, 1.0f, 0.0f }, roof_rgb, 0.89f );
+    }
+}
+
+void push_lod_gable_roof( std::vector<lod_terrain_vertex> &verts, std::vector<Uint32> &indices,
+                          const float rx0, const float rx1, const float rz0, const float rz1,
+                          const float y_eave, const float ridge_h,
+                          const std::array<float, 3> &wall_rgb, const std::array<float, 3> &roof_rgb,
+                          const bool along_x )
+{
+    const float y_ridge = y_eave + ridge_h;
+    if( along_x ) {
+        const float rzm = 0.5f * ( rz0 + rz1 );
+        const float half_s = std::max( 0.5f * ( rz1 - rz0 ), 0.1f );
+        const float nlen = std::hypot( ridge_h, half_s );
+        const float ny = half_s / nlen;
+        const float nz = ridge_h / nlen;
+        push_lod_quad( verts, indices, { rx0, y_eave, rz1 }, { rx1, y_eave, rz1 },
+                       { rx1, y_ridge, rzm }, { rx0, y_ridge, rzm }, { 0.0f, ny, nz }, roof_rgb, 0.89f );
+        push_lod_quad( verts, indices, { rx1, y_eave, rz0 }, { rx0, y_eave, rz0 },
+                       { rx0, y_ridge, rzm }, { rx1, y_ridge, rzm }, { 0.0f, ny, -nz }, roof_rgb, 0.89f );
+        push_lod_quad( verts, indices, { rx0, y_eave, rz0 }, { rx0, y_eave, rz1 },
+                       { rx0, y_ridge, rzm }, { rx0, y_ridge, rzm }, { -1.0f, 0.0f, 0.0f }, wall_rgb, 0.88f );
+        push_lod_quad( verts, indices, { rx1, y_eave, rz1 }, { rx1, y_eave, rz0 },
+                       { rx1, y_ridge, rzm }, { rx1, y_ridge, rzm }, { 1.0f, 0.0f, 0.0f }, wall_rgb, 0.88f );
+    } else {
+        const float rxm = 0.5f * ( rx0 + rx1 );
+        const float half_s = std::max( 0.5f * ( rx1 - rx0 ), 0.1f );
+        const float nlen = std::hypot( ridge_h, half_s );
+        const float ny = half_s / nlen;
+        const float nx = ridge_h / nlen;
+        push_lod_quad( verts, indices, { rx1, y_eave, rz1 }, { rx1, y_eave, rz0 },
+                       { rxm, y_ridge, rz0 }, { rxm, y_ridge, rz1 }, { nx, ny, 0.0f }, roof_rgb, 0.89f );
+        push_lod_quad( verts, indices, { rx0, y_eave, rz0 }, { rx0, y_eave, rz1 },
+                       { rxm, y_ridge, rz1 }, { rxm, y_ridge, rz0 }, { -nx, ny, 0.0f }, roof_rgb, 0.89f );
+        push_lod_quad( verts, indices, { rx0, y_eave, rz1 }, { rx1, y_eave, rz1 },
+                       { rxm, y_ridge, rz1 }, { rxm, y_ridge, rz1 }, { 0.0f, 0.0f, 1.0f }, wall_rgb, 0.88f );
+        push_lod_quad( verts, indices, { rx1, y_eave, rz0 }, { rx0, y_eave, rz0 },
+                       { rxm, y_ridge, rz0 }, { rxm, y_ridge, rz0 }, { 0.0f, 0.0f, -1.0f }, wall_rgb, 0.88f );
+    }
+}
+
+void append_lod_buildings( lod_terrain_state &st, const lod_world_atlas &atlas,
+                           const frame_25d &frame )
+{
+    if( atlas.biome.empty() || atlas.omt_w <= 0 || atlas.omt_h <= 0 ) {
+        return;
+    }
+    static constexpr std::array<std::array<float, 3>, 5> HOUSE_WALLS = {{
+            { 0.56f, 0.52f, 0.45f }, { 0.48f, 0.34f, 0.28f }, { 0.58f, 0.56f, 0.52f },
+            { 0.44f, 0.47f, 0.50f }, { 0.52f, 0.46f, 0.37f }
+        }
+    };
+    static constexpr std::array<std::array<float, 3>, 3> HOUSE_ROOFS = {{
+            { 0.20f, 0.20f, 0.22f }, { 0.32f, 0.21f, 0.17f }, { 0.22f, 0.24f, 0.26f }
+        }
+    };
+    static constexpr std::array<std::array<float, 3>, 3> URBAN_WALLS = {{
+            { 0.46f, 0.45f, 0.44f }, { 0.40f, 0.42f, 0.45f }, { 0.48f, 0.43f, 0.38f }
+        }
+    };
+    static constexpr std::array<float, 3> FLAT_ROOF{ 0.20f, 0.20f, 0.21f };
+
+    for( int dy = 0; dy < atlas.omt_h; ++dy ) {
+        for( int dx = 0; dx < atlas.omt_w; ++dx ) {
+            const std::uint8_t b = atlas.biome[static_cast<std::size_t>( dy * atlas.omt_w + dx )];
+            if( b != 7 && b != 9 && b != 10 ) {
+                continue;
+            }
+            const int omtx = atlas.omt_origin_x + dx;
+            const int omty = atlas.omt_origin_y + dy;
+            const int ax0 = omtx * OMT_SPAN;
+            const int ay0 = omty * OMT_SPAN;
+            if( frame.near_bounds_valid &&
+                ax0 + 22 >= frame.near_min_abs_x - 1 && ax0 + 2 <= frame.near_max_abs_x + 1 &&
+                ay0 + 22 >= frame.near_min_abs_y - 1 && ay0 + 2 <= frame.near_max_abs_y + 1 ) {
+                continue;
+            }
+            const int cx = ax0 + OMT_SPAN / 2;
+            const int cy = ay0 + OMT_SPAN / 2;
+            const double dist = std::hypot( static_cast<double>( cx - frame.cam_abs_x ),
+                                            static_cast<double>( cy - frame.cam_abs_y ) );
+            const double rw = ( dist < 128.0 ) ? 0.0 : ( dist < 256.0 ? 0.25 : 0.58 );
+            const float base_em = static_cast<float>( sample_elev_with_relief( atlas, cx, cy, rw, false ) );
+            const float y_bot = base_em - 3.0f;
+            const std::uint32_t h = hash_omt( omtx, omty, 17u );
+            const float rcx = static_cast<float>( cx - st.cache_origin_x );
+            const float rcz = static_cast<float>( cy - st.cache_origin_y );
+
+            if( b == 7 ) {
+                const float hw = 7.0f + static_cast<float>( h & 3u ) * 0.5f;
+                const float hd = 6.0f + static_cast<float>( ( h >> 2 ) & 3u ) * 0.5f;
+                const float wh = 10.0f + static_cast<float>( ( h >> 4 ) % 5u );
+                const float rh = 4.5f + static_cast<float>( ( h >> 7 ) % 3u );
+                const auto &wcol = HOUSE_WALLS[( h >> 9 ) % HOUSE_WALLS.size()];
+                const auto &rcol = HOUSE_ROOFS[( h >> 12 ) % HOUSE_ROOFS.size()];
+                push_lod_box( st.pending_verts, st.pending_indices,
+                              rcx - hw, rcx + hw, rcz - hd, rcz + hd, y_bot, base_em + wh, wcol, rcol, false );
+                push_lod_gable_roof( st.pending_verts, st.pending_indices,
+                                     rcx - hw - 0.4f, rcx + hw + 0.4f, rcz - hd - 0.4f, rcz + hd + 0.4f,
+                                     base_em + wh, rh, wcol, rcol, ( ( h >> 15 ) & 1u ) != 0 );
+            } else if( b == 9 ) {
+                const float hw = 9.0f + static_cast<float>( h & 3u ) * 0.5f;
+                const float hd = 8.0f + static_cast<float>( ( h >> 2 ) & 3u ) * 0.65f;
+                const float wh = 14.0f + static_cast<float>( ( h >> 4 ) % 9u );
+                const auto &wcol = URBAN_WALLS[( h >> 9 ) % URBAN_WALLS.size()];
+                push_lod_box( st.pending_verts, st.pending_indices,
+                              rcx - hw, rcx + hw, rcz - hd, rcz + hd, y_bot, base_em + wh, wcol, FLAT_ROOF, true );
+                push_lod_box( st.pending_verts, st.pending_indices,
+                              rcx - 2.0f, rcx + 2.0f, rcz - 2.0f, rcz + 2.0f,
+                              base_em + wh, base_em + wh + 2.8f, { 0.34f, 0.35f, 0.37f }, FLAT_ROOF, true );
+            } else {
+                const float hw = 8.0f + static_cast<float>( h & 3u ) * 0.65f;
+                const float hd = 8.0f + static_cast<float>( ( h >> 2 ) & 3u ) * 0.65f;
+                const float wh = 28.0f + static_cast<float>( ( h >> 4 ) % 29u );
+                const auto &wcol = URBAN_WALLS[( h >> 9 ) % URBAN_WALLS.size()];
+                push_lod_box( st.pending_verts, st.pending_indices,
+                              rcx - hw, rcx + hw, rcz - hd, rcz + hd, y_bot, base_em + wh, wcol, FLAT_ROOF, true );
+                push_lod_box( st.pending_verts, st.pending_indices,
+                              rcx - 4.0f, rcx + 4.0f, rcz - 4.0f, rcz + 4.0f,
+                              base_em + wh, base_em + wh + 5.0f, { 0.30f, 0.32f, 0.35f }, FLAT_ROOF, true );
+            }
+        }
+    }
+}
+
 } // namespace
 
 bool ensure_lod_terrain_pipeline( context_25d &ctx )
@@ -574,6 +771,12 @@ bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam )
     std::uint64_t vis_hash = fnv_mix( 14695981039346656037ULL, atlas->serial );
     vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.abs_origin_x ) );
     vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.abs_origin_y ) );
+    if( ctx.frame.near_bounds_valid ) {
+        vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.near_min_abs_x ) );
+        vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.near_max_abs_x ) );
+        vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.near_min_abs_y ) );
+        vis_hash = fnv_mix( vis_hash, static_cast<std::uint64_t>( ctx.frame.near_max_abs_y ) );
+    }
 
     std::vector<lod_chunk_key> ready;
     ready.reserve( visible.size() );
@@ -621,6 +824,7 @@ bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam )
                               k.cx * span, k.cy * span, step, k.lod == 0,
                               st.pending_verts, st.pending_indices );
     }
+    append_lod_buildings( st, *atlas, ctx.frame );
     if( !st.pending_indices.empty() &&
         !ensure_lod_buffers( ctx, st.pending_verts.size() * sizeof( lod_terrain_vertex ),
                              st.pending_indices.size() * sizeof( Uint32 ) ) ) {
@@ -660,8 +864,8 @@ void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
     ubo.lod_origin[1] = static_cast<float>( -ctx.frame.terrain_ref_m );
     ubo.lod_origin[2] = static_cast<float>( st.cache_origin_y - ctx.frame.abs_origin_y ) - cam.grid_offset_y;
     ubo.lod_origin[3] = LOD_VERT_SCALE;
-    const int wrapped_x = ( ( st.cache_origin_x % 4096 ) + 4096 ) % 4096;
-    const int wrapped_y = ( ( st.cache_origin_y % 4096 ) + 4096 ) % 4096;
+    const int wrapped_x = ( ( st.cache_origin_x % 3840 ) + 3840 ) % 3840;
+    const int wrapped_y = ( ( st.cache_origin_y % 3840 ) + 3840 ) % 3840;
     ubo.world_meta[0] = static_cast<float>( wrapped_x );
     ubo.world_meta[1] = static_cast<float>( wrapped_y );
     ubo.world_meta[2] = ctx.frame.time_sec;
@@ -674,6 +878,115 @@ void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
     SDL_BindGPUVertexBuffers( pass, 0, &vbb, 1 );
     SDL_BindGPUIndexBuffer( pass, &ibb, SDL_GPU_INDEXELEMENTSIZE_32BIT );
     SDL_DrawGPUIndexedPrimitives( pass, st.index_count, 1, 0, 0, 0 );
+}
+
+void append_lod_forest_props( const frame_25d &frame,
+                              const camera_3d_state &cam,
+                              context_25d &ctx,
+                              std::vector<mesh_instance_3d> &mesh_out,
+                              std::vector<mesh_batch_3d> &mesh_batches )
+{
+    const auto atlas = frame.lod_atlas;
+    if( !atlas || atlas->biome.empty() || atlas->omt_w <= 0 || atlas->omt_h <= 0 ) {
+        return;
+    }
+    const bool has_oak = ensure_mesh_loaded( ctx, MESH_TREE );
+    const bool has_pine = ensure_mesh_loaded( ctx, MESH_TREE_PINE );
+    const bool has_shrub = ensure_mesh_loaded( ctx, MESH_SHRUB );
+    if( !has_oak && !has_pine && !has_shrub ) {
+        return;
+    }
+
+    const float fwd_x = -std::sin( cam.yaw_rad );
+    const float fwd_z = -std::cos( cam.yaw_rad );
+    std::vector<mesh_instance_3d> oak_insts;
+    std::vector<mesh_instance_3d> pine_insts;
+    std::vector<mesh_instance_3d> shrub_insts;
+    constexpr std::size_t MAX_LOD_PROPS = 2200;
+    std::size_t total_props = 0;
+
+    for( int dy = 0; dy < atlas->omt_h && total_props < MAX_LOD_PROPS; ++dy ) {
+        for( int dx = 0; dx < atlas->omt_w && total_props < MAX_LOD_PROPS; ++dx ) {
+            const std::uint8_t b = atlas->biome[static_cast<std::size_t>( dy * atlas->omt_w + dx )];
+            const int omtx = atlas->omt_origin_x + dx;
+            const int omty = atlas->omt_origin_y + dy;
+            int count = 0;
+            if( b == 4 ) {
+                count = 11;
+            } else if( b == 5 ) {
+                count = 6;
+            } else if( b == 7 ) {
+                count = 2;
+            } else if( b == 0 && ( ( ( omtx ^ omty ) & 1 ) == 0 ) ) {
+                count = 1;
+            } else {
+                continue;
+            }
+            const int ax0 = omtx * OMT_SPAN;
+            const int ay0 = omty * OMT_SPAN;
+            const float dx_m = static_cast<float>( ax0 + OMT_SPAN / 2 - frame.cam_abs_x );
+            const float dy_m = static_cast<float>( ay0 + OMT_SPAN / 2 - frame.cam_abs_y );
+            if( dx_m * dx_m + dy_m * dy_m > 360.0f * 360.0f ) {
+                continue;
+            }
+            if( dx_m * fwd_x + dy_m * fwd_z < -65.0f ) {
+                continue;
+            }
+            for( int k = 0; k < count && total_props < MAX_LOD_PROPS; ++k ) {
+                const std::uint32_t h = hash_omt( omtx * 13 + k, omty * 17 + k * 3, 91u );
+                const int lx = 1 + static_cast<int>( h % 22u );
+                const int ly = 1 + static_cast<int>( ( h >> 5 ) % 22u );
+                const int ax = ax0 + lx;
+                const int ay = ay0 + ly;
+                if( frame.near_bounds_valid &&
+                    ax >= frame.near_min_abs_x - 1 && ax <= frame.near_max_abs_x + 1 &&
+                    ay >= frame.near_min_abs_y - 1 && ay <= frame.near_max_abs_y + 1 ) {
+                    continue;
+                }
+                const float rel_x = static_cast<float>( ax - frame.abs_origin_x ) - cam.grid_offset_x;
+                const float rel_z = static_cast<float>( ay - frame.abs_origin_y ) - cam.grid_offset_y;
+                const float h_dist = std::hypot( rel_x, rel_z );
+                const double rw = ( h_dist < 128.0f ) ? 0.0 : ( h_dist < 256.0f ? 0.25 : 0.58 );
+                const double em = sample_elev_with_relief( *atlas, ax, ay, rw, false );
+                const float t_b = std::clamp( ( h_dist - 140.0f ) / ( 1800.0f - 140.0f ), 0.0f, 1.0f );
+                const float boost = 1.0f + 0.75f * ( t_b * t_b * ( 3.0f - 2.0f * t_b ) );
+                const float wy = static_cast<float>( em - frame.terrain_ref_m ) * LOD_VERT_SCALE * boost - 0.12f;
+                const float yaw = static_cast<float>( ( h >> 10 ) % 628u ) * 0.01f;
+                const float scale = 0.95f + static_cast<float>( ( h >> 20 ) % 61u ) * 0.01f;
+                const float tint = 0.82f + static_cast<float>( ( h >> 26 ) % 26u ) * 0.01f;
+                const mesh_instance_3d inst{
+                    { rel_x, wy, rel_z, scale },
+                    { yaw, 0.81f, 0.0f, 0.0f },
+                    { tint * 0.94f, tint, tint * 0.88f, 1.0f }
+                };
+                const std::uint32_t kind = ( b == 0 ) ? 2u : ( ( h >> 16 ) % 10u );
+                if( kind >= 8u && has_shrub ) {
+                    shrub_insts.push_back( inst );
+                } else if( kind >= 4u && has_pine ) {
+                    pine_insts.push_back( inst );
+                } else if( has_oak ) {
+                    oak_insts.push_back( inst );
+                } else if( has_pine ) {
+                    pine_insts.push_back( inst );
+                } else {
+                    shrub_insts.push_back( inst );
+                }
+                ++total_props;
+            }
+        }
+    }
+
+    auto flush_batch = [&]( const mesh_asset_id id, const std::vector<mesh_instance_3d> &src ) {
+        if( src.empty() ) {
+            return;
+        }
+        const Uint32 first = static_cast<Uint32>( mesh_out.size() );
+        mesh_out.insert( mesh_out.end(), src.begin(), src.end() );
+        mesh_batches.push_back( { id, first, static_cast<Uint32>( src.size() ), false } );
+    };
+    flush_batch( MESH_TREE, oak_insts );
+    flush_batch( MESH_TREE_PINE, pine_insts );
+    flush_batch( MESH_SHRUB, shrub_insts );
 }
 
 void release_lod_terrain( context_25d &ctx )

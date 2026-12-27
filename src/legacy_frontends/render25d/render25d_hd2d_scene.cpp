@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 
 #include "legacy_frontends/render25d/render25d_hd2d_geom.h"
+#include "legacy_frontends/render25d/render25d_terrain_lod.h"
 
 namespace render25d
 {
@@ -116,7 +118,7 @@ std::array<float, 4> compute_flipped_uv( const sprite_25d &s ) noexcept
 geom_hint refine_geom_with_semantics( const frame_25d &frame, const hd2d_grid_info &info,
                                       const sprite_25d &s, const int gx, const int gy ) noexcept
 {
-    if( s.geom == geom_hint::overlay || s.geom == geom_hint::flat ||
+    if( s.geom == geom_hint::overlay || s.geom == geom_hint::flat || s.geom == geom_hint::decal ||
         s.geom == geom_hint::veh_roof || s.geom == geom_hint::veh_cabin ||
         s.geom == geom_hint::veh_body || !info.in_bounds( gx, gy ) ||
         frame.cell_meta.size() < static_cast<std::size_t>( info.gw * info.gh ) ) {
@@ -789,6 +791,10 @@ void build_hd2d_quads( const frame_25d &frame,
     const float th = static_cast<float>( std::max( frame.tile_h, 1 ) );
     hd2d_grid_info info = build_height_grid( frame, tw, th );
     std::size_t ortho_seq = 0;
+    int near_min_gx = INT_MAX;
+    int near_max_gx = INT_MIN;
+    int near_min_gy = INT_MAX;
+    int near_max_gy = INT_MIN;
 
     for( const sprite_25d &s : frame.sprites ) {
         const float wx0 = ( s.dst_rect[0] - cam.cam_center_px_x ) / tw;
@@ -829,7 +835,14 @@ void build_hd2d_quads( const frame_25d &frame,
         }
 
         const geom_hint eff_geom = refine_geom_with_semantics( frame, info, s, gx, gy );
-        const bool is_overlay = ( eff_geom == geom_hint::overlay ) || ( s.color_mod[3] < 0.94f );
+        const bool is_overlay = ( eff_geom == geom_hint::overlay ) || ( eff_geom == geom_hint::decal ) ||
+                                ( s.color_mod[3] < 0.94f );
+        if( !is_overlay && info.in_bounds( gx, gy ) ) {
+            near_min_gx = std::min( near_min_gx, gx );
+            near_max_gx = std::max( near_max_gx, gx );
+            near_min_gy = std::min( near_min_gy, gy );
+            near_max_gy = std::max( near_max_gy, gy );
+        }
         std::vector<gpu_quad_3d> &out = is_overlay ? overlay_out : opaque_out;
         std::vector<quad_batch_3d> &batches = is_overlay ? overlay_batches : opaque_batches;
         const quad_emit_ctx qctx{ s, sc, uv, gx, gy, wx0, wz0, w, h, floor_y };
@@ -844,6 +857,16 @@ void build_hd2d_quads( const frame_25d &frame,
                 hd2d_detail::emit_terrain_ground( qctx, info, y_bias,
                                                   opaque_out, opaque_batches,
                                                   overlay_out, overlay_batches );
+                break;
+            }
+            case geom_hint::decal: {
+                float y_bias = 0.010f;
+                if( info.in_bounds( gx, gy ) ) {
+                    const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
+                    y_bias += static_cast<float>( info.ground_layer[cidx]++ ) * 0.003f;
+                }
+                hd2d_detail::emit_terrain_decal( qctx, info, y_bias,
+                                                 overlay_out, overlay_batches );
                 break;
             }
             case geom_hint::overlay:
@@ -877,6 +900,16 @@ void build_hd2d_quads( const frame_25d &frame,
                                      out, batches );
                 break;
         }
+    }
+    if( near_min_gx <= near_max_gx && near_min_gy <= near_max_gy ) {
+        ctx.frame.near_bounds_valid = true;
+        ctx.frame.near_min_abs_x = frame.abs_origin_x + near_min_gx;
+        ctx.frame.near_max_abs_x = frame.abs_origin_x + near_max_gx;
+        ctx.frame.near_min_abs_y = frame.abs_origin_y + near_min_gy;
+        ctx.frame.near_max_abs_y = frame.abs_origin_y + near_max_gy;
+    }
+    if( cam.hd2d_enabled && frame.far_terrain_active ) {
+        detail::append_lod_forest_props( ctx.frame, cam, ctx, mesh_out, mesh_batches );
     }
 }
 

@@ -615,8 +615,9 @@ bool ensure_mesh_inst_capacity( detail::context_25d &ctx, const std::size_t coun
     if( count == 0 || ( ml.inst_vb && ml.inst_tb && count <= ml.inst_capacity ) ) {
         return true;
     }
-    const std::size_t next_cap = std::max<std::size_t>( count * 2, 128 );
+    const std::size_t next_cap = std::max<std::size_t>( count * 2, 1024 );
     const Uint32 bytes = static_cast<Uint32>( next_cap * sizeof( mesh_instance_3d ) );
+    SDL_WaitForGPUIdle( ctx.device );
     if( ml.inst_vb ) {
         SDL_ReleaseGPUBuffer( ctx.device, ml.inst_vb );
         ml.inst_vb = nullptr;
@@ -1051,6 +1052,11 @@ bool ensure_mesh_loaded( context_25d &ctx, const std::uint16_t mesh_id )
     return asset.valid;
 }
 
+bool prepare_mesh_instances( context_25d &ctx, const std::size_t count )
+{
+    return ensure_mesh_inst_capacity( ctx, count );
+}
+
 bool upload_mesh_instances( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                             const std::vector<mesh_instance_3d> &instances )
 {
@@ -1087,6 +1093,9 @@ void draw_mesh_shadow_pass( SDL_GPURenderPass *pass, context_25d &ctx,
     }
     SDL_BindGPUGraphicsPipeline( pass, ctx.meshes.shadow_pipeline );
     for( const mesh_batch_3d &b : batches ) {
+        if( !b.cast_shadow ) {
+            continue;
+        }
         const gpu_mesh_asset &a = ctx.meshes.assets[b.id];
         if( !a.valid ) {
             continue;
@@ -1109,6 +1118,9 @@ void draw_mesh_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
     }
     SDL_BindGPUGraphicsPipeline( pass, ctx.meshes.mrt_pipeline );
     for( const mesh_batch_3d &b : batches ) {
+        if( !b.cast_shadow ) {
+            continue;
+        }
         const gpu_mesh_asset &a = ctx.meshes.assets[b.id];
         if( !a.valid ) {
             continue;

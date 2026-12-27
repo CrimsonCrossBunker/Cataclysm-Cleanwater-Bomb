@@ -278,7 +278,14 @@ material_profile classify_sprite_material( const TILE_CATEGORY category,
             }
         }
     } else if( category == TILE_CATEGORY::FIELD ) {
-        prof.geom = geom_hint::billboard;
+        const bool is_volumetric = contains_any( sprite_id, {
+            "fire", "flame", "smoke", "gas", "fog", "vapor", "steam",
+            "cloud", "mist", "haze", "dust", "toxic", "tear", "relax",
+            "electricity", "plasma", "laser", "spark", "dazzling",
+            "nuke", "radiation", "portal", "vortex", "shadow", "incendiary"
+        } );
+        prof.geom = is_volumetric ? geom_hint::billboard : geom_hint::decal;
+        prof.kind = material_kind::ground;
         if( contains_any( sprite_id, { "fire", "flame" } ) ) {
             prof.kind = material_kind::emissive_prop;
             prof.emissive = { 1.0f, 0.52f, 0.16f, 2.4f };

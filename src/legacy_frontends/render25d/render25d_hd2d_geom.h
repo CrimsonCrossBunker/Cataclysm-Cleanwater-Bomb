@@ -237,6 +237,11 @@ void emit_terrain_ground( const quad_emit_ctx &c, hd2d_grid_info &info,
                           std::vector<gpu_quad_3d> &overlay_out,
                           std::vector<quad_batch_3d> &overlay_batches );
 
+void emit_terrain_decal( const quad_emit_ctx &c, const hd2d_grid_info &info,
+                         float y_bias,
+                         std::vector<gpu_quad_3d> &overlay_out,
+                         std::vector<quad_batch_3d> &overlay_batches );
+
 void emit_flat_quad_ex( std::vector<gpu_quad_3d> &out,
                         std::vector<quad_batch_3d> &batches,
                         const sprite_25d &s,

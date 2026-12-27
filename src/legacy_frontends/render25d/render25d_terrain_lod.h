@@ -15,6 +15,9 @@
 namespace render25d
 {
 struct camera_3d_state;
+struct frame_25d;
+struct mesh_instance_3d;
+struct mesh_batch_3d;
 
 struct lod_terrain_vertex {
     float pos[3];       // cache-relative X, elevation metres Y, cache-relative Z
@@ -83,6 +86,11 @@ bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam );
 bool upload_lod_terrain( context_25d &ctx, SDL_GPUCommandBuffer *cmd );
 void draw_lod_terrain_mrt_pass( SDL_GPURenderPass *pass, context_25d &ctx,
                                 SDL_GPUCommandBuffer *cmd, const camera_3d_state &cam );
+void append_lod_forest_props( const frame_25d &frame,
+                              const camera_3d_state &cam,
+                              context_25d &ctx,
+                              std::vector<mesh_instance_3d> &mesh_out,
+                              std::vector<mesh_batch_3d> &mesh_batches );
 void release_lod_terrain( context_25d &ctx );
 
 } // namespace detail

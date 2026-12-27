@@ -136,6 +136,7 @@ struct mesh_batch_3d {
     mesh_asset_id id = MESH_NONE;
     Uint32 first = 0;
     Uint32 count = 0;
+    bool cast_shadow = true;
 };
 
 mesh_match_result resolve_mesh_id( TILE_CATEGORY category,
@@ -171,6 +172,7 @@ struct context_25d;
 
 bool ensure_mesh_pipelines( context_25d &ctx );
 bool ensure_mesh_loaded( context_25d &ctx, std::uint16_t mesh_id );
+bool prepare_mesh_instances( context_25d &ctx, std::size_t count );
 bool upload_mesh_instances( context_25d &ctx, SDL_GPUCommandBuffer *cmd,
                             const std::vector<mesh_instance_3d> &instances );
 void draw_mesh_shadow_pass( SDL_GPURenderPass *pass, context_25d &ctx,
