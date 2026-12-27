@@ -169,7 +169,8 @@ std::string vehicle_part::name( bool with_prefix ) const
         res += string_format( "(dam %d,deg %d)", base.damage_level( true ), base.degradation() );
     }
     if( with_prefix ) {
-        res += ccb::domains::items::damage_indicator( base ) + ccb::domains::items::degradation_symbol( base ) + " ";
+        res += ccb::domains::items::damage_indicator( base ) + ccb::domains::items::degradation_symbol(
+                   base ) + " ";
         if( !base.type->degrade_increments() ) {
             res += " "; // aligns names when printing degrading and non-degrading parts with prefixes
         }
@@ -366,7 +367,8 @@ int vehicle_part::item_capacity( const itype_id &stuffing_id ) const
                             static_cast<int>( ccb::domains::items::get_total_weight_capacity( base ) / stuffing->weight );
 
     if( stuffing->count_by_charges() ) {
-        max_amount_volume = stuffing->charges_per_volume( ccb::domains::items::get_volume_capacity( base ) );
+        max_amount_volume = stuffing->charges_per_volume( ccb::domains::items::get_volume_capacity(
+                base ) );
     } else {
         max_amount_volume = ccb::domains::items::get_volume_capacity( base ) / stuffing->volume;
     }
