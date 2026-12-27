@@ -38,6 +38,7 @@ endif()
 set(MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 set(MESSAGES_CPP ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/messages.cpp)
 set(HEADLESS_MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/session/headless_main.cpp)
+set(SERVER_MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/session/server_main.cpp)
 set(RESOURCE_RC ${CMAKE_CURRENT_SOURCE_DIR}/resource.rc)
 
 if (WIN32)
@@ -141,7 +142,7 @@ file(GLOB_RECURSE CCB_SCRIPTING_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.h)
 file(GLOB_RECURSE CCB_SESSION_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp)
-list(REMOVE_ITEM CCB_SESSION_SOURCES ${HEADLESS_MAIN_CPP})
+list(REMOVE_ITEM CCB_SESSION_SOURCES ${HEADLESS_MAIN_CPP} ${SERVER_MAIN_CPP})
 file(GLOB_RECURSE CCB_HIGHER_MODULAR_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/session/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.h)
@@ -604,6 +605,39 @@ elseif (APPLE)
 endif()
 if (LIBBACKTRACE)
     target_link_libraries(ccb_headless PRIVATE backtrace)
+endif()
+
+# Standalone zero-UI dedicated multiplayer server (links zero SDL/ImGui/curses/legacy_frontends)
+if (CATA_BUILD_SERVER)
+    add_executable(ccb_server
+        ${SERVER_MAIN_CPP}
+        ${MESSAGES_CPP}
+        ${CCB_SESSION_SOURCES})
+    target_link_libraries(ccb_server PRIVATE third-party ccb_lua_platform ccb_sim)
+    if (MSVC AND NOT TILES AND DEFINED CATA_MSVC_PGO_LINK_OPTIONS)
+        target_link_options(ccb_server PRIVATE ${CATA_MSVC_PGO_LINK_OPTIONS})
+    endif ()
+    if (_CATA_ENABLE_PCH)
+        target_precompile_headers(ccb_server PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
+    endif ()
+    if (CATA_JOB_POOLS AND CMAKE_GENERATOR MATCHES "Ninja")
+        set_target_properties(ccb_server PROPERTIES JOB_POOL_LINK link_pool)
+    endif ()
+    configure_coop_runtime(ccb_server ccb_server)
+    if (WIN32)
+        target_link_libraries(ccb_server PRIVATE
+            gdi32.lib winmm.lib imm32.lib ole32.lib oleaut32.lib version.lib)
+        if (BACKTRACE)
+            target_link_libraries(ccb_server PRIVATE dbghelp.lib)
+        endif()
+    elseif (APPLE)
+        target_link_libraries(ccb_server PRIVATE "-framework CoreFoundation")
+    endif()
+    if (LIBBACKTRACE)
+        target_link_libraries(ccb_server PRIVATE backtrace)
+    endif()
+    install(TARGETS ccb_server RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 
 add_executable(zzip EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/save/zzip_main.cpp)
