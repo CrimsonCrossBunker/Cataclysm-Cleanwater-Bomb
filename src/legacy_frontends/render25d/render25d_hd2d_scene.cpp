@@ -68,7 +68,7 @@ std::array<float, 16> build_sun_view_proj( const frame_25d &frame,
     const std::array<float, 3> u_l = cross3( r_l, f_l );
 
     const float half_ext = std::clamp( std::max( vis_x, vis_y ) * 0.65f, 18.0f, 60.0f );
-    const float z_half = 45.0f;
+    const float z_half = frame.terrain_height_active ? 75.0f : 45.0f;
     const float texel = ( 2.0f * half_ext ) / SHADOW_MAP_RES;
 
     const std::array<float, 3> grid_anchor{ cam.grid_offset_x, 0.0f, cam.grid_offset_y };
@@ -270,6 +270,18 @@ hd2d_grid_info build_height_grid( const frame_25d &frame, const float tw, const 
     info.gw = std::max( frame.grid_w, 1 );
     info.gh = std::max( frame.grid_h, 1 );
     const std::size_t cells = static_cast<std::size_t>( info.gw * info.gh );
+    info.terrain_active = frame.terrain_height_active &&
+                          frame.terrain_corners.size() >= static_cast<std::size_t>( ( info.gw + 1 ) * ( info.gh + 1 ) ) &&
+                          frame.terrain_flat_y.size() >= cells &&
+                          frame.terrain_mode.size() >= cells &&
+                          frame.water_depth.size() >= cells;
+    if( info.terrain_active ) {
+        info.terrain_corners = frame.terrain_corners;
+        info.terrain_flat_y = frame.terrain_flat_y;
+        info.terrain_mode = frame.terrain_mode;
+        info.water_depth = frame.water_depth;
+        info.cliff_emitted.assign( cells, 0 );
+    }
     info.box_h.assign( cells, 0.0f );
     info.slab_h.assign( cells, 0.0f );
     info.has_vehicle.assign( cells, 0 );
@@ -574,7 +586,9 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame,
         const float dist = std::clamp( std::min( d_max_y, d_max_x ), 8.0f, 240.0f );
 
         const float near_z = 1.0f;
-        const float far_z = std::max( dist * 4.0f, 160.0f );
+        const float far_z = frame.far_terrain_active
+                            ? std::max( dist * 6.0f, 640.0f )
+                            : std::max( dist * 4.0f, 160.0f );
         const float a = far_z / ( far_z - near_z );
 
         const float rx = cos_y, ry = 0.0f, rz = -sin_y;
@@ -621,8 +635,60 @@ camera_3d_state build_hd2d_camera( const frame_25d &frame,
     }
 
     cam.sun_view_proj = build_sun_view_proj( frame, cam, vis_x, vis_y );
+    cam.terrain_height_active = hd2d_enabled && frame.terrain_height_active &&
+                                frame.grid_w > 0 && frame.grid_h > 0 &&
+                                frame.terrain_corners.size() >=
+                                static_cast<std::size_t>( ( frame.grid_w + 1 ) * ( frame.grid_h + 1 ) );
+    if( cam.terrain_height_active ) {
+        cam.pick_gw = frame.grid_w;
+        cam.pick_gh = frame.grid_h;
+        cam.pick_origin_wx = ( frame.grid_origin_px_x - cam.cam_center_px_x ) / tw;
+        cam.pick_origin_wz = ( frame.grid_origin_px_y - cam.cam_center_px_y ) / th;
+        const int cw = frame.grid_w + 1;
+        const int ch = frame.grid_h + 1;
+        cam.pick_corners = frame.terrain_corners;
+        if( frame.terrain_mode.size() >= static_cast<std::size_t>( frame.grid_w * frame.grid_h ) &&
+            frame.terrain_flat_y.size() >= static_cast<std::size_t>( frame.grid_w * frame.grid_h ) ) {
+            for( int gy = 0; gy < frame.grid_h; ++gy ) {
+                for( int gx = 0; gx < frame.grid_w; ++gx ) {
+                    const std::size_t cidx = static_cast<std::size_t>( gy * frame.grid_w + gx );
+                    if( frame.terrain_mode[cidx] == 1 && std::isfinite( frame.terrain_flat_y[cidx] ) ) {
+                        const float fy = frame.terrain_flat_y[cidx];
+                        cam.pick_corners[static_cast<std::size_t>( gy * cw + gx )] = fy;
+                        cam.pick_corners[static_cast<std::size_t>( gy * cw + gx + 1 )] = fy;
+                        cam.pick_corners[static_cast<std::size_t>( ( gy + 1 ) * cw + gx )] = fy;
+                        cam.pick_corners[static_cast<std::size_t>( ( gy + 1 ) * cw + gx + 1 )] = fy;
+                    }
+                }
+            }
+        }
+        ( void )ch;
+    }
     return cam;
 }
+
+namespace
+{
+
+float sample_pick_height( const camera_3d_state &cam, const float wx, const float wz ) noexcept
+{
+    const float gx = wx - cam.pick_origin_wx;
+    const float gy = wz - cam.pick_origin_wz;
+    const int x0 = std::clamp( static_cast<int>( std::floor( gx ) ), 0, cam.pick_gw - 1 );
+    const int y0 = std::clamp( static_cast<int>( std::floor( gy ) ), 0, cam.pick_gh - 1 );
+    const float fx = std::clamp( gx - static_cast<float>( x0 ), 0.0f, 1.0f );
+    const float fy = std::clamp( gy - static_cast<float>( y0 ), 0.0f, 1.0f );
+    const int cw = cam.pick_gw + 1;
+    const float h00 = cam.pick_corners[static_cast<std::size_t>( y0 * cw + x0 )];
+    const float h10 = cam.pick_corners[static_cast<std::size_t>( y0 * cw + x0 + 1 )];
+    const float h01 = cam.pick_corners[static_cast<std::size_t>( ( y0 + 1 ) * cw + x0 )];
+    const float h11 = cam.pick_corners[static_cast<std::size_t>( ( y0 + 1 ) * cw + x0 + 1 )];
+    const float top = h00 + ( h10 - h00 ) * fx;
+    const float bot = h01 + ( h11 - h01 ) * fx;
+    return top + ( bot - top ) * fy;
+}
+
+} // namespace
 
 bool unproject_screen_to_2d_px( const camera_3d_state &cam,
                                 const point &scr_pos,
@@ -653,6 +719,39 @@ bool unproject_screen_to_2d_px( const camera_3d_state &cam,
     const float dx = fx + sx * rx + sy * ux;
     const float dy = fy + sx * ry + sy * uy;
     const float dz = fz + sx * rz + sy * uz;
+    if( cam.terrain_height_active && !cam.pick_corners.empty() && cam.pick_gw > 0 && cam.pick_gh > 0 ) {
+        const float t_start = std::max( 1.0f, cam.dist * 0.25f );
+        const float t_end = cam.dist * 2.5f;
+        const float step = 0.35f;
+        float prev_t = t_start;
+        float prev_diff = ( cam.eye_y + prev_t * dy ) -
+                          sample_pick_height( cam, cam.eye_x + prev_t * dx, cam.eye_z + prev_t * dz );
+        for( float t = t_start + step; t <= t_end; t += step ) {
+            const float wx = cam.eye_x + t * dx;
+            const float wz = cam.eye_z + t * dz;
+            const float diff = ( cam.eye_y + t * dy ) - sample_pick_height( cam, wx, wz );
+            if( prev_diff > 0.0f && diff <= 0.0f ) {
+                float lo = prev_t;
+                float hi = t;
+                for( int it = 0; it < 6; ++it ) {
+                    const float mid = 0.5f * ( lo + hi );
+                    const float md = ( cam.eye_y + mid * dy ) -
+                                     sample_pick_height( cam, cam.eye_x + mid * dx, cam.eye_z + mid * dz );
+                    if( md > 0.0f ) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                const float hit_t = 0.5f * ( lo + hi );
+                out_x = ( cam.eye_x + hit_t * dx ) * static_cast<float>( cam.tile_w ) + w * 0.5f;
+                out_y = ( cam.eye_z + hit_t * dz ) * static_cast<float>( cam.tile_h ) + h * 0.5f;
+                return true;
+            }
+            prev_t = t;
+            prev_diff = diff;
+        }
+    }
     if( std::abs( dy ) < 1.0e-4f ) {
         return false;
     }
@@ -696,7 +795,6 @@ void build_hd2d_quads( const frame_25d &frame,
         const float wz0 = ( s.dst_rect[1] - cam.cam_center_px_y ) / th;
         const float w = s.dst_rect[2] / tw;
         const float h = s.dst_rect[3] / th;
-        const float floor_y = static_cast<float>( s.z_delta - frame.view_z ) * LEVEL_HEIGHT;
         const int px_gx = static_cast<int>( std::floor(
                                                 ( s.dst_rect[0] + s.dst_rect[2] * 0.5f - frame.grid_origin_px_x ) / tw ) );
         const int px_gy = static_cast<int>( std::floor(
@@ -707,6 +805,9 @@ void build_hd2d_quads( const frame_25d &frame,
                              info.in_bounds( log_gx, log_gy );
         const int gx = use_log ? log_gx : px_gx;
         const int gy = use_log ? log_gy : px_gy;
+        const float ter_y = ( cam.hd2d_enabled && info.terrain_active && s.z_delta >= 0 )
+                            ? info.cell_center_y( gx, gy ) : 0.0f;
+        const float floor_y = static_cast<float>( s.z_delta - frame.view_z ) * LEVEL_HEIGHT + ter_y;
         const std::array<float, 4> uv = compute_flipped_uv( s );
         const sidecar_textures sc = ctx.sidecars.lookup(
                                         ctx.device, s.sprite_index,
@@ -734,17 +835,21 @@ void build_hd2d_quads( const frame_25d &frame,
         const quad_emit_ctx qctx{ s, sc, uv, gx, gy, wx0, wz0, w, h, floor_y };
 
         switch( eff_geom ) {
-            case geom_hint::flat:
-            case geom_hint::overlay: {
-                float y_bias = 0.008f;
-                if( eff_geom == geom_hint::flat && info.in_bounds( gx, gy ) ) {
+            case geom_hint::flat: {
+                float y_bias = 0.0f;
+                if( info.in_bounds( gx, gy ) ) {
                     const std::size_t cidx = static_cast<std::size_t>( gy * info.gw + gx );
                     y_bias = static_cast<float>( info.ground_layer[cidx]++ ) * 0.0015f;
                 }
-                hd2d_detail::emit_flat_quad_ex( out, batches, s, sc, wx0, wz0, w, h,
-                                                floor_y + y_bias, uv, 1.0f, 0.88f, 0.0f );
+                hd2d_detail::emit_terrain_ground( qctx, info, y_bias,
+                                                  opaque_out, opaque_batches,
+                                                  overlay_out, overlay_batches );
                 break;
             }
+            case geom_hint::overlay:
+                hd2d_detail::emit_flat_quad_ex( out, batches, s, sc, wx0, wz0, w, h,
+                                                floor_y + 0.008f, uv, 1.0f, 0.88f, 0.0f );
+                break;
             case geom_hint::wall_tall:
             case geom_hint::wall_half:
                 hd2d_detail::emit_extruded_box( qctx, info, frame.view_z, out, batches );

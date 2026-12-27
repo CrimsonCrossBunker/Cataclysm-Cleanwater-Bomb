@@ -15,7 +15,7 @@ layout(set = 3, binding = 0) uniform LightingParams {
     vec4 sun_params;       // xy = sun_dir, z = sun_elev, w = daylight
     vec4 sun_color;        // rgb = color, a = shadows_on
     vec4 ambient_color;    // rgb = color, a = time_sec
-    vec4 light_meta;       // x = num_lights, y = debug_on, z = focus_depth, w = unused
+    vec4 light_meta;       // x = num_lights, y = debug_on, z = focus_depth, w = far_terrain_on
     vec4 cam_eye_params;   // xyz = eye_pos, w = ssao_on
     vec4 lights_pos_rad[32];
     vec4 lights_col_flicker[32];
@@ -126,6 +126,15 @@ float compute_depth_ssao( vec2 uv, vec3 world_p, vec3 normal, float view_depth )
     return clamp( 1.0 - ( occ / 8.0 ) * 1.15, 0.46, 1.0 );
 }
 
+vec3 compute_sky_horizon( float v_y, float daylight, vec3 sun_col )
+{
+    float t = smoothstep( 0.55, 0.0, v_y );
+    vec3 horiz = mix( vec3( 0.04, 0.06, 0.11 ), vec3( 0.54, 0.68, 0.84 ), daylight );
+    vec3 zenith = mix( vec3( 0.015, 0.025, 0.055 ), vec3( 0.24, 0.42, 0.68 ), daylight );
+    vec3 warm = max( sun_col, vec3( 0.0 ) ) * ( 0.08 * daylight * ( 1.0 - t ) );
+    return mix( horiz, zenith, t ) + warm;
+}
+
 void main()
 {
     vec4 albedo_s = texture( u_albedo, v_uv );
@@ -135,8 +144,31 @@ void main()
 
     vec3 albedo = max( albedo_s.rgb, vec3( 0.0 ) );
     vec3 emissive = max( emissive_s.rgb, vec3( 0.0 ) );
-    if( albedo_s.a < 0.005 || gbuf.a > 0.92 || wpos.w <= 0.001 ) {
+    if( albedo_s.a < 0.005 || wpos.w <= 0.001 ) {
+        if( light_meta.w > 0.5 ) {
+            out_lit = vec4( compute_sky_horizon( v_uv.y, sun_params.w, sun_color.rgb ), 1.0 );
+        } else {
+            out_lit = vec4( albedo + emissive, albedo_s.a );
+        }
+        return;
+    }
+    if( gbuf.a > 0.92 ) {
         out_lit = vec4( albedo + emissive, albedo_s.a );
+        return;
+    }
+
+    vec3 normal = normalize( gbuf.rgb * 2.0 - 1.0 );
+    vec3 sun_n = normalize( vec3( sun_params.x, max( sun_params.z, 0.35 ), sun_params.y ) );
+
+    if( gbuf.a >= 0.78 && gbuf.a <= 0.90 ) {
+        vec3 world_p = vec3( wpos.x - grid_bounds.x, wpos.z, wpos.y - grid_bounds.y );
+        float sun_ndotl = clamp( dot( normal, sun_n ) * 0.75 + 0.30, 0.22, 1.15 );
+        vec3 outdoor_amb = ambient_color.rgb * 0.58;
+        vec3 lit = albedo * ( outdoor_amb + sun_color.rgb * ( sun_params.w * sun_ndotl * 0.82 ) );
+        float h_dist = length( world_p.xz );
+        float fog_t = smoothstep( 65.0, 440.0, h_dist ) * 0.80;
+        lit = mix( lit, compute_sky_horizon( 0.5, sun_params.w, sun_color.rgb ), fog_t );
+        out_lit = vec4( max( lit, vec3( 0.0 ) ), 1.0 );
         return;
     }
 
@@ -146,9 +178,6 @@ void main()
     vec3 world_p = vec3( tile_coord.x - grid_bounds.x, world_h, tile_coord.y - grid_bounds.y );
     vec4 cell = sample_grid_cell( tile_coord );
     float outdoors = cell.g;
-
-    vec3 normal = normalize( gbuf.rgb * 2.0 - 1.0 );
-    vec3 sun_n = normalize( vec3( sun_params.x, max( sun_params.z, 0.35 ), sun_params.y ) );
 
     float sun_vis = compute_shadow_map_vis( world_p, normal, sun_n );
     float ssao = compute_depth_ssao( v_uv, world_p, normal, view_depth );

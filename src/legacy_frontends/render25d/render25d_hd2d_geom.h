@@ -4,7 +4,9 @@
 
 #if defined(TILES)
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -33,6 +35,12 @@ struct hd2d_grid_info {
     int player_gy = -999;
     bool player_in_veh = false;
     bool player_near_veh = false;
+    bool terrain_active = false;
+    std::vector<float> terrain_corners;
+    std::vector<float> terrain_flat_y;
+    std::vector<std::uint8_t> terrain_mode;
+    std::vector<float> water_depth;
+    std::vector<std::uint8_t> cliff_emitted;
     std::vector<float> box_h;
     std::vector<float> slab_h;
     std::vector<std::uint8_t> has_vehicle;
@@ -97,6 +105,89 @@ struct hd2d_grid_info {
         return in_bounds( gx, gy ) && is_known_at( gx, gy ) && !is_wall_at( gx, gy ) &&
                mesh_id_at( gx, gy ) == 0 && !is_vehicle( gx, gy );
     }
+
+    float raw_corner_y( int cx, int cy ) const noexcept {
+        if( !terrain_active || terrain_corners.empty() ) {
+            return 0.0f;
+        }
+        const int sx = std::clamp( cx, 0, gw );
+        const int sy = std::clamp( cy, 0, gh );
+        return terrain_corners[static_cast<std::size_t>( sy * ( gw + 1 ) + sx )];
+    }
+
+    float cell_center_y( int gx, int gy ) const noexcept {
+        if( !terrain_active || terrain_corners.empty() ) {
+            return 0.0f;
+        }
+        const int cx = std::clamp( gx, 0, gw - 1 );
+        const int cy = std::clamp( gy, 0, gh - 1 );
+        const std::size_t idx = static_cast<std::size_t>( cy * gw + cx );
+        if( terrain_mode[idx] >= 1 && std::isfinite( terrain_flat_y[idx] ) ) {
+            return terrain_flat_y[idx];
+        }
+        return 0.25f * ( raw_corner_y( cx, cy ) + raw_corner_y( cx + 1, cy ) +
+                         raw_corner_y( cx, cy + 1 ) + raw_corner_y( cx + 1, cy + 1 ) );
+    }
+
+    float surface_corner_y( int gx, int gy, int ox, int oy ) const noexcept {
+        if( !terrain_active || terrain_corners.empty() ) {
+            return 0.0f;
+        }
+        const int cx = std::clamp( gx, 0, gw - 1 );
+        const int cy = std::clamp( gy, 0, gh - 1 );
+        const std::size_t idx = static_cast<std::size_t>( cy * gw + cx );
+        if( terrain_mode[idx] == 1 && std::isfinite( terrain_flat_y[idx] ) ) {
+            return terrain_flat_y[idx];
+        }
+        if( terrain_mode[idx] == 2 ) {
+            const int vx = gx + ox;
+            const int vy = gy + oy;
+            return 0.25f * ( cell_center_y( vx - 1, vy - 1 ) + cell_center_y( vx, vy - 1 ) +
+                             cell_center_y( vx - 1, vy ) + cell_center_y( vx, vy ) );
+        }
+        return raw_corner_y( gx + ox, gy + oy );
+    }
+
+    float water_depth_cell( int gx, int gy ) const noexcept {
+        if( !terrain_active || water_depth.empty() ) {
+            return 0.0f;
+        }
+        const int cx = std::clamp( gx, 0, gw - 1 );
+        const int cy = std::clamp( gy, 0, gh - 1 );
+        return water_depth[static_cast<std::size_t>( cy * gw + cx )];
+    }
+
+    float water_depth_at_corner( int gx, int gy, int ox, int oy ) const noexcept {
+        if( !terrain_active || water_depth.empty() ) {
+            return 0.0f;
+        }
+        const int vx = gx + ox;
+        const int vy = gy + oy;
+        return 0.25f * ( water_depth_cell( vx - 1, vy - 1 ) + water_depth_cell( vx, vy - 1 ) +
+                         water_depth_cell( vx - 1, vy ) + water_depth_cell( vx, vy ) );
+    }
+
+    float bed_corner_y( int gx, int gy, int ox, int oy ) const noexcept {
+        return surface_corner_y( gx, gy, ox, oy ) - water_depth_at_corner( gx, gy, ox, oy );
+    }
+
+    std::array<float, 3> cell_slope_normal( int gx, int gy ) const noexcept {
+        if( !terrain_active ) {
+            return { 0.0f, 1.0f, 0.0f };
+        }
+        const float h00 = surface_corner_y( gx, gy, 0, 0 );
+        const float h10 = surface_corner_y( gx, gy, 1, 0 );
+        const float h01 = surface_corner_y( gx, gy, 0, 1 );
+        const float h11 = surface_corner_y( gx, gy, 1, 1 );
+        const float nx = ( h00 + h01 ) - ( h10 + h11 );
+        const float ny = 2.0f;
+        const float nz = ( h00 + h10 ) - ( h01 + h11 );
+        const float len = std::sqrt( nx * nx + ny * ny + nz * nz );
+        if( len < 1.0e-5f ) {
+            return { 0.0f, 1.0f, 0.0f };
+        }
+        return { nx / len, ny / len, nz / len };
+    }
 };
 
 struct quad_emit_ctx {
@@ -112,6 +203,20 @@ struct quad_emit_ctx {
     float floor_y = 0.0f;
 };
 
+void push_quad_twisted( std::vector<gpu_quad_3d> &out,
+                        std::vector<quad_batch_3d> &batches,
+                        const sprite_25d &s,
+                        const sidecar_textures &sc,
+                        const std::array<float, 3> &origin,
+                        const std::array<float, 3> &right,
+                        const std::array<float, 3> &down,
+                        float twist_y,
+                        const std::array<float, 3> &normal,
+                        const std::array<float, 4> &uv_rect,
+                        const std::array<float, 4> &color_mod,
+                        float roughness,
+                        float edge_tint_mode );
+
 void push_quad( std::vector<gpu_quad_3d> &out,
                 std::vector<quad_batch_3d> &batches,
                 const sprite_25d &s,
@@ -124,6 +229,13 @@ void push_quad( std::vector<gpu_quad_3d> &out,
                 const std::array<float, 4> &color_mod,
                 float roughness,
                 float edge_tint_mode );
+
+void emit_terrain_ground( const quad_emit_ctx &c, hd2d_grid_info &info,
+                          float y_bias,
+                          std::vector<gpu_quad_3d> &opaque_out,
+                          std::vector<quad_batch_3d> &opaque_batches,
+                          std::vector<gpu_quad_3d> &overlay_out,
+                          std::vector<quad_batch_3d> &overlay_batches );
 
 void emit_flat_quad_ex( std::vector<gpu_quad_3d> &out,
                         std::vector<quad_batch_3d> &batches,

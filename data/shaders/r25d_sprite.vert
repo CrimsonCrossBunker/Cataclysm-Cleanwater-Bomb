@@ -26,6 +26,7 @@ layout(location = 7) out vec2 v_mat_extra;
 void main()
 {
     vec3 world_p = i_origin.xyz + i_right.xyz * a_corner.x + i_down.xyz * a_corner.y;
+    world_p.y += i_down.w * a_corner.x * a_corner.y;
     vec4 clip_p = u_view_proj * vec4( world_p, 1.0 );
 
     v_uv = mix( i_uv_rect.xy, i_uv_rect.zw, a_corner );

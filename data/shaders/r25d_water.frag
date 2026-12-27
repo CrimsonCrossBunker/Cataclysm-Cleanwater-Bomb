@@ -59,13 +59,25 @@ void main()
         return;
     }
     vec2 tile_coord = wpos.xy;
-    vec2 grid_sz = max( grid_bounds.zw, vec2( 1.0 ) );
-    vec2 grid_uv = clamp( ( tile_coord + vec2( 0.5 ) ) / grid_sz, vec2( 0.0 ), vec2( 1.0 ) );
-    vec4 cell = texture( u_tile_grid, grid_uv );
-
     float t = env_params.x;
     float rain = env_params.y;
     float daylight = env_params.z;
+
+    if( abs( gbuf.a - 0.86 ) < 0.03 ) {
+        vec2 wave = water_wave_offset( tile_coord * 0.45, t );
+        float spec = pow( clamp( 0.5 + 0.5 * ( wave.x * sun_dir_and_color.x +
+                                               wave.y * sun_dir_and_color.y ), 0.0, 1.0 ), 5.0 );
+        vec3 sky_tint = mix( vec3( 0.04, 0.08, 0.14 ), vec3( 0.28, 0.42, 0.58 ), daylight );
+        vec3 col = mix( base.rgb, sky_tint, 0.18 ) +
+                   vec3( sun_dir_and_color.z, sun_dir_and_color.w, mix( 0.45, 0.85, daylight ) ) *
+                   spec * mix( 0.03, 0.14, daylight );
+        out_scene = vec4( max( col, vec3( 0.0 ) ), base.a );
+        return;
+    }
+
+    vec2 grid_sz = max( grid_bounds.zw, vec2( 1.0 ) );
+    vec2 grid_uv = clamp( ( tile_coord + vec2( 0.5 ) ) / grid_sz, vec2( 0.0 ), vec2( 1.0 ) );
+    vec4 cell = texture( u_tile_grid, grid_uv );
     float outdoors = cell.g;
 
     bool is_water = ( abs( gbuf.a - 0.50 ) < 0.12 ) || ( cell.b > 0.35 && gbuf.a < 0.15 );

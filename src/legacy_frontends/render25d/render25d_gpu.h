@@ -13,6 +13,7 @@
 #include "legacy_frontends/render25d/render25d_frame.h"
 #include "legacy_frontends/render25d/render25d_materials.h"
 #include "legacy_frontends/render25d/render25d_mesh.h"
+#include "legacy_frontends/render25d/render25d_terrain_lod.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 namespace render25d::detail
@@ -57,6 +58,7 @@ struct context_25d {
     sidecar_cache sidecars;
     effects_simulator effects;
     mesh_library meshes;
+    lod_terrain_state lod_terrain;
 
     SDL_GPUTexture *albedo_hdr = nullptr;
     SDL_GPUTexture *emissive_hdr = nullptr;

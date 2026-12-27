@@ -44,6 +44,8 @@ constexpr std::uint8_t DOOR = 1u << 2;
 constexpr std::uint8_t TREE = 1u << 3;
 constexpr std::uint8_t WATER = 1u << 4;
 constexpr std::uint8_t OPAQUE = 1u << 5;
+constexpr std::uint8_t ROAD = 1u << 6;
+constexpr std::uint8_t DEEP_WATER = 1u << 7;
 } // namespace ter_sem
 
 namespace furn_sem
@@ -93,6 +95,12 @@ struct camera_3d_state {
     int tile_w = 32;
     int tile_h = 32;
     bool hd2d_enabled = true;
+    bool terrain_height_active = false;
+    int pick_gw = 0;
+    int pick_gh = 0;
+    float pick_origin_wx = 0.0f;
+    float pick_origin_wz = 0.0f;
+    std::vector<float> pick_corners; // (pick_gw + 1) * (pick_gh + 1) surface heights
 };
 
 struct sprite_25d {
@@ -188,6 +196,17 @@ struct frame_25d {
     int grid_min_y = 0;
     float grid_origin_px_x = 0.0f;
     float grid_origin_px_y = 0.0f;
+    bool terrain_height_active = false;
+    bool far_terrain_active = false;
+    int abs_origin_x = 0;
+    int abs_origin_y = 0;
+    int cam_abs_x = 0;
+    int cam_abs_y = 0;
+    double terrain_ref_m = 0.0;
+    std::vector<float> terrain_corners;      // (grid_w + 1) * (grid_h + 1) raw display Y
+    std::vector<float> terrain_flat_y;       // grid_w * grid_h (NaN if natural slope)
+    std::vector<std::uint8_t> terrain_mode;  // 0=natural, 1=flat/cliff, 2=road/rail
+    std::vector<float> water_depth;          // grid_w * grid_h (0 dry, 0.24 shallow, 0.62 deep)
     std::vector<std::uint8_t> grid_rgba;
     std::vector<cell_semantics_25d> cell_meta;
     std::vector<sprite_25d> sprites;
@@ -207,6 +226,17 @@ struct frame_25d {
         shockwaves.clear();
         grid_rgba.clear();
         cell_meta.clear();
+        terrain_corners.clear();
+        terrain_flat_y.clear();
+        terrain_mode.clear();
+        water_depth.clear();
+        terrain_height_active = false;
+        far_terrain_active = false;
+        abs_origin_x = 0;
+        abs_origin_y = 0;
+        cam_abs_x = 0;
+        cam_abs_y = 0;
+        terrain_ref_m = 0.0;
         grid_w = 0;
         grid_h = 0;
         grid_min_x = 0;
@@ -219,7 +249,7 @@ struct frame_25d {
 struct gpu_quad_3d {
     float origin_w[4];     // xyz = 3D corner at a_corner=(0,0), w = roughness
     float right_w[4];      // xyz = +u edge vector, w = edge_tint_mode (0=sprite, 1=solid, 2=glass)
-    float down_w[4];       // xyz = +v edge vector, w = 0
+    float down_w[4];       // xyz = +v edge vector, w = bilinear y twist (h11 - h10 - h01 + h00)
     float normal_flag[4];  // xyz = unit 3D face normal, w = material_flag
     float uv_rect[4];      // u0, v0, u1, v1
     float color_mod[4];    // rgba

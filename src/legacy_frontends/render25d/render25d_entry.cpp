@@ -268,13 +268,18 @@ bool run_mrt_sprite_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
             draw_quad_batches( pass, ctx, opaque_batches );
         }
         detail::draw_mesh_mrt_pass( pass, ctx, mesh_batches );
+        detail::draw_lod_terrain_mrt_pass( pass, ctx, cmd, cam );
         if( !overlay_batches.empty() ) {
+            SDL_PushGPUVertexUniformData( cmd, 0, &ubo, sizeof( ubo ) );
             SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
             SDL_BindGPUGraphicsPipeline( pass, ctx.sprite_mrt_overlay_pipeline );
             draw_quad_batches( pass, ctx, overlay_batches );
         }
     } else if( !mesh_batches.empty() ) {
         detail::draw_mesh_mrt_pass( pass, ctx, mesh_batches );
+        detail::draw_lod_terrain_mrt_pass( pass, ctx, cmd, cam );
+    } else {
+        detail::draw_lod_terrain_mrt_pass( pass, ctx, cmd, cam );
     }
     SDL_EndGPURenderPass( pass );
     return true;
@@ -336,6 +341,7 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     ubo.light_meta[0] = static_cast<float>( n_lights );
     ubo.light_meta[1] = debug_on ? 1.0f : 0.0f;
     ubo.light_meta[2] = cam.focus_depth;
+    ubo.light_meta[3] = ( cam.hd2d_enabled && f.far_terrain_active ) ? 1.0f : 0.0f;
     ubo.cam_eye_params[0] = cam.eye_x;
     ubo.cam_eye_params[1] = cam.eye_y;
     ubo.cam_eye_params[2] = cam.eye_z;
@@ -625,6 +631,7 @@ bool render_captured_frame( SDL_Renderer *renderer,
     }
     if( !upload_frame_resources( ctx, cmd, opaque_quads, particle_instances ) ||
         !detail::upload_mesh_instances( ctx, cmd, mesh_instances ) ||
+        !detail::update_and_upload_lod_terrain( ctx, cmd, cam ) ||
         !run_shadow_map_pass( ctx, cmd, cam, opaque_batches, mesh_batches, shadows_on ) ||
         !run_mrt_sprite_pass( ctx, cmd, cam, opaque_batches, overlay_batches, mesh_batches ) ||
         !run_lighting_pass( ctx, cmd, cam, shadows_on, ssao_on, debug_on ) ||

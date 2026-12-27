@@ -510,7 +510,8 @@ bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
         ctx.bloom_blur_pipeline && ctx.tonemap_pipeline && ctx.quad_vb &&
         ctx.nearest_sampler && ctx.linear_sampler &&
         ctx.fallback_emissive && ctx.fallback_normal &&
-        ctx.meshes.mrt_pipeline && ctx.meshes.shadow_pipeline ) {
+        ctx.meshes.mrt_pipeline && ctx.meshes.shadow_pipeline &&
+        ctx.lod_terrain.pipeline ) {
         return true;
     }
     ctx.fallback_emissive = create_1x1_texture( ctx.device, { 0, 0, 0, 0 } );
@@ -523,6 +524,7 @@ bool ensure_pipelines_and_static( context_25d &ctx, SDL_Renderer *renderer,
         return false;
     }
     ensure_mesh_pipelines( ctx );
+    ensure_lod_terrain_pipeline( ctx );
     return true;
 }
 

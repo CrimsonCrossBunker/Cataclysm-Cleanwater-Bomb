@@ -50,6 +50,14 @@ void register_options( options_manager &mgr )
                  to_translation( "HD-2D tilt-shift depth of field" ),
                  to_translation( "Enable miniature diorama focus blur at far and near screen edges in HD-2D mode." ),
                  true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_TERRAIN_HEIGHT", page_id,
+                 to_translation( "HD-2D terrain heightfield" ),
+                 to_translation( "Deform outdoor ground, cliffs, riverbeds, and attached objects using North America elevation data." ),
+                 true, options_manager::COPT_CURSES_HIDE );
+        mgr.add( "RENDER25D_FAR_TERRAIN", page_id,
+                 to_translation( "HD-2D distant LOD terrain" ),
+                 to_translation( "Render multi-ring LOD terrain chunks beyond the active tile window using elevation and overmap biome data." ),
+                 true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "RENDER25D_DEBUG", page_id,
                  to_translation( "2.5D debug visualization" ),
                  to_translation( "Show intermediate buffer debug overlays for the 2.5D modern lighting renderer." ),
@@ -60,6 +68,8 @@ void register_options( options_manager &mgr )
         mgr.get_option( "RENDER25D_PITCH" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_SSAO" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_DOF" ).setPrerequisite( "RENDER25D_HD2D" );
+        mgr.get_option( "RENDER25D_TERRAIN_HEIGHT" ).setPrerequisite( "RENDER25D_HD2D" );
+        mgr.get_option( "RENDER25D_FAR_TERRAIN" ).setPrerequisite( "RENDER25D_HD2D" );
         mgr.get_option( "RENDER25D_SHADOWS" ).setPrerequisite( "RENDER25D_MODERN" );
         mgr.get_option( "RENDER25D_BLOOM" ).setPrerequisite( "RENDER25D_MODERN" );
         mgr.get_option( "RENDER25D_WATER" ).setPrerequisite( "RENDER25D_MODERN" );
