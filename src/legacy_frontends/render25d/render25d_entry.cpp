@@ -348,7 +348,8 @@ bool run_lighting_pass( detail::context_25d &ctx, SDL_GPUCommandBuffer *cmd,
     float horizon_v = -10.0f;
     if( cam.hd2d_enabled && f.far_terrain_active ) {
         const float half_tan = std::tan( cam.fov_y_rad * 0.5f );
-        horizon_v = 0.5f - 0.5f * ( std::tan( cam.pitch_rad ) / std::max( half_tan, 0.01f ) ) + 0.04f;
+        const float edge_pitch = std::max( cam.pitch_rad - std::atan2( cam.eye_y, 450.0f ), 0.0f );
+        horizon_v = 0.5f - 0.5f * ( std::tan( edge_pitch ) / std::max( half_tan, 0.01f ) ) + 0.03f;
     }
     ubo.light_meta[3] = horizon_v;
     ubo.cam_eye_params[0] = cam.eye_x;

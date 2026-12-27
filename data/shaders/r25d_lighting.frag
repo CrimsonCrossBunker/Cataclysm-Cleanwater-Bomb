@@ -168,8 +168,8 @@ void main()
         vec3 outdoor_amb = ambient_color.rgb * 0.58;
         vec3 lit = albedo * ( outdoor_amb + sun_color.rgb * ( sun_params.w * sun_ndotl * 0.82 ) );
         float h_dist = length( world_p.xz );
-        float fog_t = smoothstep( 65.0, 440.0, h_dist ) * 0.80;
-        lit = mix( lit, compute_sky_horizon( 0.5, sun_params.w, sun_color.rgb ), fog_t );
+        float fog_t = smoothstep( 90.0, 475.0, h_dist );
+        lit = mix( lit, compute_sky_horizon( v_uv.y, sun_params.w, sun_color.rgb ), fog_t );
         out_lit = vec4( max( lit, vec3( 0.0 ) ), 1.0 );
         return;
     }

@@ -103,11 +103,11 @@ biome_sample sample_atlas_biome( const lod_world_atlas &atlas, const int abs_x, 
         case 3:
             return { { 0.17f, 0.34f, 0.40f }, 0.86f };
         case 4:
-            return { { 0.20f, 0.28f, 0.16f }, 0.82f };
+            return { { 0.22f, 0.30f, 0.17f }, 0.82f };
         case 5:
             return { { 0.24f, 0.26f, 0.18f }, 0.82f };
         case 6:
-            return { { 0.29f, 0.29f, 0.30f }, 0.82f };
+            return { { 0.19f, 0.19f, 0.20f }, 0.82f };
         case 7:
             return { { 0.40f, 0.37f, 0.33f }, 0.82f };
         case 8:
@@ -115,7 +115,7 @@ biome_sample sample_atlas_biome( const lod_world_atlas &atlas, const int abs_x, 
         default:
             break;
     }
-    std::array<float, 3> grass{ 0.31f, 0.35f, 0.20f };
+    std::array<float, 3> grass{ 0.34f, 0.37f, 0.23f };
     if( elev_m > 900.0 ) {
         const float rock_t = static_cast<float>( std::clamp( ( elev_m - 900.0 ) / 900.0, 0.0, 1.0 ) );
         const std::array<float, 3> rock{ 0.39f, 0.36f, 0.33f };
