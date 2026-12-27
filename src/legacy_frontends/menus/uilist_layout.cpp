@@ -31,18 +31,11 @@ ImVec2 calc_wrapped_size( std::string_view text, const float max_width )
     if( max_width <= 0.0F || raw.x <= max_width ) {
         return raw;
     }
-    const int chars_per_line = uilist_wrap_chars_per_line(
-                                   max_width, ImGui::CalcTextSize( " " ).x );
-    const std::vector<std::string> lines = foldstring( cleaned, chars_per_line );
+    const std::vector<std::string> lines = cataimgui::fold_text_to_width( cleaned, max_width );
     if( lines.empty() ) {
         return ImVec2( 0.0F, 0.0F );
     }
-    float max_line_width = 0.0F;
-    for( const std::string &line : lines ) {
-        max_line_width = std::max( max_line_width, ImGui::CalcTextSize( line.c_str() ).x );
-    }
-    return ImVec2( std::min( max_line_width, max_width ),
-                   lines.size() * ImGui::GetTextLineHeight() );
+    return ImVec2( max_width, lines.size() * ImGui::GetTextLineHeight() );
 }
 
 struct menu_column_sizes {
@@ -74,7 +67,7 @@ ImVec2 calc_section_size( std::string_view text, const float max_width,
     ImVec2 size = calc_wrapped_size( text, max_width );
     const float line_height = ImGui::GetTextLineHeight();
     const float expected_num_lines = line_height > 0.0F ? size.y / line_height : 0.0F;
-    size.y += ( item_spacing_y * expected_num_lines ) + item_double_spacing_y;
+    size.y += ( item_spacing_y * expected_num_lines ) + item_double_spacing_y + 1.0F;
     return size;
 }
 
@@ -235,13 +228,16 @@ void uilist::calc_data()
                              std::floor( ( max_avail_height - additional_height ) / entry_height ) ) );
     }
 
+    const bool needs_scrollbar = entries.size() > static_cast<size_t>( vmax );
+    const float scrollbar_width = needs_scrollbar ? s.ScrollbarSize : 0.0F;
     const float padding = 2.0F * s.CellPadding.x;
     const menu_column_sizes columns = calc_column_sizes( entries );
     calculated_hotkey_width = columns.hotkey;
     calculated_label_width = columns.label;
     calculated_secondary_width = columns.secondary;
     calculated_menu_size = {
-        calculated_hotkey_width + calculated_label_width + calculated_secondary_width + 3.0F * padding,
+        calculated_hotkey_width + calculated_label_width + calculated_secondary_width +
+        3.0F * padding + scrollbar_width,
         0.0F
     };
     if( !categories.empty() && size_to_all_categories ) {
@@ -252,9 +248,10 @@ void uilist::calc_data()
         calculated_menu_size.x = std::max( calculated_menu_size.x, category_total_width );
     }
 
+    const float list_cushion = needs_scrollbar ? 0.0F : s.FramePadding.y;
     calculated_menu_size.y = std::max( 1.0F, std::min(
                                            max_avail_height - additional_height,
-                                           vmax * entry_height ) );
+                                           vmax * entry_height + list_cushion ) );
 
     float longest_line_width = std::max( { title_size.x, text_size.x,
                                            calculated_menu_size.x, desc_size.x } );
@@ -282,6 +279,6 @@ void uilist::calc_data()
         calculated_menu_size.x = longest_line_width;
         calculated_label_width = std::max(
                                      0.0F, calculated_menu_size.x - calculated_hotkey_width -
-                                     calculated_secondary_width - 3.0F * padding );
+                                     calculated_secondary_width - 3.0F * padding - scrollbar_width );
     }
 }

@@ -131,8 +131,9 @@ void uilist_impl::draw_menu_entries( const ImVec2 &menu_size )
             // Leave room below the child for the outer table and the description footer.
             const ImVec2 available = ImGui::GetContentRegionAvail();
             const float footer_height = uilist_description_size( parent, available.x ).y;
+            const float footer_spacing = footer_height > 0.0F ? ImGui::GetStyle().ItemSpacing.y : 0.0F;
             const float remaining = std::max( 1.0F, available.y - footer_height -
-                                              ImGui::GetStyle().CellPadding.y - ImGui::GetStyle().ItemSpacing.y );
+                                              ImGui::GetStyle().CellPadding.y - footer_spacing );
             list_size.y = parent.force_desired_bounds ? remaining : std::min( list_size.y, remaining );
         }
 
