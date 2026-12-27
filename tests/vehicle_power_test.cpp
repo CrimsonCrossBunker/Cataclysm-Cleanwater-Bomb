@@ -40,6 +40,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather_type.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
@@ -54,6 +55,7 @@ static const itype_id itype_ground_solar_panel( "ground_solar_panel" );
 static const itype_id itype_test_high_drain_lamp( "test_high_drain_lamp" );
 static const itype_id itype_test_power_cord( "test_power_cord" );
 static const itype_id itype_test_power_cord_25_loss( "test_power_cord_25_loss" );
+static const itype_id itype_test_reserve_cabled_tool( "test_reserve_cabled_tool" );
 static const itype_id itype_test_standing_lamp( "test_standing_lamp" );
 static const itype_id itype_test_storage_battery( "test_storage_battery" );
 
@@ -68,6 +70,7 @@ static const vproto_id vehicle_prototype_none( "none" );
 static const vproto_id vehicle_prototype_scooter_electric_test( "scooter_electric_test" );
 static const vproto_id vehicle_prototype_scooter_test( "scooter_test" );
 static const vproto_id vehicle_prototype_solar_panel_test( "solar_panel_test" );
+static const vproto_id vehicle_prototype_test_van( "test_van" );
 static const vproto_id vehicle_prototype_water_wheel_test( "water_wheel_test" );
 static const vproto_id vehicle_prototype_wind_turbine_test( "wind_turbine_test" );
 
@@ -1401,6 +1404,99 @@ TEST_CASE( "power_settlement_reads_live_charge_and_drops_topology_between_calls"
     CHECK_FALSE( lamp.part( consumer ).enabled );
     ccb::domains::vehicles::power_grid::charge_battery( battery, here, 1000, false );
     CHECK( ccb::domains::vehicles::power_grid::battery_left( lamp, here, false ) > 0 );
+    clear_vehicles();
+    clear_map_without_vision();
+}
+
+TEST_CASE( "tool_cable_link_survives_vehicle_save_reload_and_parts_reallocation",
+           "[vehicle][power]" )
+{
+    clear_vehicles();
+    reset_player();
+    build_test_map( ter_id( "t_pavement" ) );
+    map &here = get_map();
+
+    const tripoint_bub_ms veh_origin( HALF_MAPSIZE_X, HALF_MAPSIZE_Y, 0 );
+    vehicle *veh = here.add_vehicle( vehicle_prototype_test_van, veh_origin, 0_degrees, 100,
+                                     veh_spawn_status::UNDAMAGED );
+    REQUIRE( veh != nullptr );
+    REQUIRE_FALSE( veh->fake_parts.empty() );
+
+    REQUIRE_FALSE( veh->batteries.empty() );
+    const int port_idx = veh->batteries.front();
+    const link_state link_kind = link_state::vehicle_battery;
+    const tripoint_rel_ms port_mount = veh->part( port_idx ).mount_pos3();
+    const int64_t orig_port_uid = veh->part( port_idx ).get_base().uid().get_value();
+    const tripoint_abs_ms orig_abs_pos = veh->pos_abs();
+    const tripoint_bub_ms port_bub_pos = veh->bub_part_pos( here, port_idx );
+    const tripoint_bub_ms cord_pos = port_bub_pos + point::east;
+    REQUIRE( orig_port_uid > 0 );
+
+    item cord( itype_test_reserve_cabled_tool, calendar::turn, -1, here.world() );
+    REQUIRE( ccb::domains::items::link_to( cord, *veh, port_mount, link_kind ).success() );
+    REQUIRE( ccb::domains::items::has_link_data( cord ) );
+    REQUIRE( ccb::domains::items::link( cord ).t_part_uid == orig_port_uid );
+
+    // Same linked item type with active link_data must not be merged by save RLE.
+    item cord_copy( itype_test_reserve_cabled_tool, calendar::turn, -1, here.world() );
+    REQUIRE( ccb::domains::items::link_to( cord_copy, *veh, port_mount, link_kind ).success() );
+    CHECK_FALSE( ccb::domains::items::same_for_rle( cord, cord_copy ) );
+
+    // Serialize vehicle (real parts only) and cord, then reload.
+    std::ostringstream veh_os;
+    {
+        JsonOut jsout( veh_os );
+        veh->serialize( jsout );
+    }
+    std::ostringstream cord_os;
+    {
+        JsonOut jsout( cord_os );
+        cord.serialize( jsout );
+    }
+
+    JsonValue veh_jv = json_loader::from_string( veh_os.str() );
+    veh_jv.bind_world( here.world() );
+    std::unique_ptr<vehicle> reloaded = std::make_unique<vehicle>( vproto_id() );
+    reloaded->bind_world( here.world() );
+    reloaded->deserialize( veh_jv.get_object() );
+
+    // deserialize_parts() reserves exact real part count and refresh() appends fake_parts,
+    // forcing std::vector<vehicle_part> reallocation. Moving parts must preserve base UIDs.
+    REQUIRE_FALSE( reloaded->fake_parts.empty() );
+    const int reloaded_port_idx = reloaded->avail_linkable_part( port_mount, false );
+    REQUIRE( reloaded_port_idx >= 0 );
+    CHECK( reloaded->part( reloaded_port_idx ).get_base().uid().get_value() == orig_port_uid );
+
+    vehicle *reloaded_ptr = ccb::domains::maps::restore_vehicle_snapshot(
+                                here, std::move( reloaded ), orig_abs_pos, veh );
+    REQUIRE( reloaded_ptr != nullptr );
+
+    JsonValue cord_jv = json_loader::from_string( cord_os.str() );
+    cord_jv.bind_world( here.world() );
+    item reloaded_cord;
+    reloaded_cord.deserialize( cord_jv.get_object() );
+    ccb::domains::items::link( reloaded_cord ).t_veh = safe_reference<vehicle>();
+    ccb::domains::items::process_link( reloaded_cord, here, nullptr, cord_pos );
+    CHECK( ccb::domains::items::has_link_data( reloaded_cord ) );
+    CHECK( ccb::domains::items::link( reloaded_cord ).t_part_uid == orig_port_uid );
+
+    // Installing enough connected frames to grow veh.parts capacity must also preserve part UIDs.
+    const size_t cap_before = reloaded_ptr->parts.capacity();
+    for( int col = 0; col < 16 && reloaded_ptr->parts.capacity() == cap_before; ++col ) {
+        for( int row = 0; row < 10 && reloaded_ptr->parts.capacity() == cap_before; ++row ) {
+            const int installed = ccb::domains::vehicles::topology::install_part(
+                                      *reloaded_ptr, here, tripoint_rel_ms( 3 + col, row, 0 ), vpart_frame );
+            REQUIRE( installed >= 0 );
+        }
+    }
+    REQUIRE( reloaded_ptr->parts.capacity() > cap_before );
+    const int post_grow_port_idx = reloaded_ptr->avail_linkable_part( port_mount, false );
+    REQUIRE( post_grow_port_idx >= 0 );
+    CHECK( reloaded_ptr->part( post_grow_port_idx ).get_base().uid().get_value() == orig_port_uid );
+
+    ccb::domains::items::process_link( reloaded_cord, here, nullptr, cord_pos );
+    CHECK( ccb::domains::items::has_link_data( reloaded_cord ) );
+    CHECK( ccb::domains::items::link( reloaded_cord ).t_part_uid == orig_port_uid );
     clear_vehicles();
     clear_map_without_vision();
 }

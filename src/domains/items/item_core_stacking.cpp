@@ -167,6 +167,10 @@ bool ccb::domains::items::same_for_rle( const item &item_self,  const item &rhs 
     if( !item_self.get_contents().empty_with_no_mods() || !rhs.get_contents().empty_with_no_mods() ) {
         return false;
     }
+    if( ccb::domains::items::has_link_data( item_self ) ||
+        ccb::domains::items::has_link_data( rhs ) ) {
+        return false;
+    }
     if( ccb::domains::items::has_itype_variant( item_self,
             false ) != ccb::domains::items::has_itype_variant( rhs,  false ) ||
         ( ccb::domains::items::has_itype_variant( item_self,  false ) &&

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 #include "domains/items/ammo.h"
 #include "domains/systems/debug.h"
@@ -34,6 +35,12 @@
 
 static const ammotype ammo_plutonium( "plutonium" );
 static const itype_id itype_battery( "battery" );
+
+static_assert( std::is_nothrow_move_constructible_v<vehicle_part>,
+               "vehicle_part must be nothrow move-constructible so std::vector<vehicle_part> "
+               "reallocations move parts instead of copying and regenerating item UIDs" );
+static_assert( std::is_nothrow_move_assignable_v<vehicle_part>,
+               "vehicle_part must be nothrow move-assignable" );
 
 /*-----------------------------------------------------------------------------
  *                              VEHICLE_PART

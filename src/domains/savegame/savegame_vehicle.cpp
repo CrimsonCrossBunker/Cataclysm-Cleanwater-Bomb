@@ -161,7 +161,7 @@ void serialize( const vehicle_part &part, const ccb::sim::WorldRuntime *world, J
     json.member( "flags", guest_seat ? part.flags & ~static_cast<uint32_t>( vp_flag::passenger_flag )
                  : part.flags );
     if( !part.carried_stack.empty() ) {
-        std::stack<vehicle_part::carried_part_data> carried_copy = part.carried_stack;
+        vehicle_part::carried_stack_t carried_copy = part.carried_stack;
         json.member( "carried_stack" );
         json.start_array();
         while( !carried_copy.empty() ) {
