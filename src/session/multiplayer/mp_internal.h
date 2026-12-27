@@ -104,6 +104,13 @@ void mp_start_pending_host();
 void mp_clear_pending_host_start( cata_mp::world_session &session );
 
 // mp_gamestate player admission & cleanup helpers.
+cata_mp::player_store &mp_world_players( ccb::sim::WorldRuntime &rt );
+std::optional<std::string> mp_restore_player_record( ccb::sim::WorldRuntime &rt,
+        const cata_mp::player_credentials &player );
+std::string mp_serialize_player_json( const npc &remote );
+bool mp_save_remote_player_session( ccb::sim::WorldRuntime &rt,
+                                    cata_mp::remote_player_session &recipient );
+void mp_release_guest_seat( npc &guest );
 void mp_save_npc_ids( const ccb::sim::WorldRuntime &rt );
 void mp_cleanup_stale_npcs( ccb::sim::WorldRuntime &rt );
 void mp_cull_local_npcs( ccb::sim::WorldRuntime &rt );
@@ -139,6 +146,41 @@ bool handle_remote_combat_action( ccb::sim::WorldRuntime &rt,
                                   const std::string &action, const JsonObject &jo );
 void handle_remote_action( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
                            std::string_view name, const std::string &msg );
+void send_action_ack( const ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
+                      uint64_t action_seq, const std::string &status,
+                      const std::string &reason = {} );
+void send_remote_state_with_free_flag( const ccb::sim::WorldRuntime &rt,
+                                       cata_mp::remote_player_session &recipient );
+void finish_remote_world_command_sync( ccb::sim::WorldRuntime &rt,
+                                       cata_mp::remote_player_session &recipient );
+void handle_inventory_activity_action( ccb::sim::WorldRuntime &rt,
+                                       cata_mp::remote_player_session &recipient, npc *remote,
+                                       const std::string &action, const std::string &msg,
+                                       JsonObject &jo, uint64_t action_seq );
+void suspend_peer_for_choice( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
+                              uint64_t action_seq, ccb::protocol::ChoiceSpec spec,
+                              std::string suspended_command_json,
+                              std::string suspended_action_json,
+                              bool is_inventory_activity = false );
+bool dispatch_world_command_for_peer( ccb::sim::WorldRuntime &rt,
+                                      cata_mp::remote_player_session &recipient, npc *remote,
+                                      uint64_t action_seq, const ccb::protocol::WorldCommand &cmd,
+                                      const std::string &action_json );
+bool handle_choice_response_action( ccb::sim::WorldRuntime &rt,
+                                    cata_mp::remote_player_session &recipient, npc *remote,
+                                    const std::string &msg );
+void handle_door_action( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
+                         npc *remote, const std::string &action, JsonObject &jo,
+                         uint64_t action_seq );
+void handle_partner_action( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
+                            npc *remote, const std::string &action, JsonObject &jo,
+                            uint64_t action_seq );
+void handle_wait_action( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
+                         npc *remote, uint64_t action_seq );
+void finish_inventory_activity_dispatch( ccb::sim::WorldRuntime &rt,
+        cata_mp::remote_player_session &recipient, int original_z, int64_t request_seq,
+        const std::string &result );
+std::string stamp_client_action_seq( cata_mp::world_session &session, const std::string &json );
 
 // mp_gamestate world, tile, vehicle, entity, and client state sync.
 void mp_drain_pending_omsync( ccb::sim::WorldRuntime &rt );
@@ -155,6 +197,13 @@ void apply_map_sync_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
 std::string build_tile_changes( const ccb::sim::WorldRuntime &rt,
                                 cata_mp::remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius );
+std::string build_bodyparts_json( const Character &who, std::string *out_log );
+std::string build_host_fields_json( const ccb::sim::WorldRuntime &rt,
+                                    cata_mp::remote_player_session &recipient, const Character &host,
+                                    const tripoint_abs_ms &host_pos );
+std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
+                                      cata_mp::remote_player_session &recipient,
+                                      std::string &removed_vehicles_json );
 std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
                                 cata_mp::remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius );
@@ -177,6 +226,10 @@ void leave_client_replica( ccb::sim::WorldRuntime &rt, const std::string &reason
 void apply_host_appearance_and_gear( ccb::sim::WorldRuntime &rt, const JsonObject &jo );
 void apply_host_effects_and_hp( ccb::sim::WorldRuntime &rt, const JsonObject &jo );
 void apply_client_bodyparts_and_damage( ccb::sim::WorldRuntime &rt, const JsonObject &jo );
+bool try_apply_reject_or_shutdown_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
+bool try_apply_action_ack_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
+bool try_apply_choice_request_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
+void apply_state_packet( ccb::sim::WorldRuntime &rt, const std::string &msg, Character &you );
 
 // mp_gamestate social & templates wire-sync helpers.
 bool mp_apply_high_five( Character &who );
@@ -232,6 +285,10 @@ bool start_item_use( Character &who, map &here, const JsonObject &request,
                      cata_mp::inventory_activity_host_state &state, const std::string &kind );
 bool start_insert( Character &who, map &here, const JsonObject &request );
 bool start_reload( Character &who, map &here, const JsonObject &request );
+bool try_handle_world_interact_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    cata_mp::inventory_activity_host_state &state, bool &zone_editor_requested,
+    bool &zone_action_menu, const character_action_guard &lifetime );
 void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
                                        cata_mp::inventory_activity_host_state &state,
                                        bool &zone_editor_requested, bool &zone_action_menu,
@@ -248,6 +305,12 @@ bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
         cata_mp::inventory_activity_client_state &view );
 void handle_client_post_construction_prompts( ccb::sim::WorldRuntime &rt,
         cata_mp::inventory_activity_client_state &view );
+void handle_client_remote_vehicle_prompt( ccb::sim::WorldRuntime &rt, Character &who,
+        cata_mp::inventory_activity_client_state &view );
+void handle_client_liquid_prompt( ccb::sim::WorldRuntime &rt, Character &who,
+                                  cata_mp::inventory_activity_client_state &view );
+void handle_client_craft_decision( ccb::sim::WorldRuntime &rt, Character &who,
+                                   cata_mp::inventory_activity_client_state &view );
 
 } // namespace ccb::internal::mp_split
 
