@@ -314,5 +314,18 @@ void world_session::reset_state( bool preserve_pending_client )
     client_radio_contacts.clear();
     client_host_spawned = false;
     stale_proxy_cleanup_done = false;
+    initial_state_culled = false;
+    client_host_has_avatar = true;
+    client_reject_code.clear();
+    client_roster.clear();
+    client_choice_resolver = {};
+    next_action_seq = 0;
+    choice_sequence = 0;
+    last_action_ack_seq = 0;
+    last_action_ack_status.clear();
+    last_action_ack_reason.clear();
+    if( !pending_host_start.has_value() ) {
+        pending_wait_hooks = {};
+    }
 }
 } // namespace cata_mp

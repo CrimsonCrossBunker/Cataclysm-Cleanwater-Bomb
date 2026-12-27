@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_MP_WORLD_SESSION_H
 #define CATA_SRC_MP_WORLD_SESSION_H
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -9,6 +10,7 @@
 #include <set>
 
 #include "core/world_services_fwd.h"
+#include "protocol/command.h"
 #include <vector>
 
 #include "session/multiplayer/mp_actor_binding.h"
@@ -19,6 +21,7 @@
 #include "session/multiplayer/mp_firearm.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_server.h"
+#include "session/multiplayer/mp_session_state_api.h"
 #include "session/multiplayer/mp_player_store.h"
 #include "session/multiplayer/mp_player_view.h"
 #include "session/multiplayer/mp_player_feedback.h"
@@ -68,6 +71,18 @@ struct remote_player_session {
     peer_observation observation;
     player_feedback_queue feedback;
     observer_message_queue observer_messages;
+    struct pending_peer_choice {
+        uint64_t request_seq = 0;
+        uint64_t action_seq = 0;
+        ccb::protocol::ChoiceSpec spec;
+        std::string suspended_command_json;
+        std::string suspended_action_json;
+        bool is_inventory_activity = false;
+    };
+    std::optional<pending_peer_choice> pending_choice;
+    uint64_t last_action_seq = 0;
+    std::string last_action_ack_json;
+    std::chrono::steady_clock::time_point wait_started_at{};
 };
 
 // Owned by one game/world lifecycle and accessed only by its simulation thread.
@@ -110,11 +125,27 @@ struct world_session {
         std::vector<radio_contact_view> client_radio_contacts;
         bool client_host_spawned = false;
         bool stale_proxy_cleanup_done = false;
+        bool initial_state_culled = false;
+        bool client_host_has_avatar = true;
+        std::string client_reject_code;
+        std::vector<mp_roster_entry> client_roster;
+        std::function<ccb::protocol::ChoiceAnswer( const ccb::protocol::ChoiceSpec & )>
+        client_choice_resolver;
+        uint64_t next_action_seq = 0;
+        uint64_t choice_sequence = 0;
+        uint64_t last_action_ack_seq = 0;
+        std::string last_action_ack_status;
+        std::string last_action_ack_reason;
+        server_wait_hooks pending_wait_hooks;
         struct host_start_request {
             uint16_t port = 0;
             std::string password;
             std::string version;
             int room_players = 0;
+            std::string bind_ip = "0.0.0.0";
+            bool host_has_avatar = true;
+            std::vector<std::string> mods;
+            std::string content_hash;
         };
         std::optional<host_start_request> pending_host_start;
 
