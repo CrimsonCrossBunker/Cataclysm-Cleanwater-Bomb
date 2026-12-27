@@ -94,6 +94,7 @@
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
+#include "legacy_frontends/mp_cli_startup.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapsharing.h"
@@ -364,14 +365,7 @@ struct cli_opts {
     std::string replay_record;
     std::string replay_play;
     std::string replay_report;
-    bool server_mode = false;
-    bool host_mode = false;
-    bool client_mode = false;
-    std::optional<int> host_players;
-    std::string client_host;
-    std::uint16_t client_port = 8080;
-    std::string client_name;
-    std::string server_password;
+    ccb::legacy_frontends::mp_cli::mp_cli_launch_config mp;
     std::string dev_bridge_bind;
     std::string dev_bridge_info;
     std::string dev_bridge_token;
@@ -677,12 +671,18 @@ std::vector<arg_handler> build_second_pass_dir_arguments()
 void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler> &out )
 {
     constexpr std::string_view section_default;
+    const auto client_handler = [&result]( int, const char **params ) -> int {
+        result.mp.client_mode = true;
+        return ccb::legacy_frontends::mp_cli::parse_client_endpoint(
+            params[0], result.mp.client_host, result.mp.port,
+            result.mp.port_explicit ) ? 1 : -1;
+    };
     const std::vector<arg_handler> mp_args = {{
             {
-                "--server", {}, "Run as dedicated headless multiplayer server",
+                "--server", {}, "Dedicated servers moved to ccb_server / ccb_headless --server",
                 section_default, 0,
                 [&result]( int, const char ** ) -> int {
-                    result.server_mode = true;
+                    result.mp.server_mode = true;
                     return 0;
                 }
             },
@@ -690,7 +690,7 @@ void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler>
                 "--host", {}, "Host a multiplayer session (listen server)",
                 section_default, 0,
                 [&result]( int, const char ** ) -> int {
-                    result.host_mode = true;
+                    result.mp.host_mode = true;
                     return 0;
                 }
             },
@@ -707,7 +707,7 @@ void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler>
                     {
                         return -1;
                     }
-                    result.host_players = players;
+                    result.mp.host_players = players;
                     return 1;
                 }
             },
@@ -716,7 +716,11 @@ void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler>
                 "UDP port for multiplayer server (default 8080)",
                 section_default, 1,
                 [&result]( int, const char **params ) -> int {
-                    result.client_port = static_cast<uint16_t>( std::stoi( params[0] ) );
+                    if( !ccb::legacy_frontends::mp_cli::parse_mp_port( params[0], result.mp.port ) )
+                    {
+                        return -1;
+                    }
+                    result.mp.port_explicit = true;
                     return 1;
                 }
             },
@@ -724,27 +728,25 @@ void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler>
                 "--password", "<string>", "Password for multiplayer server",
                 section_default, 1,
                 [&result]( int, const char **params ) -> int {
-                    result.server_password = params[0];
+                    result.mp.password = params[0];
                     return 1;
                 }
             },
             {
-                "--client", "<host:port>", "Connect to multiplayer server as client",
+                "--name", "<player>", "Player name for multiplayer session",
                 section_default, 1,
                 [&result]( int, const char **params ) -> int {
-                    result.client_mode = true;
-                    const std::string arg = params[0];
-                    const std::string::size_type colon = arg.rfind( ':' );
-                    if( colon != std::string::npos )
-                    {
-                        result.client_host = arg.substr( 0, colon );
-                        result.client_port = static_cast<uint16_t>( std::stoi( arg.substr( colon + 1 ) ) );
-                    } else
-                    {
-                        result.client_host = arg;
-                    }
+                    result.mp.player_name = params[0];
                     return 1;
                 }
+            },
+            {
+                "--client", "<host[:port]>", "Connect to multiplayer server as client",
+                section_default, 1, client_handler
+            },
+            {
+                "--connect", "<host[:port]>", "Alias for --client",
+                section_default, 1, client_handler
             }
         }
     };
@@ -780,10 +782,6 @@ cli_opts parse_commandline( int argc, const char **argv )
 
     process_args( argv, argc, first_pass_arguments );
     process_args( argv, argc, second_pass_arguments );
-    if( result.host_players && ( !result.host_mode || result.client_mode || result.server_mode ) ) {
-        std::cerr << "--host-players requires --host.\n";
-        std::exit( EXIT_FAILURE );
-    }
 
     return result;
 }
@@ -1238,12 +1236,16 @@ ccb::session::SimThreadStats run_sim_thread_session(
 void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
 {
     ccb::sim::session::clear_process_quit_requested();
-    main_menu::queued_world_to_load = std::move( cli.world );
-
+    if( !cli.mp.host_mode && !cli.mp.client_mode ) {
+        main_menu::queued_world_to_load = std::move( cli.world );
+    }
     while( true ) {
         {
             main_menu menu;
             if( !menu.opening_screen() ) {
+                if( ccb::legacy_frontends::mp_cli::take_cli_launch_failed() ) {
+                    close_game( EXIT_FAILURE );
+                }
                 break;
             }
         }
@@ -1354,6 +1356,12 @@ int main( int argc, const char *argv[] )
     MAP_SHARING::setDefaults();
 
     cli_opts cli = parse_commandline( argc, const_cast<const char **>( argv ) );
+    if( cli.mp.server_mode ) {
+        return ccb::legacy_frontends::mp_cli::reject_tiles_server_flag();
+    }
+    if( !ccb::legacy_frontends::mp_cli::validate_mp_cli_launch( cli.mp ) ) {
+        return 2;
+    }
 
 #if defined(HEADLESS)
     // This backend has no interactive input device. Reject unsupported launches
@@ -1366,9 +1374,7 @@ int main( int argc, const char *argv[] )
     }
 #endif
 
-    if( !cli.server_mode ) {
-        ccb::legacy_frontends::menus::register_legacy_prompt_ports();
-    }
+    ccb::legacy_frontends::menus::register_legacy_prompt_ports();
 
     validate_directories();
     initialize_debugging();
@@ -1485,23 +1491,16 @@ int main( int argc, const char *argv[] )
 
     // Multiplayer mode setup
 #ifdef MP_ENABLED
-    if( cli.server_mode ) {
-        cata_mp::set_server_mode( true );
-    } else if( cli.client_mode ) {
-        cata_mp::set_client_mode( true );
-        cata_mp::client_connect( cli.client_host, cli.client_port,
-                                 cli.client_name, cli.server_password,
-                                 getVersionString() );
-    } else if( cli.host_mode ) {
-        if( !cata_mp::mp_request_host_session( cli.client_port, cli.server_password,
-                                               getVersionString(),
-                                               cli.host_players.value_or( cata_mp::default_room_players ) ) ) {
+    if( cli.mp.host_mode || cli.mp.client_mode ) {
+        cli.mp.world_name = cli.world;
+        const int cap = cli.mp.host_players.value_or( cata_mp::default_room_players );
+        if( cli.mp.host_mode && !cata_mp::mp_request_host_session(
+                cli.mp.port, cli.mp.password, getVersionString(), cap ) ) {
             close_game( EXIT_FAILURE );
         }
-        printf( "[ccb-mp] Host armed on port %d; starts after world load\n", cli.client_port );
+        ccb::legacy_frontends::mp_cli::set_pending_cli_launch( cli.mp );
     }
 #endif
-
     load_static_game_data( cli );
 
     initialize_imgui();
