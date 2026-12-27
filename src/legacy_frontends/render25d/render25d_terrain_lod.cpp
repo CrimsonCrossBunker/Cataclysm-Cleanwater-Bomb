@@ -31,7 +31,7 @@ constexpr float LOD_LEVEL_HEIGHT = 1.38f;
 constexpr float LOD_VERT_SCALE = static_cast<float>( LOD_LEVEL_HEIGHT / north_america::floor_height_m );
 constexpr int CHUNK_CELLS = 8;
 constexpr int CHUNK_VERTS_SIDE = CHUNK_CELLS + 1;
-constexpr std::size_t MAX_CACHED_CHUNKS = 512;
+constexpr std::size_t MAX_CACHED_CHUNKS = 2048;
 constexpr int MAX_CHUNKS_BUILT_PER_FRAME = 4;
 constexpr double MAX_BUILD_MS_PER_FRAME = 2.5;
 constexpr int ORIGIN_RESET_DIST = 4096;
@@ -414,9 +414,9 @@ void reset_lod_cache( lod_terrain_state &st, const WORLD *world,
     st.index_count = 0;
 }
 
-void evict_lru_if_needed( lod_terrain_state &st )
+void evict_lru_if_needed( lod_terrain_state &st, const std::size_t cap )
 {
-    while( st.chunks.size() >= MAX_CACHED_CHUNKS && !st.lru.empty() ) {
+    while( st.chunks.size() >= cap && !st.lru.empty() ) {
         const lod_chunk_key oldest = st.lru.front();
         st.lru.pop_front();
         st.chunks.erase( oldest );
@@ -646,7 +646,7 @@ bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam )
             if( built >= MAX_CHUNKS_BUILT_PER_FRAME || elapsed_ms >= MAX_BUILD_MS_PER_FRAME ) {
                 continue;
             }
-            evict_lru_if_needed( st );
+            evict_lru_if_needed( st, std::max( MAX_CACHED_CHUNKS, visible.size() + 64 ) );
             lod_chunk_data data = build_lod_chunk( st, runtime, c.key, elev_on, na_active );
             st.lru.push_back( c.key );
             data.lru_it = std::prev( st.lru.end() );
@@ -670,7 +670,11 @@ bool prepare_lod_terrain( context_25d &ctx, const camera_3d_state &cam )
     st.pending_verts.reserve( ready.size() * CHUNK_VERTS_SIDE * CHUNK_VERTS_SIDE );
     st.pending_indices.reserve( ready.size() * CHUNK_CELLS * CHUNK_CELLS * 6 );
     for( const lod_chunk_key &k : ready ) {
-        const lod_chunk_data &chunk = st.chunks.at( k );
+        const auto it = st.chunks.find( k );
+        if( it == st.chunks.end() ) {
+            continue;
+        }
+        const lod_chunk_data &chunk = it->second;
         const int step = LOD_RINGS[static_cast<std::size_t>( k.lod )].step;
         const int span = CHUNK_CELLS * step;
         append_visible_chunk( chunk, k.cx * span, k.cy * span, step, k.lod == 0,
