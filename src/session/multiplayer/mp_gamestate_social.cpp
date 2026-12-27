@@ -72,7 +72,7 @@ static std::vector<std::string> mp_local_template_names()
 static void mp_send_payload( world_session &session, const std::string &payload,
                              const peer_admission &recipient )
 {
-    if( is_host_mode( session ) ) {
+    if( is_mp_mode( session ) || is_hosting( session ) ) {
         auto srv = cata_mp::get_active_server( session );
         if( srv ) {
             srv->post_send( recipient, payload + "\n" );
