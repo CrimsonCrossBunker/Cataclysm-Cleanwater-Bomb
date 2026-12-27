@@ -86,8 +86,10 @@ ccb.runtime.handler("perk_grack_pack", function(context)
     local id = services.types.id
     local character = context.character
     local activity = services.activities.assign_timed(
-        character, id("activity", "ACT_GENERIC_EOC"), services.time.duration_from_turns(1.5))
+        character, id("activity", "ACT_GENERIC_EOC"), services.time.duration_from_turns(1))
     if not activity.ok then error(activity.error.message) end
+    local adjusted = services.characters.adjust(character, { moves = -50 })
+    if not adjusted.ok then error(adjusted.error.message) end
     local cast = services.characters.cast_spell(
         character, id("spell", "perk_GRACKEN_FRIENDSHIP_spell"), { targeted = true })
     if not cast.ok then error(cast.error.message) end

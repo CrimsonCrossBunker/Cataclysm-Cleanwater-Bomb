@@ -184,8 +184,22 @@ local function scale_calories(character, factor)
 end
 
 local function assign_shift_activity(character, turns)
-    value(services.activities.assign_timed(
-        character, id("activity", "ACT_GENERIC_EOC"), services.time.duration_from_turns(turns)))
+    if turns == nil or turns <= 0 then
+        return
+    end
+    local total_moves = math.floor(turns * 100 + 0.5)
+    if total_moves <= 0 then
+        return
+    end
+    local whole_turns = math.floor(total_moves / 100)
+    local extra_moves = total_moves % 100
+    if whole_turns >= 1 then
+        value(services.activities.assign_timed(
+            character, id("activity", "ACT_GENERIC_EOC"), services.time.duration_from_turns(whole_turns)))
+    end
+    if extra_moves > 0 then
+        value(services.characters.adjust(character, { moves = -extra_moves }))
+    end
 end
 
 local full_forms = {

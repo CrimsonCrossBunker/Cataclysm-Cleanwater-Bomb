@@ -1482,4 +1482,41 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         CHECK( inventor.due( actor ) == due );
     }
 }
+
+TEST_CASE( "xedra_vampire_blood_powers_activate_with_subturn_durations",
+           "[.][mods][xedra_evolved]" )
+{
+    clear_avatar();
+    avatar &player = get_avatar();
+    cata::lua_platform::runtime_world_ready( true );
+
+    player.set_mutation( trait_VAMPIRE );
+    player.set_mutation( trait_id( "VAMPIRIC_RESILIENCE" ) );
+    player.set_mutation( trait_id( "COAGULANTWEAVE" ) );
+    player.set_mutation( trait_id( "VAMPIRE_BLIND_THE_SUN" ) );
+    player.add_effect( effect_vampire_virus, 1_turns, true, 1 );
+    ccb::domains::character::vitamin_set( player, vitamin_human_blood_vitamin, 2000 );
+
+    player.set_moves( 100 );
+    player.activate_mutation( trait_id( "VAMPIRIC_RESILIENCE" ) );
+    CHECK( player.has_effect( efftype_id( "effect_vampiric_resilience" ) ) );
+    CHECK( player.mind().activity.is_null() );
+    CHECK( player.get_moves() == 75 );
+    CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 1850 );
+
+    player.set_moves( 100 );
+    player.activate_mutation( trait_id( "COAGULANTWEAVE" ) );
+    CHECK( player.has_effect( efftype_id( "blood_weave" ) ) );
+    CHECK( player.mind().activity.is_null() );
+    CHECK( player.get_moves() == 25 );
+    CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 1350 );
+
+    player.set_moves( 100 );
+    player.activate_mutation( trait_id( "VAMPIRE_BLIND_THE_SUN" ) );
+    CHECK( player.has_effect( efftype_id( "vampire_blind_the_sun" ) ) );
+    CHECK( player.mind().activity.id() == activity_id( "ACT_GENERIC_EOC" ) );
+    CHECK( player.mind().activity.moves_total == 100 );
+    CHECK( player.get_moves() == 75 );
+    CHECK( player.vitamin_get( vitamin_human_blood_vitamin ) == 350 );
+}
 #endif
