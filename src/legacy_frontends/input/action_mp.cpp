@@ -515,6 +515,14 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
         character_ui::disp_morale( player_character );
         return false;
     }
+    if( act == ACTION_COOP_CHAT ) {
+        cata_mp::mp_open_chat();
+        return false;
+    }
+    if( act == ACTION_COOP_SESSION ) {
+        cata_mp::mp_open_session_menu();
+        return false;
+    }
     if( act == ACTION_SUICIDE ) {
         add_msg( m_info, _( "Abandoning a character is unavailable to co-op guests." ) );
         return false;
