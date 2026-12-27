@@ -4,18 +4,23 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
+#include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/character.h"
 #include "domains/game/game_internal.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/map/gates.h"
+#include "domains/map/line.h"
 #include "domains/map/map.h"
+#include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -110,6 +115,104 @@ bool try_subtile_door_step( Character &you, map &m, const tripoint_bub_ms &refre
     if( you.is_auto_moving() ) {
         ccb::domains::character::defer_move( you, dest_loc );
     }
+    out_result = true;
+    return true;
+}
+
+bool can_step_onto_subtile_entry_tile( Character &you, map &m, const tripoint_bub_ms &dest_loc )
+{
+    if( !m.passable_ter_furn( dest_loc ) ) {
+        return false;
+    }
+    const std::vector<field_type_id> impassable_fields =
+        ccb::domains::maps::get_impassable_field_type_ids_at( m, dest_loc );
+    return impassable_fields.empty() || you.is_immune_fields( impassable_fields );
+}
+
+void unboard_other_vehicle_if_present( Character &you, map &m, const tripoint_bub_ms &you_pos,
+                                       const int64_t veh0_uid )
+{
+    const optional_vpart_position prev_vp = m.veh_at( you_pos );
+    if( !prev_vp || prev_vp->vehicle().uid().get_value() != veh0_uid ) {
+        return;
+    }
+    vehicle &prev_veh = prev_vp->vehicle();
+    const int prev_part = prev_veh.find_passenger_part( you );
+    if( prev_part >= 0 && prev_veh.get_passenger( prev_part ) == &you ) {
+        ccb::domains::maps::unboard_vehicle( m, vpart_reference( prev_veh, prev_part ), &you );
+    }
+}
+
+bool try_subtile_external_entry( Character &you, map &m, const tripoint_bub_ms &you_pos,
+                                 const tripoint_bub_ms &dest_loc, vehicle *const veh0,
+                                 vehicle &veh1, const int entry_seat,
+                                 const walk_move_choices *const choices, const bool local_input,
+                                 const std::function<bool()> &at_origin, bool &out_result )
+{
+    // Sub-tile raycasting already proved a clear doorway path to entry_seat; handle
+    // boarding directly when an unrelated obstacle shares the rounded 1m world tile.
+    if( ( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) ||
+        you.get_grab_type() != object_type::NONE ||
+        !can_step_onto_subtile_entry_tile( you, m, dest_loc ) ) {
+        return false;
+    }
+    if( you.is_mounted() ) {
+        you.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
+        out_result = false;
+        return true;
+    }
+    Character *const occupant = veh1.get_passenger( entry_seat );
+    if( occupant != nullptr && occupant != &you ) {
+        if( occupant->is_npc() && local_input ) {
+            ccb::internal::game_split::open_npc_menu( *occupant->as_npc() );
+        } else {
+            you.add_msg_if_player( m_info, _( "That seat is occupied by %s." ),
+                                   occupant->disp_name() );
+        }
+        out_result = false;
+        return true;
+    }
+    const int64_t vid = veh1.uid().get_value();
+    const int64_t veh0_uid = veh0 != nullptr ? veh0->uid().get_value() : 0;
+    const bool was_in_veh0 = veh0 != nullptr && veh0 != &veh1 && you.body_state().in_vehicle;
+    if( !authorize_subtile_veh( you, veh1, choices, local_input, at_origin ) ) {
+        out_result = false;
+        return true;
+    }
+    const optional_vpart_position refreshed = m.veh_at( dest_loc );
+    if( !refreshed || refreshed->vehicle().uid().get_value() != vid ||
+        !can_step_onto_subtile_entry_tile( you, m, dest_loc ) ) {
+        out_result = false;
+        return true;
+    }
+    vehicle &rveh = refreshed->vehicle();
+    int live_door = -1;
+    bool live_solid = false;
+    const int live_seat = rveh.find_entry_seat_and_door(
+                              you_pos, m, dest_loc, live_door, live_solid );
+    if( live_seat < 0 || live_door >= 0 || live_solid || !rveh.can_stand_on_part( live_seat ) ||
+        rveh.bub_part_pos( m, live_seat ) != dest_loc ) {
+        out_result = false;
+        return true;
+    }
+    Character *const live_occ = rveh.get_passenger( live_seat );
+    if( live_occ != nullptr && live_occ != &you ) {
+        you.add_msg_if_player( m_info, _( "That seat is occupied by %s." ),
+                               live_occ->disp_name() );
+        out_result = false;
+        return true;
+    }
+    if( was_in_veh0 ) {
+        unboard_other_vehicle_if_present( you, m, you_pos, veh0_uid );
+    }
+    const bool diag = trigdist && you_pos.x() != dest_loc.x() && you_pos.y() != dest_loc.y();
+    const int move_cost = std::max(
+                              25, ccb::domains::character::run_cost(
+                                  you, rveh.part( live_seat ).move_penalty() + 4, diag, dest_loc ) );
+    you.mod_moves( -move_cost );
+    ccb::domains::character::burn_move_stamina( you, move_cost );
+    ccb::domains::character::make_footstep_noise( you );
+    ccb::domains::maps::board_vehicle_part( m, rveh, live_seat, &you );
     out_result = true;
     return true;
 }
@@ -232,6 +335,11 @@ bool handle_subtile_vehicle_step( Character &you, map &m, const tripoint_bub_ms 
                                           choices, local_input, at_origin,
                                           subtile_door_opts{ true, true, true, true, true },
                                           out_result );
+        }
+        if( entry_seat >= 0 && vp1.obstacle_at_part() &&
+            try_subtile_external_entry( you, m, you_pos, dest_loc, veh0, *veh1, entry_seat,
+                                        choices, local_input, at_origin, out_result ) ) {
+            return true;
         }
         if( entry_seat < 0 && blocked_solid && vp1.standing_part() ) {
             you.add_msg_if_player( m_info, _( "There is no open door on this side of the %s." ),
