@@ -211,7 +211,9 @@ class turret_cpu
     public:
         turret_cpu() = default;
         turret_cpu( const turret_cpu & );
+        turret_cpu( turret_cpu && ) noexcept;
         turret_cpu &operator=( const turret_cpu & );
+        turret_cpu &operator=( turret_cpu && ) noexcept;
         ~turret_cpu();
 };
 

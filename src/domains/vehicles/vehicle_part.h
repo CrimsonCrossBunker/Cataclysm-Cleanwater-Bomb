@@ -62,6 +62,11 @@ struct vehicle_part {
         vehicle_part( const vpart_id &type, item &&base );
         // constructs part with \p type and std::move()-ing \p base as part's base, installed_with as salvageable components
         vehicle_part( const vpart_id &type, item &&base, std::vector<item> &installed_with );
+        vehicle_part( const vehicle_part & ) = default;
+        vehicle_part( vehicle_part && ) = default;
+        vehicle_part &operator=( const vehicle_part & ) = default;
+        vehicle_part &operator=( vehicle_part && ) = default;
+        ~vehicle_part() = default;
 
         // gets reference to the current base item
         const item &get_base() const;
@@ -111,8 +116,9 @@ struct vehicle_part {
             void serialize( JsonOut &json ) const;
         };
 
+        using carried_stack_t = std::stack<carried_part_data, std::vector<carried_part_data>>;
         // each time this vehicle part is racked this will push the data required to unrack to stack
-        std::stack<carried_part_data> carried_stack;
+        carried_stack_t carried_stack;
 
         /** Specific type of fuel, charges or ammunition currently contained by a part */
         itype_id ammo_current() const;

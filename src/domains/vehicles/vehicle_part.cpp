@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 #include "domains/items/ammo.h"
 #include "domains/systems/debug.h"
@@ -34,6 +35,12 @@
 
 static const ammotype ammo_plutonium( "plutonium" );
 static const itype_id itype_battery( "battery" );
+
+static_assert( std::is_nothrow_move_constructible_v<vehicle_part>,
+               "vehicle_part must be nothrow move-constructible so std::vector<vehicle_part> "
+               "reallocations move parts instead of copying and regenerating item UIDs" );
+static_assert( std::is_nothrow_move_assignable_v<vehicle_part>,
+               "vehicle_part must be nothrow move-assignable" );
 
 /*-----------------------------------------------------------------------------
  *                              VEHICLE_PART
@@ -162,7 +169,8 @@ std::string vehicle_part::name( bool with_prefix ) const
         res += string_format( "(dam %d,deg %d)", base.damage_level( true ), base.degradation() );
     }
     if( with_prefix ) {
-        res += ccb::domains::items::damage_indicator( base ) + ccb::domains::items::degradation_symbol( base ) + " ";
+        res += ccb::domains::items::damage_indicator( base ) + ccb::domains::items::degradation_symbol(
+                   base ) + " ";
         if( !base.type->degrade_increments() ) {
             res += " "; // aligns names when printing degrading and non-degrading parts with prefixes
         }
@@ -359,7 +367,8 @@ int vehicle_part::item_capacity( const itype_id &stuffing_id ) const
                             static_cast<int>( ccb::domains::items::get_total_weight_capacity( base ) / stuffing->weight );
 
     if( stuffing->count_by_charges() ) {
-        max_amount_volume = stuffing->charges_per_volume( ccb::domains::items::get_volume_capacity( base ) );
+        max_amount_volume = stuffing->charges_per_volume( ccb::domains::items::get_volume_capacity(
+                base ) );
     } else {
         max_amount_volume = ccb::domains::items::get_volume_capacity( base ) / stuffing->volume;
     }

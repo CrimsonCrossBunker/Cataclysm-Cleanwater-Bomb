@@ -76,6 +76,8 @@ static const itype_id itype_water_clean( "water_clean" );
 static const itype_id itype_water_purifier( "water_purifier" );
 
 turret_cpu::~turret_cpu() = default;
+turret_cpu::turret_cpu( turret_cpu && ) noexcept = default;
+turret_cpu &turret_cpu::operator=( turret_cpu && ) noexcept = default;
 
 // rhs is intentionally ignored; assignment resets the cached brain.
 // NOLINTNEXTLINE(bugprone-unhandled-self-assignment,cert-oop54-cpp)
