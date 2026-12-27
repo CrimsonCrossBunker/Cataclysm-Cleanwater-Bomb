@@ -9,10 +9,12 @@
 #include <map>
 #include <stdexcept>
 #include <thread>
+#include <vector>
 
 #include "domains/game/world_identity.h"
-#include "session/multiplayer/mp_protocol.h"
+#include "domains/systems/json.h"
 #include "session/multiplayer/mp_player_identity.h"
+#include "session/multiplayer/mp_protocol.h"
 #include "session/multiplayer/mp_renet_transport.h"
 
 namespace cata_mp
@@ -24,8 +26,18 @@ struct client_connection::impl {
     bool active = false;
     bool joined = false;
     bool disconnected_reported = false;
-    std::string pending_join;
+    bool host_has_avatar = true;
+    int max_players = 4;
+    bool resumed = false;
+    std::string pending_name;
+    std::string pending_password;
+    std::string pending_version;
+    std::vector<std::string> pending_mods;
+    std::string pending_content_hash;
+    std::string pending_world_id;
     std::string connect_error;
+    std::string reject_code;
+    std::string disconnect_reason;
     std::string identity_scope;
     std::string welcome_message;
     std::deque<std::string> incoming;
@@ -35,32 +47,93 @@ struct client_connection::impl {
         active = false;
         joined = false;
         disconnected_reported = false;
+        host_has_avatar = true;
+        max_players = 4;
+        resumed = false;
         incoming.clear();
-        pending_join.clear();
+        pending_name.clear();
+        pending_password.clear();
+        pending_version.clear();
+        pending_mods.clear();
+        pending_content_hash.clear();
+        pending_world_id.clear();
         identity_scope.clear();
         welcome_message.clear();
     }
 
     std::string resolve_server( const std::string &host, uint16_t port ) {
-        // Retain hostname support. The actual connection is UDP and is bounded by
-        // the handshake deadline; no unrelated TCP probe may gate it.
+        std::string host_clean = host;
+        if( host_clean.size() >= 2 && host_clean.front() == '[' && host_clean.back() == ']' ) {
+            host_clean = host_clean.substr( 1, host_clean.size() - 2 );
+        }
+        asio::error_code addr_err;
+        const asio::ip::address direct = asio::ip::make_address( host_clean, addr_err );
+        if( !addr_err ) {
+            return format_socket_endpoint( direct.to_string(), port );
+        }
+        // Retain hostname support. Prefer IPv4 when both exist (e.g. localhost -> 127.0.0.1)
+        // so local IPv4 hosts stay reachable, while still supporting IPv6-only hostnames.
         asio::io_context io;
         asio::ip::udp::resolver resolver( io );
         asio::error_code error;
-        const auto endpoints = resolver.resolve( asio::ip::udp::v4(), host, std::to_string( port ), error );
+        const auto endpoints = resolver.resolve( host_clean, std::to_string( port ), error );
         if( error || endpoints.empty() ) {
             connect_error = "Could not resolve server address: " + error.message();
             return {};
         }
-        return endpoints.begin()->endpoint().address().to_string() + ":" + std::to_string( port );
+        for( const auto &entry : endpoints ) {
+            const asio::ip::address addr = entry.endpoint().address();
+            if( addr.is_v4() ) {
+                return format_socket_endpoint( addr.to_string(), port );
+            }
+        }
+        return format_socket_endpoint( endpoints.begin()->endpoint().address().to_string(), port );
     }
 
-    std::string handshake( const std::string &type, const std::string &name,
-                           const std::string &password, const std::string &version ) {
-        return "{\"type\":" + wire_quote( type ) + ",\"transport\":\"ccb-renet-2\",\"name\":" +
-               wire_quote( name ) + ",\"password\":" + wire_quote( password ) +
-               ",\"version\":" + wire_quote( version ) + "}";
+    std::string build_handshake( const std::string &type, const std::string &name,
+                                 const std::string &password, const std::string &version,
+                                 const std::vector<std::string> &mods,
+                                 const std::string &content_hash,
+                                 const std::string &world_id_str = {},
+                                 const player_credentials *player = nullptr ) {
+        std::string out;
+        JsonOut writer( out );
+        writer.start_object();
+        writer.member( "type", type );
+        writer.member( "transport", "ccb-renet-2" );
+        writer.member( "protocol_version", mp_protocol_version );
+        writer.member( "name", name );
+        writer.member( "password", password );
+        writer.member( "version", version );
+        writer.member( "content_hash", content_hash );
+        writer.member( "mods" );
+        writer.start_array();
+        for( const std::string &mod : mods ) {
+            writer.write( mod );
+        }
+        writer.end_array();
+        if( !world_id_str.empty() ) {
+            writer.member( "world_id", world_id_str );
+        }
+        if( player != nullptr ) {
+            writer.member( "player_id", player->id.str() );
+            writer.member( "resume_secret", player->resume_secret );
+        }
+        writer.end_object();
+        return out;
     }
+
+    void reply_pong( uint64_t seq, uint64_t host_ms ) {
+        std::string pong;
+        JsonOut writer( pong );
+        writer.start_object();
+        writer.member( "type", "pong" );
+        writer.member( "seq", seq );
+        writer.member( "host_ms", host_ms );
+        writer.end_object();
+        transport.send( 0, renet_channel::unreliable, pong );
+    }
+
     bool client_recv_pop( std::string &out ) {
         if( !incoming.empty() ) {
             out = std::move( incoming.front() );
@@ -70,23 +143,114 @@ struct client_connection::impl {
         if( !active ) {
             return false;
         }
-        for( const renet_packet &packet : transport.drain( 1 ) ) {
-            if( decode_game_packet( packet.payload, out ) ) {
-                return true;
+        while( true ) {
+            const auto batch = transport.drain( 1 );
+            if( batch.empty() ) {
+                break;
             }
+            std::string decoded;
+            if( !decode_game_packet( batch[0].payload, decoded ) ) {
+                continue;
+            }
+            handshake_message parsed;
+            if( read_handshake_message( decoded, parsed ) ) {
+                const std::string &msg_type = parsed.fields["type"];
+                if( msg_type == "ping" && parsed.seq && parsed.host_ms ) {
+                    reply_pong( *parsed.seq, *parsed.host_ms );
+                    continue;
+                }
+                if( msg_type == "welcome" && parsed.resumed ) {
+                    resumed = *parsed.resumed;
+                } else if( msg_type == "reject" ) {
+                    reject_code = parsed.fields["code"];
+                    disconnect_reason = parsed.fields["reason"];
+                } else if( msg_type == "server_shutdown" ) {
+                    disconnect_reason = parsed.fields["reason"];
+                }
+            }
+            out = std::move( decoded );
+            return true;
         }
         if( !transport.status().connected && !disconnected_reported ) {
             disconnected_reported = true;
-            out = "{\"type\":\"state\",\"connected\":false}";
+            const std::string err = transport.last_error();
+            if( disconnect_reason.empty() && !err.empty() ) {
+                disconnect_reason = err;
+            }
+            std::string state_msg;
+            JsonOut writer( state_msg );
+            writer.start_object();
+            writer.member( "type", "state" );
+            writer.member( "connected", false );
+            if( !disconnect_reason.empty() ) {
+                writer.member( "reason", disconnect_reason );
+            }
+            writer.end_object();
+            out = std::move( state_msg );
             return true;
         }
         return false;
     }
 
+    bool handle_probe_reply( const std::string &address, const std::string &message,
+                             const std::string &name, const std::string &password,
+                             const std::string &version, const std::vector<std::string> &mods,
+                             const std::string &content_hash, bool &accepted ) {
+        accepted = false;
+        handshake_message parsed;
+        if( !read_handshake_message( message, parsed ) ) {
+            return false;
+        }
+        const std::string &msg_type = parsed.fields["type"];
+        if( msg_type == "reject" || msg_type == "error" ) {
+            reject_code = parsed.fields["code"];
+            connect_error = !parsed.fields["reason"].empty()
+                            ? parsed.fields["reason"]
+                            : parsed.fields["message"];
+            disconnect_reason = connect_error;
+            close_client();
+            return true;
+        }
+        if( msg_type != "welcome" || parsed.fields["transport"] != "ccb-renet-2" ) {
+            return false;
+        }
+        if( parsed.protocol_version && *parsed.protocol_version != mp_protocol_version ) {
+            reject_code = "protocol_mismatch";
+            connect_error = "Incompatible server protocol version";
+            close_client();
+            return true;
+        }
+        world_id world;
+        try {
+            world = world_id( parsed.fields["world_id"] );
+        } catch( const std::invalid_argument & ) {
+            connect_error = "Host supplied no valid persistent world identity";
+            close_client();
+            return true;
+        }
+        host_has_avatar = parsed.host_has_avatar.value_or( true );
+        max_players = parsed.max_players.value_or( 4 );
+        welcome_message = message;
+        pending_name = name;
+        pending_password = password;
+        pending_version = version;
+        pending_mods = mods;
+        pending_content_hash = content_hash;
+        pending_world_id = world.str();
+        identity_scope = address;
+        incoming.push_back( message );
+        mp_log( "[ccb-mp] Renet host accepted connection to " + address );
+        accepted = true;
+        return true;
+    }
+
     bool client_connect( const std::string &host, uint16_t port, const std::string &name,
-                         const std::string &password, const std::string &version ) {
+                         const std::string &password, const std::string &version,
+                         const std::vector<std::string> &mods ) {
         close_client();
         connect_error.clear();
+        reject_code.clear();
+        disconnect_reason.clear();
         if( !transport.available() ) {
             connect_error = transport.last_error();
             close_client();
@@ -103,43 +267,26 @@ struct client_connection::impl {
             return false;
         }
         active = true;
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 5 );
-        const std::string probe = handshake( "version_probe", name, password, version );
-        if( probe.size() > 16384 ||
-            !transport.send( 0, renet_channel::reliable_ordered, probe ) ) {
+        const std::string hash = compute_content_hash( mods );
+        const std::string probe = build_handshake( "version_probe", name, password, version,
+                                  mods, hash );
+        if( probe.size() > 65536 ||
+            !transport.send( 0, renet_channel::reliable_ordered, encode_game_packet( probe ) ) ) {
             connect_error = "Could not send multiplayer handshake";
             close_client();
             return false;
         }
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 5 );
         while( std::chrono::steady_clock::now() < deadline ) {
             for( const renet_packet &packet : transport.drain( 32 ) ) {
                 std::string message;
-                std::map<std::string, std::string> fields;
-                if( !decode_game_packet( packet.payload, message ) || !read_handshake( message, fields ) ) {
+                if( !decode_game_packet( packet.payload, message ) ) {
                     continue;
                 }
-                if( fields["type"] == "error" ) {
-                    connect_error = fields["message"];
-                    close_client();
-                    return false;
-                }
-                if( fields["type"] == "welcome" && fields["transport"] == "ccb-renet-2" ) {
-                    world_id world;
-                    try {
-                        world = world_id( fields["world_id"] );
-                    } catch( const std::invalid_argument & ) {
-                        connect_error = "Host supplied no valid persistent world identity";
-                        close_client();
-                        return false;
-                    }
-                    welcome_message = message;
-                    pending_join = handshake( "join", name, password, version );
-                    pending_join.pop_back();
-                    pending_join += ",\"world_id\":" + wire_quote( world.str() ) + "}";
-                    identity_scope = address;
-                    incoming.push_back( message );
-                    mp_log( "[ccb-mp] Renet host accepted connection to " + address );
-                    return true;
+                bool accepted = false;
+                if( handle_probe_reply( address, message, name, password, version, mods,
+                                        hash, accepted ) ) {
+                    return accepted;
                 }
             }
             std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
@@ -150,19 +297,20 @@ struct client_connection::impl {
     }
 
     void client_send_join( const player_credentials &player ) {
-        if( !active || joined || pending_join.empty() ) {
+        if( !active || joined || pending_world_id.empty() ) {
             return;
         }
         if( !player.valid() ) {
             connect_error = "Persistent player identity is required";
             return;
         }
-        const std::string join = pending_join.substr( 0, pending_join.size() - 1 ) +
-                                 ",\"player_id\":" + wire_quote( player.id.str() ) +
-                                 ",\"resume_secret\":" + wire_quote( player.resume_secret ) + "}";
-        joined = transport.send( 0, renet_channel::reliable_ordered, join );
+        const std::string join = build_handshake( "join", pending_name, pending_password,
+                                 pending_version, pending_mods,
+                                 pending_content_hash, pending_world_id, &player );
+        joined = transport.send( 0, renet_channel::reliable_ordered, encode_game_packet( join ) );
         if( joined ) {
-            pending_join.clear();
+            pending_world_id.clear();
+            pending_password.clear();
         }
     }
 
@@ -214,7 +362,7 @@ void client_connection::reset()
 bool client_connection::pending_admission() const
 {
     return enabled() && impl_ && impl_->active && !impl_->joined &&
-           !impl_->pending_join.empty();
+           !impl_->pending_world_id.empty();
 }
 
 bool client_connection::transport_running() const
@@ -238,17 +386,27 @@ void client_connection::prepare_for_world_load()
 
 bool client_connection::connect( const std::string &host, uint16_t port,
                                  const std::string &name, const std::string &password,
-                                 const std::string &version )
+                                 const std::string &version, const std::vector<std::string> &mods )
 {
     if( !impl_ ) {
         impl_ = std::make_unique<impl>();
     }
-    return impl_->client_connect( host, port, name, password, version );
+    return impl_->client_connect( host, port, name, password, version, mods );
 }
 
 std::string client_connection::error() const
 {
     return impl_ ? impl_->connect_error : std::string();
+}
+
+std::string client_connection::reject_code() const
+{
+    return impl_ ? impl_->reject_code : std::string();
+}
+
+std::string client_connection::disconnect_reason() const
+{
+    return impl_ ? impl_->disconnect_reason : std::string();
 }
 
 std::string client_connection::identity_scope() const
@@ -259,6 +417,21 @@ std::string client_connection::identity_scope() const
 std::string client_connection::welcome() const
 {
     return impl_ ? impl_->welcome_message : std::string();
+}
+
+bool client_connection::host_has_avatar() const
+{
+    return impl_ ? impl_->host_has_avatar : true;
+}
+
+int client_connection::max_players() const
+{
+    return impl_ ? impl_->max_players : 4;
+}
+
+bool client_connection::resumed() const
+{
+    return impl_ && impl_->resumed;
 }
 
 void client_connection::send_join( const player_credentials &player )

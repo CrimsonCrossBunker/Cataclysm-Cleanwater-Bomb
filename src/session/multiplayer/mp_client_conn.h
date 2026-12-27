@@ -2,10 +2,11 @@
 #ifndef CATA_SRC_MP_CLIENT_CONN_H
 #define CATA_SRC_MP_CLIENT_CONN_H
 
-#include <cstdint>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace cata_mp
 {
@@ -31,10 +32,16 @@ class client_connection
         bool transport_running() const;
         bool connected() const;
         bool connect( const std::string &host, uint16_t port, const std::string &name,
-                      const std::string &password, const std::string &version );
+                      const std::string &password, const std::string &version,
+                      const std::vector<std::string> &mods = {} );
         std::string error() const;
+        std::string reject_code() const;
+        std::string disconnect_reason() const;
         std::string identity_scope() const;
         std::string welcome() const;
+        bool host_has_avatar() const;
+        int max_players() const;
+        bool resumed() const;
         void send_join( const player_credentials &player );
         bool join_is_sent() const;
         void send( const std::string &json );
