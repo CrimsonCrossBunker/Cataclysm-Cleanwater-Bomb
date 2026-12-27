@@ -213,7 +213,10 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
         }
     } else if( doors::can_unlock_door( here, who, dest_pos ) ) {
         if( !who.is_hallucination() ) {
-            doors::unlock_door( here, who, dest_pos );
+            if( !doors::unlock_door( here, who, dest_pos ) ) {
+                who.path.clear();
+                who.set_moves( 0 );
+            }
         } else {
             who.mod_moves( -who.get_speed() );
             moved = true;

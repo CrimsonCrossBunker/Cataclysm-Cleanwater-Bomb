@@ -433,8 +433,10 @@ bool npc::autonomous_follow_maintenance()
         int task;
         double score;
     };
-    const bool supplies_missing = autonomy.food_kcal < autonomy.food_target / 2 ||
-                                  autonomy.water_quench < autonomy.water_target / 2 ||
+    const bool tracks_food = ccb::domains::character::needs_food( *this );
+    const bool supplies_missing = ( tracks_food &&
+                                    ( autonomy.food_kcal < autonomy.food_target / 2 ||
+                                      autonomy.water_quench < autonomy.water_target / 2 ) ) ||
                                   autonomy.healing_units == 0;
     const bool loaded = weapon && weapon->is_gun() &&
                         ccb::domains::items::ammo_sufficient( *( weapon ),  this );

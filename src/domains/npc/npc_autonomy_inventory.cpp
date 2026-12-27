@@ -215,7 +215,8 @@ int spare_quantity( npc &who, const item &it, bool sharing )
     } else if( it.is_ammo() ) {
         const int target = who.autonomy.ammo_targets[it.ammo_type()];
         spare = who.autonomy.ammunition[it.ammo_type()] - ( sharing ? ( target + 1 ) / 2 : target );
-    } else if( it.is_food() && ccb::domains::character::will_eat( who,  it ).success() ) {
+    } else if( ccb::domains::character::needs_food( who ) && it.is_food() &&
+               ccb::domains::character::will_eat( who,  it ).success() ) {
         const int kcal = ccb::domains::character::compute_effective_nutrients( who,  it ).kcal();
         const int water = it.get_comestible()->quench;
         spare = it.count_by_charges() ? it.charges : 1;

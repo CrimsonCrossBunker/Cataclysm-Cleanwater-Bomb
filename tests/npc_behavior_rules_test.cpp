@@ -4,10 +4,15 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "domains/character/char_health_ops.h"
 #include "domains/character/character.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/worldgen/weather.h"
 #include "game.h"
+#include "item.h"
 #include "domains/map/gates.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
@@ -16,7 +21,9 @@
 #include "mapgen_helpers.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/npc/npc.h"
+#include "domains/npc/npc_autonomy.h"
 #include "domains/npc/npctalk.h"
+#include "options_helpers.h"
 #include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
 #include "domains/map/point.h"
@@ -257,4 +264,133 @@ TEST_CASE( "NPC-rules-avoid-locks", "[npc_rules]" )
     test_subject->update_path( outside_car_door_pos, true, true );
     CHECK( !test_subject->path.empty() );
 
+}
+
+TEST_CASE( "npc_autonomy_no_npc_food_skips_food_water_and_sleep", "[npc][autonomy][no_npc_food]" )
+{
+    override_option no_food( "NO_NPC_FOOD", "true" );
+    map &here = get_map();
+    clear_map_without_vision();
+    clear_avatar();
+    get_weather().forced_temperature = 20_C;
+    Character &player = get_player_character();
+    shared_ptr_fast<npc> guy = make_shared_fast<npc>();
+    overmap_buffer.insert_npc( guy );
+    g->load_npcs();
+    clear_character( *guy, true );
+    guy->setpos( here, player.pos_bub() + point::north );
+    guy->set_fac( faction_id( "your_followers" ) );
+    guy->set_attitude( NPCATT_FOLLOW );
+    REQUIRE_FALSE( ccb::domains::character::needs_food( *guy ) );
+
+    guy->refresh_autonomous_inventory( true );
+    CHECK( guy->autonomy.food_target == 0 );
+    CHECK( guy->autonomy.water_target == 0 );
+
+    item water( itype_id( "water_clean" ) );
+    REQUIRE( water.count_by_charges() );
+    water.charges = 100;
+    CHECK( guy->autonomous_pickup_quantity( water ) == 0 );
+    CHECK( guy->autonomous_item_score( water ) == 0.0 );
+
+    item bottle( itype_id( "bottle_plastic" ) );
+    item single_water( itype_id( "water_clean" ) );
+    single_water.charges = 1;
+    REQUIRE( bottle.put_in( single_water, pocket_type::CONTAINER ).success() );
+    CHECK( guy->autonomous_pickup_quantity( bottle ) == 0 );
+    CHECK( guy->autonomous_item_score( bottle ) == 0.0 );
+
+    item sandwich( itype_id( "sandwich_cheese_grilled" ) );
+    CHECK( guy->autonomous_pickup_quantity( sandwich ) == 0 );
+    CHECK( guy->autonomous_item_score( sandwich ) == 0.0 );
+
+    guy->i_add( sandwich );
+    guy->autonomy.supplies_checked = calendar::before_time_starts;
+    CHECK_FALSE( guy->autonomous_supply_step() );
+
+    guy->set_sleepiness( static_cast<int>( sleepiness_levels::EXHAUSTED ) );
+    guy->set_moves( 100 );
+    guy->move();
+    CHECK_FALSE( guy->in_sleep_state() );
+    CHECK( guy->get_moves() < 100 );
+}
+
+TEST_CASE( "npc_pick_up_item_empty_pickup_consumes_moves_and_marks_failed_loot",
+           "[npc][autonomy][pickup][no_npc_food]" )
+{
+    map &here = get_map();
+    clear_map_without_vision();
+    clear_avatar();
+    Character &player = get_player_character();
+    shared_ptr_fast<npc> guy = make_shared_fast<npc>();
+    overmap_buffer.insert_npc( guy );
+    g->load_npcs();
+    clear_character( *guy, true );
+    guy->setpos( here, player.pos_bub() + point::north );
+    guy->set_fac( faction_id( "your_followers" ) );
+    guy->set_attitude( NPCATT_FOLLOW );
+
+    const tripoint_bub_ms adj = guy->pos_bub() + point::east;
+    here.add_item_or_charges( adj, item( itype_id( "2x4" ) ) );
+    guy->fetching_item = true;
+    guy->wanted_item_pos = adj;
+    guy->has_new_items = false;
+    guy->set_moves( 100 );
+
+    guy->pick_up_item();
+    CHECK( guy->get_moves() < 100 );
+    CHECK_FALSE( guy->fetching_item );
+    CHECK_FALSE( guy->has_new_items );
+    CHECK( guy->autonomy.failed_loot.count( here.get_abs( adj ) ) == 1 );
+}
+
+TEST_CASE( "npc_failed_vehicle_door_unlock_consumes_moves_without_loop", "[npc][movement][doors]" )
+{
+    map &here = get_map();
+    clear_map_without_vision();
+    clear_vehicles();
+    clear_avatar();
+    Character &player = get_player_character();
+    const tripoint_bub_ms car_center_pos = player.pos_bub() + tripoint_rel_ms{ 0, 10, 0 };
+    const tripoint_bub_ms car_door_pos = car_center_pos + point_rel_ms{ 0, -2 };
+    const tripoint_bub_ms car_door_unlock_pos = car_door_pos + point::south;
+
+    vehicle *test_vehicle = here.add_vehicle( vehicle_prototype_locked_as_hell_car,
+        car_center_pos, 0_degrees, 0, veh_spawn_status::UNDAMAGED );
+    REQUIRE( test_vehicle != nullptr );
+    std::vector<vehicle_part *> door_parts = test_vehicle->get_parts_at(
+            &here, car_door_pos, "LOCKABLE_DOOR", part_status_flag::available );
+    REQUIRE( !door_parts.empty() );
+    door_parts.front()->open = false;
+    door_parts.front()->locked = true;
+    std::vector<vehicle_part *> door_locks = test_vehicle->get_parts_at(
+            &here, car_door_pos, "DOOR_LOCKING", part_status_flag::available );
+    REQUIRE( !door_locks.empty() );
+    door_locks.front()->open = false;
+    door_locks.front()->locked = true;
+    test_vehicle->set_owner( faction_id( "free_merchants" ) );
+
+    npc &guy = spawn_npc( ( player.pos_bub() + point::north ).xy(), "test_talker" );
+    npc &witness = spawn_npc( ( player.pos_bub() + point::east ).xy(), "test_talker" );
+    clear_character( guy, true );
+    clear_character( witness, true );
+    REQUIRE( guy.getID() != witness.getID() );
+    guy.set_fac( faction_id( "your_followers" ) );
+    guy.set_attitude( NPCATT_FOLLOW );
+    guy.setpos( here, car_door_unlock_pos );
+    ccb::domains::maps::board_vehicle( here, car_door_unlock_pos, &guy );
+    witness.set_fac( faction_id( "free_merchants" ) );
+    witness.setpos( here, car_door_unlock_pos + point::south );
+    ccb::domains::maps::board_vehicle( here, car_door_unlock_pos + point::south, &witness );
+    ccb::domains::maps::build_map_cache( here, 0 );
+
+    REQUIRE( witness.sees( here, guy ) );
+    REQUIRE_FALSE( test_vehicle->handle_potential_theft( guy, true ) );
+    REQUIRE( doors::can_unlock_door( here, guy, car_door_pos ) );
+    guy.path = { car_door_pos };
+    guy.set_moves( 100 );
+    guy.move_to( car_door_pos );
+    CHECK( guy.get_moves() == 0 );
+    CHECK( guy.path.empty() );
+    CHECK( door_parts.front()->locked );
 }
