@@ -10,6 +10,7 @@
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
 #include "session/async_save_writer_backend.h"
+#include "session/dedicated_server_runner.h"
 #include "session/live_sim_session.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "sim/world/headless_verify_ops.h"
@@ -27,7 +28,7 @@ struct ParsedHeadlessArgs {
 
 void print_usage()
 {
-    std::cout << "Usage: ccb_headless [--seed <u64>] [--turns <n>] [--datadir <dir>] "
+    std::cout << "Usage: ccb_headless [--server ...] [--seed <u64>] [--turns <n>] [--datadir <dir>] "
               << "[--user-dir|--userdir <dir>] [--verify-only] [--jsonverify] "
               << "[--check-mods [mod...]] [--list-hooks [--json] [mod...]] [--help]\n";
 }
@@ -141,6 +142,11 @@ bool parse_args( int argc, char **argv, ParsedHeadlessArgs &parsed )
 int main( int argc, char **argv )
 {
     cata::init_allocator();
+    for( int i = 1; i < argc; ++i ) {
+        if( std::string_view( argv[i] ) == "--server" ) {
+            return ccb::session::run_dedicated_server_cli( argc, argv );
+        }
+    }
     ParsedHeadlessArgs parsed;
     if( !parse_args( argc, argv, parsed ) ) {
         print_usage();
