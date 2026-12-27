@@ -352,11 +352,14 @@ std::string build_viewport( const ccb::sim::WorldRuntime &rt,
     constexpr int W = 41;
     constexpr int H = 21;
 
+    const world_session &session = *rt.multiplayer_session();
+    const auto srv = get_active_server( session );
+    const bool host_has_avatar = !is_server_mode( session ) && ( !srv || srv->host_has_avatar() );
     Character &u = rt.u();
-    map &m = ( u.world() != nullptr &&
-               u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-             rt.current_map();
     npc *remote = mp_remote_actor( rt, recipient );
+    map &m = remote ? remote_actor_map( rt, recipient, *remote )
+             : ( ( u.world() != nullptr && u.world()->active_map_context() != nullptr )
+                 ? u.world()->current_map() : rt.current_map() );
 
     tripoint_bub_ms avatar_pos = u.pos_bub();
 
@@ -383,7 +386,7 @@ std::string build_viewport( const ccb::sim::WorldRuntime &rt,
             // Player markers take priority
             if( remote && p == remote->pos_bub() ) {
                 tiles += '2';
-            } else if( p == avatar_pos ) {
+            } else if( host_has_avatar && p == avatar_pos ) {
                 tiles += '@';
             } else {
                 int sym = m.ter( p ).obj().symbol( now, m.world() );
@@ -410,16 +413,29 @@ std::string build_player_roster( const ccb::sim::WorldRuntime &rt,
     JsonOut out( encoded );
     out.start_array();
     std::set<std::string> present;
-    for( const auto &entry : rt.multiplayer_session()->remote_players ) {
-        cata_mp::remote_player_session &other = *entry.second;
+    const world_session &session = *rt.multiplayer_session();
+    const auto srv = get_active_server( session );
+    for( const auto &entry : session.remote_players ) {
+        remote_player_session &other = *entry.second;
         if( &other == &recipient || !other.connected ) {
             continue;
         }
         if( const npc *actor = mp_remote_actor( rt, other ) ) {
             const std::string &id = other.credentials.id.str();
             present.insert( id );
+            const auto hp = mp_worst_limb_hp( *actor );
+            mp_roster_entry meta;
+            meta.peer_id = other.admission.peer_id();
+            meta.player_id = id;
+            meta.character_id = actor->getID().get_value();
+            meta.hp_cur = hp.first;
+            meta.hp_max = hp.second;
+            meta.morale = actor->get_morale_level();
+            meta.ping_ms = srv ? srv->peer_ping_ms( meta.peer_id ) : -1;
+            meta.ready = other.turn.client_acted_this_turn;
+            meta.waiting_choice = other.pending_choice.has_value();
             write_player_view( out, other.credentials.id, *actor, other.observation,
-                               recipient.replication.player_appearance[id] );
+                               recipient.replication.player_appearance[id], &meta );
         }
     }
     out.end_array();
