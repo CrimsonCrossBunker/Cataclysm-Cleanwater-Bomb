@@ -346,6 +346,18 @@ void configure_and_play( MIX_Track *track, const play_opts &opts )
     MIX_PlayTrack( track, props );
     SDL_DestroyProperties( props );
 }
+
+void stop_track_fade_or_halt( MIX_Track *const track, const int fade_out_ms )
+{
+    const Sint64 fade_frames = MIX_TrackMSToFrames( track, fade_out_ms );
+    const Sint64 clamped_frames = fade_frames > 0 ? fade_frames : 0;
+    if( !MIX_StopTrack( track, clamped_frames ) ) {
+        dbg( D_WARNING ) << "MIX_StopTrack fade failed (" << fade_out_ms
+                         << " ms, " << clamped_frames << " frames): "
+                         << SDL_GetError() << "; forcing immediate stop";
+        MIX_StopTrack( track, 0 );
+    }
+}
 } // namespace
 
 void play_reserved( sfx_audio *a, sfx::channel slot, const play_opts &opts )
@@ -425,7 +437,7 @@ void stop_reserved( sfx::channel slot, int fade_out_ms )
             sync_reserved_mirror_slot( static_cast<size_t>( slot ) );
             return;
         }
-        MIX_StopTrack( track, MIX_TrackMSToFrames( track, fade_out_ms ) );
+        stop_track_fade_or_halt( track, fade_out_ms );
     }
     sync_reserved_mirror_slot( static_cast<size_t>( slot ) );
 }
@@ -639,9 +651,10 @@ void fade_group( sfx::group g, int ms )
             // Skip if already fading out; re-issuing MIX_StopTrack resets
             // the fade countdown on SDL3 and would stall the fade.
             if( MIX_GetTrackFadeFrames( t ) < 0 ) {
+                sync_reserved_mirror_slot( i );
                 continue;
             }
-            MIX_StopTrack( t, MIX_TrackMSToFrames( t, ms ) );
+            stop_track_fade_or_halt( t, ms );
         }
         sync_reserved_mirror_slot( i );
     }
