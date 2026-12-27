@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "lava_bomb_heat",
     name = ccb.content.text_without_extraction("Lava Bomb Heat"),
@@ -19,7 +18,6 @@ ccb.content.define_spell {
     aoe_increment = 0.1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "lava_bomb_ter",
@@ -111,7 +109,6 @@ ccb.content.define_spell {
     spell_class = "VULCANIST",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vulcanist_pyroclastic_flow_smoke",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "magic_missile_wand",
     name = ccb.content.text_without_extraction("Magic Missile for wands"),
@@ -21,7 +20,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "fireball_wand",
@@ -46,7 +44,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "magus_mana_beam_wand",
     name = ccb.content.text_without_extraction("Mana Beam for wands"),
@@ -69,7 +66,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "point_flare_wand",
     name = ccb.content.text_without_extraction("Point Flare for wands"),
@@ -90,7 +86,6 @@ ccb.content.define_spell {
     max_level = 16,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hoary_blast_wand",
@@ -115,7 +110,6 @@ ccb.content.define_spell {
     damage_type = "cold",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "cone_cold_wand",

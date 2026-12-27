@@ -403,7 +403,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "overcharge_burn",
     name = ccb.content.text_without_extraction("Overcharge Burn"),

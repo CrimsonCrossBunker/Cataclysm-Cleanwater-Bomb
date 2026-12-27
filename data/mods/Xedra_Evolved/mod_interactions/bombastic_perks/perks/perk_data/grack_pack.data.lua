@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "perk_GRACKEN_FRIENDSHIP_spell",
     name = ccb.content.text_without_extraction("The Gracken Friendship Spell"),

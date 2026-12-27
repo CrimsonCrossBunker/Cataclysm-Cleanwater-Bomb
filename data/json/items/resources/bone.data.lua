@@ -144,7 +144,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Skulls roughly the size of an adult human's, though not necessarily human or human-like.
 -- 59 calories per 100g. 600mg of bioavailable calcium per 100g, on average.
 ccb.content.define_item {
@@ -171,7 +170,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Animal skulls larger than a rodent but smaller than a standard dog. Tiny skulls are very unlikely to puncture vehicle tires and usually use the mill_2_1 ratio.
 -- 59 calories per 100g. 600mg of bioavailable calcium per 100g, on average.
 ccb.content.define_item {
@@ -193,7 +191,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 -- Animal skulls approximately the size of a cat or small breed dog. Tiny skulls are unlikely to puncture vehicle tires and usually use the mill_1_1 ratio.
 -- 59 calories per 100g. 600mg of bioavailable calcium per 100g, on average.
@@ -217,7 +214,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Animal skulls approximately the size of a dog. Medium skulls are capable of puncturing vehicle tires and usually use the mill_1_4 ratio.
 -- 59 calories per 100g. 600mg of bioavailable calcium per 100g, on average.
 ccb.content.define_item {
@@ -238,7 +234,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 -- Animal skulls approximately the size of livestock. Large skulls can easily damage vehicles and can not be milled or eaten without being broken down first.
 -- 59 calories per 100g. 600mg of bioavailable calcium per 100g, on average.

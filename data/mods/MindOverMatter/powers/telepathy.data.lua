@@ -78,7 +78,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_confusion_blind",
     name = ccb.content.text_without_extraction("[Ψ]Sensory Deprivation blind Effect"),
@@ -149,7 +148,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_invisibility_self",
     name = ccb.content.text_without_extraction("[Ψ]Obscurity Self"),
@@ -202,7 +200,6 @@ ccb.content.define_spell {
     casting_time_increment = -2.5,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_blast_radius_guaranteed",
@@ -384,7 +381,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_telepathic_network_telepath_network_ally_check",
 }
 
--- NO_I18N
 -- NO_I18N
 -- Ideally range would scale with power level, but there would need to be a way to detect nearby allies first instead of just any ally in the bubble.
 ccb.content.define_spell {

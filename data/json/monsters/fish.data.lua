@@ -134,7 +134,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 -- a default fish type - does not appear in-game
 ccb.content.define_monster {
     id = "mon_fish_medium",
@@ -170,7 +169,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 -- a default fish type - does not appear in-game
 ccb.content.define_monster {
     id = "mon_fish_large",
@@ -205,7 +203,6 @@ ccb.content.define_monster {
     flags = { "FISHABLE", "SEES", "SMELLS", "AQUATIC", "WATER_CAMOUFLAGE" },
 }
 
--- NO_I18N
 -- NO_I18N
 -- a default fish type - does not appear in-game
 ccb.content.define_monster {

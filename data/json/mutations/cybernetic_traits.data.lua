@@ -9,7 +9,6 @@ ccb.content.define_mutation_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "EXODII_WRATH",
     player_display = false,

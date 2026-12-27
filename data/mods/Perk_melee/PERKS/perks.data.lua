@@ -15,7 +15,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "MELEE_PERK_BASE",
     name = ccb.content.text_without_extraction("Melee Perk"),

@@ -449,7 +449,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telelixir_random",
     name = ccb.content.text_without_extraction("[Ψ]Telelixir Random Choice"),
@@ -467,7 +466,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telelixir_slam",
     name = ccb.content.text_without_extraction("[Ψ]Telelixir Slam"),
@@ -482,7 +480,6 @@ ccb.content.define_spell {
     min_duration = 200,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telelixir_push",

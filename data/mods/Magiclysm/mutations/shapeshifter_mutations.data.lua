@@ -118,7 +118,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "DRUID_SHIFTER_MANA_REDUCER",
     name = ccb.content.text_without_extraction("Mana Reducer Druid Forms"),

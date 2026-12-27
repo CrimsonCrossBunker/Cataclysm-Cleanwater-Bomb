@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "blood_mage_healing",
     name = ccb.content.text_without_extraction("Blood Mage Healing Effect"),
@@ -14,7 +13,6 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "boreal_mage_cold_damage",
@@ -42,7 +40,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "FIRE_ELEMENTAL_BURNBACK",
     name = ccb.content.text_without_extraction("Fire Elemental Burnback"),
@@ -59,7 +56,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "GAIAS_CHOSEN_THORNS",
     name = ccb.content.text_without_extraction("Gaia's Chosen Thorns"),
@@ -75,7 +71,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "glacier_mage_attack",
@@ -96,7 +91,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "glacier_mage_bash_damage",
     name = ccb.content.text_without_extraction("Glacier Mage Bash AoE"),
@@ -113,7 +107,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "golemancer_block",
     name = ccb.content.text_without_extraction("Golemancer's block"),
@@ -127,7 +120,6 @@ ccb.content.define_spell {
     max_duration = 150,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "ICE_ELEMENTAL_COLD_DAMAGE",
@@ -145,7 +137,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "permafrost_mage_moves_substract",
     name = ccb.content.text_without_extraction("Permafrost Mage Moves Subtract"),
@@ -160,7 +151,6 @@ ccb.content.define_spell {
     max_range = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "radiation_mage_clairvoyance",
@@ -177,7 +167,6 @@ ccb.content.define_spell {
     max_field_intensity = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mind_read",
@@ -196,7 +185,6 @@ ccb.content.define_spell {
     max_aoe = 7,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "soul_pressure",
@@ -217,7 +205,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "STORM_ELEMENTAL_ZAPBACK",
     name = ccb.content.text_without_extraction("Storm Elemental Zapback"),
@@ -233,7 +220,6 @@ ccb.content.define_spell {
     max_range = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "solar_blinding",
@@ -254,7 +240,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "tundra_mage_aoe",
     name = ccb.content.text_without_extraction("Tundra Mage Slowdown DoT AoE"),
@@ -273,7 +258,6 @@ ccb.content.define_spell {
     damage_type = "cold",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "void_claws",
@@ -295,7 +279,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wither_mage_withering",
     name = ccb.content.text_without_extraction("Withering"),
@@ -309,7 +292,6 @@ ccb.content.define_spell {
     max_duration = 1600,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "wither_mage_bio_damage",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_item_pull_real",
     name = ccb.content.text_without_extraction("[Ψ]Far Hand Pull Items Real"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
     max_range = { handler = "scale_telekinetic_item_pull_real_min_range", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_item_push_real",
@@ -474,7 +472,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_bash_terrain",
     name = ccb.content.text_without_extraction("[Ψ]Earthshaker Bash Terrain"),
@@ -490,7 +487,6 @@ ccb.content.define_spell {
     max_aoe = 35,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_spawn_rubble",

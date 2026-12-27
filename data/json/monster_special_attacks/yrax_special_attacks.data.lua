@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- duration is in moves
 ccb.content.define_spell {
     id = "overcharge_yrax",
@@ -28,7 +27,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "activate_yrax",
     name = ccb.content.text_without_extraction("Base activate Yrax"),
@@ -47,7 +45,6 @@ ccb.content.define_spell {
     max_aoe = 50,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "quadraphract_smoke_mortar",
@@ -80,7 +77,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "quadraphract_smoke_bomb_repeat",
     name = ccb.content.text_without_extraction("Quadraphract Smoke Mortar - repeat"),
@@ -106,7 +102,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sphenocorona_active",
     name = ccb.content.text_without_extraction("Activate Sphenocorona"),
@@ -117,7 +112,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sphenocorona_inactive",
     name = ccb.content.text_without_extraction("Activate Sphenocorona"),
@@ -127,7 +121,6 @@ ccb.content.define_spell {
     effect_data = "mon_golden_monolith",
 }
 
--- NO_I18N
 -- NO_I18N
 -- make sure to only summon a prime number of deltas or I'll be mad
 ccb.content.define_spell {
@@ -148,7 +141,6 @@ ccb.content.define_spell {
     effect_data = "mon_yrax_delta",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "quadraphract_hurt_self",

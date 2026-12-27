@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_milbot_base",
     abstract = true,
@@ -36,7 +35,6 @@ ccb.content.define_monster {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_defbot_base",
@@ -75,7 +73,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_advbot_base",
     abstract = true,
@@ -94,7 +91,6 @@ ccb.content.define_monster {
     armor = { bash = 8, cut = 6, stab = 6, acid = 12, heat = 8 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "afs_mon_reaver_abstract",

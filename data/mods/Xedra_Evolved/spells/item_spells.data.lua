@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "kantele_spell",
     name = ccb.content.text_without_extraction("Väinämöinen's Kantele Song"),
@@ -33,7 +32,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "nine_second_time_stop",
     name = ccb.content.text_without_extraction("Nine more seconds"),
@@ -49,7 +47,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xedra_dreamsmith_time_stop",
     name = ccb.content.text_without_extraction("Pocketwatch stop"),
@@ -64,7 +61,6 @@ ccb.content.define_spell {
     max_damage = 1000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spawn_milk_and_hazelnuts",
@@ -88,7 +84,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spawn_hazelnuts",
     name = ccb.content.text_without_extraction("Here's the Hazelnuts"),
@@ -109,7 +104,6 @@ ccb.content.define_spell {
     final_casting_time = 0,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "potion_recover_mana_xe",
@@ -182,7 +176,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "bio_explosion",
     name = ccb.content.text_without_extraction("Biotic Blast"),
@@ -201,7 +194,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ion_shot_1",
     name = ccb.content.text_without_extraction("Ion Shot"),
@@ -219,7 +211,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ion_shot_2",
     name = ccb.content.text_without_extraction("Secondary Ion Shot"),
@@ -235,7 +226,6 @@ ccb.content.define_spell {
     damage_type = "electric",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "heat_expl_gun",
@@ -254,7 +244,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "jump_boots_leap",
     name = ccb.content.text_without_extraction("Jump Boots Leap"),
@@ -268,7 +257,6 @@ ccb.content.define_spell {
     max_range = 11,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "inventor_electric_fist_spell",
@@ -290,7 +278,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "learn_blood_of_saints",
     name = ccb.content.text_without_extraction("Blood of Saints"),
@@ -306,7 +293,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "extend_life",
     name = ccb.content.text_without_extraction("Extend Life"),
@@ -321,7 +307,6 @@ ccb.content.define_spell {
     valid_targets = { "self", "ally" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "future_sight",
@@ -346,7 +331,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hyde_formula",
     name = ccb.content.text_without_extraction("Hyde Formula"),
@@ -362,7 +346,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wicked_quick_hands",
     name = ccb.content.text_without_extraction("Wicked Quick Hands"),
@@ -376,7 +359,6 @@ ccb.content.define_spell {
     effect_data = "wicked_quick_hands",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "terrible_strength",
@@ -392,7 +374,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_hare_leap",
     name = ccb.content.text_without_extraction("Hare Leap"),
@@ -405,7 +386,6 @@ ccb.content.define_spell {
     max_range = 8,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dream_drainer_maker_real",
@@ -427,7 +407,6 @@ ccb.content.define_spell {
     max_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "rip_ticket",
@@ -453,7 +432,6 @@ ccb.content.define_spell {
     damage_type = "cut",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "netherium_warp_grenade_detonation",
@@ -482,7 +460,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "netherium_warp_grenade_detonation_portal",
     name = ccb.content.text_without_extraction("Netherium Warp Detonation - Portal"),
@@ -497,7 +474,6 @@ ccb.content.define_spell {
     flags = { "NO_FAIL", "NO_HANDS", "NO_LEGS", "NON_MAGICAL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "inventor_portal_closer_spell",
@@ -516,7 +492,6 @@ ccb.content.define_spell {
     flags = { "NO_FAIL", "NO_HANDS", "NO_LEGS", "NON_MAGICAL", "IGNORE_WALLS" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_inventor_time_pierce",
@@ -540,7 +515,6 @@ ccb.content.define_spell {
     base_casting_time = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_inventor_time_pierce_creature",
@@ -591,7 +565,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xedra_dreamsmith_time_trap_freeze_spawn_trap",
     name = ccb.content.text_without_extraction("Time Freeze - Spawn Trap"),
@@ -613,7 +586,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "boann_unique_weapon_sword_onhit_blind",
     name = ccb.content.text_without_extraction("Sidereal Eclipse blind"),
@@ -629,7 +601,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_blind_flash",
@@ -652,7 +623,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_heat_blasts",
     name = ccb.content.text_without_extraction("Fruit blast"),
@@ -669,7 +639,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "goblin_fruit_heat_blast" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_heat_blast",
@@ -688,7 +657,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_map_reveal",
     name = ccb.content.text_without_extraction("Goblin fruit map reveal"),
@@ -705,7 +673,6 @@ ccb.content.define_spell {
     max_aoe = 15,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "bezoar_vomit",

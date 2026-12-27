@@ -782,7 +782,6 @@ ccb.content.define_trap {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_trapspider",
     name = ccb.content.text_without_extraction("Summon Trapdoor Spider"),

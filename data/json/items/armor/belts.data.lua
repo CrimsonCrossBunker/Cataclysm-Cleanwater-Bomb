@@ -73,7 +73,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "judo_belt_abstract",
     abstract = true,

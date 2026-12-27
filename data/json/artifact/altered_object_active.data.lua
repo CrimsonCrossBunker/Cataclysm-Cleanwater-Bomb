@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_FRIENDLY_VORTEX",
     name = ccb.content.text_without_extraction("Artifact Vortex"),
@@ -21,7 +20,6 @@ ccb.content.define_spell {
     max_duration = 40000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_CALL_OF_TINDALOS",
@@ -43,7 +41,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_FORCE_PULL",
     name = ccb.content.text_without_extraction("Artifact Force Pull"),
@@ -61,7 +58,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_TELEPORTITIS",
     name = ccb.content.text_without_extraction("Artifact Teleportitis"),
@@ -77,7 +73,6 @@ ccb.content.define_spell {
     max_duration = 4000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_SLOW",
@@ -95,7 +90,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_TIME_STOP",
     name = ccb.content.text_without_extraction("Artifact Time Stop"),
@@ -110,7 +104,6 @@ ccb.content.define_spell {
     base_casting_time = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_RESONANCE_BARRIER",
@@ -128,7 +121,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_BOOK_SNAP_PUSH",
     name = ccb.content.text_without_extraction("Grimorie Snap Push"),
@@ -141,7 +133,6 @@ ccb.content.define_spell {
     max_aoe = 4,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_READ_GOOD",
@@ -158,7 +149,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_READ_BAD",
     name = ccb.content.text_without_extraction("Artifact Nearsighted"),
@@ -173,7 +163,6 @@ ccb.content.define_spell {
     valid_targets = { "self", "ally" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_READ_VERY_BAD",
@@ -230,7 +219,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_BOOK_BLAST",
     name = ccb.content.text_without_extraction("Book blast Attack"),
@@ -255,7 +243,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_ao_book_far_tp",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "MAGIC_CASCADE",
@@ -339,7 +326,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_TRUESIGHT_EFFECT",
     name = ccb.content.text_without_extraction("Artifact Truesight"),
@@ -354,7 +340,6 @@ ccb.content.define_spell {
     max_duration = 6800,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_DARKNESS_EFFECT",
@@ -371,7 +356,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AO_LIFE_DRAIN",
     name = ccb.content.text_without_extraction("Artifact Hurtall"),
@@ -385,7 +369,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AO_CLOSE_TEAR",

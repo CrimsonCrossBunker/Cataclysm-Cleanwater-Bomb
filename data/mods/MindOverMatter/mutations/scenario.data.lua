@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_1",
     name = ccb.content.text_without_extraction("Psychic Knack Wild Talent 1"),
@@ -11,7 +10,6 @@ ccb.content.define_mutation {
     player_display = false,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_2",
@@ -23,7 +21,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_3",
     name = ccb.content.text_without_extraction("Psychic Knack Wild Talent 3"),
@@ -33,7 +30,6 @@ ccb.content.define_mutation {
     player_display = false,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_4",
@@ -45,7 +41,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_5",
     name = ccb.content.text_without_extraction("Psychic Knack Wild Talent 5"),
@@ -55,7 +50,6 @@ ccb.content.define_mutation {
     player_display = false,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "PSYCHIC_KNACK_WILD_TALENT_6",

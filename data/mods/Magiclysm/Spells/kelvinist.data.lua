@@ -691,7 +691,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "kelvinist_extinguish_fire_emit_cold",
     name = ccb.content.text_without_extraction("Extinguish Cold Emit"),

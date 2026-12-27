@@ -54,7 +54,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hedge_make_plants_grow_real",
     name = ccb.content.text_without_extraction("To Bring Health to the Soil and Life to the Crops Real"),
@@ -182,7 +181,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hedge_stunning_spell_real",
     name = ccb.content.text_without_extraction("To Befuddle As the Thunderstrike Real"),
@@ -305,7 +303,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_hedge_stunning_spell",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hedge_clairvoyance_cone_real",
@@ -432,7 +429,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_hedge_hide_in_forest",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hedge_blessed_weapon_nether_damage",
@@ -607,7 +603,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hedge_bash_terrain_magic_square_real",
     name = ccb.content.text_without_extraction("To Demolish Buildings and Strongholds Real"),
@@ -714,7 +709,6 @@ ccb.content.define_spell {
     base_casting_time = 3000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hedge_extinguish_fire_spell_self_resistance",

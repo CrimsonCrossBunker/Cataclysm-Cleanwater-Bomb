@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "blood_suck",
     name = ccb.content.text_without_extraction("Blood Suck"),
@@ -21,7 +20,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "light_healing", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "bear_trap",
@@ -43,7 +41,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "forge_trap",
     name = ccb.content.text_without_extraction("Forge Trap"),
@@ -64,7 +61,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "rocket_punch",
     name = ccb.content.text_without_extraction("Rocket Punch"),
@@ -83,7 +79,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_vengeance",
@@ -105,7 +100,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_forgehounds",
     name = ccb.content.text_without_extraction("forgehounds"),
@@ -126,7 +120,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_charge",
     name = ccb.content.text_without_extraction("Teleport Charge"),
@@ -145,7 +138,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "prank",
     name = ccb.content.text_without_extraction("Leprechaun Prank"),
@@ -160,7 +152,6 @@ ccb.content.define_spell {
     effect = "vomit",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "gas_attack",
@@ -190,7 +181,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_demon_fireball",
     name = ccb.content.text_without_extraction("Demon Fireball"),
@@ -210,7 +200,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_summon_demon_spiderlings",
     name = ccb.content.text_without_extraction("Summon Demon Spiderlings"),
@@ -229,7 +218,6 @@ ccb.content.define_spell {
     effect_data = "mon_demon_spiderling",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "burning_hands_monster",
@@ -261,7 +249,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "demon_spider_fire_heal",
     name = ccb.content.text_without_extraction("Demon Spider Heal"),
@@ -278,7 +265,6 @@ ccb.content.define_spell {
     max_duration = 800,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "demon_spider_queen_fire_heal",
@@ -297,7 +283,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "demon_spider_flame_drinking",
     name = ccb.content.text_without_extraction("Demon Spider Flame Drinking"),
@@ -309,7 +294,6 @@ ccb.content.define_spell {
     effect_data = "ter_kelvinist_extinguish_transform",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "demon_breath_fire",
@@ -330,7 +314,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shambling_aoe",
     name = ccb.content.text_without_extraction("Shambling attack"),
@@ -349,7 +332,6 @@ ccb.content.define_spell {
     damage_type = "bash",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_feral_wizard_base",
@@ -374,7 +356,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "monster_downed_stomp",
     name = ccb.content.text_without_extraction("Monster Downed Stomp"),
@@ -393,7 +374,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_troll_regenerate_limb_spell",
     name = ccb.content.text_without_extraction("Troll regenerate limbs"),
@@ -404,7 +384,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "monster_invisibility_spell",
@@ -422,7 +401,6 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "monster_ranged_gas_attack",
@@ -450,7 +428,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_bloodlust_spell",
     name = ccb.content.text_without_extraction("Bloodlust"),
@@ -470,7 +447,6 @@ ccb.content.define_spell {
     flags = { "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "ankheg_acid_spit",
@@ -496,7 +472,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ankheg_acid_spit_self",
     name = ccb.content.text_without_extraction("Ankheg Acid Spit Self"),
@@ -510,7 +485,6 @@ ccb.content.define_spell {
     max_duration = 2160000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_wisps_monster",
@@ -538,7 +512,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "windrun_monster",
     name = ccb.content.text_without_extraction("Windrunning Monster"),
@@ -556,7 +529,6 @@ ccb.content.define_spell {
     duration_increment = 2400,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "necrotic_gaze_monster",
@@ -640,7 +612,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "natural_spirit_zombie_decay",
     name = ccb.content.text_without_extraction("Nature spirit anti-zombie spell"),
@@ -672,7 +643,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "seeker_bolts_levinbolt_spell",
     name = ccb.content.text_without_extraction("Zombie Seeker Bolts"),
@@ -688,7 +658,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "manastorm_zombie_spell",
@@ -706,7 +675,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "rust_monster_polymorph_to_hostile",

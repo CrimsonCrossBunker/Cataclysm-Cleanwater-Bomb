@@ -11,7 +11,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xe_nether_sorcery_summoning_successful_control",
     name = ccb.content.text_without_extraction("Control Summon"),

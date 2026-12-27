@@ -358,7 +358,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "earthshaper_pillar_side_effect",
     name = ccb.content.text_without_extraction("Pillar Side Effect"),
@@ -464,7 +463,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_impalement_moves",
     name = ccb.content.text_without_extraction("Impalement Moves Removing"),
@@ -482,7 +480,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_spawn_hammer",
     name = ccb.content.text_without_extraction("Utility Molding (Hammer)"),
@@ -498,7 +495,6 @@ ccb.content.define_spell {
     max_duration = { handler = "scaled_eshaper_spawn_hammer_min_duration", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_spawn_pickaxe",
@@ -516,7 +512,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_spawn_axe",
     name = ccb.content.text_without_extraction("Utility Molding (Axe)"),
@@ -533,7 +528,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_spawn_knife",
     name = ccb.content.text_without_extraction("Utility Molding (Knife)"),
@@ -549,7 +543,6 @@ ccb.content.define_spell {
     max_duration = { handler = "scaled_eshaper_spawn_pickaxe_max_duration", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_spawn_shovel",
@@ -644,7 +637,6 @@ ccb.content.define_spell {
     duration_increment = 14400,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "eshaper_crystal_wrap_damage",

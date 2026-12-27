@@ -12,7 +12,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_arvore_thorns_mut_counter",
     name = ccb.content.text_without_extraction("Arvore Thorns Damage"),
@@ -28,7 +27,6 @@ ccb.content.define_spell {
     flags = { "RANDOM_DAMAGE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "arvore_growing_wood_walls_floor",
@@ -48,7 +46,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "arvore_growing_wood_walls_branch",
     name = ccb.content.text_without_extraction("The Forest Offers Shelter (Branches)"),
@@ -66,7 +63,6 @@ ccb.content.define_spell {
     range_increment = 0.25,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "arvore_growing_wood_walls_door",

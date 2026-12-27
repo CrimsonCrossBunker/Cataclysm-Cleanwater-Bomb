@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_blink_real",
     copy_from = "teleport_blink",
@@ -158,7 +157,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_01",
     name = ccb.content.text_without_extraction("[Ψ]Spacial Vortex 01"),
@@ -180,7 +178,6 @@ ccb.content.define_spell {
     max_aoe = { handler = "scale_teleport_collapse_01_min_aoe", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_02",
@@ -205,7 +202,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_03",
     name = ccb.content.text_without_extraction("[Ψ]Spacial Vortex 03"),
@@ -229,7 +225,6 @@ ccb.content.define_spell {
     max_aoe = { handler = "scale_teleport_collapse_01_min_aoe", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_04",
@@ -256,7 +251,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_05",
     name = ccb.content.text_without_extraction("[Ψ]Spacial Vortex 05"),
@@ -282,7 +276,6 @@ ccb.content.define_spell {
     max_aoe = { handler = "scale_teleport_collapse_01_min_aoe", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_06",
@@ -311,7 +304,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_07",
     name = ccb.content.text_without_extraction("[Ψ]Spacial Vortex 07"),
@@ -339,7 +331,6 @@ ccb.content.define_spell {
     max_aoe = { handler = "scale_teleport_collapse_01_min_aoe", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_collapse_pull",
@@ -555,7 +546,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_teleport_farstep_teleport_farstep_initiate",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_warper_combat_warp_chance_attacked",

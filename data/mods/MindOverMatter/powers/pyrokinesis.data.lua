@@ -98,7 +98,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_quell_flames_self",
     name = ccb.content.text_without_extraction("[Ψ]Quell Fire On Self"),
@@ -178,7 +177,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyrokin_summon_thermogenesis_1",
     name = ccb.content.text_without_extraction("[Ψ]Thermogenesis #1"),
@@ -196,7 +194,6 @@ ccb.content.define_spell {
     max_duration = { handler = "scale_pyrokin_summon_thermogenesis_1_max_duration", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokin_summon_thermogenesis_2",
@@ -216,7 +213,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyrokin_summon_thermogenesis_3",
     name = ccb.content.text_without_extraction("[Ψ]Thermogenesis #3"),
@@ -234,7 +230,6 @@ ccb.content.define_spell {
     max_duration = { handler = "scale_pyrokin_summon_thermogenesis_1_max_duration", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokin_summon_thermogenesis_4",
@@ -299,7 +294,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_pyrokinetic_thermogenesis_spell_pyrokin_thermogenesis",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokin_banish_thermogenesis",
@@ -452,7 +446,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_aoe_blast_immunity",

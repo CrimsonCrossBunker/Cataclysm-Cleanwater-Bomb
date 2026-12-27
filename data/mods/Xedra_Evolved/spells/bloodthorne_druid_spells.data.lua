@@ -12,7 +12,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "bloodthorne_druid_summon_whip",
     name = ccb.content.text_without_extraction("Summon Heartvine Whip"),
@@ -31,7 +30,6 @@ ccb.content.define_spell {
     max_duration = 10000000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "bloodthorne_druid_stop_bleeding_spell_thornlash",
@@ -115,7 +113,6 @@ ccb.content.define_spell {
     caster_when = "spell_cast_bloodthorne_druid_prevent_vampirism_spell_condition_check",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "bloodthorne_druid_aura_of_vines_retaliate",

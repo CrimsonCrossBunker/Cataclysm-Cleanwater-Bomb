@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- duration is in moves
 ccb.content.define_spell {
     id = "isohypsa_buff",
@@ -37,7 +36,6 @@ ccb.content.define_spell {
     max_duration = 500,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "afs_heat_drain",

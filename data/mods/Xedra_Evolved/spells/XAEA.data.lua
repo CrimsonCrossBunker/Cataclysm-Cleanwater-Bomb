@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_quake",
     name = ccb.content.text_without_extraction("Artifact Earthquake"),
@@ -26,7 +25,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XE_quake_shake",
     name = ccb.content.text_without_extraction("Artifact Quake Earthquake"),
@@ -41,7 +39,6 @@ ccb.content.define_spell {
     max_aoe = 35,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XE_quake_transform",
@@ -59,7 +56,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_teleport_rand",
     name = ccb.content.text_without_extraction("Artifact Teleport"),
@@ -76,7 +72,6 @@ ccb.content.define_spell {
     max_range = 40,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_kill_spell",
@@ -96,7 +91,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_heal",
     name = ccb.content.text_without_extraction("Artifact Heal"),
@@ -112,7 +106,6 @@ ccb.content.define_spell {
     sound_description = "",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_pain",
@@ -130,7 +123,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_stamina",
     name = ccb.content.text_without_extraction("Artifact Stamina"),
@@ -146,7 +138,6 @@ ccb.content.define_spell {
     effect_data = "STAMINA",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_mana",
@@ -164,7 +155,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_map",
     effect = "map",
@@ -179,7 +169,6 @@ ccb.content.define_spell {
     sound_description = "",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_str",
@@ -197,7 +186,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_int",
     name = ccb.content.text_without_extraction("Artifact Intelligence Boost"),
@@ -213,7 +201,6 @@ ccb.content.define_spell {
     message = "",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_electric_sight",
@@ -231,7 +218,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_incorporeal",
     name = ccb.content.text_without_extraction("Artifact Incorporeal"),
@@ -247,7 +233,6 @@ ccb.content.define_spell {
     message = "",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_line",
@@ -277,7 +262,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XE_line_bash",
     name = ccb.content.text_without_extraction("Artifact Line Bash"),
@@ -294,7 +278,6 @@ ccb.content.define_spell {
     max_range = 40,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_hologram_summon",
@@ -317,7 +300,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_electric_emit",
     name = ccb.content.text_without_extraction("Artifact Electric Emitter"),
@@ -333,7 +315,6 @@ ccb.content.define_spell {
     message = "",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "XAEA_motion_vision",

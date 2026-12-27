@@ -19,7 +19,6 @@ ccb.content.define_monster_attack {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xe_light_healing",
     name = ccb.content.text_without_extraction("Cure Light Wounds"),
@@ -195,7 +194,6 @@ ccb.content.define_monster_attack {
     effects = { { id = "downed", duration = 3 }, { id = "stunned", duration = 100 } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_ratking",

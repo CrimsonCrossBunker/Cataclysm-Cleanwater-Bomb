@@ -61,7 +61,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "conj_throwing_blade3",
     name = ccb.content.text_without_extraction("Conjure Throwing Blade I"),
@@ -80,7 +79,6 @@ ccb.content.define_spell {
     base_casting_time = 20,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_group",
@@ -113,7 +111,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_1",
     name = ccb.content.text_without_extraction("Conjure Magical Throwing Blade I"),
@@ -129,7 +126,6 @@ ccb.content.define_spell {
     max_duration = 700,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_fire",
@@ -147,7 +143,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_cold",
     name = ccb.content.text_without_extraction("Conjure Magical Throwing Blade Cold"),
@@ -163,7 +158,6 @@ ccb.content.define_spell {
     max_duration = 700,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_cut",
@@ -181,7 +175,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "conj_mag_throw_blade_biological",
     name = ccb.content.text_without_extraction("Conjure Magical Throwing Blade Biological"),
@@ -198,7 +191,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "magical_throwing_knife_pure_special",
     name = ccb.content.text_without_extraction("Conjure Magical Throwing Blade Pure"),
@@ -214,7 +206,6 @@ ccb.content.define_spell {
     max_duration = 900000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "potion_recover_mana",
@@ -238,7 +229,6 @@ ccb.content.define_spell {
     difficulty = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 -- Listed as a recover energy effect with a negative modifier that decreases with each level of the spell, which makes it cause damage instead.
 ccb.content.define_spell {
@@ -285,7 +275,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wolfsbane",
     name = ccb.content.text_without_extraction("Wolfsbane"),
@@ -299,7 +288,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mana_bolt_random",
@@ -316,7 +304,6 @@ ccb.content.define_spell {
     max_range = 7,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "missile_volley",
@@ -335,7 +322,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "gorgon_spell",
     name = ccb.content.text_without_extraction("Petrification"),
@@ -352,7 +338,6 @@ ccb.content.define_spell {
     max_aoe = 120,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "disorient_spell",
@@ -373,7 +358,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "super_hot_spell",
     name = ccb.content.text_without_extraction("Propulsion"),
@@ -386,7 +370,6 @@ ccb.content.define_spell {
     max_damage = 2400,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_clairvoyance",
@@ -403,7 +386,6 @@ ccb.content.define_spell {
     max_field_intensity = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_spear",
@@ -423,7 +405,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_confusion",
     name = ccb.content.text_without_extraction("Turbatio"),
@@ -442,7 +423,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_teleport_rand",
     name = ccb.content.text_without_extraction("Effugium"),
@@ -458,7 +438,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_teleport",
     name = ccb.content.text_without_extraction("Ecfugium"),
@@ -473,7 +452,6 @@ ccb.content.define_spell {
     max_range = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_shadow_field",
@@ -494,7 +472,6 @@ ccb.content.define_spell {
     flags = { "NO_LEGS", "SOMATIC", "CONCENTRATE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_fireball",
@@ -519,7 +496,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_invisibility",
     name = ccb.content.text_without_extraction("Caecitas"),
@@ -533,7 +509,6 @@ ccb.content.define_spell {
     max_duration = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_feather",
@@ -549,7 +524,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_night_vision",
     name = ccb.content.text_without_extraction("Visio"),
@@ -563,7 +537,6 @@ ccb.content.define_spell {
     max_duration = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 -- now its 500 cause skeletal juggernaut has 480, but not sure isn't it too big?
 ccb.content.define_spell {
@@ -582,7 +555,6 @@ ccb.content.define_spell {
     max_duration = 15000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_sludge_field",
@@ -606,7 +578,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_speed",
     name = ccb.content.text_without_extraction("Velocitas"),
@@ -620,7 +591,6 @@ ccb.content.define_spell {
     max_duration = 360000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_healing",
@@ -636,7 +606,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_stamina",
     name = ccb.content.text_without_extraction("Constantia"),
@@ -650,7 +619,6 @@ ccb.content.define_spell {
     max_duration = 1080000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_rebreather",
@@ -666,7 +634,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_excitement",
     name = ccb.content.text_without_extraction("Motus"),
@@ -680,7 +647,6 @@ ccb.content.define_spell {
     max_duration = 360000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_resistance",
@@ -696,7 +662,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_illumination",
     name = ccb.content.text_without_extraction("Illuminatio"),
@@ -710,7 +675,6 @@ ccb.content.define_spell {
     max_duration = 4320000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_mana_regen",
@@ -726,7 +690,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_max_mana",
     name = ccb.content.text_without_extraction("Augere"),
@@ -740,7 +703,6 @@ ccb.content.define_spell {
     max_duration = 4320000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_regeneration",
@@ -756,7 +718,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_regeneration_effect",
     name = ccb.content.text_without_extraction("Renovamen Healing Effect"),
@@ -770,7 +731,6 @@ ccb.content.define_spell {
     flags = { "SILENT" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_mood",
@@ -787,7 +747,6 @@ ccb.content.define_spell {
     max_duration = 25920000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "flask_toxin",
@@ -813,7 +772,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flask_venom",
     name = ccb.content.text_without_extraction("Venenum"),
@@ -831,7 +789,6 @@ ccb.content.define_spell {
     damage_type = "poison",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "alchemist_mine_pull",
@@ -851,7 +808,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "alchemist_mine_explosion",
     name = ccb.content.text_without_extraction("Mana explosion damage"),
@@ -869,7 +825,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "bramble_spear_slow",
     name = ccb.content.text_without_extraction("Bramble spear slow"),
@@ -884,7 +839,6 @@ ccb.content.define_spell {
     max_range = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "druid_thorn_skin_attacked",
@@ -902,7 +856,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ring_of_flight_spell",
     name = ccb.content.text_without_extraction("Flight"),
@@ -917,7 +870,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mbracer_blinding_strike_spell",
     name = ccb.content.text_without_extraction("The Blinding Strike"),
@@ -931,7 +883,6 @@ ccb.content.define_spell {
     max_duration = 1500,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mag_summon_mushrooms",

@@ -10,7 +10,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "LIXA_spit_light",
     copy_from = "fake_item",
@@ -27,7 +26,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "LIXA_spread_light",
@@ -50,7 +48,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "LIXA_photonic_death",
     name = ccb.content.text_without_extraction("Photonic Death"),
@@ -70,7 +67,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "LIXA_spawn_copy",
     name = ccb.content.text_without_extraction("Summon Eigenspectre Copy"),
@@ -87,7 +83,6 @@ ccb.content.define_spell {
     effect_data = "mon_eigenspectre_3_echo",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "LIXA_vector_volley",
@@ -106,7 +101,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "LIXA_reshuffle_cone",

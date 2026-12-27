@@ -12,7 +12,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "VAMPIRE_REASON_UNWILLING",
     name = ccb.content.text_without_extraction("Unwilling vampire"),
@@ -22,7 +21,6 @@ ccb.content.define_mutation {
     description = ccb.content.text_without_extraction("You never wanted to be a vampire, yet you are one now."),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "VAMPIRE_REASON_POWER_HUNGRY",
@@ -34,7 +32,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "VAMPIRE_REASON_VENGEFUL",
     name = ccb.content.text_without_extraction("Vengeful vampire"),
@@ -44,7 +41,6 @@ ccb.content.define_mutation {
     description = ccb.content.text_without_extraction("After almost being killed by someone because you were a vampire, you decided to become a stronger vampire so none will be able to kill you."),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "VAMPIRE_REASON_DELUDED",

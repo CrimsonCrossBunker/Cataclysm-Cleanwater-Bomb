@@ -70,7 +70,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_zombie_soldier_no_weakpoints",
     name = ccb.content.text_without_extraction("zombie soldier test only", "zombie soldier test only"),

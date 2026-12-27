@@ -59,7 +59,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "arvore_seed_bearer_real",
     name = ccb.content.text_without_extraction("Seed Bearer Real"),

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "kill_pseudo_zombie",
     name = ccb.content.text_without_extraction("kill pseudo zombie"),
@@ -20,7 +19,6 @@ ccb.content.define_spell {
     damage_type = "pure",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pseudo_dormant_trap_setup",
@@ -63,7 +61,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 -- volume is damage/3, so 20
 ccb.content.define_spell {
     id = "cause_loud_moaning",
@@ -82,7 +79,6 @@ ccb.content.define_spell {
     max_damage = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "wake_up_dormant",

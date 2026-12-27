@@ -94,7 +94,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "damage_transfer_heal",
     name = ccb.content.text_without_extraction("Damage Transfer Heal"),
@@ -135,7 +134,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "fire_teleport_explosion",
     name = ccb.content.text_without_extraction("Pyroportation Explosion"),
@@ -154,7 +152,6 @@ ccb.content.define_spell {
     damage_type = "heat",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "boann_retaliation_mark",
@@ -206,7 +203,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "boann_heal",
     name = ccb.content.text_without_extraction("Boann Heal"),
@@ -254,7 +250,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "boann_banish_monsters",
     name = ccb.content.text_without_extraction("Boann's retaliation against monsters"),
@@ -272,7 +267,6 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_FAIL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_self_banish",

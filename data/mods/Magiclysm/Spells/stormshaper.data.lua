@@ -28,7 +28,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shocking_lash_base",
     name = ccb.content.text_without_extraction("Shocking Lash Base"),
@@ -61,7 +60,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "shocking_lash_2" }, { spell = "eoc_evocation_setup" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "shocking_lash_2",
@@ -330,7 +328,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "lightning_blast_from_storm",
     name = ccb.content.text_without_extraction("Lightning Blast from Lightning Storm"),
@@ -391,7 +388,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_ionization_thunderclap",
     name = ccb.content.text_without_extraction("Ionization Thunderclap"),
@@ -438,7 +434,6 @@ ccb.content.define_spell {
     field_intensity_variance = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "thorns_zap",
@@ -627,7 +622,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shipwrecker_push",
     name = ccb.content.text_without_extraction("Shipwrecker Push"),
@@ -723,7 +717,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vacuum_decompression_pull",
@@ -861,7 +854,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- extra_effects for shocking_teleport, currently doesn't work, because of various issues in dash/teleport and extra_effects incompabilies.
 ccb.content.define_spell {
     id = "shocking_teleport_damage",
@@ -977,7 +969,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electric_waves_damage",
     name = ccb.content.text_without_extraction("Electric Waves Damage"),
@@ -1084,7 +1075,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_cloak_fog_emitter",
     name = ccb.content.text_without_extraction("Cloak of Fog Real"),
@@ -1100,7 +1090,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_cloak_fog_wonder",
     name = ccb.content.text_without_extraction("Cloak of Fog Wonder"),
@@ -1114,7 +1103,6 @@ ccb.content.define_spell {
     max_damage = { handler = "scaled_stormshaper_cloak_fog_wonder_min_damage", fallback = 2.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_cloak_fog_random",
@@ -1160,7 +1148,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_heart_of_hurricane_throw",
     name = ccb.content.text_without_extraction("Heart of the Hurricane Throw"),
@@ -1201,7 +1188,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_cloak_frog_summon_wonder",
     name = ccb.content.text_without_extraction("Cloak of Frog Wonder"),
@@ -1215,7 +1201,6 @@ ccb.content.define_spell {
     max_damage = { handler = "scaled_stormshaper_cloak_frog_summon_wonder_min_damage", fallback = 1.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "stormshaper_cloak_frog_summon",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "barb_launcher",
     symbol = "%",
@@ -32,7 +31,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "emp_frond",
     symbol = "%",
@@ -61,7 +59,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "firework_cannon",
@@ -92,7 +89,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "gene_sting_gun",
     symbol = "%",
@@ -121,7 +117,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "feral_human_thrown_rock",
@@ -163,7 +158,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "bone_dart_launcher",
     symbol = "%",
@@ -202,7 +196,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "nether_huntsman_arm",
@@ -262,7 +255,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "civilian_cop_glock22",
     copy_from = "glock_22",
@@ -273,7 +265,6 @@ ccb.content.define_item {
     gun = { dispersion = 960, durability = 5 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "civilian_glock19",
@@ -298,7 +289,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "acid_spit",
     copy_from = "fake_item",
@@ -316,7 +306,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "acid_spray",
@@ -337,7 +326,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "acid_sniper",
     copy_from = "fake_item",
@@ -356,7 +344,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "migo_bio_gun",
     copy_from = "fake_item",
@@ -374,7 +361,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "boomer_head",

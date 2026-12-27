@@ -145,7 +145,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_kill_robot_sparks",
     name = ccb.content.text_without_extraction("[Ψ]Short Circuit Lightning Burst"),
@@ -217,7 +216,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electro_spawn_robot_interface",
     name = ccb.content.text_without_extraction("[Ψ]Create Robotic Interface"),
@@ -276,7 +274,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_aura_spark",
     name = ccb.content.text_without_extraction("[Ψ]Galvanic Aura Sparks"),
@@ -294,7 +291,6 @@ ccb.content.define_spell {
 }
 
 -- Currently galvanic aura successfully calls this spell to attack enemies.  However, it does not 'draw a line' towards the enemy, merely spawning on top of them.  Still not fully functional.
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_aura_attack_placeholder",
@@ -366,7 +362,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_blast_trail",
     name = ccb.content.text_without_extraction("[Ψ]Ion Blast Trail"),
@@ -423,7 +418,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Long duration doesn't matter since the below spells will ensure the target dies
 ccb.content.define_spell {
     id = "electrokinetic_revive_charm",
@@ -445,7 +439,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_revive_heal",
     name = ccb.content.text_without_extraction("[Ψ]Revive Heal"),
@@ -463,7 +456,6 @@ ccb.content.define_spell {
     targeted_species = { "ZOMBIE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_revive_debuff",

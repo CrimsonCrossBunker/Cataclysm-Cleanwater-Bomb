@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_column",
     name = ccb.content.text_without_extraction("abstract column"),
@@ -15,7 +14,6 @@ ccb.content.define_terrain {
     flags = { "WALL", "PERMEABLE", "MINEABLE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall",
@@ -31,7 +29,6 @@ ccb.content.define_terrain {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_wood",
     copy_from = "t_abstract_wall",
@@ -41,7 +38,6 @@ ccb.content.define_terrain {
     extend = { flags = { "FLAMMABLE" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_concrete",
@@ -54,7 +50,6 @@ ccb.content.define_terrain {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_brick",
     copy_from = "t_abstract_wall",
@@ -66,7 +61,6 @@ ccb.content.define_terrain {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_stone",
     copy_from = "t_abstract_wall",
@@ -76,7 +70,6 @@ ccb.content.define_terrain {
     roof = "t_rock_roof",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_metal",
@@ -88,7 +81,6 @@ ccb.content.define_terrain {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_earthen",
     copy_from = "t_abstract_wall",
@@ -97,7 +89,6 @@ ccb.content.define_terrain {
     color = "brown",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_abstract_wall_glass",
@@ -128,7 +119,6 @@ ccb.content.define_terrain {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_terrain {
     abstract = "t_wall_color",

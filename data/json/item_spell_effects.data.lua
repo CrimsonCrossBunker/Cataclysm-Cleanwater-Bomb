@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dragon_inflatable",
     name = ccb.content.text_without_extraction("Inflatable Dragon"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ghost_inflatable",
     name = ccb.content.text_without_extraction("Inflatable Ghost"),
@@ -44,7 +42,6 @@ ccb.content.define_spell {
     min_duration = 40000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "fog_machine",
@@ -71,7 +68,6 @@ ccb.content.define_spell {
     damage_type = "cold",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "debug_kill_spell",

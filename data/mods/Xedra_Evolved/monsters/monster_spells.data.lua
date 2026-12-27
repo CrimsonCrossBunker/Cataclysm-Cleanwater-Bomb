@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hoary_blast_march_lord",
     name = ccb.content.text_without_extraction("Hoary Blast"),
@@ -26,7 +25,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hoary_blast_march_lord_non_torso",
     name = ccb.content.text_without_extraction("Hoary Blast Non Torso"),
@@ -47,7 +45,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_salamander_glob",
     name = ccb.content.text_without_extraction("Salamander Glob"),
@@ -66,7 +63,6 @@ ccb.content.define_spell {
     damage_type = "heat",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_arvore_roots_spell",
@@ -91,7 +87,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_shamir_dig_spell",
     name = ccb.content.text_without_extraction("Shamir Dig Pit Spell"),
@@ -106,7 +101,6 @@ ccb.content.define_spell {
     max_range = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_sheyd_eye_evil_spell",
@@ -126,7 +120,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_flaming_eye_evil_spell",
     name = ccb.content.text_without_extraction("Flaming Eye Evil Eye Spell"),
@@ -144,7 +137,6 @@ ccb.content.define_spell {
     max_duration = 1080000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_shabriri_blind_spell",
@@ -165,7 +157,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_guilt",
     name = ccb.content.text_without_extraction("Death Guilt"),
@@ -183,7 +174,6 @@ ccb.content.define_spell {
     max_range = 5,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "kill_summoned_creature_monster",
@@ -203,7 +193,6 @@ ccb.content.define_spell {
     targeted_species = { "SUMMONED_CREATURE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_shadowman",
@@ -225,7 +214,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "CLOSE_DREAMWOUND_SHADOW",
     name = ccb.content.text_without_extraction("Close Dreamwound Shadow"),
@@ -240,7 +228,6 @@ ccb.content.define_spell {
     effect_data = "ter_shadowman_close_wound",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "shadowman_teleport",
@@ -257,7 +244,6 @@ ccb.content.define_spell {
     base_casting_time = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dream_shadowman_teleport",
@@ -279,7 +265,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_shadow_damage_reduction",
     name = ccb.content.text_without_extraction("Shadow DR Monster enemy check"),
@@ -295,7 +280,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_shadow_damage_reduction_self",
     name = ccb.content.text_without_extraction("Shadow DR Monster Effect"),
@@ -310,7 +294,6 @@ ccb.content.define_spell {
     max_duration = 27000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_firebird_explosion",
@@ -335,7 +318,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_firebird_explosion_self",
     name = ccb.content.text_without_extraction("Firebird Explosion Self"),
@@ -352,7 +334,6 @@ ccb.content.define_spell {
     max_field_intensity = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_dream_drainer_heal",
@@ -377,7 +358,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_dream_drainer_armor",
     name = ccb.content.text_without_extraction("Endurance"),
@@ -397,7 +377,6 @@ ccb.content.define_spell {
     max_duration = 2000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_dream_drainer_spear",
@@ -425,7 +404,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_dream_drainer_speed",
     name = ccb.content.text_without_extraction("Rush"),
@@ -445,7 +423,6 @@ ccb.content.define_spell {
     energy_source = "NONE",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_dream_drainer_bash",
@@ -469,7 +446,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_luna_attuned_revenant_beam",
@@ -496,7 +472,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_luna_attuned_revenant_moon_withdrawal",
     name = ccb.content.text_without_extraction("Weakened by the lack of light"),
@@ -516,7 +491,6 @@ ccb.content.define_spell {
     energy_source = "NONE",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_luna_attuned_revenant_lash_out",
@@ -543,7 +517,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "small_globule_spawn",
     name = ccb.content.text_without_extraction("Summon small globule"),
@@ -561,7 +534,6 @@ ccb.content.define_spell {
     effect_data = "mon_small_globule",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_nuckalavee_toxic_breath",
@@ -585,7 +557,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_sevenoclock_pacify",
     name = ccb.content.text_without_extraction("Pacify the Nineteenth Hour"),
@@ -606,7 +577,6 @@ ccb.content.define_spell {
     max_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_sevenoclock_activate",
@@ -629,7 +599,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_shield_sleepers",
     name = ccb.content.text_without_extraction("Shield the sleepers"),
@@ -649,7 +618,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wild_hunt_illumination_spell",
     name = ccb.content.text_without_extraction("Witchfire monster"),
@@ -665,7 +633,6 @@ ccb.content.define_spell {
     max_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "wild_hunt_hound_baying",
@@ -685,7 +652,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wild_hunt_hound_baying_self",
     name = ccb.content.text_without_extraction("Wild Hunt Hound Baying Self"),
@@ -699,7 +665,6 @@ ccb.content.define_spell {
     max_damage = 35,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "BLOODBAG_DAZE_SELF",
@@ -718,7 +683,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "werewolf_hyper_regeneration_monster",
     name = ccb.content.text_without_extraction("Shadow Pack Regeneration Self"),
@@ -733,7 +697,6 @@ ccb.content.define_spell {
     max_duration = 1800,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_grass_field_monster",
@@ -758,7 +721,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_solar_spirit_triffid_monster",
     name = ccb.content.text_without_extraction("Summon solar spirit"),
@@ -776,7 +738,6 @@ ccb.content.define_spell {
     max_duration = 5000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_vinebeast_triffid_monster",
@@ -836,7 +797,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "solar_spirit_flare_spell_sundeath_hit_monster",
     name = ccb.content.text_without_extraction("Solar spirit flare Sundeath damage"),
@@ -855,7 +815,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "viridian_cuirass_monster",
     name = ccb.content.text_without_extraction("Viridan Cuirass enemy check"),
@@ -871,7 +830,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "viridian_cuirass_monster_self",
     name = ccb.content.text_without_extraction("Viridan Cuirass Monster Effect"),
@@ -886,7 +844,6 @@ ccb.content.define_spell {
     max_duration = 96000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_bashing_vine_changeling_monster",
@@ -910,7 +867,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "punishing_summer_heat_monster",
     name = ccb.content.text_without_extraction("Punishing Summer Heat monster"),
@@ -928,7 +884,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "fire_in_the_blood_monster",
     name = ccb.content.text_without_extraction("A Fire in the Blood enemy check"),
@@ -944,7 +899,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "fire_in_the_blood_monster_self",
     name = ccb.content.text_without_extraction("A Fire in the Blood effect"),
@@ -959,7 +913,6 @@ ccb.content.define_spell {
     max_duration = 8400,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "touch_of_frailty_monster",
@@ -978,7 +931,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "swirl_autumn_leaves_monster",
     name = ccb.content.text_without_extraction("Swirl of Autumn Leaves enemy check"),
@@ -994,7 +946,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "swirl_autumn_leaves_monster_self",
     name = ccb.content.text_without_extraction("Swirl of Autumn Leaves Effect"),
@@ -1009,7 +960,6 @@ ccb.content.define_spell {
     max_duration = 270000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "winter_silence_spell_monster",
@@ -1029,7 +979,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_feral_dreamer_dream_dagger_spell",
     name = ccb.content.text_without_extraction("Dream Dagger Monster"),
@@ -1045,7 +994,6 @@ ccb.content.define_spell {
     max_duration = 9600,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_feral_dreamer_summon_shifter_spell",

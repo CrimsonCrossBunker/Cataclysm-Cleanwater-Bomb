@@ -12,7 +12,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "librarian_blinding",
     name = ccb.content.text_without_extraction("Soul Pressure"),

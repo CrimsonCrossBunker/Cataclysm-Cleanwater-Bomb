@@ -264,7 +264,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Based on my own cash card that I measured with a ruler. Yes I'm professional like that. 8.4cm x 5.3cm x 0.1cm. Really it's slightly less than 5ml but we don't do volume lower than 1ml.
 ccb.content.define_item {
     id = "card_plastic_abstract",

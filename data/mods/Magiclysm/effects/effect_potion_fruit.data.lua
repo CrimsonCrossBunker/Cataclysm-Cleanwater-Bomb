@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pfruit_aura_thorns",
     name = ccb.content.text_without_extraction("Blackberry fruit aura thorns"),

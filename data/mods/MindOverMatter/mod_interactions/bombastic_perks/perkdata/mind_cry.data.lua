@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_blast_radius_mind_cry",
     name = ccb.content.text_without_extraction("[Ψ]Psychic Scream Mind Cry"),
@@ -33,7 +32,6 @@ ccb.content.define_spell {
     min_aoe = { handler = "scale_telepathic_blast_radius_mind_cry_min_aoe", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_blast_radius_mind_cry_guaranteed",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- Include ZERO_WEIGHT flag to avoid errors when instantiating pseudo items.
 ccb.content.define_item {
     id = "fake_item",
@@ -140,7 +139,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "pseudo_magazine",
     category = "spare_parts",
@@ -162,7 +160,6 @@ ccb.content.define_item {
 }
 
 -- This is used exclusively in the rescue mission for Barry to blow a hole in the scout tower.
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "fake_dynamite_50lbs",

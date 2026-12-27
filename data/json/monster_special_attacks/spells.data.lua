@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- Listed as a recover energy effect with a negative modifier that decreases with each level of the spell, which makes it cause damage instead.
 ccb.content.define_spell {
     id = "pain_damage",
@@ -19,7 +18,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Listed as a recover energy effect with a negative modifier that decreases with each level of the spell, which makes it cause damage instead.
 ccb.content.define_spell {
     id = "stamina_damage",
@@ -36,7 +34,6 @@ ccb.content.define_spell {
     effect_data = "STAMINA",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_summon_zombie_gasbag_crawler",
@@ -58,7 +55,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "crushed_giant_summoning",
     name = ccb.content.text_without_extraction("Summon Gangrenous Monsters"),
@@ -79,7 +75,6 @@ ccb.content.define_spell {
     effect_data = "mon_zombie_gasbag_impaler",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "frog_mother_summon",
@@ -103,7 +98,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wretch_hurt_self",
     name = ccb.content.text_without_extraction("Wretch Hurt Self"),
@@ -118,7 +112,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "frog_mother_hurt_self",
     name = ccb.content.text_without_extraction("Frog Mother Hurt Self"),
@@ -132,7 +125,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "fragile_frog_leap",
@@ -159,7 +151,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dusty_frog_leap",
     name = ccb.content.text_without_extraction("Dusty Frog Leap"),
@@ -185,7 +176,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "fragile_no_more",
     name = ccb.content.text_without_extraction("Fragile No More"),
@@ -196,7 +186,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "small_raptor_spawn",
@@ -215,7 +204,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "big_raptor_spawn",
     name = ccb.content.text_without_extraction("Summon Many Raptors"),
@@ -232,7 +220,6 @@ ccb.content.define_spell {
     effect_data = "mon_spawn_raptor",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "wretch_raptor_spawn",
@@ -251,7 +238,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hive_raptor_spawn",
     name = ccb.content.text_without_extraction("Summon Raptor"),
@@ -267,7 +253,6 @@ ccb.content.define_spell {
     effect_data = "mon_spawn_raptor",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "shady_raptor_spawn",
@@ -286,7 +271,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wretch_fungal_raptor_spawn",
     name = ccb.content.text_without_extraction("Summon Raptor"),
@@ -303,7 +287,6 @@ ccb.content.define_spell {
     effect_data = "mon_fungal_raptor",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "small_fungal_raptor_spawn",
@@ -322,7 +305,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spawning_zombie_die",
     name = ccb.content.text_without_extraction("Spawning Zombie Die"),
@@ -337,7 +319,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "soft_squelch",
@@ -354,7 +335,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "phase_skulker_teleport",
     name = ccb.content.text_without_extraction("Phase Skulker Teleport"),
@@ -370,7 +350,6 @@ ccb.content.define_spell {
     base_casting_time = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "centipede_mom_summon",
@@ -398,7 +377,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "phase_shrike_teleport",
     name = ccb.content.text_without_extraction("Phase Skulker Teleport"),
@@ -423,7 +401,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spur_shrill",
     name = ccb.content.text_without_extraction("Spur Shrill"),
@@ -446,7 +423,6 @@ ccb.content.define_spell {
     max_field_intensity = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "shock_cone",
@@ -478,7 +454,6 @@ ccb.content.define_spell {
     sound_description = ccb.content.text("a crackle"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "shock_blast",
@@ -513,7 +488,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "hit_and_run",
     name = ccb.content.text_without_extraction("Running Away"),
@@ -526,7 +500,6 @@ ccb.content.define_spell {
     min_duration = 500,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dermatik_emergence",
@@ -549,7 +522,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_juv_dermatik_wingmolt_spell",
     name = ccb.content.text_without_extraction("Attempt to molt wings"),
@@ -570,7 +542,6 @@ ccb.content.define_spell {
     max_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mutant_frenzy",
@@ -601,7 +572,6 @@ ccb.content.define_spell {
     flags = { "RANDOM_AOE", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spread_sludge",
@@ -645,7 +615,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shifting_mass_attack",
     name = ccb.content.text_without_extraction("Shifting Mass Attack"),
@@ -657,7 +626,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_shifting_mass_attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "portal_hurt_self",
@@ -672,7 +640,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "portal_severely_hurt_self",
@@ -705,7 +672,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "impossible_shape_attack",
     name = ccb.content.text_without_extraction("Impossible Shape Attack"),
@@ -717,7 +683,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "absence_capture_attack",
     name = ccb.content.text_without_extraction("Absence Capture Attack"),
@@ -728,7 +693,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_absence_capture_attack",
 }
 
--- NO_I18N
 -- NO_I18N
 -- Duration is 3-5 hours, can't seem to write it in hours, had to write it in moves which is terrible
 ccb.content.define_spell {
@@ -748,7 +712,6 @@ ccb.content.define_spell {
 
 -- exist because zed try to use boomer_claymore on max range except trying to minimize the distance (ty venera for idea)
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "boomer_claymore_initial",
     name = ccb.content.text_without_extraction("Initial Boomer Claymore Attack"),
@@ -764,7 +727,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "boomer_claymore" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "boomer_claymore",
@@ -785,7 +747,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "create_noise",
     name = ccb.content.text_without_extraction("Do noise"),
@@ -805,7 +766,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "boomer_claymore_suicide",
     name = ccb.content.text_without_extraction("Boomer Suicide Spell"),
@@ -820,7 +780,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_twisting_blade_attack",
     name = ccb.content.text_without_extraction("Twisting Blade Attack"),
@@ -829,7 +788,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_mon_twisting_blade_attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mon_swarm_structure_attack",
@@ -843,7 +801,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mon_reflection_attack",
     name = ccb.content.text_without_extraction("Reflection Action"),
@@ -854,7 +811,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_mon_reflection_attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hallu_touch_suicide",
@@ -869,7 +825,6 @@ ccb.content.define_spell {
     max_damage = 100000000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "hallucinator_touch",
@@ -890,7 +845,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flatlander_attack",
     name = ccb.content.text_without_extraction("flatlander attack"),
@@ -909,7 +863,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flatlander_attack_nausea",
     name = ccb.content.text_without_extraction("flatlander attack nausea"),
@@ -924,7 +877,6 @@ ccb.content.define_spell {
     effect_data = "nausea",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "sloth_attack",
@@ -963,7 +915,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_conjure_memories",
     name = ccb.content.text_without_extraction("Life Flashing"),
@@ -974,7 +925,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "guilt_attack",
     name = ccb.content.text_without_extraction("Guilt Attack"),
@@ -983,7 +933,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_guilt_attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "wraith_summon_shadow",
@@ -1004,7 +953,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "wraith_apply_darkness",
     name = ccb.content.text_without_extraction("Wraith Apply Darkness"),
@@ -1021,7 +969,6 @@ ccb.content.define_spell {
     max_duration = 6000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "blank_body_avatar_copy_polymorph",
@@ -1105,7 +1052,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flying_polyp_out_of_phase_spell",
     name = ccb.content.text_without_extraction("Polyp Out of Phase"),
@@ -1120,7 +1066,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pallid_horror_spawn",

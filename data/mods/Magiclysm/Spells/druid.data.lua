@@ -602,7 +602,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "druid_cause_rot_terrain",
     name = ccb.content.text_without_extraction("Cause Rot Terrain Rot"),

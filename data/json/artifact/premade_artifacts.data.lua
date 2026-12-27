@@ -16,7 +16,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "DEBUG_stabbing",
     name = ccb.content.text_without_extraction("stone of stabbing", "stones of stabbing"),

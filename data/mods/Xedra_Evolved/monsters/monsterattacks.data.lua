@@ -58,7 +58,6 @@ ccb.content.define_monster_attack {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "renfield_glock",
     copy_from = "gun_base_9mm_semi_pistol",
@@ -90,7 +89,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "renfield_remington",
     symbol = "R",
@@ -115,7 +113,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "feral_57",
     copy_from = "gun_base_57_semi_pistol",
@@ -133,7 +130,6 @@ ccb.content.define_item {
     gun = { damage = { type = "bullet", amount = -5 }, range = 1, dispersion = 4800, durability = 7 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "feral_p90",
@@ -186,7 +182,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shifting",
     name = ccb.content.text_without_extraction("Duplicator Shifting"),
@@ -200,7 +195,6 @@ ccb.content.define_spell {
     max_aoe = 4,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "duplicate_shifter",
@@ -220,7 +214,6 @@ ccb.content.define_spell {
     max_duration = 200,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "sapient_light_damage",
@@ -245,7 +238,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sapient_light_damage_player",
     name = ccb.content.text_without_extraction("Sapient Player Damage"),
@@ -267,7 +259,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "duplicator_spawn_pawn",
     name = ccb.content.text_without_extraction("Summon Duplicator Pawn"),
@@ -284,7 +275,6 @@ ccb.content.define_spell {
     effect_data = "mon_duplicator_pawn",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "ophanim_death",
@@ -303,7 +293,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "zombie_monochrome_reset_hp",
     name = ccb.content.text_without_extraction("Reset HP"),
@@ -320,7 +309,6 @@ ccb.content.define_spell {
     damage_type = "pure",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_monster_erosion_attack",
@@ -348,7 +336,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xedra_monster_erosion_buff",
     name = ccb.content.text_without_extraction("Monster Erosion - Buff"),
@@ -364,7 +351,6 @@ ccb.content.define_spell {
     max_range = 0,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_death_boomer_monochrome",

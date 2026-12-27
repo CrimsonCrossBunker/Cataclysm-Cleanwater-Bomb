@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "SPELL_BANISH_SELF",
     name = ccb.content.text_without_extraction("SPELL_BANISH_SELF"),

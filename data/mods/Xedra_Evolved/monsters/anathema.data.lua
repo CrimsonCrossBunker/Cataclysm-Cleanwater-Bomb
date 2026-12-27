@@ -100,7 +100,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "VAMPIRE_ANATHEMA_SETUP",
     name = ccb.content.text_without_extraction("Anathema Setup"),
@@ -117,7 +116,6 @@ ccb.content.define_spell {
     max_duration = 3000000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "VAMPIRE_ANATHEMA_STARTS_BATTLE",
@@ -136,7 +134,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "VAMPIRE_ANATHEMA_HEAL",
     name = ccb.content.text_without_extraction("Cure Anathema Wounds"),
@@ -154,7 +151,6 @@ ccb.content.define_spell {
     energy_source = "NONE",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "VAMPIRE_ANATHEMA_FINAL_FORM",

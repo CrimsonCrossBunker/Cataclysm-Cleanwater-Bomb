@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "pseudo_debug_mon",
     name = ccb.content.text_without_extraction("debug monster"),
@@ -44,7 +43,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "pseudo_debug_bullet_sponge",
     copy_from = "pseudo_debug_mon",
@@ -55,7 +53,6 @@ ccb.content.define_monster {
     regenerates = 5000,
 }
 
--- NO_I18N
 -- NO_I18N
 -- Basic zombie strength
 ccb.content.define_monster {
@@ -86,7 +83,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_grabber_mid",
     copy_from = "mon_debug_grabber",
@@ -95,7 +91,6 @@ ccb.content.define_monster {
     grab_strength = 50,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_grabber_strong",
@@ -121,7 +116,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_puller_weak",
     copy_from = "mon_debug_grabber",
@@ -140,7 +134,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_puller_strong",
     copy_from = "mon_debug_puller_weak",
@@ -157,7 +150,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_puller_incompetent",
     copy_from = "mon_debug_puller_strong",
@@ -173,7 +165,6 @@ ccb.content.define_monster {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_debug_dragger",
@@ -198,7 +189,6 @@ ccb.content.define_monster {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "pseudo_weakpoint_mon",

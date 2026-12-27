@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "immolate_transform",
     name = ccb.content.text_without_extraction("Immolate Transform"),
@@ -59,7 +58,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "immolate_push",
     name = ccb.content.text_without_extraction("Immolate Push Effect"),
@@ -103,7 +101,6 @@ ccb.content.define_spell {
     flags = { "RESTORATION_SPELL", "RANDOM_DAMAGE", "SOMATIC", "VERBAL", "CONCENTRATE", "LOUD" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "cleansingflame_hermes_burn",

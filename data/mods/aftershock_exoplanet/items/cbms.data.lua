@@ -192,7 +192,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "afs_speed_injection",
     copy_from = "bionic_general",
@@ -204,7 +203,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "afs_healing_injection",
     copy_from = "bionic_general",
@@ -215,7 +213,6 @@ ccb.content.define_item {
     bionic = { difficulty = 9 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "afs_strength_injection",

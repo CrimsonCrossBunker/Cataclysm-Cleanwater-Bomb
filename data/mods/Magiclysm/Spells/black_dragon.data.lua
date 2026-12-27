@@ -102,7 +102,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dragon_shell_retaliation_black",
     name = ccb.content.text_without_extraction("Black Dragon Shell Retaliation"),
@@ -180,7 +179,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "health_recovery",
     name = ccb.content.text_without_extraction("Health Recovery"),
@@ -193,7 +191,6 @@ ccb.content.define_spell {
     flags = { "ENHANCEMENT_SPELL", "SILENT", "RANDOM_DAMAGE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "stamina_recovery",

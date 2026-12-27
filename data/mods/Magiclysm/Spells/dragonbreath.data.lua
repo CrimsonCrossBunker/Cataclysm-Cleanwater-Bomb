@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dragon_deep_breath",
     name = ccb.content.text_without_extraction("Take a Deep Breath"),
@@ -18,7 +17,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dragon_deep_breath_self",
     name = ccb.content.text_without_extraction("Took a Deep Breath"),
@@ -33,7 +31,6 @@ ccb.content.define_spell {
     max_duration = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dragon_breath_black",
@@ -59,7 +56,6 @@ ccb.content.define_spell {
     flags = { "VERBAL", "NO_HANDS", "NO_LEGS", "MUST_HAVE_CLASS_TO_LEARN", "SPLIT_DAMAGE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dragon_breath_black_remove_breath",

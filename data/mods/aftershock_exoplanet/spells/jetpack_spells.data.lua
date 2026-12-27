@@ -21,7 +21,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- duration is in moves
 ccb.content.define_spell {
     id = "rocket_jump_levitate",

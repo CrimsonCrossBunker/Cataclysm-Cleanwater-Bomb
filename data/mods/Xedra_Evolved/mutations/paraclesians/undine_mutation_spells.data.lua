@@ -49,7 +49,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "undine_acid_resist_ally_thorns",
     name = ccb.content.text_without_extraction("Caustic Cloak Thorns Spell"),
@@ -241,7 +240,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "undine_water_push_away",
     name = ccb.content.text_without_extraction("Crashing Waves spell"),
@@ -257,7 +255,6 @@ ccb.content.define_spell {
     max_aoe = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "undine_acid_body_spell",

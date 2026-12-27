@@ -1916,7 +1916,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- typical badges are 1-4 oz and are usually brass with a possible very thin precious metal plating.
 ccb.content.define_item {
     id = "badge_abstract",

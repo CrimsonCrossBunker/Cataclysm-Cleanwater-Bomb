@@ -24,7 +24,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "dreadlord_heal",
     name = ccb.content.text_without_extraction("Dreadlord Heal"),
@@ -46,7 +45,6 @@ ccb.content.define_spell {
     max_field_intensity = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_zombie_survivor_no_weakpoints",
@@ -71,7 +69,6 @@ ccb.content.define_monster {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_zombie_soldier_no_weakpoints",

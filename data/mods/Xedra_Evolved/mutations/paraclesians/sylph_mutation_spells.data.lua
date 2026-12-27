@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sylph_fulgurating_strikes_lightning_fields",
     name = ccb.content.text_without_extraction("Fulgurating Strikes Lightning Fields"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
     field_intensity_variance = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "sylph_reveal_overmap_spell_real",
@@ -450,7 +448,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_sylph_wind_translocation_attune_sylph_wind_attunement_check",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "sylph_wind_translocation_attune_real",
