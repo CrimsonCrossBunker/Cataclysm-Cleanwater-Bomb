@@ -215,8 +215,9 @@ void ccb::domains::character::cough( Character &char_self,  bool harmful, int lo
     }
 
     char_self.add_msg_if_player( m_bad, _( "You cough heavily." ) );
+    const char *const cough_variant = char_self.get_gender() ? "cough_m" : "cough_f";
     sounds::sound( char_self.world(), char_self.pos_bub(), loudness, sounds::sound_t::speech,
-                   _( "a hacking cough." ), false, "misc", "cough" );
+                   _( "a hacking cough." ), false, "misc", cough_variant );
 
     char_self.mod_moves( -char_self.get_speed() * 0.8 );
 

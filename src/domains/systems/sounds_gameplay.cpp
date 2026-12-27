@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -236,8 +237,14 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
         const Character &player_character = wr->player();
         const bool indoors = !is_creature_outside( player_character );
         const bool night = is_night( wr, calendar::now( wr ) );
+        std::string_view resolved_variant = sfx_variant;
+        if( sfx_id == "misc" && ( sfx_variant == "cough_m" || sfx_variant == "cough_f" ) &&
+            !ccb::sim::session::has_exact_variant_sound(
+                sfx_id, sfx_variant, sfx_season, indoors, night ) ) {
+            resolved_variant = "cough";
+        }
         ccb::sim::session::play_variant_sound(
-            sfx_id, sfx_variant, sfx_season, indoors, night,
+            sfx_id, resolved_variant, sfx_season, indoors, night,
             sfx::get_heard_volume( wr, pos ) );
     }
 }
