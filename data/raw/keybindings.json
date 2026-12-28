@@ -980,14 +980,14 @@
     "id": "BATCH_SIZE_UP",
     "category": "CRAFTING",
     "name": "Increase batch size",
-    "bindings": [ { "input_method": "keyboard_any", "key": "+" } ]
+    "bindings": [ { "input_method": "keyboard_any", "key": "." } ]
   },
   {
     "type": "keybinding",
     "id": "BATCH_SIZE_DOWN",
     "category": "CRAFTING",
     "name": "Decrease batch size",
-    "bindings": [ { "input_method": "keyboard_any", "key": "-" } ]
+    "bindings": [ { "input_method": "keyboard_any", "key": "," } ]
   },
   {
     "type": "keybinding",
@@ -1069,6 +1069,20 @@
     "category": "CRAFTING",
     "name": "Remove components from high priority in Item List",
     "bindings": [ { "input_method": "keyboard_any", "key": "-" }, { "input_method": "keyboard_code", "key": "KEYPAD_MINUS" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "TRACK_RECIPE",
+    "category": "CRAFTING",
+    "name": "Track missing recipe materials and auto-pickup",
+    "bindings": [ { "input_method": "keyboard_any", "key": "t" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "TOGGLE_TRACKED_RECIPE_AUTOPICKUP",
+    "category": "CRAFTING",
+    "name": "Toggle auto-pickup for tracked recipe",
+    "bindings": [ { "input_method": "keyboard_char", "key": "T" }, { "input_method": "keyboard_code", "key": "t", "mod": [ "shift" ] } ]
   },
   {
     "type": "keybinding",
