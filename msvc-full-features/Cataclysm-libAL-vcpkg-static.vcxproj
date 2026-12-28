@@ -1715,6 +1715,7 @@
     <ClCompile Include="..\src\domains\game\game_misc.cpp" />
     <ClCompile Include="..\src\domains\game\game_monsters_info.cpp" />
     <ClCompile Include="..\src\domains\game\game_monsters_spawning.cpp" />
+    <ClCompile Include="..\src\domains\game\game_movement_auto_overmap.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_climbing.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_grab_phase.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_hazards.cpp" />
