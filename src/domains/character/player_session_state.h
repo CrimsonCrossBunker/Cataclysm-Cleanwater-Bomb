@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "domains/character/character_id.h"
+#include "domains/crafting/tracked_recipe_types.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/character_types.h"
 #include "domains/systems/magic_teleporter_list.h"
@@ -122,6 +123,7 @@ struct PlayerSessionState {
     std::unique_ptr<diary> a_diary;
     std::list<daily_calories> calorie_diary;
     std::set<snippet_id> snippets_read;
+    std::vector<ccb::domains::crafting::tracked_recipe_entry> tracked_recipes;
     monster_visible_info mon_visible;
     std::unique_ptr<npc> shadow_npc;
     mutable cata::mdarray<bool, point_bub_ms> aim_cache;

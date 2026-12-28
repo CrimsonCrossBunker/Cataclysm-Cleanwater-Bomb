@@ -356,11 +356,13 @@
     <ClInclude Include="..\src\domains\crafting\recipe_categories.h" />
     <ClInclude Include="..\src\domains\crafting\recipe_dictionary.h" />
     <ClInclude Include="..\src\domains\crafting\recipe_groups.h" />
+    <ClInclude Include="..\src\domains\crafting\recipe_tracking.h" />
     <ClInclude Include="..\src\domains\crafting\requirements.h" />
     <ClInclude Include="..\src\domains\crafting\shearing.h" />
     <ClInclude Include="..\src\domains\crafting\smoking_rack.h" />
     <ClInclude Include="..\src\domains\crafting\stook.h" />
     <ClInclude Include="..\src\domains\crafting\temp_crafting_inventory.h" />
+    <ClInclude Include="..\src\domains\crafting\tracked_recipe_types.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability_fwd.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability_owner.h" />
@@ -1573,6 +1575,7 @@
     <ClCompile Include="..\src\domains\crafting\recipe_groups.cpp" />
     <ClCompile Include="..\src\domains\crafting\recipe_load.cpp" />
     <ClCompile Include="..\src\domains\crafting\recipe_proficiencies.cpp" />
+    <ClCompile Include="..\src\domains\crafting\recipe_tracking.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements_data.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements_dedupe.cpp" />
