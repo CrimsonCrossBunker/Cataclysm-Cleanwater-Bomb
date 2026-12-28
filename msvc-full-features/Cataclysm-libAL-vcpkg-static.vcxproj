@@ -1612,6 +1612,7 @@
     <ClCompile Include="..\src\domains\creatures\mon_combat.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_effects.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_helpers.cpp" />
+    <ClCompile Include="..\src\domains\creatures\mon_husbandry_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_pets_items.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_turns_death.cpp" />
@@ -2106,6 +2107,7 @@
     <ClCompile Include="..\src\domains\savegame\savegame_character_load.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_character_state.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_character_store.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_creature_base.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_creature_monster.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_helpers.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_item_containers.cpp" />

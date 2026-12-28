@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,11 +25,15 @@
 #include "map_helpers_tests.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/type_id.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "options_helpers.h"
 #include "player_helpers.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_hooks.h"
@@ -397,6 +402,8 @@ ccb.runtime.hook("on_monster_do_turn", "api_h")
     CHECK( chick.friendly == -1 );
     CHECK( chick.has_effect( effect_pet ) );
     CHECK( chick.type->id == mon_chicken );
+    CHECK( chick.get_reproduces() );
+    REQUIRE( chick.get_baby_timer().has_value() );
     CHECK( chick.get_value( "bloodline" ).str() == "fast" );
 
     pet_without_actor = true;
@@ -518,6 +525,63 @@ ccb.runtime.hook("on_egg_hatch", "hatch_h")
         }
     }
     CHECK( golden_chicks >= 1 );
+}
+
+TEST_CASE( "upgraded_juvenile_reproduces_in_session_and_heals_legacy_save",
+           "[lua][platform][husbandry]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    clear_creatures();
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    calendar::turn = calendar::turn_zero + 60_days;
+    avatar &player = get_avatar();
+    map &here = get_map();
+
+    monster &chick = spawn_test_monster( mon_chicken_chick.str(),
+                                         player.pos_bub() + tripoint::east );
+    REQUIRE_FALSE( chick.get_reproduces() );
+    REQUIRE_FALSE( chick.get_baby_timer().has_value() );
+
+    chick.allow_upgrade();
+    chick.try_upgrade( false );
+    REQUIRE( chick.type->id == mon_chicken );
+    CHECK( chick.get_reproduces() );
+    REQUIRE( chick.get_baby_timer().has_value() );
+    CHECK( *chick.get_baby_timer() == calendar::turn + 2_days );
+
+    lua_test_env env( "husbandry-upgraded-in-session-repro" );
+    env.run_and_activate( R"lua(
+ccb.runtime.handler("force_lay_h", function()
+    return { allow = true, count = 1 }
+end, 1)
+ccb.runtime.hook("on_monster_before_reproduce", "force_lay_h")
+)lua" );
+
+    calendar::turn += 2_days;
+    chick.try_reproduce();
+    bool laid_in_same_session = false;
+    for( const item &it : here.i_at( chick.pos_bub() ) ) {
+        if( it.typeId() == itype_egg_chicken ) {
+            laid_in_same_session = true;
+            break;
+        }
+    }
+    CHECK( laid_in_same_session );
+
+    override_option fast_eggs( "EGG_LAYING_SPEED", "2.0" );
+    chick.clear_baby_timer();
+    std::ostringstream saved;
+    JsonOut jsout( saved );
+    chick.serialize( jsout );
+
+    monster reloaded;
+    reloaded.bind_world( &g->runtime() );
+    JsonValue jsin = json_loader::from_string( saved.str() );
+    reloaded.deserialize( jsin.get_object() );
+    CHECK( reloaded.get_reproduces() );
+    REQUIRE( reloaded.get_baby_timer().has_value() );
+    CHECK( *reloaded.get_baby_timer() == calendar::turn + 1_days );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM
