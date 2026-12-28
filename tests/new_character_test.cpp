@@ -33,6 +33,7 @@
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "options_helpers.h"
 #include "player_helpers.h"
 #include "sim/world/world_runtime.h"
 
@@ -286,4 +287,20 @@ TEST_CASE( "single_whitelisted_scenario_preloads_past_achievements_before_can_pi
     std::stable_sort( only_one.begin(), only_one.end(), sorter );
     REQUIRE( only_one.size() == 1 );
     CHECK( only_one.front()->can_pick().success() );
+}
+
+TEST_CASE( "chargen_uilist_entry_keeps_label_when_screen_reader_mode_enabled",
+           "[new_character][ui][uilist]" )
+{
+    namespace ncd = ccb::legacy_frontends::menus::newcharacter_detail;
+    {
+        override_option screen_reader( "SCREEN_READER_MODE", "true" );
+        const uilist_entry entry = ncd::get_uilist_entry( "Survivor" );
+        CHECK( entry.txt == "Survivor" );
+    }
+    {
+        override_option screen_reader( "SCREEN_READER_MODE", "false" );
+        const uilist_entry entry = ncd::get_uilist_entry( "Survivor" );
+        CHECK( entry.txt == "Survivor" );
+    }
 }
