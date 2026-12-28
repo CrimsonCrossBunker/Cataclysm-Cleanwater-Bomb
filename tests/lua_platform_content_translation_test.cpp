@@ -1,5 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
+#include "domains/combat/damage.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/character/skill.h"
@@ -185,8 +186,8 @@ TEST_CASE( "lua_platform_item_text_fingerprints_translation_semantics",
     const platform::mod_source source { "item-text-hash", files.root, files.root / std::filesystem::u8path( "main.lua" ) };
     const auto fingerprint = [&]( const std::string & name ) {
         files.write( std::filesystem::u8path( "main.lua" ), "local ccb = require('ccb')\n"
-                                              "ccb.content.add(ccb.content.Item { id = 'lua_text_hash', "
-                                              "copy_from = 'rock', name = " + name + " })\n" );
+                     "ccb.content.add(ccb.content.Item { id = 'lua_text_hash', "
+                     "copy_from = 'rock', name = " + name + " })\n" );
         std::string error;
         const bool prepared = platform::prepare_mods( { source }, error );
         INFO( error );
@@ -392,6 +393,67 @@ ccb.content.add(scenario)
 )lua" );
     CHECK_FALSE( platform::prepare_mods( { source }, error ) );
     CHECK( error.find( "unknown start location" ) != std::string::npos );
+}
+
+TEST_CASE( "lua_platform_content_text_accepts_table_context_for_damage_types",
+           "[lua][platform][content][translations]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::shutdown();
+    const platform_lua_test_directory files;
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
+    files.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ccb = require("ccb")
+assert(not pcall(ccb.content.text, "bash", 123))
+assert(not pcall(ccb.content.text, "bash", { invalid = "damage_type" }))
+assert(not pcall(ccb.content.text, "bash", { context = 123 }))
+assert(not pcall(ccb.content.plural_text, "one", "many", { invalid = "ctx" }))
+
+ccb.content.add(ccb.content.DamageType {
+    id = "lua_ctx_bash",
+    name = ccb.content.text("bash", { context = "damage_type" }),
+    physical = true,
+})
+ccb.content.add(ccb.content.DamageType {
+    id = "lua_ctx_cut",
+    name = ccb.content.text("cut", { context = "damage_type" }),
+    physical = true,
+})
+ccb.content.add(ccb.content.Item {
+    id = "lua_ctx_table_item",
+    mass_grams = 1,
+    volume_ml = 1,
+    name = ccb.content.plural_text("pike", "pikes", { context = "weapon" }),
+    description = ccb.content.text_without_extraction("unextracted desc", nil, { context = "desc_ctx" }),
+})
+)lua" );
+    const platform::mod_source source {
+        "table-context-text", files.root, files.root / std::filesystem::u8path( "main.lua" )
+    };
+    std::string error;
+    const bool prepared = platform::prepare_mods( { source }, error );
+    INFO( error );
+    REQUIRE( prepared );
+    REQUIRE( platform::apply_prepared_content( error ) );
+
+    const damage_type_id dt_bash( "lua_ctx_bash" );
+    const damage_type_id dt_cut( "lua_ctx_cut" );
+    const itype_id item_id( "lua_ctx_table_item" );
+    REQUIRE( dt_bash.is_valid() );
+    REQUIRE( dt_cut.is_valid() );
+    REQUIRE( item_id.is_valid() );
+
+    CHECK( dt_bash.obj().name == translation::to_translation( "damage_type", "bash" ) );
+    CHECK( dt_cut.obj().name == translation::to_translation( "damage_type", "cut" ) );
+    CHECK( item_id.obj().description ==
+           translation::to_translation( "desc_ctx", "unextracted desc" ) );
+
+    platform::discard_prepared_mods();
+    CHECK_FALSE( dt_bash.is_valid() );
+    CHECK_FALSE( dt_cut.is_valid() );
+    CHECK_FALSE( item_id.is_valid() );
 }
 
 #endif
