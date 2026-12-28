@@ -1612,6 +1612,7 @@
     <ClCompile Include="..\src\domains\creatures\mon_combat.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_effects.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_helpers.cpp" />
+    <ClCompile Include="..\src\domains\creatures\mon_husbandry_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_pets_items.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_turns_death.cpp" />
