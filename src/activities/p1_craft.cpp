@@ -627,6 +627,10 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
     map &here = target_map( crafter );
     if( !check_if_craft_okay( craft_item, crafter ) ) {
+        if( craft_item && craft_item->is_craft() &&
+            ccb::domains::items::get_craft_results( *craft_item ).stage == craft_completion_stage::done ) {
+            craft_item.remove_item();
+        }
         act.set_to_null();
         return;
     }

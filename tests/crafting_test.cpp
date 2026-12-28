@@ -4108,3 +4108,43 @@ TEST_CASE( "owned_craft_retains_partially_delivered_liquid_without_regenerating_
     CHECK( ccb::domains::items::legacy_front( second ).charges == 15 );
     CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
 }
+
+TEST_CASE( "completed_practice_craft_removed_on_cancel_and_abort", "[crafting][practice]" )
+{
+    const recipe_id practice_rec_id( "prac_health_care_beg" );
+
+    SECTION( "cancel_activity removes completed practice workpiece" ) {
+        prep_craft( practice_rec_id, { item( itype_id( "bandages" ) ) }, true );
+        setup_test_craft( practice_rec_id );
+        avatar &crafter = get_avatar();
+        item_location loc = crafter.get_wielded_item();
+        REQUIRE( loc );
+        loc->item_counter = 10000000;
+        ccb::domains::items::get_craft_results( *loc ).stage = craft_completion_stage::done;
+        REQUIRE( crafter.mind().activity );
+        crafter.cancel_activity();
+        CHECK_FALSE( loc );
+    }
+
+    SECTION( "do_turn removes completed practice workpiece when craft check fails" ) {
+        prep_craft( practice_rec_id, { item( itype_id( "bandages" ) ) }, true );
+        setup_test_craft( practice_rec_id );
+        avatar &crafter = get_avatar();
+        item_location wielded = crafter.get_wielded_item();
+        REQUIRE( wielded );
+        item dropped_copy = *wielded;
+        crafter.cancel_activity();
+        dropped_copy.item_counter = 10000000;
+        ccb::domains::items::get_craft_results( dropped_copy ).stage = craft_completion_stage::done;
+        const tripoint_bub_ms drop_pos = crafter.pos_bub();
+        item &dropped = get_map().add_item( drop_pos, std::move( dropped_copy ) );
+        item_location map_loc( map_cursor( get_map(), drop_pos ), &dropped );
+        REQUIRE( map_loc );
+        crafter.assign_activity( craft_activity_actor( map_loc, true ) );
+        REQUIRE( crafter.mind().activity );
+        crafter.setpos( get_map(), drop_pos + tripoint( 3, 0, 0 ) );
+        crafter.mind().activity.do_turn( crafter );
+        CHECK_FALSE( map_loc );
+        CHECK_FALSE( crafter.mind().activity );
+    }
+}

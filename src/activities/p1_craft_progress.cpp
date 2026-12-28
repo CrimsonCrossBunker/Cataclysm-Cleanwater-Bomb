@@ -88,9 +88,14 @@ void craft_activity_actor::canceled( player_activity &, Character &who )
     if( !craft ) {
         return;
     }
-    const recipe item_recipe = ccb::domains::items::get_making( *(craft) );
-    if( ccb::domains::items::get_craft_results( *(craft) ).stage == craft_completion_stage::not_started &&
-        item_recipe.result() == itype_id::NULL_ID() && craft->components.empty() ) {
+    const recipe item_recipe = ccb::domains::items::get_making( *( craft ) );
+    const craft_completion_stage stage = ccb::domains::items::get_craft_results( *( craft ) ).stage;
+    // Remove either a fully completed workpiece (all results/byproducts already delivered,
+    // e.g. a practice craft interrupted while prompting for continuation) or an empty
+    // unstarted practice/resultless craft with no components.
+    if( stage == craft_completion_stage::done ||
+        ( stage == craft_completion_stage::not_started &&
+          item_recipe.result() == itype_id::NULL_ID() && craft->components.empty() ) ) {
         craft_item.remove_item();
     }
 }

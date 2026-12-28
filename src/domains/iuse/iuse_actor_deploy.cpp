@@ -518,6 +518,24 @@ class omt_reveal_type_reader : public generic_typed_reader<omt_reveal_type_reade
                                    jo.get_enum_value<ot_match_type>( "om_terrain_match_type", ot_match_type::contains ) );
         }
 };
+bool reveal_target_matches( Character &you, const tripoint_abs_omt &center,
+                            const std::pair<std::string, ot_match_type> &target,
+                            const int search_radius, const int reveal_distance )
+{
+    if( you.world() == nullptr || you.world()->overmaps() == nullptr ) {
+        throw std::logic_error( "reveal_map_actor::reveal_targets requires active overmaps" );
+    }
+    overmapbuffer &omb = *you.world()->overmaps();
+    const auto places = omb.find_all( center, target.first, search_radius, false,
+                                      target.second );
+    for( const tripoint_abs_omt &place : places ) {
+        if( omb.seen( place ) != om_vision_level::full ) {
+            you.progression().map_revealed_omts.emplace( place );
+        }
+        omb.reveal( place, reveal_distance );
+    }
+    return !places.empty();
+}
 } // namespace
 
 void reveal_map_actor::load( const JsonObject &obj, const std::string & )
@@ -532,18 +550,7 @@ void reveal_map_actor::reveal_targets( Character &you, const tripoint_abs_omt &c
                                        const std::pair<std::string, ot_match_type> &target,
                                        int reveal_distance ) const
 {
-    if( you.world() == nullptr || you.world()->overmaps() == nullptr ) {
-        throw std::logic_error( "reveal_map_actor::reveal_targets requires active overmaps" );
-    }
-    overmapbuffer &omb = *you.world()->overmaps();
-    const auto places = omb.find_all( center, target.first, radius, false,
-                                      target.second );
-    for( const tripoint_abs_omt &place : places ) {
-        if( omb.seen( place ) != om_vision_level::full ) {
-            you.progression().map_revealed_omts.emplace( place );
-        }
-        omb.reveal( place, reveal_distance );
-    }
+    reveal_target_matches( you, center, target, radius, reveal_distance );
 }
 
 std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
@@ -595,14 +602,19 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
 
     // Clear highlight on previously revealed OMTs before revealing new ones
     p->progression().map_revealed_omts.clear();
+    bool found_any = false;
     for( const auto &omt : omt_types ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-            reveal_targets( *p, tripoint_abs_omt( center.xy(), z ), omt, 0 );
+            found_any |= reveal_target_matches( *p, tripoint_abs_omt( center.xy(), z ), omt, radius, 0 );
         }
     }
 
     if( p->progression().map_revealed_omts.empty() ) {
         p->add_msg_if_player( _( "You didn't learn anything new from the %s." ), it.tname() );
+        if( !found_any ) {
+            // Do not mark the map as used when no matching terrain exists in range.
+            return std::nullopt;
+        }
     } else if( !message.empty() ) {
         p->add_msg_if_player( m_good, "%s", message );
     }
