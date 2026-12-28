@@ -252,12 +252,13 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
             placed_mass += mass * placed / count;
             if( !lifetime || !context || you.mind().activity.identity_generation() != activity_generation ||
                 you.mind().activity.actor.get() != this ) {
-                if( lifetime ) {
-                    if( placed > 0 && distance_unpaid ) {
-                        you.mod_moves( -std::min( 100 * rl_dist( src_bub, drop_bub ), 500 ) );
-                    }
-                    you.mod_moves( -sorting_unload_cost( you, placed_mass ) );
+                if( !lifetime ) {
+                    return;
                 }
+                if( placed > 0 && distance_unpaid ) {
+                    you.mod_moves( -std::min( 100 * rl_dist( src_bub, drop_bub ), 500 ) );
+                }
+                you.mod_moves( -sorting_unload_cost( you, placed_mass ) );
                 return;
             }
             if( placed == 0 ) {

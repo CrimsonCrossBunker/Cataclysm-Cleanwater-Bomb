@@ -96,13 +96,6 @@
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
-namespace
-{
-
-using ccb::legacy_frontends::scoped_sim_turn_phase;
-
-} // namespace
-
 static void log_unknown_command( input_context &ctxt );
 static bool resolve_menu_and_mouse_action( game &g_inst, map &here, avatar &player_character,
         input_context &ctxt, action_id &act, std::optional<tripoint_bub_ms> &mouse_target,
@@ -110,6 +103,7 @@ static bool resolve_menu_and_mouse_action( game &g_inst, map &here, avatar &play
 
 namespace
 {
+using ccb::legacy_frontends::scoped_sim_turn_phase;
 
 struct scoped_ui_input_context {
     std::optional<input_context> value;
@@ -118,7 +112,9 @@ struct scoped_ui_input_context {
     }
     void reset() {
         if( value.has_value() ) {
-            ccb::sim::session::marshal_to_ui_if_on_sim( [this]() { value.reset(); } );
+            ccb::sim::session::marshal_to_ui_if_on_sim( [this]() {
+                value.reset();
+            } );
         }
     }
 };
@@ -639,19 +635,21 @@ bool resolve_handle_action_id(
             ctxt.reset();
         } else {
             g_inst.flush_throttled_render_snapshot_if_pending();
-            if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            if( !ctxt.value.has_value() ) {
-                ctxt.value.emplace( get_default_mode_input_context() );
-            }
-            bool ok = resolve_menu_and_mouse_action(
-                          g_inst, here, player_character, *ctxt.value, act, mouse_target, action );
-            if( ok && act == ACTION_NULL ) {
-                log_unknown_command( *ctxt.value );
-                ok = false;
-            }
-            ctxt.value.reset();
-            return ok;
-            } ) ) {
+            const bool resolved = ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+                if( !ctxt.value.has_value() ) {
+                    ctxt.value.emplace( get_default_mode_input_context() );
+                }
+                bool ok = resolve_menu_and_mouse_action(
+                              g_inst, here, player_character, *ctxt.value, act,
+                              mouse_target, action );
+                if( ok && act == ACTION_NULL ) {
+                    log_unknown_command( *ctxt.value );
+                    ok = false;
+                }
+                ctxt.value.reset();
+                return ok;
+            } );
+            if( !resolved ) {
                 return false;
             }
         }
@@ -711,7 +709,8 @@ bool game::handle_action()
     if( !used_async_top_level_input ) {
         flush_throttled_render_snapshot_if_pending();
         if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-        return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt.value, action );
+        return handle_pending_world_or_menu_turn(
+                   *this, player_character, act, ctxt.value, action );
         } ) ) {
             return false;
         }
