@@ -19,6 +19,12 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/worldgen/omdata_oter.h"
+#include "sim/world/world_runtime.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
@@ -377,4 +383,63 @@ TEST_CASE( "cut_up_yields" )
     cut_up_yields( itype_leatherbone_harness_dog );
     cut_up_yields( itype_kevlar_harness );
     cut_up_yields( itype_rubber_harness_dog );
+}
+
+TEST_CASE( "reveal_map_actor_marks_used_only_when_target_exists_in_range", "[iuse][overmap]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &you = get_avatar();
+    REQUIRE( you.world() != nullptr );
+    REQUIRE( you.world()->overmaps() != nullptr );
+    overmapbuffer &omb = *you.world()->overmaps();
+
+    const tripoint_abs_omt center = you.pos_abs_omt();
+    point_abs_om om_pos;
+    point_om_omt local_omt;
+    std::tie( om_pos, local_omt ) = project_remain<coords::om>( center.xy() );
+    city_reference nearest = omb.closest_city( project_to<coords::sm>( center ) );
+    bool added_temp_city = false;
+    overmap &cur_om = omb.get( om_pos );
+    if( nearest.city == nullptr ) {
+        cur_om.cities.emplace_back( "Reveal map test", local_omt, 4 );
+        added_temp_city = true;
+        nearest = omb.closest_city( project_to<coords::sm>( center ) );
+    }
+    REQUIRE( nearest.city != nullptr );
+    const tripoint_abs_omt city_omt = project_to<coords::omt>( nearest.abs_sm_pos );
+
+    item map_item( itype_id( "roadmap" ) );
+    map_item.set_var( "spawn_location", project_to<coords::ms>( city_omt ) );
+
+    SECTION( "missing target in range stays unused" ) {
+        reveal_map_actor actor;
+        actor.radius = 2;
+        actor.omt_types = { { "nonexistent_special_terrain_xyz", ot_match_type::contains } };
+        CHECK_FALSE( actor.use( &you, map_item, &get_map(), you.pos_bub() ).has_value() );
+        CHECK_FALSE( ccb::domains::items::already_used_by_player( map_item, you ) );
+    }
+
+    SECTION( "already revealed matching target marks used" ) {
+        reveal_map_actor actor;
+        actor.radius = 2;
+        const std::string target_id = omb.ter_existing( city_omt ).id().str();
+        actor.omt_types = { { target_id, ot_match_type::exact } };
+        for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+            for( const tripoint_abs_omt &place :
+                 omb.find_all( tripoint_abs_omt( city_omt.xy(), z ), target_id, actor.radius, false,
+                               ot_match_type::exact ) ) {
+                omb.reveal( place, 0 );
+            }
+        }
+        const std::optional<int> result = actor.use( &you, map_item, &get_map(), you.pos_bub() );
+        REQUIRE( result.has_value() );
+        CHECK( *result == 0 );
+        CHECK( you.progression().map_revealed_omts.empty() );
+        CHECK( ccb::domains::items::already_used_by_player( map_item, you ) );
+    }
+
+    if( added_temp_city ) {
+        cur_om.cities.pop_back();
+    }
 }
