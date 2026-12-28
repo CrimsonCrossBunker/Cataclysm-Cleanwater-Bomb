@@ -7,14 +7,28 @@
 #include <utility>
 #include <vector>
 
+#include "activities/player_activity.h"
+#include "avatar.h"
 #include "domains/crafting/build_reqs.h"
+#include "domains/crafting/recipe_tracking.h"
+#include "domains/items/pickup.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/items/itype.h"
+#include "domains/systems/json_loader.h"
+#include "game.h"
 #include "item.h"
 #include "domains/systems/json.h"
+#include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/surroundings_menu.h"
+#include "legacy_frontends/uistate.h"
 #include "domains/systems/mapgendata.h"
+#include "map_helpers_tests.h"
+#include "options_helpers.h"
+#include "player_helpers.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
@@ -235,4 +249,167 @@ TEST_CASE( "quenching_and_washing_recipes_require_water_by_charges", "[recipe][c
             }
         }
     }
+}
+
+TEST_CASE( "crafting_keybindings_keep_priority_and_batch_keys_distinct", "[recipe][crafting]" )
+{
+    input_context ctxt( "CRAFTING" );
+    ctxt.register_action( "BATCH_SIZE_UP" );
+    ctxt.register_action( "BATCH_SIZE_DOWN" );
+    ctxt.register_action( "TRACK_RECIPE" );
+    ctxt.register_action( "TOGGLE_TRACKED_RECIPE_AUTOPICKUP" );
+    ctxt.register_action( "PRIORITIZE_MISSING_COMPONENTS" );
+    ctxt.register_action( "DEPRIORITIZE_COMPONENTS" );
+
+    const auto prio_plus = ctxt.keys_bound_to( "PRIORITIZE_MISSING_COMPONENTS" );
+    const auto prio_minus = ctxt.keys_bound_to( "DEPRIORITIZE_COMPONENTS" );
+    const auto batch_up = ctxt.keys_bound_to( "BATCH_SIZE_UP" );
+    const auto batch_down = ctxt.keys_bound_to( "BATCH_SIZE_DOWN" );
+    const auto track_keys = ctxt.keys_bound_to( "TRACK_RECIPE" );
+    const auto track_ap_keys = ctxt.keys_bound_to( "TOGGLE_TRACKED_RECIPE_AUTOPICKUP" );
+
+    CHECK_FALSE( prio_plus.empty() );
+    CHECK_FALSE( prio_minus.empty() );
+    CHECK_FALSE( batch_up.empty() );
+    CHECK_FALSE( batch_down.empty() );
+    CHECK_FALSE( track_keys.empty() );
+    CHECK_FALSE( track_ap_keys.empty() );
+
+    for( const input_event &ev : prio_plus ) {
+        CHECK( std::find( batch_up.begin(), batch_up.end(), ev ) == batch_up.end() );
+    }
+    for( const input_event &ev : prio_minus ) {
+        CHECK( std::find( batch_down.begin(), batch_down.end(), ev ) == batch_down.end() );
+    }
+}
+
+TEST_CASE( "unsatisfied_recipe_items_skip_fulfilled_or_groups", "[recipe][crafting][tracking]" )
+{
+    clear_avatar();
+    avatar &you = get_avatar();
+    const recipe_id rec_nailboard( "nailboard" );
+    REQUIRE( rec_nailboard.is_valid() );
+
+    // nailboard requires 1x 2x4 AND (6x nail OR 6x bronze_nail).
+    temp_crafting_inventory empty_inv;
+    const std::vector<itype_id> missing_all =
+        ccb::domains::crafting::collect_unsatisfied_recipe_items(
+            rec_nailboard.obj(), you, empty_inv, 1 );
+    CHECK( std::find( missing_all.begin(), missing_all.end(), itype_id( "2x4" ) ) !=
+           missing_all.end() );
+    CHECK( std::find( missing_all.begin(), missing_all.end(), itype_id( "nail" ) ) !=
+           missing_all.end() );
+    CHECK( std::find( missing_all.begin(), missing_all.end(), itype_id( "bronze_nail" ) ) !=
+           missing_all.end() );
+
+    // Carrying 6 nails satisfies the entire nails OR group: bronze_nail must NOT be reported.
+    temp_crafting_inventory partial_inv;
+    item six_nails( itype_id( "nail" ), calendar::turn, 6 );
+    partial_inv.add_item_ref( six_nails );
+    const std::vector<itype_id> missing_partial =
+        ccb::domains::crafting::collect_unsatisfied_recipe_items(
+            rec_nailboard.obj(), you, partial_inv, 1 );
+    REQUIRE( missing_partial.size() == 1 );
+    CHECK( missing_partial.front() == itype_id( "2x4" ) );
+
+    item one_plank( itype_id( "2x4" ), calendar::turn );
+    partial_inv.add_item_ref( one_plank );
+    CHECK( ccb::domains::crafting::collect_unsatisfied_recipe_items(
+               rec_nailboard.obj(), you, partial_inv, 1 ).empty() );
+}
+
+TEST_CASE( "recipe_tracking_vmenu_priority_quantitative_autopickup_and_craft_clear",
+           "[recipe][crafting][tracking][autopickup]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    override_option disable_global_ap( "AUTO_PICKUP", "false" );
+
+    avatar &you = get_avatar();
+    map &here = get_map();
+    REQUIRE( you.wear_item( item( itype_id( "debug_backpack" ) ), false ) );
+    ccb::domains::crafting::clear_tracked_recipes( you );
+    uistate.list_item_priority.clear();
+    uistate.list_item_priority_active = false;
+    uistate.list_item_filter_active = false;
+    uistate.list_item_downvote_active = false;
+
+    const recipe_id rec_nailboard( "nailboard" );
+    REQUIRE( rec_nailboard.is_valid() );
+
+    // Track 2x nailboard -> requires 2x 2x4, 12x nail (from nails OR group), and 1x HAMMER>=1.
+    ccb::domains::crafting::track_recipe( you, rec_nailboard, 2, true );
+    REQUIRE( ccb::domains::crafting::has_autopickup_tracked_recipes( you ) );
+
+    const tripoint_bub_ms loot_pos = you.pos_bub() + tripoint::east;
+    here.i_clear( loot_pos );
+    here.add_item_or_charges( loot_pos, item( itype_id( "rock" ), calendar::turn ) );
+    here.add_item_or_charges( loot_pos, item( itype_id( "glass_shard" ), calendar::turn ) );
+    here.add_item_or_charges( loot_pos, item( itype_id( "nail" ), calendar::turn, 100 ) );
+    for( int i = 0; i < 5; ++i ) {
+        here.add_item( loot_pos, item( itype_id( "2x4" ), calendar::turn ) );
+    }
+    here.add_item_or_charges( loot_pos, item( itype_id( "bronze_nail" ), calendar::turn, 30 ) );
+    for( int i = 0; i < 3; ++i ) {
+        here.add_item( loot_pos, item( itype_id( "hammer" ), calendar::turn ) );
+    }
+
+    // V-menu (item_tab_data) promotes tracked missing items above untracked glass_shard.
+    item_tab_data vtab;
+    vtab.init( you, here );
+    CHECK( vtab.priority_plus_end >= 2 );
+    CHECK_FALSE( vtab.tracked_stacks.empty() );
+    for( int idx = 0; idx <= vtab.priority_plus_end; ++idx ) {
+        CHECK( vtab.tracked_stacks.count( vtab.filtered_list[idx] ) > 0 );
+        CHECK( vtab.filtered_list[idx]->get_selected_entity()->typeId() !=
+               itype_id( "glass_shard" ) );
+    }
+
+    // Save/load round-trip preserves tracked recipe batch_size and auto_pickup flag.
+    {
+        std::ostringstream saved;
+        JsonOut jsout( saved );
+        you.serialize( jsout );
+
+        avatar reloaded;
+        reloaded.bind_world( &g->runtime() );
+        JsonValue jsin = json_loader::from_string( saved.str() );
+        reloaded.deserialize( jsin.get_object() );
+        const auto *entry =
+            ccb::domains::crafting::find_tracked_recipe( reloaded, rec_nailboard );
+        REQUIRE( entry != nullptr );
+        CHECK( entry->batch_size == 2 );
+        CHECK( entry->auto_pickup );
+    }
+
+    // Quantitative auto-pickup grabs ONLY 12 nails, 2 planks, 0 copper nails (OR satisfied),
+    // and 1 hammer/rock (HAMMER>=1 satisfied), leaving the excess on the ground.
+    you.setpos( here, loot_pos );
+    Pickup::autopickup( g->runtime(), loot_pos, /*include_rules=*/false );
+    process_activity( you );
+    REQUIRE_FALSE( static_cast<bool>( you.mind().activity ) );
+
+    temp_crafting_inventory carried;
+    carried.add_all_ref( you );
+    CHECK( carried.charges_of( itype_id( "nail" ) ) == 12 );
+    CHECK( carried.count_item( itype_id( "2x4" ) ) == 2 );
+    CHECK( carried.charges_of( itype_id( "bronze_nail" ) ) == 0 );
+    const int hammers_taken = carried.amount_of( itype_id( "hammer" ), false ) +
+                              carried.amount_of( itype_id( "rock" ), false );
+    CHECK( hammers_taken == 1 );
+    CHECK( carried.amount_of( itype_id( "glass_shard" ), false ) == 0 );
+
+    // Ground still holds the remaining 88 nails and 3 planks; second pass picks up nothing.
+    CHECK_FALSE( ccb::domains::crafting::item_matches_tracked_recipes(
+                     you, carried, item( itype_id( "nail" ), calendar::turn, 10 ) ) );
+    Pickup::autopickup( g->runtime(), loot_pos, /*include_rules=*/false );
+    CHECK_FALSE( static_cast<bool>( you.mind().activity ) );
+
+    // Crafting completion decrements remaining batches and clears tracking at 0.
+    ccb::domains::crafting::on_recipe_crafted( you, rec_nailboard, 1 );
+    REQUIRE( ccb::domains::crafting::find_tracked_recipe( you, rec_nailboard ) != nullptr );
+    CHECK( ccb::domains::crafting::find_tracked_recipe( you, rec_nailboard )->batch_size == 1 );
+
+    ccb::domains::crafting::on_recipe_crafted( you, rec_nailboard, 1 );
+    CHECK_FALSE( ccb::domains::crafting::is_recipe_tracked( you, rec_nailboard ) );
 }
