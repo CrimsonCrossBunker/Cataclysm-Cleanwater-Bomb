@@ -276,6 +276,7 @@
     <ClInclude Include="..\src\domains\worldgen\overmap_speculative_prefetch.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_structures.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_terrain_internal.h" />
+    <ClInclude Include="..\src\domains\worldgen\overmap_travel_path.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_types.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_ui.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_worldgen.h" />
@@ -897,6 +898,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_match.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_types.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_travel_path.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_water.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_water_rivers.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_worldgen.cpp" />
@@ -1111,6 +1113,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\options_show_imgui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_atlas_chart.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_entrypoints.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_nav.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_notes.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_sidebar.cpp" />

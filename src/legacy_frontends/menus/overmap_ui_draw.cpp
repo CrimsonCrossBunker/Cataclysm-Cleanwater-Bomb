@@ -405,7 +405,7 @@ void draw_ascii( const catacurses::window &w, overmap_ui::overmap_draw_data_t &d
     oter_opts.mission_target = target;
 
     std::vector<std::pair<nc_color, std::string>> corner_text;
-    if( data.overmap_only_auto_travel ) {
+    if( data.overmap_only_auto_travel && !player_character.mind().omt_path.empty() ) {
         const tripoint_abs_omt &next_path = player_character.mind().omt_path.back();
         data.cursor_pos = next_path;
         oter_opts.center = next_path;

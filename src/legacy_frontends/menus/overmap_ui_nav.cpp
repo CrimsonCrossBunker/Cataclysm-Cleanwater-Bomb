@@ -41,6 +41,7 @@
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_travel_path.h"
 #include "domains/worldgen/overmap_types.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -58,11 +59,6 @@
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/smooth_camera.h"
 #endif
-
-namespace
-{
-const flag_id json_flag_LEVITATION( "LEVITATION" );
-} // namespace
 
 namespace overmap_ui
 {
@@ -190,71 +186,38 @@ void modify_horde_func( tripoint_abs_omt &curs )
 std::vector<tripoint_abs_omt> get_overmap_path_to( const tripoint_abs_omt &dest,
         bool driving, bool direct_travel )
 {
-    if( overmap_buffer.seen( dest ) == om_vision_level::unseen ) {
-        return {};
-    }
-    const Character &player_character = get_player_character();
-    map &here = get_map();
-    const tripoint_abs_omt player_omt_pos = player_character.pos_abs_omt();
-    overmap_path_params params;
-    vehicle *player_veh = nullptr;
-    if( driving ) {
-        const optional_vpart_position vp = here.veh_at( player_character.pos_bub() );
-        if( !vp.has_value() ) {
-            debugmsg( "Failed to find driven vehicle" );
-            return {};
-        }
-        player_veh = &vp->vehicle();
-        const bool can_fly = ccb::domains::vehicles::kinematics::is_aircraft( *player_veh, here ) &&
-                             player_veh->is_flying_in_air();
-        const bool can_float = player_veh->can_float( here );
-        const bool can_drive = ccb::domains::vehicles::kinematics::valid_wheel_config(
-                                   *player_veh, here );
-        if( can_fly ) {
-            params = overmap_path_params::for_aircraft();
-        } else if( can_float && !can_drive ) {
-            params = overmap_path_params::for_watercraft();
-        } else if( can_drive ) {
-            const float offroad_coeff = ccb::domains::vehicles::kinematics::k_traction(
-                                            *player_veh, here,
-                                            ccb::domains::vehicles::kinematics::wheel_area( *player_veh ) *
-                                            ccb::domains::vehicles::kinematics::average_offroad_rating( *player_veh ) );
-            params = overmap_path_params::for_land_vehicle(
-                         offroad_coeff, player_veh->get_points().size() <= 3, can_float );
-        } else {
-            return {};
-        }
-    } else {
-        params = overmap_path_params::for_player();
-        const oter_id dest_ter = overmap_buffer.ter_existing( dest );
-        if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, player_character.pos_bub() ) ||
-            is_water_body( dest_ter ) ) {
-            params.set_cost( oter_travel_cost_type::water, 100 );
-        }
-        if( player_character.has_flag( json_flag_LEVITATION ) ) {
-            params.set_cost( oter_travel_cost_type::air, 8 );
-        }
-    }
-
-    if( direct_travel ) {
-        params = overmap_path_params::flatten_pathfinding_costs( params );
-    }
-    const tripoint_abs_omt start_omt_pos = driving ? player_veh->pos_abs_omt() : player_omt_pos;
-    if( dest == player_omt_pos || dest == start_omt_pos ) {
-        return {};
-    }
-    return overmap_buffer.get_travel_path( start_omt_pos, dest, params ).points;
+    return ccb::domains::worldgen::build_overmap_travel_path(
+               get_player_character(), dest, driving, direct_travel, /*require_seen_dest=*/true );
 }
 
 bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt &curs,
                                 const tripoint_abs_omt &dest, const bool driving )
 {
+    const tripoint_abs_omt start_omt =
+        ccb::domains::worldgen::current_overmap_travel_origin( player_character, driving );
+    if( dest == start_omt || ( !driving && dest == player_character.pos_abs_omt() ) ) {
+        player_character.mind().omt_path.clear();
+        ccb::domains::worldgen::set_overmap_travel_metadata( player_character, false, false );
+        ui_manager::redraw();
+        popup( _( "You are already at your destination." ) );
+        return false;
+    }
+
+    const bool direct_travel =
+        !player_character.mind().omt_path.empty() &&
+        player_character.mind().omt_path.front() == dest &&
+        ccb::domains::worldgen::is_overmap_travel_direct( player_character );
     std::vector<tripoint_abs_omt> path = player_character.mind().omt_path;
-    if( path.empty() || std::find( path.begin(), path.end(), dest ) == path.end() ) {
-        path = get_overmap_path_to( dest, driving );
+    const bool reusable_existing_path =
+        !path.empty() &&
+        path.front() == dest &&
+        path.back() == start_omt &&
+        ccb::domains::worldgen::is_overmap_travel_driving( player_character ) == driving;
+    if( !reusable_existing_path ) {
+        path = get_overmap_path_to( dest, driving, direct_travel );
     }
     if( path.empty() ) {
-        const std::string popupmsg = dest.z() == player_character.posz()
+        const std::string popupmsg = dest.z() == start_omt.z()
                                      ? _( "Unable to find a path from the current location:" )
                                      : _( "Auto travel requires source and destination on same Z level:" );
         const std::string ok = _( "OK" );
@@ -263,11 +226,14 @@ bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt
     }
 
     const bool dest_is_curs = curs == dest;
-    bool path_changed = false;
-    if( path.front() == player_character.mind().omt_path.front() &&
-        path != player_character.mind().omt_path ) {
-        path_changed = true;
-        player_character.mind().omt_path.swap( path );
+    const bool same_dest_replanned =
+        !player_character.mind().omt_path.empty() &&
+        path.front() == player_character.mind().omt_path.front() &&
+        path != player_character.mind().omt_path;
+    if( same_dest_replanned ) {
+        player_character.mind().omt_path = path;
+        ccb::domains::worldgen::set_overmap_travel_metadata(
+            player_character, direct_travel, driving );
         ui_manager::redraw();
     }
     std::string confirm_msg;
@@ -281,8 +247,10 @@ bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt
         confirm_msg = dest_is_curs ? _( "Travel to this point?" ) : _( "Travel to your destination?" );
     }
     if( query_yn( confirm_msg ) ) {
-        if( !path_changed ) {
-            player_character.mind().omt_path.swap( path );
+        if( !same_dest_replanned ) {
+            player_character.mind().omt_path = std::move( path );
+            ccb::domains::worldgen::set_overmap_travel_metadata(
+                player_character, direct_travel, driving );
         }
         if( driving ) {
             player_character.assign_activity( autodrive_activity_actor() );
@@ -291,9 +259,6 @@ bool try_travel_to_destination( avatar &player_character, const tripoint_abs_omt
             player_character.assign_activity( travel_activity_actor() );
         }
         return true;
-    }
-    if( path_changed ) {
-        player_character.mind().omt_path.swap( path );
     }
     return false;
 }
