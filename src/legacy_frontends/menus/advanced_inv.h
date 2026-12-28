@@ -59,6 +59,8 @@ class advanced_inventory
         };
 
         void recalc_pane( side p );
+        void layout_windows();
+        void redraw_pane( side p );
 
         side get_src() {
             return src;
@@ -155,7 +157,7 @@ class advanced_inventory
          * returns whether the display loop exits or not
          */
         bool action_move_item( advanced_inv_listitem *sitem,
-                               advanced_inventory_pane &dpane, const advanced_inventory_pane &spane,
+                               advanced_inventory_pane &dpane, advanced_inventory_pane &spane,
                                const std::string &action );
         bool validate_move_item_locations( const advanced_inv_listitem &sitem,
                                            const advanced_inventory_pane &dpane,
@@ -195,7 +197,6 @@ class advanced_inventory
         static std::string get_sortname( advanced_inv_sortby sortby );
         void print_items( side p, bool active );
 
-        void redraw_pane( side p );
         void redraw_sidebar();
 
         bool move_all_items();

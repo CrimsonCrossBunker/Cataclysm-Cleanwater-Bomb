@@ -657,9 +657,9 @@ std::map<K, V> map_without_keys( const std::map<K, V> &original, const std::vect
 namespace cata_detail
 {
 template<typename, typename = void>
-struct is_unordered_map : std::false_type {};
+struct is_ordered_map : std::false_type {};
 template<typename Map>
-struct is_unordered_map<Map, std::void_t<typename Map::hasher>> : std::true_type {};
+struct is_ordered_map<Map, std::void_t<typename Map::key_compare>> : std::true_type {};
 } // namespace cata_detail
 
 template<typename Map, typename Set>
@@ -672,7 +672,7 @@ bool map_equal_ignoring_keys( const Map &lhs, const Map &rhs, const Set &ignore_
         return lhs == rhs;
     }
 
-    if constexpr( cata_detail::is_unordered_map<Map>::value ) {
+    if constexpr( !cata_detail::is_ordered_map<Map>::value ) {
         // Bucket order is nondeterministic in unordered maps, so walk one side and look up the other.
         std::size_t lhs_relevant = 0;
         for( const auto &kv : lhs ) {

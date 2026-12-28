@@ -597,7 +597,7 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::TRAITS, template_traits == rhs.template_traits );
     bits.set( tname::segments::VARS,
               both_empty_vars ||
-              map_equal_ignoring_keys( tags_state_.item_vars, rhs.tags_state().item_vars, ignore_keys ) );
+              map_equal_ignoring_keys( *tags_state_.item_vars, *rhs.tags_state().item_vars, ignore_keys ) );
     bits.set( tname::segments::ETHEREAL, _stacks_ethereal( *this, rhs ) );
     bits.set( tname::segments::LOCATION_HINT, _stacks_location_hint( *this, rhs ) );
     bits.set( tname::segments::LOCATION_PRECISE_CLOSEST_CITY,

@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "domains/systems/debug_menu.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
+#include "domains/systems/value_ptr.h"
 
 // tests both variants of string_starts_with
 template <std::size_t N>
@@ -347,6 +349,32 @@ TEST_CASE( "map_equal_ignoring_keys", "[map][filter][nogame]" )
 
     CHECK_FALSE( map_equal_ignoring_keys( rock_and_beer, lagers_are_best, rock_and_stone ) );
     CHECK_FALSE( map_equal_ignoring_keys( lagers_are_best, beer_and_stone, rock_and_stone ) );
+}
+
+TEST_CASE( "map_equal_ignoring_keys_unordered_and_heap", "[map][filter][nogame]" )
+{
+    using umap = std::unordered_map<std::string, std::string>;
+    const std::set<std::string> ignored = { "dirt", "spawn_location" };
+    umap lhs = { { "alpha", "1" }, { "beta", "2" }, { "gamma", "3" }, { "dirt", "10" } };
+    umap rhs;
+    rhs.rehash( 67 );
+    rhs.emplace( "gamma", "3" );
+    rhs.emplace( "beta", "2" );
+    rhs.emplace( "alpha", "1" );
+    rhs.emplace( "spawn_location", "0,0,0" );
+
+    CHECK( map_equal_ignoring_keys( lhs, rhs, ignored ) );
+    CHECK( map_equal_ignoring_keys( rhs, lhs, ignored ) );
+
+    const cata::heap<umap> lhs_heap( lhs );
+    const cata::heap<umap> rhs_heap( rhs );
+    CHECK( map_equal_ignoring_keys( *lhs_heap, *rhs_heap, ignored ) );
+    CHECK( map_equal_ignoring_keys( lhs_heap, rhs_heap, ignored ) );
+
+    rhs["beta"] = "99";
+    const cata::heap<umap> diff_heap( rhs );
+    CHECK_FALSE( map_equal_ignoring_keys( lhs, rhs, ignored ) );
+    CHECK_FALSE( map_equal_ignoring_keys( lhs_heap, diff_heap, ignored ) );
 }
 
 TEST_CASE( "check_debug_menu_string_methods", "[debug_menu][nogame]" )

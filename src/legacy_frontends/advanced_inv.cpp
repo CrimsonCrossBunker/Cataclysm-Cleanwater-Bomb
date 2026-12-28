@@ -519,14 +519,28 @@ void advanced_inventory::recalc_pane( side p )
     std::stable_sort( pane.items.begin(), pane.items.end(), advanced_inv_sorter( pane.sortby ) );
 
     // Attempt to move to the target item if there is one.
-    if( pane.target_item_after_recalc ) {
+    const auto find_target_index = [&]( const item_location &target ) -> std::optional<int> {
+        if( !target ) {
+            return std::nullopt;
+        }
         for( size_t i = 0; i < pane.items.size(); i++ ) {
-            if( pane.items[i].items.front() == pane.target_item_after_recalc ) {
-                pane.index = i;
-                pane.target_item_after_recalc = item_location::nowhere;
-                break;
+            for( const item_location &loc : pane.items[i].items ) {
+                if( loc == target ) {
+                    return static_cast<int>( i );
+                }
             }
         }
+        return std::nullopt;
+    };
+    if( pane.target_item_after_recalc || pane.fallback_target_item_after_recalc ) {
+        if( const std::optional<int> found = find_target_index( pane.target_item_after_recalc ) ) {
+            pane.index = *found;
+        } else if( const std::optional<int> fallback =
+                       find_target_index( pane.fallback_target_item_after_recalc ) ) {
+            pane.index = *fallback;
+        }
+        pane.target_item_after_recalc = item_location::nowhere;
+        pane.fallback_target_item_after_recalc = item_location::nowhere;
     }
 }
 
@@ -538,6 +552,8 @@ void advanced_inventory::swap_panes()
     std::swap( panes[left].save_state, panes[right].save_state );
     // Switch currently selected item
     std::swap( panes[left].target_item_after_recalc, panes[right].target_item_after_recalc );
+    std::swap( panes[left].fallback_target_item_after_recalc,
+               panes[right].fallback_target_item_after_recalc );
     // Window pointer must be unchanged!
     std::swap( panes[left].window, panes[right].window );
     // Recalculation required for weight & volume
