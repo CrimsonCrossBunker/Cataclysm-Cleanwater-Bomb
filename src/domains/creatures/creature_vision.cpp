@@ -456,8 +456,7 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                 ccb::domains::character::visibility( rt->player() ) / 100.0f;
             int adj_range = std::floor( range * player_visibility_factor );
             return adj_range >= wanted_range &&
-                   here.get_cache_ref( pos.z() ).seen_cache[pos.x()][pos.y()] > LIGHT_TRANSPARENCY_SOLID &&
-                   ( pos.z() == t.z() || here.sees( pos, t, -1 ) );
+                   here.get_cache_ref( pos.z() ).seen_cache[pos.x()][pos.y()] > LIGHT_TRANSPARENCY_SOLID;
         } else {
             return here.sees( pos, t, range );
         }

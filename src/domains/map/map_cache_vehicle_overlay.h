@@ -12,7 +12,7 @@ class map;
 namespace ccb::internal::map_split
 {
 
-void update_vehicle_overlays_for_cache(
+bool update_vehicle_overlays_for_cache(
     map &map_self, int minz, int maxz,
     const std::array<std::bitset<MAPSIZE *MAPSIZE>, OVERMAP_LAYERS> &dirty_transp_sm,
     const std::array<bool, OVERMAP_LAYERS> &pre_veh_ov_dirty,

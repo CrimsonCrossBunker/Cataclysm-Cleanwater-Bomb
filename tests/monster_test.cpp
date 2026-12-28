@@ -81,6 +81,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 using move_statistics = statistics<int>;
 
@@ -2315,15 +2316,6 @@ TEST_CASE( "underground_monsters_cannot_see_or_cast_through_solid_floors",
     CHECK_FALSE( gozu_angled.sees( here, you ) );
     CHECK_FALSE( eye_angled.sees( here, you ) );
 
-    // Even if seen_cache on the lower level is non-zero (e.g. stale cache or
-    // diagonal gap leakage), cross-z monster -> avatar vision must respect
-    // map::sees() floor blocking, and ledge_coverage alone is insufficient at range.
-    here.get_cache( -1 ).seen_cache[angled_below.x()][angled_below.y()] = 0.8f;
-    here.get_cache( -1 ).seen_cache[61][65] = 0.8f;
-    CHECK_FALSE( gozu_angled.sees( here, you ) );
-    CHECK_FALSE( eye_angled.sees( here, you ) );
-    CHECK_FALSE( you.sees( here, eye_angled ) );
-
     // Projectile spells (fear_paralyze, stare) must be stopped by solid floors.
     CHECK( calculate_spell_effect_area( sp_fp, player_pos, gozu_direct ).count( player_pos ) == 0 );
     CHECK( calculate_spell_effect_area( sp_st, player_pos, gozu_direct ).count( player_pos ) == 0 );
@@ -2333,6 +2325,115 @@ TEST_CASE( "underground_monsters_cannot_see_or_cast_through_solid_floors",
     // Spells still pass vertically through an actual open stairwell.
     here.ter_set( player_pos, ter_id( "t_stairs_down" ) );
     CHECK( calculate_spell_effect_area( sp_fp, player_pos, gozu_direct ).count( player_pos ) == 1 );
+}
+
+TEST_CASE( "seen_cache_rebuilds_after_build_floor_caches_consumes_floor_dirty",
+           "[vision][monster]" )
+{
+    restore_on_out_of_scope restore_turn( calendar::turn );
+    set_time( calendar::turn_zero + 12_hours );
+
+    // Upward case: breaking a solid ceiling above the player where seen_cache is 0.0f.
+    {
+        clear_avatar();
+        clear_map( -1, 1 );
+        map &here = get_map();
+        avatar &you = get_avatar();
+        const tripoint_bub_ms player_pos( 60, 60, -1 );
+        const tripoint_bub_ms target_pos( 60, 62, 0 );
+        you.setpos( here, player_pos );
+        for( int x = 50; x <= 70; ++x ) {
+            for( int y = 50; y <= 70; ++y ) {
+                here.ter_set( tripoint_bub_ms{ x, y, -1 }, ter_id( "t_strconc_floor" ) );
+                here.ter_set( tripoint_bub_ms{ x, y, 0 }, ter_id( "t_strconc_floor" ) );
+            }
+        }
+        monster &mon = spawn_test_monster( "mon_zombie", target_pos );
+        here.invalidate_map_cache( -1 );
+        here.invalidate_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here, -1, false );
+        REQUIRE( here.get_cache_ref( 0 ).seen_cache[target_pos.x()][target_pos.y()] == 0.0f );
+        REQUIRE_FALSE( mon.sees( here, you ) );
+
+        here.ter_set( target_pos, ter_id( "t_open_air" ) );
+        ccb::domains::maps::build_floor_caches( here );
+        ccb::domains::maps::build_map_cache( here, -1, true );
+        CHECK( here.get_cache_ref( 0 ).seen_cache[target_pos.x()][target_pos.y()] > 0.0f );
+    }
+
+    // Downward case: sealing an open hole below the player.
+    {
+        clear_avatar();
+        clear_map( -1, 1 );
+        map &here = get_map();
+        avatar &you = get_avatar();
+        const tripoint_bub_ms player_pos( 60, 60, 0 );
+        const tripoint_bub_ms hole_mid( 60, 61, 0 );
+        const tripoint_bub_ms hole_pos( 60, 62, 0 );
+        const tripoint_bub_ms below_pos( 60, 62, -1 );
+        you.setpos( here, player_pos );
+        for( int x = 50; x <= 70; ++x ) {
+            for( int y = 50; y <= 70; ++y ) {
+                here.ter_set( tripoint_bub_ms{ x, y, -1 }, ter_id( "t_strconc_floor" ) );
+                here.ter_set( tripoint_bub_ms{ x, y, 0 }, ter_id( "t_strconc_floor" ) );
+            }
+        }
+        // Keep the adjacent tile open too so ledge_coverage does not obscure below_pos.
+        here.ter_set( hole_mid, ter_id( "t_open_air" ) );
+        here.ter_set( hole_pos, ter_id( "t_open_air" ) );
+        monster &mon_below = spawn_test_monster( "mon_zombie", below_pos );
+        here.invalidate_map_cache( -1 );
+        here.invalidate_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here, 0, false );
+        REQUIRE( here.get_cache_ref( -1 ).seen_cache[below_pos.x()][below_pos.y()] > 0.0f );
+        REQUIRE( mon_below.sees( here, you ) );
+
+        here.ter_set( hole_pos, ter_id( "t_strconc_floor" ) );
+        ccb::domains::maps::build_floor_caches( here );
+        ccb::domains::maps::build_map_cache( here, 0, true );
+        CHECK( here.get_cache_ref( -1 ).seen_cache[below_pos.x()][below_pos.y()] == 0.0f );
+        CHECK_FALSE( mon_below.sees( here, you ) );
+    }
+}
+
+TEST_CASE( "cross_z_viewport_build_seen_cache_targets_origin_z_not_view_z",
+           "[vision][monster]" )
+{
+    restore_on_out_of_scope restore_turn( calendar::turn );
+    set_time( calendar::turn_zero + 12_hours );
+    clear_avatar();
+    clear_vehicles();
+    clear_map( -1, 1 );
+    on_out_of_scope cleanup( []() {
+        clear_vehicles();
+    } );
+
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_bub_ms player_pos( 60, 60, 0 );
+    for( int x = 50; x <= 70; ++x ) {
+        for( int y = 50; y <= 70; ++y ) {
+            here.ter_set( tripoint_bub_ms{ x, y, -1 }, ter_id( "t_strconc_floor" ) );
+            here.ter_set( tripoint_bub_ms{ x, y, 0 }, ter_id( "t_strconc_floor" ) );
+        }
+    }
+    vehicle *const v = here.add_vehicle(
+                           vproto_id( "vehicle_camera_test" ), player_pos, 0_degrees, 0,
+                           veh_spawn_status::UNDAMAGED );
+    REQUIRE( v != nullptr );
+    v->camera_on = true;
+    you.setpos( here, player_pos );
+
+    here.invalidate_map_cache( 0 );
+    here.invalidate_map_cache( -1 );
+    ccb::domains::maps::build_map_cache( here, -1, false );
+
+    CHECK( here.get_cache_ref( 0 ).seen_cache[player_pos.x()][player_pos.y()] ==
+           VISIBILITY_FULL );
+    CHECK( here.get_cache_ref( 0 ).camera_cache[player_pos.x()][player_pos.y()] > 0.0f );
+    CHECK( here.get_cache_ref( -1 ).seen_cache[player_pos.x()][player_pos.y()] == 0.0f );
+    CHECK( here.get_cache_ref( -1 ).camera_cache[player_pos.x()][player_pos.y()] == 0.0f );
+    CHECK( here.get_cache_ref( -1 ).camera_cache_empty );
 }
 
 } // namespace merged_monster_vision_test

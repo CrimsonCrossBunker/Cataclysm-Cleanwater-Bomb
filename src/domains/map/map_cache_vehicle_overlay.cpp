@@ -200,7 +200,7 @@ void ccb::domains::maps::do_vehicle_caching( map &map_self, const int z )
     }
 }
 
-void ccb::internal::map_split::update_vehicle_overlays_for_cache(
+bool ccb::internal::map_split::update_vehicle_overlays_for_cache(
     map &map_self, const int minz, const int maxz,
     const std::array<std::bitset<MAPSIZE *MAPSIZE>, OVERMAP_LAYERS> &dirty_transp_sm,
     const std::array<bool, OVERMAP_LAYERS> &pre_veh_ov_dirty,
@@ -210,6 +210,7 @@ void ccb::internal::map_split::update_vehicle_overlays_for_cache(
     auto &versions_by_z = map_self.cache_state().vehicle_overlay_versions_by_z_;
     std::array<bool, OVERMAP_LAYERS> full_z{};
     std::array<bool, OVERMAP_LAYERS> clear_roof_z{};
+    bool any_ver_changed = false;
     for( int z = minz; z <= maxz; z++ ) {
         const int layer = map_self.layer_for_z( z );
         if( layer < 0 || layer >= OVERMAP_LAYERS ) {
@@ -217,6 +218,7 @@ void ccb::internal::map_split::update_vehicle_overlays_for_cache(
         }
         const bool ver_changed = collect_vehicle_overlay_z_dirty(
                                      map_self, z, versions_by_z[layer] );
+        any_ver_changed |= ver_changed;
         if( ver_changed || pre_veh_ov_dirty[layer] || pre_outside_dirty[layer] ||
             dirty_transp_sm[layer].all() ) {
             full_z[layer] = true;
@@ -261,4 +263,5 @@ void ccb::internal::map_split::update_vehicle_overlays_for_cache(
             ch->vehicle_overlay_dirty = false;
         }
     }
+    return any_ver_changed;
 }
