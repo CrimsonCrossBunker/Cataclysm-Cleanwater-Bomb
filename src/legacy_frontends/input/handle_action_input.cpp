@@ -514,6 +514,7 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
             break;
         }
         if( action == "TIMEOUT" ) {
+            ccb::legacy_frontends::flush_deferred_options_save( false );
             if( current_turn.has_timeout_elapsed() ) {
                 break;
             }
@@ -540,6 +541,7 @@ void run_plain_input_loop( game &g_inst, input_context &ctxt, std::string &actio
             break;
         }
         if( action == "TIMEOUT" ) {
+            ccb::legacy_frontends::flush_deferred_options_save( false );
             if( current_turn.has_timeout_elapsed() || pump_mp_input_poll( g_inst, action, false ) ) {
                 break;
             }

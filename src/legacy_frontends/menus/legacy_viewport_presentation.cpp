@@ -429,12 +429,8 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             inp_mngr.pump_events();
         }
         bool poll_search_cancel() override {
-            static input_context search_cancel_ctxt;
-            static bool registered = false;
-            if( !registered ) {
-                search_cancel_ctxt.register_action( "QUIT" );
-                registered = true;
-            }
+            input_context search_cancel_ctxt;
+            search_cancel_ctxt.register_action( "QUIT" );
             return search_cancel_ctxt.handle_input( 1 ) == "QUIT";
         }
         bool is_mouse_enabled() override {

@@ -262,6 +262,9 @@ bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text 
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( sw.u.has_destination() ) {
         if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
+            if( sw.u.mind().activity ) {
+                sw.u.cancel_activity();
+            }
             return true;
         } else {
             if( is_choice_pending( &wr ) ) {

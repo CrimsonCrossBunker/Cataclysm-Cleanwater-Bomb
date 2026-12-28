@@ -279,6 +279,9 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
         // mirroring the batched drop cost in zone_sorting::unload_item().
         you.mod_moves( -sorting_unload_cost( you, placed_mass ) );
         dest_iter = dropoff_coords.erase( dest_iter ); // Done dropping stuff here.
+        if( you.get_moves() <= 0 ) {
+            break;
+        }
     }
 }
 
@@ -698,6 +701,9 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         virtual_pickup_active = false;
         num_processed = 0;
         distance_fee_charged.clear();
+    }
+    if( you.get_moves() <= 0 ) {
+        return;
     }
     if( !mgr.has( zone_type_LOOT_UNSORTED, src, fac_id, &query ) ) {
         coord_set.erase( src );

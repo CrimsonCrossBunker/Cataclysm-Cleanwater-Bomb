@@ -69,13 +69,18 @@ class input_context
         // TODO: consider making the curses WINDOW an argument to the constructor, so that mouse input
         // outside that window can be ignored
         explicit input_context( const std::string &category,
-                                const keyboard_mode preferred_keyboard_mode = keyboard_mode::keycode )
+                                const keyboard_mode preferred_keyboard_mode = keyboard_mode::keycode,
+                                const bool register_on_stack = true )
             : category( category ), hud_scene_id( category ), hud_scene_title( category ),
               registered_any_input( false ),
               coordinate_input_received( false ), handling_coordinate_input( false ),
               preferred_keyboard_mode( preferred_keyboard_mode ) {
 #if defined(__ANDROID__) || defined(TILES)
-            input_context_stack.push( handle );
+            if( register_on_stack ) {
+                input_context_stack.push( handle );
+            }
+#else
+            ( void )register_on_stack;
 #endif
 #if defined(__ANDROID__)
             allow_text_entry = false;

@@ -1303,6 +1303,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 #endif
         cata::lua_platform::shutdown();
+        ccb::legacy_frontends::flush_deferred_options_save( true );
         ccb::legacy_frontends::clear_pending_overmap_teleport();
         if( ccb::sim::session::is_process_quit_requested() ) {
             if( g ) {

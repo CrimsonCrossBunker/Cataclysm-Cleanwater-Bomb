@@ -292,7 +292,7 @@ void register_default_ui_debug_and_mouse_actions( input_context &ctxt )
 
 input_context make_default_mode_input_context( bool driving )
 {
-    input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
+    input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode, /*register_on_stack=*/false );
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
         ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
@@ -345,6 +345,28 @@ bool is_hot_sim_only_gameplay_action( const action_id act ) noexcept
         case ACTION_TOGGLE_CROUCH:
         case ACTION_TOGGLE_PRONE:
         case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
+        case ACTION_TOGGLE_SAFEMODE:
+        case ACTION_IGNORE_ENEMY:
+        case ACTION_TOGGLE_THIEF_MODE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool is_nonmodal_instant_gameplay_action( const action_id act ) noexcept
+{
+    if( is_hot_sim_only_gameplay_action( act ) ) {
+        return true;
+    }
+    switch( act ) {
+        case ACTION_TOGGLE_AUTO_FEATURES:
+        case ACTION_TOGGLE_AUTO_PULP_BUTCHER:
+        case ACTION_TOGGLE_AUTO_MINING:
+        case ACTION_TOGGLE_AUTO_FORAGING:
+        case ACTION_TOGGLE_AUTO_PICKUP:
+        case ACTION_TOGGLE_AUTOSAFE:
+        case ACTION_TOGGLE_PREVENT_OCCLUSION:
             return true;
         default:
             return false;

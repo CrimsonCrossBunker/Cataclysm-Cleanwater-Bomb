@@ -387,7 +387,8 @@ void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,
     while( u.mind().activity &&
            ( choices == nullptr || !choices->has_pending_choice() ) &&
            ( u.get_moves() > 0 ||
-             ( ( u.mind().activity.moves_left <= 0 ||
+             ( ( ( u.mind().activity.id()->based_on() != based_on_type::NEITHER &&
+                   u.mind().activity.moves_left <= 0 ) ||
                  ( choices != nullptr && !choices->empty() ) ) &&
                zero_move_steps++ < 16 ) ) ) {
         if( poll_interrupt && u.get_moves() > 0 ) {

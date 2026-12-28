@@ -195,4 +195,12 @@ void clear_active_mp_dialogue_window();
 
 } // namespace ccb::legacy_frontends::menus
 
+namespace ccb::legacy_frontends
+{
+
+bool flush_deferred_options_save( bool force = false );
+bool has_pending_deferred_options_save();
+
+} // namespace ccb::legacy_frontends
+
 #endif // CATA_SRC_LEGACY_FRONTENDS_FRONTEND_LIFECYCLE_H
