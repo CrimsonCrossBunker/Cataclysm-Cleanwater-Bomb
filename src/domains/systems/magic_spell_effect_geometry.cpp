@@ -23,6 +23,7 @@
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/itype.h"
 #include "domains/map/line.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/systems/magic.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/spell_impact.h"
@@ -363,8 +364,24 @@ std::set<tripoint_bub_ms> calculate_spell_effect_area( const spell &sp,
     if( sp.shape() == spell_shape::blast && !sp.has_flag( spell_flag::NO_PROJECTILE ) ) {
         const map &here = ccb::internal::magic_spell_effect_split::target_map( &caster );
         std::vector<tripoint_bub_ms> trajectory = line_to( caster.pos_bub(), target );
+        tripoint_bub_ms prev = caster.pos_bub();
         for( std::vector<tripoint_bub_ms>::iterator iter = trajectory.begin(); iter != trajectory.end();
              iter++ ) {
+            if( iter->z() != prev.z() ) {
+                const int max_z = std::max( iter->z(), prev.z() );
+                const tripoint_bub_ms corner_a( iter->xy(), prev.z() );
+                const tripoint_bub_ms corner_b( prev.xy(), iter->z() );
+                const bool blocked_a =
+                    ccb::domains::maps::has_floor_or_support( here, { iter->xy(), max_z } ) ||
+                    here.impassable( corner_a );
+                const bool blocked_b =
+                    ccb::domains::maps::has_floor_or_support( here, { prev.xy(), max_z } ) ||
+                    here.impassable( corner_b );
+                if( blocked_a && blocked_b ) {
+                    epicenter = prev;
+                    break;
+                }
+            }
             if( here.impassable( *iter ) ) {
                 if( iter != trajectory.begin() ) {
                     epicenter = *( iter - 1 );
@@ -373,6 +390,7 @@ std::set<tripoint_bub_ms> calculate_spell_effect_area( const spell &sp,
                 }
                 break;
             }
+            prev = *iter;
         }
     }
 

@@ -75,6 +75,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_spell_effect_helpers.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
@@ -2268,6 +2271,68 @@ TEST_CASE( "monsters_should_not_see_through_floors", "[vision]" )
     // One intervening vertical tile and two intervening horizontal tiles.
     CHECK( sky.sees( here, distant ) );
     CHECK( distant.sees( here, sky ) );
+}
+
+TEST_CASE( "underground_monsters_cannot_see_or_cast_through_solid_floors",
+           "[vision][monster][spell]" )
+{
+    restore_on_out_of_scope restore_turn( calendar::turn );
+    set_time( calendar::turn_zero + 12_hours );
+    const spell_id spell_fear_paralyze( "fear_paralyze" );
+    const spell_id spell_stare( "stare" );
+    const spell sp_fp( spell_fear_paralyze );
+    const spell sp_st( spell_stare );
+
+    clear_avatar();
+    clear_map( -2, 1 );
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_bub_ms player_pos( 60, 60, 0 );
+    you.setpos( here, player_pos );
+    for( int x = 40; x <= 80; ++x ) {
+        for( int y = 40; y <= 80; ++y ) {
+            here.ter_set( tripoint_bub_ms{ x, y, 0 }, ter_id( "t_atlas_soil_podzol_long_grass" ) );
+            here.ter_set( tripoint_bub_ms{ x, y, -1 }, ter_id( "t_strconc_floor" ) );
+            here.ter_set( tripoint_bub_ms{ x, y, -2 }, ter_id( "t_strconc_floor" ) );
+        }
+    }
+    // Distant gap forces vertical downward shadowcasting across the bubble.
+    here.ter_set( tripoint_bub_ms{ 20, 20, 0 }, ter_id( "t_open_air" ) );
+
+    const tripoint_bub_ms direct_below( 60, 60, -1 );
+    const tripoint_bub_ms angled_below( 60, 65, -1 );
+    monster &gozu_direct = spawn_test_monster( "mon_gozu", direct_below );
+    monster &gozu_angled = spawn_test_monster( "mon_gozu", angled_below );
+    monster &eye_angled = spawn_test_monster( "mon_flaming_eye", { 61, 65, -1 } );
+    here.invalidate_map_cache( 0 );
+    here.invalidate_map_cache( -1 );
+    here.invalidate_map_cache( -2 );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+
+    CHECK( here.get_cache_ref( -1 ).seen_cache[angled_below.x()][angled_below.y()] == 0.0f );
+    CHECK( here.get_cache_ref( -2 ).seen_cache[angled_below.x()][angled_below.y()] == 0.0f );
+    CHECK_FALSE( gozu_direct.sees( here, you ) );
+    CHECK_FALSE( gozu_angled.sees( here, you ) );
+    CHECK_FALSE( eye_angled.sees( here, you ) );
+
+    // Even if seen_cache on the lower level is non-zero (e.g. stale cache or
+    // diagonal gap leakage), cross-z monster -> avatar vision must respect
+    // map::sees() floor blocking, and ledge_coverage alone is insufficient at range.
+    here.get_cache( -1 ).seen_cache[angled_below.x()][angled_below.y()] = 0.8f;
+    here.get_cache( -1 ).seen_cache[61][65] = 0.8f;
+    CHECK_FALSE( gozu_angled.sees( here, you ) );
+    CHECK_FALSE( eye_angled.sees( here, you ) );
+    CHECK_FALSE( you.sees( here, eye_angled ) );
+
+    // Projectile spells (fear_paralyze, stare) must be stopped by solid floors.
+    CHECK( calculate_spell_effect_area( sp_fp, player_pos, gozu_direct ).count( player_pos ) == 0 );
+    CHECK( calculate_spell_effect_area( sp_st, player_pos, gozu_direct ).count( player_pos ) == 0 );
+    CHECK( calculate_spell_effect_area( sp_fp, player_pos, gozu_angled ).count( player_pos ) == 0 );
+    CHECK( calculate_spell_effect_area( sp_st, player_pos, eye_angled ).count( player_pos ) == 0 );
+
+    // Spells still pass vertically through an actual open stairwell.
+    here.ter_set( player_pos, ter_id( "t_stairs_down" ) );
+    CHECK( calculate_spell_effect_area( sp_fp, player_pos, gozu_direct ).count( player_pos ) == 1 );
 }
 
 } // namespace merged_monster_vision_test
