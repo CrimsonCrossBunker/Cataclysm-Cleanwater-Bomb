@@ -149,8 +149,10 @@ std::string get_skill_entry_text( const skill_id selected_skill, const avatar &u
 
 uilist_entry get_uilist_entry( const std::string &name )
 {
-    const bool screen_reader_mode = get_option<bool>( "SCREEN_READER_MODE" );
-    uilist_entry cc_entry( screen_reader_mode ? std::string() : name );
+    // Keep entry labels visible in the ImGui character creator list even when
+    // SCREEN_READER_MODE is enabled; blanking them leaves empty rows with only
+    // the selection highlight bar.
+    uilist_entry cc_entry( name );
     cc_entry.hotkey = input_event();
 
     return cc_entry;

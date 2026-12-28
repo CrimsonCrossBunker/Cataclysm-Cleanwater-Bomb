@@ -17,6 +17,7 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -632,6 +633,82 @@ TEST_CASE( "colored_lighting_option_changes_pixels_without_changing_world_light"
     CHECK( ( plain & 0xFF ) > 0 );
     CHECK( ( colored & 0xFF ) < ( plain & 0xFF ) );
     CHECK( draw_pixel( "false" ) == plain );
+}
+
+TEST_CASE( "smooth_lightmap_fill_from_snapshot_handles_unpopulated_and_stale_slices",
+           "[smooth_lighting][tiles]" )
+{
+    software_render_fixture fx;
+    if( !fx.available() ) {
+        WARN( "dummy SDL video backend unavailable; skipping" );
+        return;
+    }
+    smooth_lightmap lm;
+    REQUIRE_FALSE( lm.ensure_texture( get_sdl_renderer() ).has_value() );
+
+    const half_open_rectangle<point> raw_area( point( 4, 4 ), point( 20, 20 ) );
+    const half_open_rectangle<point> padded_area( point( 0, 0 ), point( 24, 24 ) );
+    const smooth_lighting::lightmap_fill_settings raw_settings{ raw_area, 1.0f, true, true };
+    const smooth_lighting::lightmap_fill_settings padded_settings{ padded_area, 1.0f, true, true };
+    const size_t texel_count = static_cast<size_t>( smooth_lighting::lightmap_width ) * MAPSIZE_Y;
+
+    auto make_snap = [&]( const bool z0_encoded, const bool z0_masks,
+                          const half_open_rectangle<point> &encoded_area,
+    const size_t encoded_size ) {
+        render_world_snapshot snap;
+        snap.draw_points_cache.has_populated_z_mask = true;
+        snap.draw_points_cache.populated_z_mask.set( 0 + OVERMAP_DEPTH );
+
+        render_light_z_slice &z_below = snap.light_layers[-1 + OVERMAP_DEPTH];
+        z_below.z = -1;
+        z_below.encoded = false;
+        z_below.texels.reset();
+
+        render_light_z_slice &z0 = snap.light_layers[0 + OVERMAP_DEPTH];
+        z0.z = 0;
+        z0.inputs.lightmap_generation = 7;
+        z0.encoded = z0_encoded;
+        z0.encoded_settings = { encoded_area, 1.0f, true, z0_masks };
+        if( z0_encoded ) {
+            z0.texels = std::make_shared<std::vector<smooth_lighting::lightmap_texel>>(
+                            encoded_size, smooth_lighting::lightmap_texel{ 128, 85, 85, 1 } );
+        }
+        return snap;
+    };
+
+    // Unpopulated z=-1 with unencoded slice must not trigger upload failure.
+    // Also a slice covering raw_area (without pan_pad) succeeds using raw_settings.
+    const render_world_snapshot ready_raw = make_snap( true, true, raw_area, texel_count );
+    REQUIRE( lm.needs_fill_snapshot( ready_raw, raw_settings, -1, 0 ) );
+    int filled = 0;
+    CHECK( lm.fill_from_snapshot( ready_raw, raw_settings, padded_settings, -1, 0, &filled ) ==
+           smooth_lightmap::fill_status::ok );
+    CHECK( filled == 1 );
+    CHECK( lm.extent().area.p_min == raw_area.p_min );
+    CHECK( lm.extent().area.p_max == raw_area.p_max );
+    CHECK_FALSE( lm.needs_fill_snapshot( ready_raw, raw_settings, -1, 0 ) );
+
+    // Switching to a fresh unencoded populated slice (e.g. classic -> smooth_filtered)
+    // must report snapshot_not_ready without poisoning cache or failure state.
+    smooth_lightmap lm_stale;
+    REQUIRE_FALSE( lm_stale.ensure_texture( get_sdl_renderer() ).has_value() );
+    const render_world_snapshot unencoded_z0 = make_snap( false, true, raw_area, texel_count );
+    filled = 0;
+    CHECK( lm_stale.fill_from_snapshot( unencoded_z0, raw_settings, padded_settings, -1, 0, &filled ) ==
+           smooth_lightmap::fill_status::snapshot_not_ready );
+    CHECK( filled == 0 );
+
+    // Mismatched reach mask setting (smooth snapshot vs smooth_filtered draw)
+    // must report snapshot_not_ready rather than caching zeroed reach masks.
+    const render_world_snapshot wrong_masks = make_snap( true, false, raw_area, texel_count );
+    CHECK( lm_stale.fill_from_snapshot( wrong_masks, raw_settings, padded_settings, -1, 0, &filled ) ==
+           smooth_lightmap::fill_status::snapshot_not_ready );
+    CHECK( filled == 0 );
+
+    // Corrupt texel payload size still fails as upload_failed.
+    const render_world_snapshot bad_size = make_snap( true, true, raw_area, 16 );
+    CHECK( lm_stale.fill_from_snapshot( bad_size, raw_settings, padded_settings, -1, 0, &filled ) ==
+           smooth_lightmap::fill_status::upload_failed );
 }
 
 #endif // TILES

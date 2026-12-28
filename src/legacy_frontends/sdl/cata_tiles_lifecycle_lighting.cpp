@@ -36,6 +36,7 @@
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tileset_loader.h"
 #include "legacy_frontends/uistate.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 void tileset::clear()
 {
@@ -393,6 +394,9 @@ bool smooth_lightmap::needs_fill_snapshot( const render_world_snapshot &snap,
         return true;
     }
     for( int z = min_z; z <= max_z; ++z ) {
+        if( !snap.draw_points_cache.is_z_populated( z ) ) {
+            continue;
+        }
         if( keys_.needs_fill( z, snap.light_layer( z ).inputs ) ) {
             return true;
         }
@@ -405,23 +409,57 @@ void smooth_lightmap::update_extent( const int min_z, const int max_z )
     extent_ = { keys_.covered_area().value_or( extent_.area ), min_z, max_z };
 }
 
-std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill_from_snapshot(
-    const render_world_snapshot &snap, const smooth_lighting::lightmap_fill_settings &settings,
+smooth_lightmap::fill_status smooth_lightmap::fill_from_snapshot(
+    const render_world_snapshot &snap,
+    const smooth_lighting::lightmap_fill_settings &raw_settings,
+    const smooth_lighting::lightmap_fill_settings &padded_settings,
     const int min_z, const int max_z, int *out_filled_layers )
 {
-    const smooth_lighting::lightmap_fill_settings &effective = keys_.begin_frame( settings );
-    extent_ = { effective.area, min_z, max_z };
+    const auto slice_covers = []( const render_light_z_slice &slice,
+                                  const smooth_lighting::lightmap_fill_settings &s ) {
+        return slice.encoded && slice.texels &&
+               slice.encoded_settings.same_non_area( s ) &&
+               smooth_lighting::area_covers( slice.encoded_settings.area, s.area );
+    };
+    const bool keys_cover_raw = keys_.covers_settings( raw_settings );
+    const bool keys_cover_padded = keys_.covers_settings( padded_settings );
+    bool padded_ready = true;
     for( int z = min_z; z <= max_z; ++z ) {
+        if( !snap.draw_points_cache.is_z_populated( z ) ) {
+            continue;
+        }
+        const render_light_z_slice &slice = snap.light_layer( z );
+        if( ( !keys_cover_raw || keys_.needs_fill( z, slice.inputs ) ) &&
+            !slice_covers( slice, raw_settings ) ) {
+            return fill_status::snapshot_not_ready;
+        }
+        if( ( !keys_cover_padded || keys_.needs_fill( z, slice.inputs ) ) &&
+            !slice_covers( slice, padded_settings ) ) {
+            padded_ready = false;
+        }
+    }
+    const smooth_lighting::lightmap_fill_settings &chosen =
+        padded_ready ? padded_settings : raw_settings;
+    const smooth_lighting::lightmap_fill_settings &effective = keys_.begin_frame( chosen );
+    extent_ = { effective.area, min_z, max_z };
+    static constexpr size_t expected_texels =
+        static_cast<size_t>( smooth_lighting::lightmap_width ) * MAPSIZE_Y;
+    for( int z = min_z; z <= max_z; ++z ) {
+        if( !snap.draw_points_cache.is_z_populated( z ) ) {
+            keys_.forget( z );
+            continue;
+        }
         const render_light_z_slice &slice = snap.light_layer( z );
         if( !keys_.needs_fill( z, slice.inputs ) ) {
             continue;
         }
-        if( !slice.encoded || !slice.texels ) {
-            return smooth_lighting::lit_failure::upload;
+        const std::vector<smooth_lighting::lightmap_texel> &src = *slice.texels;
+        if( src.size() != expected_texels ) {
+            keys_.forget( z );
+            return fill_status::upload_failed;
         }
         const int layer = z + OVERMAP_DEPTH;
         std::vector<smooth_lighting::lightmap_texel> &uploaded = uploaded_[layer];
-        const std::vector<smooth_lighting::lightmap_texel> &src = *slice.texels;
         if( src != uploaded ) {
             const SDL_Rect rect = { 0, layer * MAPSIZE_Y,
                                     effective.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
@@ -430,7 +468,7 @@ std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill_from_snapshot(
             if( !UpdateTexture( texture_, &rect, src.data(), smooth_lighting::lightmap_width * 4 ) ) {
                 uploaded.clear();
                 keys_.forget( z );
-                return smooth_lighting::lit_failure::upload;
+                return fill_status::upload_failed;
             }
             uploaded = src;
         }
@@ -439,7 +477,7 @@ std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill_from_snapshot(
             ++( *out_filled_layers );
         }
     }
-    return std::nullopt;
+    return fill_status::ok;
 }
 
 std::optional<smooth_lighting::light_anchor> cata_tiles::default_light_anchor(
@@ -664,26 +702,34 @@ bool cata_tiles::begin_smooth_lighting( const render_world_snapshot &snap,
     const int clamped_min_z = std::max( min_z, -OVERMAP_DEPTH );
     const int clamped_max_z = std::min( max_z, OVERMAP_HEIGHT );
     if( lightmap->needs_fill_snapshot( snap, raw_settings, clamped_min_z, clamped_max_z ) ) {
-        smooth_lighting::lightmap_fill_settings fill_settings = raw_settings;
+        smooth_lighting::lightmap_fill_settings padded_settings = raw_settings;
         if( !test_mode && smooth_terrain_camera_active() ) {
             constexpr int pan_pad = 4;
-            fill_settings.area = half_open_rectangle<point>(
-                                     point( std::max( 0, fill_settings.area.p_min.x - pan_pad ),
-                                            std::max( 0, fill_settings.area.p_min.y - pan_pad ) ),
-                                     point( std::min( MAPSIZE_X, fill_settings.area.p_max.x + pan_pad ),
-                                            std::min( MAPSIZE_Y, fill_settings.area.p_max.y + pan_pad ) ) );
+            padded_settings.area = half_open_rectangle<point>(
+                                       point( std::max( 0, padded_settings.area.p_min.x - pan_pad ),
+                                              std::max( 0, padded_settings.area.p_min.y - pan_pad ) ),
+                                       point( std::min( MAPSIZE_X, padded_settings.area.p_max.x + pan_pad ),
+                                              std::min( MAPSIZE_Y, padded_settings.area.p_max.y + pan_pad ) ) );
         }
         int filled_layers = 0;
-        std::optional<smooth_lighting::lit_failure> f;
+        smooth_lightmap::fill_status status = smooth_lightmap::fill_status::ok;
         {
             ccb::frame_profiler::scoped_phase prof_fill(
                 ccb::frame_profiler::frame_phase::draw_lightmap_fill );
-            f = lightmap->fill_from_snapshot( snap, fill_settings, clamped_min_z, clamped_max_z,
-                                              &filled_layers );
+            status = lightmap->fill_from_snapshot( snap, raw_settings, padded_settings,
+                                                   clamped_min_z, clamped_max_z, &filled_layers );
         }
-        if( f ) {
+        if( status == smooth_lightmap::fill_status::snapshot_not_ready ) {
             vp->end_lit();
-            return fail_frame( *f );
+            if( snapshot_producer_ ) {
+                ccb::sim::session::request_snapshot_refresh_from_ui();
+            }
+            note_lighting_status( lighting_status::classic_this_frame );
+            return false;
+        }
+        if( status == smooth_lightmap::fill_status::upload_failed ) {
+            vp->end_lit();
+            return fail_frame( smooth_lighting::lit_failure::upload );
         }
         ccb::frame_profiler::profiler().note_lightmap_fill( filled_layers );
     } else {
