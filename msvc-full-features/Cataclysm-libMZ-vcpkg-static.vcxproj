@@ -1017,6 +1017,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_info.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_reqs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_state.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_tracking.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_actions.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_character_edit.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_character_stats.cpp" />

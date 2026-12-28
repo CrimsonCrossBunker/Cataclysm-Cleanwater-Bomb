@@ -66,7 +66,8 @@ int related_menu_fill( uilist &rmenu,
                        const recipe_subset &available,
                        const ccb::sim::WorldRuntime *wr = nullptr );
 void compare_recipe_with_item( const item &recipe_item, Character &crafter );
-void prioritize_components( const recipe &recipe, Character &crafter );
+void prioritize_components( const recipe &recipe, Character &crafter,
+                            const temp_crafting_inventory &crafting_inv, int batch_size );
 void deprioritize_components( const recipe &recipe );
 
 class recipe_result_info_cache
@@ -285,6 +286,7 @@ class crafting_ui_impl : public cataimgui::window
         void handle_toggle_favorite_action();
         void handle_mark_all_recipes_read_action( input_context &ctxt );
         void handle_set_batch_size_action();
+        bool handle_tracking_or_batch_action( const std::string &action );
         void handle_crafting_command_action( const std::string &action, input_context &ctxt );
 };
 
