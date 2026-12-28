@@ -1879,6 +1879,7 @@
     <ClCompile Include="..\src\domains\items\liquid_transfer.cpp" />
     <ClCompile Include="..\src\domains\items\material.cpp" />
     <ClCompile Include="..\src\domains\items\pickup.cpp" />
+    <ClCompile Include="..\src\domains\items\pickup_autopickup.cpp" />
     <ClCompile Include="..\src\domains\items\relic.cpp" />
     <ClCompile Include="..\src\domains\items\relic_procgen.cpp" />
     <ClCompile Include="..\src\domains\items\visitable.cpp" />

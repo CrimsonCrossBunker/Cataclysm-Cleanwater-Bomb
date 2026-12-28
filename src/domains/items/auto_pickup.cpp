@@ -7,13 +7,17 @@
 #include <iosfwd>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "domains/character/character.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/crafting/craft_reservation.h"
+#include "domains/crafting/recipe_tracking.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/savegame/async_save_writer.h"
@@ -114,14 +118,60 @@ static void empty_autopickup_target( map &here, item *what, tripoint_bub_ms wher
     }
 }
 
-static std::vector<item_location> get_autopickup_items( map &here, item_location &from )
+static void record_planned_tracked_item( temp_crafting_inventory *tracked_inv,
+        const item &picked, const int qty )
+{
+    if( tracked_inv == nullptr ) {
+        return;
+    }
+    item planned( picked );
+    if( planned.count_by_charges() && qty > 0 ) {
+        planned.charges = qty;
+    }
+    tracked_inv->add_item_copy( planned );
+}
+
+static void maybe_collapse_autopickup_container(
+    const item_location &from, item *container_item, const options_manager *opts,
+    bool pick_all_items, bool force_pick_container, bool any_whitelisted,
+    std::vector<std::pair<item_location, int>> &result )
+{
+    if( !( pick_all_items || force_pick_container ) ) {
+        return;
+    }
+    const rule_state pickup_state = get_autopickup_rule( container_item );
+    if( pickup_state == rule_state::BLACKLISTED || !any_whitelisted ||
+        ( container_item->is_corpse() && pickup_state != rule_state::WHITELISTED ) ) {
+        return;
+    }
+    bool all_batteries = true;
+    const bool powered_container =
+        ccb::domains::items::ammo_capacity( *container_item, ammo_battery );
+    if( powered_container ) {
+        all_batteries = std::all_of( result.begin(), result.end(),
+        []( const std::pair<item_location, int> &entry ) {
+            return ccb::domains::items::is_battery( *entry.first.get_item() );
+        } );
+    }
+    const bool batteries_from_tool = powered_container && all_batteries;
+    if( within_autopickup_limits( container_item, opts ) && !batteries_from_tool ) {
+        result.clear();
+        result.emplace_back( from, 0 );
+    } else if( force_pick_container ) {
+        result.clear();
+    }
+}
+
+static std::vector<std::pair<item_location, int>> get_autopickup_items(
+            map &here, item_location &from, const bool include_rules,
+            Character *const player, temp_crafting_inventory *const tracked_inv )
 {
     item *container_item = from.get_item();
     // items sealed in containers should never be unsealed by auto pickup
-    bool force_pick_container = ccb::domains::items::any_pockets_sealed( *( container_item ) );
+    bool force_pick_container = ccb::domains::items::any_pockets_sealed( *container_item );
     bool pick_all_items = true;
 
-    std::vector<item_location> result;
+    std::vector<std::pair<item_location, int>> result;
     // do not auto pickup owned containers or items
     const options_manager *const opts = here.world() != nullptr ? here.world()->options() :
                                         DynamicDataLoader::get_instance().options();
@@ -133,86 +183,68 @@ static std::vector<item_location> get_autopickup_items( map &here, item_location
     result.reserve( contents.size() );
 
     bool any_whitelisted = false;
-    std::list<item *>::iterator it;
-    for( it = contents.begin(); it != contents.end(); ++it ) {
-        item *item_entry = *it;
-        // Before empty_autopickup_target below, which turns a container out.
+    for( item *item_entry : contents ) {
         if( craft_reservation::contains_reserved( here.world(), *item_entry ) ) {
             pick_all_items = false;
             continue;
         }
-        if( !within_autopickup_limits( item_entry, opts ) ) {
-            pick_all_items = false;
-            continue;
-        }
-        const rule_state pickup_state = get_autopickup_rule( item_entry );
+        const rule_state raw_state = get_autopickup_rule( item_entry );
+        const rule_state pickup_state = raw_state == rule_state::BLACKLISTED ?
+                                        rule_state::BLACKLISTED :
+                                        ( include_rules ? raw_state : rule_state::NONE );
         if( pickup_state == rule_state::WHITELISTED ) {
+            if( !within_autopickup_limits( item_entry, opts ) ) {
+                pick_all_items = false;
+                continue;
+            }
             any_whitelisted = true;
             if( !force_pick_container ) {
                 if( item_entry->is_container() ) {
-                    // whitelisted containers should exclude contained blacklisted items
                     empty_autopickup_target( here, item_entry, from.pos_bub( here ) );
                 } else if( item_entry->made_of_from_type( phase_id::LIQUID ) ) {
-                    // liquid items should never be picked up without container
                     force_pick_container = true;
                     break;
                 }
-                // pick up the whitelisted item
-                result.emplace_back( from, item_entry );
+                record_planned_tracked_item( tracked_inv, *item_entry, 0 );
+                result.emplace_back( item_location( from, item_entry ), 0 );
             }
-        } else if( !force_pick_container && item_entry->is_container() &&
-                   !ccb::domains::items::is_container_empty( *( item_entry ) ) ) {
-            // get pickup list from nested item container
-            item_location location = item_location( from, item_entry );
-            std::vector<item_location> result_nested = get_autopickup_items( here, location );
-
-            // container with content was NOT marked for pickup
-            if( result_nested.size() != 1 || result_nested[0] != location ) {
+            continue;
+        }
+        if( pickup_state != rule_state::BLACKLISTED && !force_pick_container &&
+            tracked_inv != nullptr && player != nullptr ) {
+            const int tracked_qty = ccb::domains::crafting::tracked_autopickup_quantity(
+                                        *player, *tracked_inv, *item_entry );
+            if( tracked_qty > 0 ) {
+                pick_all_items = false;
+                record_planned_tracked_item( tracked_inv, *item_entry, tracked_qty );
+                const int it_count = item_entry->count_by_charges() ? tracked_qty : 0;
+                result.emplace_back( item_location( from, item_entry ), it_count );
+                continue;
+            }
+        }
+        if( !force_pick_container && item_entry->is_container() &&
+            !ccb::domains::items::is_container_empty( *item_entry ) ) {
+            item_location location( from, item_entry );
+            auto result_nested = get_autopickup_items( here, location, include_rules,
+                                 player, tracked_inv );
+            if( result_nested.size() != 1 || result_nested[0].first != location ) {
                 pick_all_items = false;
             }
-            result.reserve( result_nested.size() + result.size() );
             result.insert( result.end(), result_nested.begin(), result_nested.end() );
         } else {
-            // skip not whitelisted items that are not containers with items
             pick_all_items = false;
         }
     }
-    // all items in container were approved for pickup
-    if( !contents.empty() && ( pick_all_items || force_pick_container ) ) {
-        // only auto pickup corpses if they are whitelisted
-        // blacklisted containers should still have their contents picked up but themselves should be excluded.
-        // If all items inside blacklisted container match then just pickup the items without the container
-        rule_state pickup_state = get_autopickup_rule( container_item );
-        if( pickup_state == rule_state::BLACKLISTED || !any_whitelisted ||
-            ( container_item->is_corpse() && pickup_state != rule_state::WHITELISTED ) ) {
-            return result;
-        }
-        bool all_batteries = true;
-        bool powered_container = ccb::domains::items::ammo_capacity( *( container_item ),  ammo_battery );
-        if( powered_container ) {
-            // when dealing with battery powered tools there should only be one pocket
-            // and one battery inside but this could change in future so account for that here
-            all_batteries = std::all_of( result.begin(), result.end(),
-            []( const item_location & il ) {
-                return ccb::domains::items::is_battery( *( il.get_item() ) );
-            } );
-        }
-        bool batteries_from_tool = powered_container && all_batteries;
-        // make sure container is allowed to be picked up
-        // when picking up batteries from powered containers don't pick container
-        if( within_autopickup_limits( container_item, opts ) && !batteries_from_tool ) {
-            result.clear();
-            result.push_back( from );
-        } else if( force_pick_container ) {
-            // when force picking never pick individual items
-            result.clear();
-        }
+    if( !contents.empty() ) {
+        maybe_collapse_autopickup_container( from, container_item, opts, pick_all_items,
+                                             force_pick_container, any_whitelisted, result );
     }
     return result;
 }
 
 static drop_locations select_items_on_map(
-    map &here, const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+    map &here, const std::vector<item_stack::iterator> &from,
+    const tripoint_bub_ms &location, const bool include_rules )
 {
     bool picking_up_itype_id = true;
     itype_id picking_up_last_itype_id = itype_id::NULL_ID();
@@ -220,8 +252,14 @@ static drop_locations select_items_on_map(
     const map_cursor map_location = map_cursor( here, location );
     const options_manager *const opts = here.world() != nullptr ? here.world()->options() :
                                         DynamicDataLoader::get_instance().options();
+    Character *const player = here.world() != nullptr ? &here.world()->player() : nullptr;
+    std::optional<temp_crafting_inventory> tracked_inv;
+    if( player != nullptr &&
+        ccb::domains::crafting::has_autopickup_tracked_recipes( *player ) ) {
+        tracked_inv.emplace();
+        tracked_inv->add_all_ref( *player );
+    }
 
-    // iterate over all item stacks found in location
     for( const item_stack::iterator &stack : from ) {
         item *item_entry = &*stack;
 
@@ -229,57 +267,69 @@ static drop_locations select_items_on_map(
             picking_up_itype_id = false;
             picking_up_last_itype_id = item_entry->typeId();
         } else if( !picking_up_itype_id ) {
-            // Don't bother checking if we didn't pick up the last item that had this itype_id
             continue;
         }
 
-        // do not auto pickup owned containers or items
         if( ( opts == nullptr || !opts->get_option( "AUTO_PICKUP_OWNED" ).value_as<bool>() ) &&
             here.world() != nullptr && item_entry->is_owned_by( here.world()->player() ) ) {
             continue;
         }
-        // do not auto pickup spilt liquids
         if( item_entry->made_of( phase_id::LIQUID ) ) {
             continue;
         }
-        // Before empty_autopickup_target below, which turns a container out as part of
-        // selection.  Manual pickup stays unguarded.
         if( craft_reservation::contains_reserved( here.world(), *item_entry ) ) {
             continue;
         }
-        rule_state pickup_state = get_autopickup_rule( item_entry );
-        bool is_container = item_entry->is_container() &&
-                            !ccb::domains::items::empty_container( *( item_entry ) );
+        const rule_state raw_state = get_autopickup_rule( item_entry );
+        const rule_state pickup_state = raw_state == rule_state::BLACKLISTED ?
+                                        rule_state::BLACKLISTED :
+                                        ( include_rules ? raw_state : rule_state::NONE );
+        const bool is_container = item_entry->is_container() &&
+                                  !ccb::domains::items::empty_container( *item_entry );
 
-        // before checking contents check if item is on pickup list
         if( pickup_state == rule_state::WHITELISTED ) {
             if( item_entry->is_container() ) {
                 empty_autopickup_target( here, item_entry, location );
             }
-            // skip if the container is still above the limit after emptying it
             if( !within_autopickup_limits( item_entry, opts ) ) {
                 continue;
             }
-            int it_count = 0; // TODO: factor in auto pickup max_quantity here
-            item_location it_location = item_location( map_location, item_entry );
+            record_planned_tracked_item( tracked_inv ? &*tracked_inv : nullptr, *item_entry, 0 );
             picking_up_itype_id = true;
-            result.emplace_back( std::make_pair( it_location, it_count ) );
-        } else if( is_container || ccb::domains::items::ammo_capacity( *( item_entry ),  ammo_battery ) ) {
-            picking_up_itype_id = true; // Always check containers or tools with batteries
-            item_location container_location = item_location( map_location, item_entry );
-            for( const item_location &add_item : get_autopickup_items( here, container_location ) ) {
-                int it_count = 0; // TODO: factor in auto pickup max_quantity here
-                result.emplace_back( std::make_pair( add_item, it_count ) );
+            result.emplace_back( item_location( map_location, item_entry ), 0 );
+            continue;
+        }
+        if( pickup_state != rule_state::BLACKLISTED && tracked_inv.has_value() ) {
+            const int tracked_qty = ccb::domains::crafting::tracked_autopickup_quantity(
+                                        *player, *tracked_inv, *item_entry );
+            if( tracked_qty > 0 ) {
+                record_planned_tracked_item( &*tracked_inv, *item_entry, tracked_qty );
+                const int it_count = item_entry->count_by_charges() ? tracked_qty : 0;
+                picking_up_itype_id = true;
+                result.emplace_back( item_location( map_location, item_entry ), it_count );
+                continue;
             }
+        }
+        if( is_container || ccb::domains::items::ammo_capacity( *item_entry, ammo_battery ) ) {
+            picking_up_itype_id = true;
+            item_location container_location( map_location, item_entry );
+            for( const auto &add_item : get_autopickup_items(
+                     here, container_location, include_rules, player,
+                     tracked_inv ? &*tracked_inv : nullptr ) ) {
+                result.push_back( add_item );
+            }
+        } else {
+            picking_up_itype_id = false;
         }
     }
     return result;
 }
 
 drop_locations auto_pickup::select_items(
-    map &here, const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+    map &here, const std::vector<item_stack::iterator> &from,
+    const tripoint_bub_ms &location, const bool include_rules )
 {
-    return select_items_on_map( here, from, location );
+    return select_items_on_map( here, from, location, include_rules );
 }
 
 std::vector<std::string> rule::matching_item_names() const
