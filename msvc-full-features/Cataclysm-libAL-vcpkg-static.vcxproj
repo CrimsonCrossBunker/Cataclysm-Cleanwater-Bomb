@@ -2107,6 +2107,7 @@
     <ClCompile Include="..\src\domains\savegame\savegame_character_load.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_character_state.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_character_store.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_creature_base.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_creature_monster.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_helpers.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_item_containers.cpp" />
