@@ -231,28 +231,45 @@ function MW.attach(core)
         end
     end
 
+    function W.item_is_chargeable(item)
+        if not item then
+            return false
+        end
+        local ir = services.items.snapshot(item)
+        local res = ir and ir.ok and ir.value and ir.value.resources or nil
+        return res ~= nil and res.chargeable == true
+    end
+
     function W.item_battery_stats(item)
         if not item then
             return 0, 0
         end
         local ir = services.items.snapshot(item)
         local res = ir and ir.ok and ir.value and ir.value.resources or nil
-        if not res then
+        if not res or not res.uses_energy then
             return 0, 0
         end
         local cur = res.ammo_remaining or 0
-        local mx = cur + (res.ammo_capacity_remaining or 0)
+        if not res.chargeable then
+            return cur, cur
+        end
+        local mx = cur + math.max(0, res.ammo_capacity_remaining or 0)
         return cur, mx
     end
 
     function W.modify_item_battery(item, delta)
         if not item then
-            return
+            return 0
         end
         local d = math.floor(delta + 0.5)
-        if d ~= 0 then
-            pcall(services.items.modify_battery_charges, item, d)
+        if d == 0 then
+            return 0
         end
+        local ok, res = pcall(services.items.modify_battery_charges, item, d)
+        if ok and res and res.ok and res.value then
+            return (res.value.after or 0) - (res.value.before or 0)
+        end
+        return 0
     end
 
     function W.repair_item_handle(item, factor)

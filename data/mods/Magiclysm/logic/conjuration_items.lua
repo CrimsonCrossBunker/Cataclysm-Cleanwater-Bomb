@@ -132,6 +132,19 @@ hooks.define({
     end,
 })
 
+local function chargeable_carried_items(actor)
+    local out = {}
+    for _, item in ipairs(MH.carried_items(actor)) do
+        if MH.item_is_chargeable(item) then
+            local cur, mx = MH.item_battery_stats(item)
+            if mx > cur then
+                out[#out + 1] = item
+            end
+        end
+    end
+    return out
+end
+
 hooks.define({
     id = "magiclysm:conjuration_items.conjure_ups_effect_get_item_count_2",
     kind = "action",
@@ -147,9 +160,7 @@ hooks.define({
     kind = "action",
     params = { actor = "character?" },
     run = function(p)
-        for _, _ in ipairs(MH.carried_items(p.actor)) do
-            hooks.call("magiclysm:conjuration_items.conjure_ups_effect_get_item_count_2", { actor = p.actor })
-        end
+        MH.set_var(p.actor, "technomancer_conjure_ups_item_count", #chargeable_carried_items(p.actor))
         return true
     end,
 })
@@ -169,8 +180,7 @@ hooks.define({
         if not (pwr >= 1 and cnt >= 1 and (pwr / cnt) < 1) then
             return false
         end
-        MH.set_var(p.actor, "technomancer_conjure_ups_item_count", cnt - 1)
-        hooks.call("magiclysm:conjuration_items.conjure_ups_effect_ammend_item_count", { actor = p.actor })
+        MH.set_var(p.actor, "technomancer_conjure_ups_item_count", math.floor(pwr))
         return true
     end,
 })
@@ -184,18 +194,26 @@ hooks.define({
     end,
     run = function(p)
         local remaining = MH.var_num(p.actor, "technomancer_conjure_ups_powering")
-        if remaining < 1 then
+        if remaining < 1 or not MH.item_is_chargeable(p.target_item) then
             return false
         end
         local cur, mx = MH.item_battery_stats(p.target_item)
         local headroom = math.max(0, mx - cur)
+        if headroom < 1 then
+            MH.set_var(p.actor, "technomancer_conjure_ups_powering_used", 0)
+            return false
+        end
         local cap = MH.var_num(p.actor, "technomancer_conjure_ups_max_indv_power")
         local used = (cap >= 1) and math.min(headroom, cap) or math.min(headroom, remaining)
-        used = math.min(used, remaining)
-        MH.set_var(p.actor, "technomancer_conjure_ups_powering_used", used)
-        MH.modify_item_battery(p.target_item, used)
-        MH.set_var(p.actor, "technomancer_conjure_ups_powering", remaining - used)
-        return true
+        used = math.floor(math.min(used, remaining))
+        if used < 1 then
+            MH.set_var(p.actor, "technomancer_conjure_ups_powering_used", 0)
+            return false
+        end
+        local applied = math.max(0, MH.modify_item_battery(p.target_item, used))
+        MH.set_var(p.actor, "technomancer_conjure_ups_powering_used", applied)
+        MH.set_var(p.actor, "technomancer_conjure_ups_powering", math.max(0, remaining - applied))
+        return applied > 0
     end,
 })
 
@@ -212,13 +230,15 @@ hooks.define({
             and MH.var_num(p.actor, "technomancer_conjure_ups_item_count") >= 1) then
             return false
         end
-        for _, item in ipairs(MH.carried_items(p.actor)) do
+        for _, item in ipairs(chargeable_carried_items(p.actor)) do
+            if MH.var_num(p.actor, "technomancer_conjure_ups_powering") < 1 then
+                break
+            end
             hooks.call("magiclysm:conjuration_items.conjure_ups_effect_power_items_distribution", {
                 actor = p.actor,
                 target_item = item,
             })
         end
-        hooks.call("magiclysm:conjuration_items.conjure_ups_effect", { actor = p.actor })
         return true
     end,
 })
@@ -231,17 +251,38 @@ hooks.define({
         return MH.var_num(p.actor, "technomancer_conjure_ups_powering") >= 1
     end,
     run = function(p)
-        local pwr = MH.var_num(p.actor, "technomancer_conjure_ups_powering")
-        if pwr < 1 then
-            return false
-        end
-        MH.set_var(p.actor, "technomancer_conjure_ups_item_count", 0)
-        hooks.call("magiclysm:conjuration_items.conjure_ups_effect_get_item_count", { actor = p.actor })
-        hooks.call("magiclysm:conjuration_items.conjure_ups_effect_ammend_item_count", { actor = p.actor })
-        local cnt = MH.var_num(p.actor, "technomancer_conjure_ups_item_count")
-        if cnt >= 1 then
-            MH.set_var(p.actor, "technomancer_conjure_ups_max_indv_power", math.floor(pwr / cnt))
-            hooks.call("magiclysm:conjuration_items.conjure_ups_effect_power_items", { actor = p.actor })
+        for _ = 1, 64 do
+            local remaining = MH.var_num(p.actor, "technomancer_conjure_ups_powering")
+            if remaining < 1 then
+                break
+            end
+            local targets = chargeable_carried_items(p.actor)
+            local cnt = #targets
+            MH.set_var(p.actor, "technomancer_conjure_ups_item_count", cnt)
+            if cnt < 1 then
+                break
+            end
+            if (remaining / cnt) < 1 then
+                cnt = math.floor(remaining)
+                MH.set_var(p.actor, "technomancer_conjure_ups_item_count", cnt)
+                if cnt < 1 then
+                    break
+                end
+            end
+            MH.set_var(p.actor, "technomancer_conjure_ups_max_indv_power", math.floor(remaining / cnt))
+            local before_remaining = remaining
+            for _, item in ipairs(targets) do
+                if MH.var_num(p.actor, "technomancer_conjure_ups_powering") < 1 then
+                    break
+                end
+                hooks.call("magiclysm:conjuration_items.conjure_ups_effect_power_items_distribution", {
+                    actor = p.actor,
+                    target_item = item,
+                })
+            end
+            if MH.var_num(p.actor, "technomancer_conjure_ups_powering") >= before_remaining then
+                break
+            end
         end
         return true
     end,
