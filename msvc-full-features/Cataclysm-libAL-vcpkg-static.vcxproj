@@ -356,11 +356,13 @@
     <ClInclude Include="..\src\domains\crafting\recipe_categories.h" />
     <ClInclude Include="..\src\domains\crafting\recipe_dictionary.h" />
     <ClInclude Include="..\src\domains\crafting\recipe_groups.h" />
+    <ClInclude Include="..\src\domains\crafting\recipe_tracking.h" />
     <ClInclude Include="..\src\domains\crafting\requirements.h" />
     <ClInclude Include="..\src\domains\crafting\shearing.h" />
     <ClInclude Include="..\src\domains\crafting\smoking_rack.h" />
     <ClInclude Include="..\src\domains\crafting\stook.h" />
     <ClInclude Include="..\src\domains\crafting\temp_crafting_inventory.h" />
+    <ClInclude Include="..\src\domains\crafting\tracked_recipe_types.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability_fwd.h" />
     <ClInclude Include="..\src\domains\creatures\ai_reachability_owner.h" />
@@ -1573,6 +1575,7 @@
     <ClCompile Include="..\src\domains\crafting\recipe_groups.cpp" />
     <ClCompile Include="..\src\domains\crafting\recipe_load.cpp" />
     <ClCompile Include="..\src\domains\crafting\recipe_proficiencies.cpp" />
+    <ClCompile Include="..\src\domains\crafting\recipe_tracking.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements_data.cpp" />
     <ClCompile Include="..\src\domains\crafting\requirements_dedupe.cpp" />
@@ -1712,6 +1715,7 @@
     <ClCompile Include="..\src\domains\game\game_misc.cpp" />
     <ClCompile Include="..\src\domains\game\game_monsters_info.cpp" />
     <ClCompile Include="..\src\domains\game\game_monsters_spawning.cpp" />
+    <ClCompile Include="..\src\domains\game\game_movement_auto_overmap.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_climbing.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_grab_phase.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_hazards.cpp" />
@@ -1876,6 +1880,7 @@
     <ClCompile Include="..\src\domains\items\liquid_transfer.cpp" />
     <ClCompile Include="..\src\domains\items\material.cpp" />
     <ClCompile Include="..\src\domains\items\pickup.cpp" />
+    <ClCompile Include="..\src\domains\items\pickup_autopickup.cpp" />
     <ClCompile Include="..\src\domains\items\relic.cpp" />
     <ClCompile Include="..\src\domains\items\relic_procgen.cpp" />
     <ClCompile Include="..\src\domains\items\visitable.cpp" />

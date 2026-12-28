@@ -132,8 +132,6 @@ static const flag_id json_flag_WATERWALKING( "WATERWALKING" );
 static const json_character_flag json_flag_ALL_TERRAIN_NAVIGATION( "ALL_TERRAIN_NAVIGATION" );
 static const json_character_flag json_flag_INFECTION_IMMUNE( "INFECTION_IMMUNE" );
 static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
-static const ter_str_id ter_t_rock( "t_rock" );
-static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 static const trait_id trait_INFRESIST( "INFRESIST" );
 static const trait_id trait_THICKSKIN( "THICKSKIN" );
@@ -142,119 +140,6 @@ static const zone_type_id zone_type_NO_AUTO_PICKUP( "NO_AUTO_PICKUP" );
 
 namespace
 {
-
-void autopulp_or_butcher( Character &u )
-{
-    ccb::sim::WorldRuntime *const world = u.world();
-    const std::string pulp_butcher = options_manager::get_option<std::string>
-                                     ( world != nullptr ? world->options() : nullptr, "AUTO_PULP_BUTCHER" );
-    if( pulp_butcher == "off" || world == nullptr ) {
-        return;
-    }
-
-    enum class AUTO_AREA : int { CENTER, ADJACENT };
-    enum class AUTO_TYPE : int { BUTCHER_QUICK, PULP, PULP_OR_DISMEMBER };
-    enum class AUTO_WHO : int { ALL, ZOMBIES };
-
-    struct auto_mode {
-        const char *name;
-        AUTO_AREA area;
-        AUTO_TYPE type;
-        AUTO_WHO who;
-    };
-    static constexpr std::array<auto_mode, 9> modes = { {
-            { "butcher", AUTO_AREA::CENTER, AUTO_TYPE::BUTCHER_QUICK, AUTO_WHO::ALL },
-            { "pulp", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ALL },
-            { "pulp_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ALL },
-            { "pulp_zombie_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
-            { "pulp_adjacent_zombie_only", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
-            { "pulp_or_dismember", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
-            { "pulp_or_dismember_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
-            { "pulp_or_dismember_zombies_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
-            { "pulp_or_dismember_zombies_only_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
-        }
-    };
-
-    map &here = world->active_map_context() != nullptr ? world->current_map() : *world->primary_map();
-    AUTO_AREA area{};
-    AUTO_TYPE type{};
-    AUTO_WHO who{};
-    for( const auto_mode &m : modes ) {
-        if( pulp_butcher == m.name ) {
-            area = m.area;
-            type = m.type;
-            who = m.who;
-            break;
-        }
-    }
-
-    std::vector<tripoint_bub_ms> target;
-    switch( area ) {
-        case AUTO_AREA::CENTER:
-            target.push_back( u.pos_bub() );
-            break;
-        case AUTO_AREA::ADJACENT:
-            target.reserve( eight_horizontal_neighbors.size() );
-            for( const tripoint &dir : eight_horizontal_neighbors ) {
-                target.emplace_back( u.pos_bub() + dir );
-            }
-            break;
-    }
-
-    std::vector<item_location> corpses;
-    for( const tripoint_bub_ms &pos : target ) {
-        for( item &it : here.i_at( pos ) ) {
-            if( !ccb::domains::items::can_revive( it ) ) {
-                continue;
-            }
-            if( who == AUTO_WHO::ZOMBIES &&
-                !ccb::domains::items::get_mtype( it )->has_flag( mon_flag_REVIVES ) ) {
-                continue;
-            }
-            corpses.emplace_back( map_cursor( here, pos ), &it );
-        }
-    }
-
-    if( corpses.empty() ) {
-        return;
-    }
-    switch( type ) {
-        case AUTO_TYPE::BUTCHER_QUICK: {
-            std::vector<butchery_data> butchery_list;
-            for( item_location corpse : corpses ) {
-                butchery_list.emplace_back( corpse, butcher_type::QUICK );
-            }
-            if( !butchery_list.empty() ) {
-                u.assign_activity( butchery_activity_actor( butchery_list ) );
-            }
-            return;
-        }
-        case AUTO_TYPE::PULP:
-            u.assign_activity( pulp_activity_actor( corpses ) );
-            return;
-        case AUTO_TYPE::PULP_OR_DISMEMBER: {
-            std::vector<item_location> to_be_pulped;
-            std::vector<butchery_data> to_be_butchered;
-            to_be_pulped.reserve( corpses.size() );
-            to_be_butchered.reserve( corpses.size() );
-            for( item_location &loc : corpses ) {
-                if( ccb::domains::game::can_pulp_corpse( *world, u,
-                        *ccb::domains::items::get_mtype( *( loc.get_item() ) ) ) ) {
-                    to_be_pulped.emplace_back( loc );
-                } else {
-                    to_be_butchered.emplace_back( loc, butcher_type::DISMEMBER );
-                }
-            }
-            if( !to_be_butchered.empty() ) {
-                u.assign_activity( player_activity( butchery_activity_actor( to_be_butchered ) ) );
-            }
-            if( !to_be_pulped.empty() ) {
-                u.assign_activity( player_activity( pulp_activity_actor( to_be_pulped ) ) );
-            }
-            return;
-        }
-    }
-}
 
 namespace
 {
@@ -440,45 +325,6 @@ bool displace_monster_at_dest( ccb::sim::WorldRuntime &wr, map &here, Character 
         return false;
     }
     return true;
-}
-
-void run_auto_forage( map &here, Character &who )
-{
-    static constexpr std::array<direction, 8> adjacentDir = {
-        direction::NORTH, direction::NORTHEAST, direction::EAST, direction::SOUTHEAST,
-        direction::SOUTH, direction::SOUTHWEST, direction::WEST, direction::NORTHWEST
-    };
-    const ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
-    const std::string forage_type = options_manager::get_option<std::string>
-                                    ( world != nullptr ? world->options() : nullptr, "AUTO_FORAGING" );
-    if( forage_type == "off" ) {
-        return;
-    }
-    const bool forage_everything = forage_type == "all";
-    const bool forage_bushes = forage_everything || forage_type == "bushes";
-    const bool forage_trees = forage_everything || forage_type == "trees";
-    const bool forage_crops = forage_everything || forage_type == "crops";
-    for( const direction &elem : adjacentDir ) {
-        const tripoint_bub_ms pos = who.pos_bub() + displace_XY( elem );
-        const ter_t &xter_t = *here.ter( pos );
-        const furn_t &xfurn_t = *here.furn( pos );
-        if( !xter_t.can_examine( here, pos ) && !xfurn_t.can_examine( here, pos ) ) {
-            continue;
-        }
-        if( ( forage_bushes && xter_t.has_examine( iexamine::shrub_marloss ) ) ||
-            ( forage_bushes && xter_t.has_examine( iexamine::shrub_wildveggies ) ) ||
-            ( forage_bushes && xter_t.has_examine( iexamine::harvest_ter_nectar ) ) ||
-            ( forage_trees && xter_t.has_examine( iexamine::tree_marloss ) ) ||
-            ( forage_trees && xter_t.has_examine( iexamine::harvest_ter ) ) ||
-            ( forage_trees && xter_t.has_examine( iexamine::harvest_ter_nectar ) ) ||
-            ( forage_crops && xter_t.has_examine( iexamine::harvest_plant_ex ) ) ) {
-            xter_t.examine( who, pos );
-        } else if( ( forage_everything && xfurn_t.has_examine( iexamine::harvest_furn ) ) ||
-                   ( forage_everything && xfurn_t.has_examine( iexamine::harvest_furn_nectar ) ) ||
-                   ( forage_crops && xfurn_t.has_examine( iexamine::harvest_plant_ex ) ) ) {
-            xfurn_t.examine( who, pos );
-        }
-    }
 }
 
 void list_items_at_character( const ccb::sim::WorldRuntime &wr, map &here, Character &who )
@@ -748,25 +594,7 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( &who == &sw.u && !quick &&
-        options_manager::get_option<bool>( wr.options(), "AUTO_FEATURES" ) &&
-        sw.mostseen == 0 && !who.is_mounted() ) {
-        run_auto_forage( here, who );
-        autopulp_or_butcher( who );
-    }
-    if( !lifetime ) {
-        return point_rel_sm::zero;
-    }
-    const monster_visible_info *mvi = who.get_mon_visible_ptr();
-    if( &who == &sw.u && !quick && !who.is_mounted() &&
-        options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP" ) &&
-        !who.is_hauling() &&
-        ( !options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP_SAFEMODE" ) ||
-          !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
-        ( here.has_items( who.pos_bub() ) ||
-          options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
-        Pickup::autopickup( wr, who.pos_bub() );
-    }
+    ccb::internal::game_split::run_place_character_auto_actions( wr, here, who, quick );
     prof.mark( prof.auto_ms );
     if( !lifetime ||
         !apply_post_place_effects( wr, here, who, lifetime, quick, was_in_control_same_pos ) ) {
@@ -774,84 +602,6 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     }
     prof.mark( prof.post_place_ms );
     return submap_shift;
-}
-
-void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &om_dest,
-                           bool move_player, bool debug_landing )
-{
-    const bool atlas = north_america::elevation_active( &wr );
-    if( atlas &&
-        !north_america::within_altitude_limits( north_america::altitude_at( &wr, om_dest ) ) ) {
-        ccb::sim::messages::push(
-            &wr, m_bad, _( "The destination is outside the supported elevation range." ) );
-        return;
-    }
-    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    map &here = wr.current_map();
-
-    // if player is teleporting around, they don't bring their horse with them
-    if( sw.u.is_mounted() ) {
-        sw.u.remove_effect( effect_riding );
-        sw.u.body_state().mounted_creature->remove_effect( effect_ridden );
-        sw.u.body_state().mounted_creature = nullptr;
-    }
-    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
-    const bool hosting = hooks != nullptr && hooks->is_hosting( wr ) &&
-                         here.is_reality_bubble();
-    if( hosting ) {
-        hooks->refresh_resident_regions( wr, true );
-    }
-    if( !hosting || !hooks->has_regions( wr ) ) {
-        unload_npcs( wr );
-        for( monster &critter : all_monsters( wr ) ) {
-            despawn_monster( wr, critter );
-        }
-    }
-    if( sw.u.body_state().in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( here,  sw.u.pos_bub() );
-    }
-    for( int z = here.min_z(); z <= here.max_z(); z++ ) {
-        ccb::domains::maps::clear_vehicle_list( here,  z );
-    }
-    ccb::domains::maps::rebuild_vehicle_level_caches( here );
-    here.access_cache( here.get_abs_sub().z() ).map_memory_cache_dec.reset();
-    here.access_cache( here.get_abs_sub().z() ).map_memory_cache_ter.reset();
-    ccb::sim::session::ScopedLoadingProgress loading_guard( "Loading area...", 0, MAPSIZE );
-    const tripoint_abs_sm map_sm_pos = project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE,
-                                       HALF_MAPSIZE );
-    const tripoint_bub_ms previous_local_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
-    load_map( wr, map_sm_pos );
-    const tripoint_bub_ms player_pos = atlas && debug_landing ?
-                                       here.get_bub( project_to<coords::ms>( om_dest ) + point( SEEX, SEEY ) ) :
-                                       previous_local_pos;
-    if( move_player ) {
-        sw.u.setpos( here, player_pos, false );
-    }
-    if( hosting ) {
-        unload_creatures_outside_resident_maps( wr );
-    }
-    load_npcs( wr );
-    if( hosting ) {
-        hooks->spawn_monsters_with_regions( wr, here );
-    } else {
-        here.spawn_monsters( true ); // Static monsters
-    }
-    if( move_player ) {
-        if( debug_landing && atlas && om_dest.z() < -OVERMAP_DEPTH &&
-            here.ter( player_pos ) == ter_t_rock.id() ) {
-            here.ter_set( player_pos, ter_t_rock_floor.id() );
-        }
-        if( debug_landing ) {
-            if( const shared_ptr_fast<monster> blocker = sw.critter_tracker->find( here.get_abs(
-                        player_pos ) ) ) {
-                remove_zombie( wr, *blocker );
-            }
-        }
-        place_player( wr, player_pos );
-    }
-    update_overmap_seen( wr );
-    // update weather now as it could be different on the new location
-    sw.weather.set_nextweather( calendar::now( wr ) );
 }
 
 } // namespace ccb::domains::game

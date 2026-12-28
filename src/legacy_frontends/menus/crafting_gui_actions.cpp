@@ -458,48 +458,6 @@ void crafting_ui_impl::handle_confirm_action()
     }
 }
 
-void crafting_ui_impl::handle_choose_crafter_action()
-{
-    const bool rec_valid = !current.empty();
-    const recipe *rec = rec_valid ? current[line] : nullptr;
-    const int new_crafter_i = choose_crafter( crafting_group, crafter_i, rec, rec_valid );
-    if( new_crafter_i < 0 || new_crafter_i == crafter_i ) {
-        return;
-    }
-    crafter_i = new_crafter_i;
-    crafter = crafting_group[crafter_i];
-    sync_crafter_ui_to_world( crafter );
-    reset_quality_cache();
-    available_recipes = &ccb::domains::character::get_group_available_recipes(
-                            *( crafter ), inventory_override );
-    availability_cache = &guy_availability_cache[crafter->getID()];
-    result_info = std::make_unique<recipe_result_info_cache>( *crafter );
-    component_cache.clear();
-    expected_time_cache.clear();
-    recalc = true;
-    keepline = true;
-    recipe_info_scroll = cataimgui::scroll::begin;
-    item_info_scroll = cataimgui::scroll::begin;
-    need_scroll_to_selected = true;
-}
-
-void crafting_ui_impl::handle_toggle_favorite_action()
-{
-    keepline = true;
-    recalc = filterstring.empty() && subtab.cur() == "CSC_*_FAVORITE";
-    if( uistate.favorite_recipes.find( current[line]->ident() ) != uistate.favorite_recipes.end() ) {
-        uistate.favorite_recipes.erase( current[line]->ident() );
-        if( recalc ) {
-            line += ( static_cast<size_t>( line ) + 1 < current.size() ) ? 1 : -1;
-        }
-    } else {
-        uistate.favorite_recipes.insert( current[line]->ident() );
-        uistate.read_recipes.insert( current[line]->ident() );
-    }
-    sync_crafter_ui_to_world( crafter );
-    recalc_unread = highlight_unread;
-}
-
 void crafting_ui_impl::handle_mark_all_recipes_read_action( input_context &ctxt )
 {
     const bool current_list_has_unread = recipe_list_has_unread_entries( current );
@@ -528,44 +486,12 @@ void crafting_ui_impl::handle_mark_all_recipes_read_action( input_context &ctxt 
     recalc_unread = highlight_unread;
 }
 
-void crafting_ui_impl::handle_set_batch_size_action()
-{
-    if( current[line]->is_nested() ) {
-        return;
-    }
-    number_input_popup<int> popup( 38, manual_batch, _( "Set batch size" ) );
-    popup.set_description( string_format( _( "Enter amount to craft (1-%d):" ),
-                                          crafting_batch_input_max ) );
-    int new_batch = popup.query();
-    if( popup.cancelled() || new_batch < 1 ) {
-        return;
-    }
-    new_batch = std::clamp( new_batch, 1, crafting_batch_input_max );
-    if( new_batch <= crafting_batch_quick_max ) {
-        if( !batch ) {
-            chosen = current[line];
-            batch_line = line;
-            batch = true;
-            recalc = true;
-        }
-        manual_batch = new_batch;
-        if( batch && !recalc ) {
-            line = manual_batch - 1;
-            need_scroll_to_selected = true;
-        }
-        return;
-    }
-    if( batch ) {
-        batch = false;
-        keepline = true;
-        recalc = true;
-    }
-    manual_batch = new_batch;
-}
-
 void crafting_ui_impl::handle_crafting_command_action( const std::string &action,
         input_context &ctxt )
 {
+    if( handle_tracking_or_batch_action( action ) ) {
+        return;
+    }
     if( action == "CONFIRM" && !info_panel.info_nav_active ) {
         handle_confirm_action();
     } else if( action == "HELP_RECIPE" && selection_ok( current, line, false ) ) {
@@ -643,22 +569,6 @@ void crafting_ui_impl::handle_crafting_command_action( const std::string &action
         const item recipe_result = get_recipe_result_item( *current[line], *crafter );
         compare_recipe_with_item( recipe_result, *crafter );
         hide_ui = false;
-    } else if( action == "PRIORITIZE_MISSING_COMPONENTS" && selection_ok( current, line, false ) ) {
-        uistate.read_recipes.insert( current[line]->ident() );
-        sync_crafter_ui_to_world( crafter );
-        recalc_unread = highlight_unread;
-        prioritize_components( *current[line], *crafter );
-    } else if( action == "DEPRIORITIZE_COMPONENTS" && selection_ok( current, line, false ) ) {
-        uistate.read_recipes.insert( current[line]->ident() );
-        sync_crafter_ui_to_world( crafter );
-        recalc_unread = highlight_unread;
-        deprioritize_components( *current[line] );
-    } else if( action == "BATCH_SIZE_UP" ) {
-        pending_batch_delta = 1;
-    } else if( action == "BATCH_SIZE_DOWN" ) {
-        pending_batch_delta = -1;
-    } else if( action == "SET_BATCH_SIZE" && selection_ok( current, line, false ) ) {
-        handle_set_batch_size_action();
     } else if( action == "QUIT" ) {
         if( batch ) {
             batch = false;

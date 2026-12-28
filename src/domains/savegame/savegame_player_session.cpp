@@ -113,6 +113,18 @@ void store_player_session_fields( const Character &who, JsonOut &json )
     json.member( "preferred_aiming_mode", ps.preferred_aiming_mode );
 
     json.member( "power_prev_turn", ps.power_prev_turn );
+    if( !ps.tracked_recipes.empty() ) {
+        json.member( "tracked_recipes" );
+        json.start_array();
+        for( const ccb::domains::crafting::tracked_recipe_entry &entry : ps.tracked_recipes ) {
+            json.start_object();
+            json.member( "recipe", entry.recipe );
+            json.member( "batch_size", entry.batch_size );
+            json.member( "auto_pickup", entry.auto_pickup );
+            json.end_object();
+        }
+        json.end_array();
+    }
     json.member( "may_activity_occupancy_after_end_items_loc",
                  inv.may_activity_occupancy_after_end_items_loc );
 }
@@ -228,6 +240,20 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     }
 
     data.read( "snippets_read", ps.snippets_read );
+    ps.tracked_recipes.clear();
+    if( data.has_member( "tracked_recipes" ) ) {
+        for( JsonObject object : data.get_array( "tracked_recipes" ) ) {
+            ccb::domains::crafting::tracked_recipe_entry entry;
+            object.read( "recipe", entry.recipe );
+            object.read( "batch_size", entry.batch_size );
+            if( !object.read( "auto_pickup", entry.auto_pickup ) ) {
+                entry.auto_pickup = true;
+            }
+            if( !entry.recipe.is_null() && entry.batch_size > 0 ) {
+                ps.tracked_recipes.push_back( entry );
+            }
+        }
+    }
     data.read( "may_activity_occupancy_after_end_items_loc",
                inv.may_activity_occupancy_after_end_items_loc );
 }

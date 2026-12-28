@@ -78,8 +78,10 @@ class item_tab_data : public tab_data
     public:
         explicit item_tab_data( const std::string &title = _( "Items" ) );
         void init( const Character &you, map &m );
+        const Character *viewer = nullptr;
         std::vector<map_entity_stack<item>*> item_list;
         std::vector<map_entity_stack<item>*> filtered_list;
+        std::unordered_set<const map_entity_stack<item>*> tracked_stacks;
         map_entity_stack<item> *selected_entry = nullptr;
         int priority_plus_end = -1;
         int priority_minus_start = INT_MAX;
@@ -170,6 +172,31 @@ class terfurn_tab_data :
                           const tripoint_rel_ms &relative_pos );
         void find_nearby_terfurn( const Character &you, map &m );
 };
+
+template<typename T>
+void surroundings_move_selection( T &data, const int amount )
+{
+    if( amount == 0 ) {
+        return;
+    }
+    if( data.filtered_list.empty() ) {
+        data.selected_entry = nullptr;
+        return;
+    }
+    auto it = std::find( data.filtered_list.begin(), data.filtered_list.end(),
+                         data.selected_entry );
+    if( amount > 0 && it == data.filtered_list.end() - 1 ) {
+        data.selected_entry = *data.filtered_list.begin();
+    } else if( ( amount < 0 && it == data.filtered_list.begin() ) ||
+               ( amount > 0 && amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
+        data.selected_entry = *data.filtered_list.rbegin();
+    } else if( amount < 0 && amount < std::distance( it, data.filtered_list.begin() ) ) {
+        data.selected_entry = *data.filtered_list.begin();
+    } else {
+        std::advance( it, amount );
+        data.selected_entry = *it;
+    }
+}
 
 class surroundings_menu : public cataimgui::window
 {

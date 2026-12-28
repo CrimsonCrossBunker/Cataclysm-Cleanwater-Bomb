@@ -9,6 +9,7 @@
 
 #include "avatar.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/crafting/recipe_tracking.h"
 #include "domains/character/proficiency.h"
 #include "domains/character/skill.h"
 #include "domains/combat/bonuses.h"
@@ -169,6 +170,22 @@ void crafting_ui_impl::draw_recipe_header_name( const recipe &recp )
     }
 
     cataimgui::PopGuiFont1_5x();
+
+    if( const auto *tracked =
+            ccb::domains::crafting::find_tracked_recipe( *crafter, recp.ident() ) ) {
+        const std::string status =
+            tracked->auto_pickup
+            ? string_format( _( "[Tracking x%d: V-list high priority + quantitative auto-pickup]" ),
+                             tracked->batch_size )
+            : string_format( _( "[Tracking x%d: V-list high priority only]" ),
+                             tracked->batch_size );
+        const nc_color status_col = tracked->auto_pickup ? c_cyan : c_yellow;
+        const float status_w = ImGui::CalcTextSize( status.c_str() ).x;
+        if( status_w < region_w ) {
+            ImGui::SetCursorPosX( ImGui::GetCursorPosX() + ( region_w - status_w ) / 2.f );
+        }
+        ImGui::TextColored( cataimgui::imvec4_from_color( status_col ), "%s", status.c_str() );
+    }
 }
 
 void crafting_ui_impl::draw_recipe_source_attribution( const recipe &recp,
@@ -459,7 +476,7 @@ void crafting_ui_impl::draw_recipe_helpers_and_nested( const recipe &recp )
             continue;
         }
         const availability &child_avail = cached_availability( *availability_cache, *crafter,
-            child, camp_crafting, inventory_override );
+                                          child, camp_crafting, inventory_override );
         const nc_color col = child_avail.color();
         const std::string child_name = child.result_name( true, crafter->world() );
         ImGui::TextColored( cataimgui::imvec4_from_color( c_white ), "  \u2022 " );

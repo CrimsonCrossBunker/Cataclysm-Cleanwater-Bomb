@@ -59,6 +59,7 @@
 #include "activities/player_activity.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_tracking.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/items/item_unload.h"
 #include "domains/crafting/recipe_dictionary.h"
@@ -497,6 +498,35 @@ bool dispatch_craft_result_hooks(
     }
     return true;
 }
+
+bool build_primary_craft_results(
+    Character &char_self, const recipe &making, int batch_size, item_components &used,
+    bool add_faults_to_results, double relative_rot, bool should_heat, double rot_mitigation,
+    craft_result_state &completion, const safe_reference<Creature> &actor_lifetime,
+    const safe_reference<item> &craft_lifetime )
+{
+    std::vector<item> &newits = completion.pending;
+    if( making.is_practice() ) {
+        ccb::sim::messages::push( char_self.world(), _( "You finish practicing %s." ),
+                                  making.result_name() );
+    } else if( !making.result().is_null() ) {
+        newits = making.create_results( batch_size, &used, calendar::now( char_self.world() ) );
+        if( add_faults_to_results ) {
+            for( item &craft_result : newits ) {
+                ccb::domains::items::set_random_fault_of_type( craft_result, "crafting_defect" );
+            }
+        }
+        if( !dispatch_craft_result_hooks( char_self, making, batch_size, newits,
+                                          actor_lifetime, craft_lifetime ) ) {
+            return false;
+        }
+        completion.allow_wield = newits.size() == 1;
+    }
+    completion.primary_had_results = !newits.empty();
+    prepare_craft_results( char_self, newits, relative_rot, should_heat, rot_mitigation );
+    completion.stage = craft_completion_stage::primary_results;
+    return true;
+}
 } // namespace
 
 bool ccb::domains::character::advance_craft_completion( Character &char_self,  item &craft,
@@ -526,30 +556,11 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
     }
     const safe_reference < Creature > actor_lifetime = char_self.get_safe_reference();
     const safe_reference < item > craft_lifetime = craft.get_safe_reference();
-    if( completion.stage == craft_completion_stage::not_started ) {
-        std::vector < item > &newits = completion.pending;
-
-        if( making.is_practice() ) {
-            ccb::sim::messages::push( char_self.world(),  _( "You finish practicing %s." ),
-                                      making.result_name() );
-            // practice recipes don't produce a result item
-        } else if( !making.result().is_null() ) {
-            newits = making.create_results( batch_size, &used, calendar::now( char_self.world() ) );
-            if( add_faults_to_results ) {
-                for( item &craft_result : newits ) {
-                    ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
-                }
-            }
-            if( !dispatch_craft_result_hooks( char_self, making, batch_size, newits,
-                                              actor_lifetime, craft_lifetime ) ) {
-                return false;
-            }
-            // only wield crafted items if there's only one
-            completion.allow_wield = newits.size() == 1;
-        }
-        completion.primary_had_results = !newits.empty();
-        prepare_craft_results( char_self, newits, relative_rot, should_heat, rot_mitigation );
-        completion.stage = craft_completion_stage::primary_results;
+    if( completion.stage == craft_completion_stage::not_started &&
+        !build_primary_craft_results( char_self, making, batch_size, used, add_faults_to_results,
+                                      relative_rot, should_heat, rot_mitigation, completion,
+                                      actor_lifetime, craft_lifetime ) ) {
+        return false;
     }
 
     if( completion.stage == craft_completion_stage::primary_results ) {
@@ -579,6 +590,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
         }
     }
     completion.stage = craft_completion_stage::done;
+    ccb::domains::crafting::on_recipe_crafted( char_self, making.ident(), batch_size );
 
     char_self.body_state().recoil = MAX_RECOIL;
 

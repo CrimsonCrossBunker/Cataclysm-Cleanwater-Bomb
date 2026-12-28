@@ -153,7 +153,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
     highlight_new = get_option<bool>( "HIGHLIGHT_UNREAD_ITEMS" );
     switch_tab = uistate.vmenu_tab;
     if( you.get_wielded_item() ) {
-        max_gun_range = ccb::domains::items::gun_range( *(you.get_wielded_item()),  &you );
+        max_gun_range = ccb::domains::items::gun_range( *( you.get_wielded_item() ),  &you );
     }
 }
 
@@ -161,8 +161,8 @@ cataimgui::bounds surroundings_menu::get_bounds()
 {
     // todo: calculate correct creature text width
     int wanted_width = dist_width + std::max( { item_data.get_max_entity_width(),
-        monster_data.get_max_entity_width(),
-        terfurn_data.get_max_entity_width() } );
+                       monster_data.get_max_entity_width(),
+                       terfurn_data.get_max_entity_width() } );
     width = clamp( wanted_width, min_width, TERMX / 3 );
     // hide info panel on small displays
     info_height = TERMY > 30 ? std::min( 25, TERMY / 2 ) : 0;
@@ -214,7 +214,7 @@ static content_newness check_items_newness( const item *itm )
 static void mark_items_read_rec( const item *itm )
 {
     uistate.read_items.insert( itm->typeId() );
-    for( const item *child : ccb::domains::items::all_known_contents( *(itm) ) ) {
+    for( const item *child : ccb::domains::items::all_known_contents( *( itm ) ) ) {
         mark_items_read_rec( child );
     }
 }
@@ -261,8 +261,14 @@ void surroundings_menu::draw_item_row( map_entity_stack<item> *it, int &entry_no
     }
     ImGui::SameLine( 0, 0 );
     ImGui::PopID();
-    nc_color color = prio_plus ? c_yellow : prio_minus ? c_red : it->get_selected_color(
-                         calendar::turn );
+    const bool is_tracked = item_data.tracked_stacks.count( it ) > 0;
+    nc_color color = is_tracked ? c_cyan : prio_plus ? c_yellow : prio_minus ? c_red :
+                     it->get_selected_color( calendar::turn );
+    const std::string display_name =
+        is_tracked
+        ? string_format( "%s %s", pgettext( "surroundings menu", "[TRACKED]" ),
+                         it->get_selected_name() )
+        : it->get_selected_name();
     std::string newness_str;
     nc_color newness_color;
     if( highlight_new ) {
@@ -283,13 +289,13 @@ void surroundings_menu::draw_item_row( map_entity_stack<item> *it, int &entry_no
     // FIXME: these width calculations somehow work for variable-width but not for fixed-width fonts
     ImFont *font = ImGui::GetFont();
     float newness_str_width = font->CalcTextSizeA( ImGui::GetFontSize(), FLT_MAX, 0.f,
-        newness_str.c_str() ).x + ImGui::GetStyle().ItemSpacing.x;
+                              newness_str.c_str() ).x + ImGui::GetStyle().ItemSpacing.x;
     float wrap_width_subtrahend = ImGui::GetStyle().ItemSpacing.x;
     if( highlight_new && !newness_str.empty() ) {
         wrap_width_subtrahend += newness_str_width;
     }
 
-    cataimgui::TextColoredTrimmed( it->get_selected_name(), color,
+    cataimgui::TextColoredTrimmed( display_name, color,
                                    name_col_width - wrap_width_subtrahend );
 
     if( highlight_new && !newness_str.empty() ) {
@@ -477,7 +483,7 @@ void surroundings_menu::draw_monster_tab()
                             get_hotkey_buttons_height( &monster_data ) - total_menu_padding( info_height > 0 );
         const int num_cols = 5;
         if( ImGui::BeginTable( "monsters", num_cols, ImGuiTableFlags_ScrollY, ImVec2( 0.0f,
-                list_height ) ) ) {
+                               list_height ) ) ) {
             float sees_col_width = str_width_to_pixels( 1 );
             float health_col_width = str_width_to_pixels( 5 );
             float att_col_width = str_width_to_pixels( 12 );
@@ -571,7 +577,7 @@ void surroundings_menu::draw_terfurn_tab()
                             get_hotkey_buttons_height( &terfurn_data ) - total_menu_padding( info_height > 0 );
         const int num_cols = 2;
         if( ImGui::BeginTable( "terfurn", num_cols, ImGuiTableFlags_ScrollY, ImVec2( 0.0f,
-                list_height ) ) ) {
+                               list_height ) ) ) {
             float dir_col_width = str_width_to_pixels( dist_width );
             float name_col_width = ImGui::GetContentRegionAvail().x - dir_col_width -
                                    total_cell_padding( num_cols );

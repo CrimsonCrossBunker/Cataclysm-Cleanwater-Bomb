@@ -60,6 +60,8 @@ bool prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
 void draw_sprint_trail_anim( const tripoint_bub_ms &oldpos, const char *anim_id,
                              const char *glyph );
 point_rel_sm place_character( Character &who, const tripoint_bub_ms &dest_loc );
+void run_place_character_auto_actions( ccb::sim::WorldRuntime &wr, map &here, Character &who,
+                                       bool quick );
 void start_hauling( Character &who, const tripoint_bub_ms &oldpos );
 void on_move_effects( Character &who );
 bool phasing_move( Character &who, const tripoint_bub_ms &dest_loc, bool via_ramp );

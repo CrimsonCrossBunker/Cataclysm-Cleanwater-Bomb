@@ -1017,6 +1017,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_info.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_reqs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_state.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\crafting_gui_tracking.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_actions.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_character_edit.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\debug_menu_character_stats.cpp" />
@@ -1134,6 +1135,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_actions.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_entity_tabs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_prompts.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_tabs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\text.cpp" />

@@ -30,6 +30,7 @@
 #include "domains/systems/color.h"
 #include "domains/crafting/crafting.h"
 #include "domains/crafting/crafting_enums.h"
+#include "domains/crafting/recipe_tracking.h"
 #include "legacy_frontends/menus/crafting_gui_helpers.h"
 #include "domains/systems/display.h"
 #include "domains/items/flag.h"
@@ -456,15 +457,36 @@ void crafting_ui_impl::draw_recipe_list()
                     need_scroll_to_selected = false;
                 }
 
+                float right_edge = avail_width - ImGui::GetStyle().ItemSpacing.x;
                 if( highlight_unread &&
                     !uistate.read_recipes.count( current[i]->ident() ) ) {
                     const char *new_label = pgettext( "crafting gui", "NEW!" );
-                    float label_w = ImGui::CalcTextSize( new_label ).x;
-                    ImGui::SameLine( avail_width - label_w -
-                                     ImGui::GetStyle().ItemSpacing.x );
+                    const float label_w = ImGui::CalcTextSize( new_label ).x;
+                    right_edge -= label_w;
+                    ImGui::SameLine( right_edge );
                     ImGui::TextColored(
                         cataimgui::imvec4_from_color( c_light_green ),
                         "%s", new_label );
+                    right_edge -= ImGui::GetStyle().ItemSpacing.x;
+                }
+                if( !batch ) {
+                    if( const auto *tracked = ccb::domains::crafting::find_tracked_recipe(
+                                                  *crafter, current[i]->ident() ) ) {
+                        const std::string badge =
+                            tracked->batch_size > 1
+                            ? string_format( tracked->auto_pickup
+                                             ? pgettext( "crafting gui", "[TRACK+AUTO x%d]" )
+                                             : pgettext( "crafting gui", "[TRACK x%d]" ),
+                                             tracked->batch_size )
+                            : std::string( tracked->auto_pickup
+                                           ? pgettext( "crafting gui", "[TRACK+AUTO]" )
+                                           : pgettext( "crafting gui", "[TRACK]" ) );
+                        const float badge_w = ImGui::CalcTextSize( badge.c_str() ).x;
+                        ImGui::SameLine( right_edge - badge_w );
+                        ImGui::TextColored(
+                            cataimgui::imvec4_from_color( tracked->auto_pickup ? c_cyan : c_yellow ),
+                            "%s", badge.c_str() );
+                    }
                 }
 
                 if( indent_px > 0 ) {
@@ -526,139 +548,4 @@ void crafting_ui_impl::draw_item_info_panel()
     ImGui::EndChild();
 }
 
-// --- draw_status_header ---
-
-void crafting_ui_impl::draw_status_header()
-{
-    if( ImGui::BeginTable( "##STATUS", 1, ImGuiTableFlags_None ) ) {
-        ImGui::TableSetupColumn( "info", ImGuiTableColumnFlags_WidthStretch );
-
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        if( cataimgui::BeginRightAlign( "##CRAFTER_NAME" ) ) {
-            ImGui::Text( "%s: %s", _( "Crafter" ),
-                         crafter->name_and_maybe_activity().c_str() );
-            cataimgui::EndRightAlign();
-        }
-
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        if( !show_hidden ) {
-            draw_hidden_count();
-        }
-
-        ImGui::EndTable();
-    }
-}
-
-// --- draw_hidden_count ---
-
-void crafting_ui_impl::draw_hidden_count()
-{
-    nc_color col;
-    std::string text;
-
-    if( num_hidden == 1 ) {
-        col = c_red;
-        text = string_format( _( "* %d hidden recipe - %d in category *" ),
-                              num_hidden, num_recipe );
-    } else if( num_hidden >= 2 ) {
-        col = c_red;
-        text = string_format( _( "* %d hidden recipes - %d in category *" ),
-                              num_hidden, num_recipe );
-    } else {
-        col = c_green;
-        text = string_format( _( "* No hidden recipe - %d in category *" ), num_recipe );
-    }
-
-    if( cataimgui::BeginRightAlign( "##HIDDEN_COUNT" ) ) {
-        ImGui::TextColored( cataimgui::imvec4_from_color( col ), "%s", text.c_str() );
-        cataimgui::EndRightAlign();
-    }
-}
-
-// --- rebuild_keybinding_tips ---
-
-void crafting_ui_impl::rebuild_keybinding_tips()
-{
-    if( !ctxt_ptr ) {
-        return;
-    }
-    std::vector<std::string> act_descs;
-    const auto add_action_desc = [&]( const std::string & act, const std::string & txt ) {
-        act_descs.emplace_back(
-            ctxt_ptr->get_desc( act, txt, input_context::allow_all_keys ) );
-    };
-    if( info_panel.info_nav_active ) {
-        add_action_desc( "CONFIRM", pgettext( "crafting gui", "Activate" ) );
-        add_action_desc( "TOGGLE_INFO_NAV", pgettext( "crafting gui", "Exit nav" ) );
-        add_action_desc( "QUIT", pgettext( "crafting gui", "Back" ) );
-    } else {
-        add_action_desc( "CONFIRM", pgettext( "crafting gui", "Craft" ) );
-        add_action_desc( "HELP_RECIPE", pgettext( "crafting gui", "Describe" ) );
-        add_action_desc( "FILTER", pgettext( "crafting gui", "Filter" ) );
-        add_action_desc( "RESET_FILTER", pgettext( "crafting gui", "Reset filter" ) );
-        if( highlight_unread ) {
-            add_action_desc( "TOGGLE_RECIPE_UNREAD", pgettext( "crafting gui", "Read/unread" ) );
-            add_action_desc( "MARK_ALL_RECIPES_READ", pgettext( "crafting gui", "Mark all as read" ) );
-            add_action_desc( "TOGGLE_UNREAD_RECIPES_FIRST",
-                             pgettext( "crafting gui", "Show unread recipes first" ) );
-        }
-        add_action_desc( "HIDE_SHOW_RECIPE", pgettext( "crafting gui", "Show/hide" ) );
-        add_action_desc( "RELATED_RECIPES", pgettext( "crafting gui", "Related" ) );
-        add_action_desc( "TOGGLE_FAVORITE", pgettext( "crafting gui", "Favorite" ) );
-        add_action_desc( "CYCLE_BATCH", pgettext( "crafting gui", "Batch" ) );
-        add_action_desc( "BATCH_SIZE_UP", pgettext( "crafting gui", "Batch +" ) );
-        add_action_desc( "BATCH_SIZE_DOWN", pgettext( "crafting gui", "Batch -" ) );
-        add_action_desc( "SET_BATCH_SIZE", pgettext( "crafting gui", "Set batch" ) );
-        add_action_desc( "CHOOSE_CRAFTER", pgettext( "crafting gui", "Choose crafter" ) );
-        add_action_desc( "PRIORITIZE_MISSING_COMPONENTS", pgettext( "crafting gui", "Prioritize" ) );
-        add_action_desc( "DEPRIORITIZE_COMPONENTS", pgettext( "crafting gui", "Deprioritize" ) );
-        add_action_desc( "TOGGLE_INFO_NAV", pgettext( "crafting gui", "Navigate details" ) );
-        add_action_desc( "HELP_KEYBINDINGS", pgettext( "crafting gui", "Keybindings" ) );
-    }
-
-    keybinding_tips = enumerate_as_string( act_descs, enumeration_conjunction::none );
-}
-
-// --- draw_keybinding_footer ---
-
-void crafting_ui_impl::draw_keybinding_footer()
-{
-    ImGui::Separator();
-    cataimgui::TextColoredParagraph( c_dark_gray, keybinding_tips );
-}
-
-// --- recalculate_recipes ---
-
-
 } // namespace ccb::legacy_frontends::menus::crafting_detail
-
-std::pair<Character *, const recipe *> select_crafter_and_crafting_recipe( int &batch_size_out,
-        const recipe_id &goto_recipe, Character *crafter, std::string filterstring, bool camp_crafting,
-        temp_crafting_inventory *inventory_override )
-{
-    if( crafter == nullptr ) {
-        return { nullptr, nullptr };
-    }
-
-    ccb::legacy_frontends::menus::crafting_detail::crafting_ui_impl impl( crafter, goto_recipe,
-            std::move( filterstring ),
-            camp_crafting, inventory_override );
-    input_context ctxt = ccb::legacy_frontends::menus::crafting_detail::make_crafting_context(
-                             get_option<bool>( "HIGHLIGHT_UNREAD_RECIPES" ) );
-    ctxt.set_timeout( 10 );
-    impl.set_input_context( &ctxt );
-
-    while( !impl.is_done() ) {
-        ui_manager::redraw_invalidated();
-        std::string action = ctxt.handle_input();
-        if( !impl.get_is_open() ) {
-            return { nullptr, nullptr };
-        }
-        impl.process_action( action, ctxt );
-    }
-
-    batch_size_out = impl.get_batch_size();
-    return { impl.get_crafter(), impl.get_chosen() };
-}

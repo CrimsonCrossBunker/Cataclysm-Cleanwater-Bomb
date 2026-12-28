@@ -88,7 +88,8 @@ enum from_where : int {
 };
 
 /** Pick up items; 'g' or ',' or via examine() */
-void autopickup( ccb::sim::WorldRuntime &world, const tripoint_bub_ms &p );
+void autopickup( ccb::sim::WorldRuntime &world, const tripoint_bub_ms &p,
+                 bool include_rules = true );
 void autopickup( const tripoint_bub_ms &p ); // WAVE2-CROSS-SHARD
 /** Determines the cost of moving an item by a character. */
 int cost_to_move_item( const Character &who, const item &it );
