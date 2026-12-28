@@ -9,6 +9,7 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/enums.h"
 #include "domains/map/map_query_ops.h"
+#include "domains/worldgen/overmap_travel_path.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/map/pathfinding.h"
 #include "activities/player_activity.h"
@@ -35,45 +36,52 @@ void travel_activity_actor::start( player_activity &act, Character & )
 
 void travel_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( !who.mind().omt_path.empty() ) {
-        who.mind().omt_path.pop_back();
-        if( who.mind().omt_path.empty() ) {
-            who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
-            act.set_to_null();
-            ccb::sim::prompts::omap_force_quit();
-            return;
-        }
-        const tripoint_abs_omt next_omt = who.mind().omt_path.back();
-        constexpr int waypoint_radius = 2;
-        tripoint_abs_ms waypoint;
-        if( who.mind().omt_path.size() == 1 ) {
-            // if next omt is the final one, target its midpoint
-            waypoint = midpoint( project_bounds<coords::ms>( next_omt ) );
-        } else {
-            // keep the target radius inside the next OMT near its closest edge
-            const tripoint_abs_ms cur_omt_mid = midpoint( project_bounds<coords::ms>
-                ( who.pos_abs_omt() ) );
-            half_open_cuboid<tripoint_abs_ms> bounds = project_bounds<coords::ms>( next_omt );
-            const tripoint_rel_ms margin( waypoint_radius, waypoint_radius, 0 );
-            bounds.p_min += margin;
-            bounds.p_max -= margin;
-            waypoint = clamp( cur_omt_mid, bounds );
-        }
-        if( who.world() == nullptr ) {
-            throw std::logic_error( "Activity character has no bound WorldRuntime" );
-        }
-        map &here = who.world()->current_map();
-        tripoint_bub_ms centre_sub = ccb::domains::maps::get_bub( here, waypoint );
-        const std::vector<tripoint_bub_ms> route_to =
-            ccb::domains::maps::route( here,  who, pathfinding_target::radius( centre_sub, waypoint_radius ) );
-        if( !route_to.empty() ) {
-            ccb::domains::character::set_destination( who,  route_to, player_activity( travel_activity_actor() ) );
-        } else {
-            who.add_msg_if_player( m_warning, _( "You cannot reach that destination." ) );
-            ccb::sim::prompts::omap_force_quit();
-        }
-    } else {
+    const ccb::domains::worldgen::overmap_path_sync_result sync_status =
+        ccb::domains::worldgen::sync_or_replan_overmap_travel_path(
+            who, /*driving=*/false, /*pop_current_origin=*/true, /*require_seen_dest=*/false );
+    if( sync_status == ccb::domains::worldgen::overmap_path_sync_result::no_path ||
+        sync_status == ccb::domains::worldgen::overmap_path_sync_result::already_at_destination ) {
         who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
+        act.set_to_null();
+        ccb::sim::prompts::omap_force_quit();
+        return;
+    }
+    if( sync_status == ccb::domains::worldgen::overmap_path_sync_result::unreachable ) {
+        who.add_msg_if_player( m_warning, _( "You cannot reach that destination." ) );
+        act.set_to_null();
+        ccb::sim::prompts::omap_force_quit();
+        return;
+    }
+
+    const tripoint_abs_omt next_omt = who.mind().omt_path.back();
+    constexpr int waypoint_radius = 2;
+    tripoint_abs_ms waypoint;
+    if( who.mind().omt_path.size() == 1 ) {
+        // if next omt is the final one, target its midpoint
+        waypoint = midpoint( project_bounds<coords::ms>( next_omt ) );
+    } else {
+        // keep the target radius inside the next OMT near its closest edge
+        const tripoint_abs_ms cur_omt_mid = midpoint( project_bounds<coords::ms>
+                                            ( who.pos_abs_omt() ) );
+        half_open_cuboid<tripoint_abs_ms> bounds = project_bounds<coords::ms>( next_omt );
+        const tripoint_rel_ms margin( waypoint_radius, waypoint_radius, 0 );
+        bounds.p_min += margin;
+        bounds.p_max -= margin;
+        waypoint = clamp( cur_omt_mid, bounds );
+    }
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
+    }
+    map &here = who.world()->current_map();
+    const tripoint_bub_ms centre_sub = ccb::domains::maps::get_bub( here, waypoint );
+    const std::vector<tripoint_bub_ms> route_to =
+        ccb::domains::maps::route( here, who,
+                                   pathfinding_target::radius( centre_sub, waypoint_radius ) );
+    if( !route_to.empty() ) {
+        ccb::domains::character::set_destination(
+            who, route_to, player_activity( travel_activity_actor() ) );
+    } else {
+        who.add_msg_if_player( m_warning, _( "You cannot reach that destination." ) );
         ccb::sim::prompts::omap_force_quit();
     }
     act.set_to_null();

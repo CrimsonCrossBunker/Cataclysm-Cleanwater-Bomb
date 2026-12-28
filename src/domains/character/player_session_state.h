@@ -100,6 +100,8 @@ struct PlayerSessionState {
     teleporter_list translocators;
 
     bool dialogue_by_radio = false;
+    bool overmap_travel_direct = false;
+    bool overmap_travel_driving = false;
     std::string dialogue_remote_name;
     std::string preferred_aiming_mode;
 

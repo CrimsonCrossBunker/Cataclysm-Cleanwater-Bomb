@@ -111,6 +111,12 @@ void store_player_session_fields( const Character &who, JsonOut &json )
     json.member( "calorie_diary", ps.calorie_diary );
 
     json.member( "preferred_aiming_mode", ps.preferred_aiming_mode );
+    if( ps.overmap_travel_direct ) {
+        json.member( "overmap_travel_direct", true );
+    }
+    if( ps.overmap_travel_driving ) {
+        json.member( "overmap_travel_driving", true );
+    }
 
     json.member( "power_prev_turn", ps.power_prev_turn );
     if( !ps.tracked_recipes.empty() ) {
@@ -233,6 +239,10 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     data.read( "calorie_diary", ps.calorie_diary );
 
     data.read( "preferred_aiming_mode", ps.preferred_aiming_mode );
+    ps.overmap_travel_direct = false;
+    data.read( "overmap_travel_direct", ps.overmap_travel_direct );
+    ps.overmap_travel_driving = false;
+    data.read( "overmap_travel_driving", ps.overmap_travel_driving );
 
     ps.power_prev_turn = 0_kJ;
     if( data.has_member( "power_prev_turn" ) ) {

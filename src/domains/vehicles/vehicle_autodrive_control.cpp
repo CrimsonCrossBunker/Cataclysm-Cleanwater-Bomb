@@ -33,6 +33,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_autodrive_internal.h"
 #include "domains/character/character.h"
+#include "domains/worldgen/overmap_travel_path.h"
 
 using namespace vehicle_autodrive_detail;
 
@@ -477,6 +478,53 @@ std::vector<std::tuple<point_rel_ms, ccb::domains::vehicles::autopilot::autodriv
     return ret;
 }
 
+namespace
+{
+autodrive_result apply_autodrive_collision_and_steering(
+    vehicle &veh_self, map &here, Character &driver, const navigation_step &next_step )
+{
+    veh_self.cruise_velocity = next_step.target_speed_tps * VMIPH_PER_TPS;
+
+    // check for collisions before we steer, since steering may end our turn
+    // which would cause the vehicle to move and maybe crash
+    switch( veh_self.active_autodrive_controller->check_collision_zone(
+                here, next_step.steering_dir ) ) {
+        case collision_check_result::no_visibility:
+            driver.add_msg_if_player(
+                m_warning, _( "You can't see anything in front of your vehicle!" ) );
+            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
+            return autodrive_result::abort;
+        case collision_check_result::close_obstacle:
+            driver.add_msg_if_player( m_warning, _( "You're about to crash into something!" ) );
+            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self, false );
+            return autodrive_result::abort;
+        case collision_check_result::slow_down:
+            veh_self.active_autodrive_controller->reduce_speed();
+            if( veh_self.cruise_velocity > VMIPH_PER_TPS ) {
+                veh_self.cruise_velocity = VMIPH_PER_TPS;
+            }
+            break;
+        case collision_check_result::ok:
+            break;
+    }
+
+    const int turn_delta = orientation_diff(
+                               next_step.steering_dir, to_orientation( veh_self.turn_dir ) );
+    // pldrive() does not handle steering multiple times in one call correctly
+    // call it multiple times, matching how a player controls the vehicle
+    for( int i = 0; i < std::abs( turn_delta ); i++ ) {
+        if( driver.get_moves() <= 0 ) {
+            // we couldn't steer as many times as we wanted to but there's
+            // nothing we can do about it now, hope we don't crash!
+            break;
+        }
+        ccb::domains::vehicles::kinematics::pldrive(
+            veh_self, here, driver, signum( turn_delta ), 0 );
+    }
+    return autodrive_result::ok;
+}
+} // namespace
+
 autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_self,  map &here,
         Character &driver )
 {
@@ -489,24 +537,19 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
         return autodrive_result::abort;
     }
     const tripoint_abs_ms veh_pos = veh_self.pos_abs();
-    const tripoint_abs_omt veh_omt = project_to<coords::omt>( veh_pos );
-    std::vector<tripoint_abs_omt> &omt_path = driver.mind().omt_path;
-    // following code finds the last overmap path tile matched to the vehicle coordinates
-    // usually it's just the last in the path vector, but we may skip it is we drive fast and cross the tile in a corner
-    const auto veh_on_path = std::find_if( omt_path.rbegin(),
-    omt_path.rend(), [xy = veh_omt.xy()]( const auto & path ) {
-        return path.xy() == xy;
-    } );
-    if( veh_on_path != omt_path.rend() ) {
-        omt_path.erase( ( veh_on_path + 1 ).base(), omt_path.end() );
-        // it removes XY duplicates spanned across mupltiple Z levels
-        while( !omt_path.empty() && veh_omt.xy() == omt_path.back().xy() ) {
-            omt_path.pop_back();
-        }
-    }
-    if( omt_path.empty() ) {
+    const ccb::domains::worldgen::overmap_path_sync_result sync_status =
+        ccb::domains::worldgen::sync_or_replan_overmap_travel_path(
+            driver, /*driving=*/true, /*pop_current_origin=*/true,
+            /*require_seen_dest=*/false, &veh_self );
+    if( sync_status == ccb::domains::worldgen::overmap_path_sync_result::no_path ||
+        sync_status == ccb::domains::worldgen::overmap_path_sync_result::already_at_destination ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::finished;
+    }
+    if( sync_status == ccb::domains::worldgen::overmap_path_sync_result::unreachable ) {
+        driver.add_msg_if_player( m_warning, _( "Can't see a path forward." ) );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
+        return autodrive_result::abort;
     }
     if( !veh_self.active_autodrive_controller ) {
         veh_self.active_autodrive_controller = std::make_shared<vehicle::autodrive_controller>( veh_self,
@@ -535,45 +578,7 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::finished;
     }
-    veh_self.cruise_velocity = next_step->target_speed_tps * VMIPH_PER_TPS;
-
-    // check for collisions before we steer, since steering may end our turn
-    // which would cause the vehicle to move and maybe crash
-    switch( veh_self.active_autodrive_controller->check_collision_zone( here,
-            next_step->steering_dir ) ) {
-        case collision_check_result::no_visibility:
-            driver.add_msg_if_player( m_warning, _( "You can't see anything in front of your vehicle!" ) );
-            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
-            return autodrive_result::abort;
-        case collision_check_result::close_obstacle:
-            driver.add_msg_if_player( m_warning, _( "You're about to crash into something!" ) );
-            ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
-            return autodrive_result::abort;
-        case collision_check_result::slow_down:
-            veh_self.active_autodrive_controller->reduce_speed();
-            if( veh_self.cruise_velocity > VMIPH_PER_TPS ) {
-                veh_self.cruise_velocity = VMIPH_PER_TPS;
-            }
-            break;
-        case collision_check_result::ok:
-            break;
-    }
-
-    int turn_delta = orientation_diff( next_step->steering_dir, to_orientation( veh_self.turn_dir ) );
-    // pldrive() does not handle steering multiple times in one call correctly
-    // call it multiple times, matching how a player controls the vehicle
-    for( int i = 0; i < std::abs( turn_delta ); i++ ) {
-        if( driver.get_moves() <= 0 ) {
-            // we couldn't steer as many times as we wanted to but there's
-            // nothing we can do about it now, hope we don't crash!
-            break;
-        }
-        ccb::domains::vehicles::kinematics::pldrive( veh_self,  here, driver, signum( turn_delta ), 0 );
-    }
-    // Don't do anything else below; the driver's turn may be over (moves <= 0) so
-    // any extra actions would be "cheating".
-
-    return autodrive_result::ok;
+    return apply_autodrive_collision_and_steering( veh_self, here, driver, *next_step );
 }
 
 void ccb::domains::vehicles::autopilot::stop_autodriving( vehicle &veh_self,  bool apply_brakes )
