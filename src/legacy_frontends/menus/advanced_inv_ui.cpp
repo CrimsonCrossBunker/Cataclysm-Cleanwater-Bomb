@@ -349,7 +349,8 @@ void advanced_inventory::print_items( side p, bool active )
                                       6 + line ), c_cyan, "[%s]", sitem.cat->name_header() );
             item_line = line + 1;
         }
-        print_aim_item_row( pane, squares, sitem, item_line, active, index == static_cast<int>( i ),
+        print_aim_item_row( pane, squares, sitem, item_line, active,
+                            active && index == static_cast<int>( i ),
                             inCategoryMode, other_pane_conts, spaces, layout, player_character );
         if( pagination.step( i ) ) {
             break;
@@ -546,35 +547,40 @@ void advanced_inventory::redraw_sidebar()
     refresh_minimap();
 }
 
+void advanced_inventory::layout_windows()
+{
+    constexpr int min_w_height = 10;
+    const int min_w_width = FULL_SCREEN_WIDTH;
+    const int max_w_width = get_option<bool>( "AIM_WIDTH" ) ? TERMX : std::max( 120,
+                            TERMX - 2 * ( panel_manager::get_manager().get_width_right() +
+                                          panel_manager::get_manager().get_width_left() ) );
+
+    w_height = std::max( min_w_height, TERMY - head_height );
+    w_width = std::clamp( TERMX, min_w_width, max_w_width );
+    headstart = 0;
+    colstart = TERMX > w_width ? ( TERMX - w_width ) / 2 : 0;
+
+    head = catacurses::newwin( head_height, w_width - minimap_width, point( colstart, headstart ) );
+    mm_border = catacurses::newwin( minimap_height + 2, minimap_width + 2,
+                                    point( colstart + ( w_width - ( minimap_width + 2 ) ), headstart ) );
+    minimap = catacurses::newwin( minimap_height, minimap_width,
+                                  point( colstart + ( w_width - ( minimap_width + 1 ) ), headstart + 1 ) );
+    panes[left].window = catacurses::newwin( w_height, w_width / 2, point( colstart,
+                         headstart + head_height ) );
+    panes[right].window = catacurses::newwin( w_height, w_width / 2, point( colstart + w_width / 2,
+                          headstart + head_height ) );
+    linesPerPage = w_height - 2 - 5;
+
+    if( filter_edit && spopup ) {
+        spopup->window( panes[src].window, point( 4, w_height - 1 ), w_width / 2 - 4 );
+    }
+}
+
 void advanced_inventory::setup_display_ui()
 {
     ui = std::make_unique<ui_adaptor>();
     ui->on_screen_resize( [&]( ui_adaptor & ui ) {
-        constexpr int min_w_height = 10;
-        const int min_w_width = FULL_SCREEN_WIDTH;
-        const int max_w_width = get_option<bool>( "AIM_WIDTH" ) ? TERMX : std::max( 120,
-                                TERMX - 2 * ( panel_manager::get_manager().get_width_right() +
-                                              panel_manager::get_manager().get_width_left() ) );
-
-        w_height = std::max( min_w_height, TERMY - head_height );
-        w_width = std::clamp( TERMX, min_w_width, max_w_width );
-        headstart = 0;
-        colstart = TERMX > w_width ? ( TERMX - w_width ) / 2 : 0;
-
-        head = catacurses::newwin( head_height, w_width - minimap_width, point( colstart, headstart ) );
-        mm_border = catacurses::newwin( minimap_height + 2, minimap_width + 2,
-                                        point( colstart + ( w_width - ( minimap_width + 2 ) ), headstart ) );
-        minimap = catacurses::newwin( minimap_height, minimap_width,
-                                      point( colstart + ( w_width - ( minimap_width + 1 ) ), headstart + 1 ) );
-        panes[left].window = catacurses::newwin( w_height, w_width / 2, point( colstart,
-                             headstart + head_height ) );
-        panes[right].window = catacurses::newwin( w_height, w_width / 2, point( colstart + w_width / 2,
-                              headstart + head_height ) );
-        linesPerPage = w_height - 2 - 5;
-
-        if( filter_edit && spopup ) {
-            spopup->window( panes[src].window, point( 4, w_height - 1 ), w_width / 2 - 4 );
-        }
+        layout_windows();
         ui.position( point( colstart, headstart ), point( w_width, head_height + w_height ) );
     } );
     ui->mark_resize();

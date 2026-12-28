@@ -130,6 +130,83 @@ bool query_move_amount_popup( int have_count, int input_amount,
     amount = std::min( amount, possible_max );
     return true;
 }
+
+item_location first_surviving_item( const advanced_inv_listitem &row,
+                                    const std::vector<item_location> &moved_items )
+{
+    for( const item_location &loc : row.items ) {
+        if( !loc ) {
+            continue;
+        }
+        const bool moved = std::any_of( moved_items.begin(), moved_items.end(),
+        [&loc]( const item_location & m ) {
+            return loc == m || m.eventually_contains( loc );
+        } );
+        if( !moved ) {
+            return loc;
+        }
+    }
+    return item_location::nowhere;
+}
+
+void remember_cursor_target_after_move( advanced_inventory_pane &spane,
+                                        const advanced_inv_listitem &sitem,
+                                        aim_location destarea, int amount_to_move )
+{
+    spane.target_item_after_recalc = item_location::nowhere;
+    spane.fallback_target_item_after_recalc = item_location::nowhere;
+    if( sitem.items.empty() ) {
+        return;
+    }
+
+    int remaining = ( destarea == AIM_WIELD && !sitem.items.front()->count_by_charges() )
+                    ? 1 : amount_to_move;
+    std::vector<item_location> moved_items;
+    item_location remaining_in_row = item_location::nowhere;
+    for( const item_location &loc : sitem.items ) {
+        if( !loc ) {
+            continue;
+        }
+        const int take = loc->count_by_charges() ? loc->charges : 1;
+        if( loc->count_by_charges() ? ( loc->charges > remaining ) : ( remaining <= 0 ) ) {
+            remaining_in_row = loc;
+            break;
+        }
+        moved_items.push_back( loc );
+        remaining -= take;
+    }
+
+    size_t cur_idx = spane.items.size();
+    for( size_t i = 0; i < spane.items.size(); ++i ) {
+        if( &spane.items[i] == &sitem ) {
+            cur_idx = i;
+            break;
+        }
+    }
+    if( cur_idx >= spane.items.size() ) {
+        spane.target_item_after_recalc = remaining_in_row;
+        return;
+    }
+
+    item_location next_target = item_location::nowhere;
+    for( size_t j = cur_idx + 1; j < spane.items.size() && !next_target; ++j ) {
+        next_target = first_surviving_item( spane.items[j], moved_items );
+    }
+    item_location prev_target = item_location::nowhere;
+    for( size_t j = cur_idx; j > 0 && !prev_target; --j ) {
+        prev_target = first_surviving_item( spane.items[j - 1], moved_items );
+    }
+
+    if( remaining_in_row ) {
+        spane.target_item_after_recalc = remaining_in_row;
+        spane.fallback_target_item_after_recalc = next_target ? next_target : prev_target;
+    } else if( next_target ) {
+        spane.target_item_after_recalc = next_target;
+        spane.fallback_target_item_after_recalc = prev_target;
+    } else {
+        spane.target_item_after_recalc = prev_target;
+    }
+}
 } // namespace
 
 static bool has_vehicle_cargo_items( const advanced_inv_area &sq )
@@ -171,6 +248,7 @@ void advanced_inventory::change_square( const aim_location changeSquare,
     }
     if( changeSquare == AIM_PARENT && spane.container ) {
         spane.target_item_after_recalc = spane.container;
+        spane.fallback_target_item_after_recalc = item_location::nowhere;
         if( !spane.container.has_parent() ) {
             change_square( spane.container_base_loc, dpane, spane );
         } else if( spane.container_base_loc == AIM_INVENTORY &&
@@ -208,6 +286,8 @@ void advanced_inventory::change_square( const aim_location changeSquare,
         }
         spane.set_area( squares[changeSquare], in_vehicle_cargo );
         spane.index = 0;
+        spane.target_item_after_recalc = item_location::nowhere;
+        spane.fallback_target_item_after_recalc = item_location::nowhere;
         spane.recalc = true;
         if( dpane.get_area() == AIM_ALL ) {
             dpane.recalc = true;
@@ -347,7 +427,7 @@ void advanced_inventory::execute_inventory_or_worn_move( advanced_inv_listitem *
 }
 
 bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
-        advanced_inventory_pane &dpane, const advanced_inventory_pane &spane,
+        advanced_inventory_pane &dpane, advanced_inventory_pane &spane,
         const std::string &action )
 {
     if( sitem == nullptr ) {
@@ -387,6 +467,7 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
         popup_getkey( _( "The %s is already in your inventory.  You may want to (U)nload" ),
                       sitem->items.front()->tname() );
     } else if( srcarea == AIM_INVENTORY && ( destarea == AIM_WORN || destarea == AIM_WIELD ) ) {
+        remember_cursor_target_after_move( spane, *sitem, destarea, amount_to_move );
         do_return_entry();
         if( cata_mp::is_client_mode() ) {
             start_activity( destarea, srcarea, sitem, amount_to_move, from_vehicle, to_vehicle );
@@ -399,6 +480,7 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
         should_exit = true;
     } else if( srcarea == AIM_INVENTORY ||
                ( srcarea == AIM_WORN && sitem->items.front() != player_character.get_wielded_item() ) ) {
+        remember_cursor_target_after_move( spane, *sitem, destarea, amount_to_move );
         execute_inventory_or_worn_move( sitem, destarea, srcarea, amount_to_move,
                                         from_vehicle, to_vehicle );
         should_exit = true;
@@ -408,6 +490,7 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
             popup_getkey( _( "You have no space for the %s." ), sitem->items.front()->tname() );
             return false;
         }
+        remember_cursor_target_after_move( spane, *sitem, destarea, amount_to_move );
         do_return_entry();
         start_activity( destarea, srcarea, sitem, amount_to_move, from_vehicle, to_vehicle );
         should_exit = true;
