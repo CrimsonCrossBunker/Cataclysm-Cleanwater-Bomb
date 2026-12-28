@@ -214,12 +214,20 @@ class smooth_lightmap
                                   const smooth_lighting::lightmap_fill_settings &settings,
                                   int min_z, int max_z ) const;
         void update_extent( int min_z, int max_z );
-        // fill and upload levels min_z to max_z; an upload failure is returned
-        // and forgets that level
-        std::optional<smooth_lighting::lit_failure> fill_from_snapshot(
+        enum class fill_status : uint8_t {
+            ok,
+            snapshot_not_ready,
+            upload_failed,
+        };
+        // fill and upload populated levels min_z to max_z; returns
+        // snapshot_not_ready when a populated slice lacks matching encoded
+        // lightmap data (leaving cache and failure state untouched), or
+        // upload_failed when SDL rejects the upload (forgetting that level)
+        fill_status fill_from_snapshot(
             const render_world_snapshot &snap,
-            const smooth_lighting::lightmap_fill_settings &settings, int min_z, int max_z,
-            int *out_filled_layers = nullptr );
+            const smooth_lighting::lightmap_fill_settings &raw_settings,
+            const smooth_lighting::lightmap_fill_settings &padded_settings,
+            int min_z, int max_z, int *out_filled_layers = nullptr );
         SDL_Texture *texture() const {
             return texture_.get();
         }
