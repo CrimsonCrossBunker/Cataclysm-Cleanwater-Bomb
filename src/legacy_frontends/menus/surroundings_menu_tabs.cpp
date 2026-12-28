@@ -34,6 +34,8 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_traits.h"
 #include "domains/systems/enums.h"
+#include "domains/crafting/recipe_tracking.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/items/flag.h"
 #include "game.h"
 #include "domains/systems/game_constants.h"
@@ -88,36 +90,6 @@
 static std::string list_items_filter_history_help()
 {
     return colorize( _( "UP: history, CTRL-U: clear line, ESC: abort, ENTER: save" ), c_green );
-}
-
-template<typename T>
-static void move_selection( T &data, const int amount )
-{
-    if( amount == 0 ) {
-        return;
-    }
-
-    if( data.filtered_list.empty() ) {
-        data.selected_entry = nullptr;
-        return;
-    }
-
-    auto it = std::find( data.filtered_list.begin(), data.filtered_list.end(), data.selected_entry );
-
-    // NOLINTBEGIN (bugprone-branch-clone)
-    // order of conditions is important
-    if( amount > 0 && it == data.filtered_list.end() - 1 ) {
-        data.selected_entry = *data.filtered_list.begin();
-    } else if( ( amount < 0 && it == data.filtered_list.begin() ) || ( amount > 0 &&
-               amount > std::distance( it, data.filtered_list.end() - 1 ) ) ) {
-        data.selected_entry = *data.filtered_list.rbegin();
-    } else if( amount < 0 && amount < std::distance( it, data.filtered_list.begin() ) ) {
-        data.selected_entry = *data.filtered_list.begin();
-    } else {
-        std::advance( it, amount );
-        data.selected_entry = *it;
-    }
-    // NOLINTEND (bugprone-branch-clone)
 }
 
 tab_data::tab_data( const std::string &title ) : title( title )
@@ -183,6 +155,7 @@ item_tab_data::item_tab_data( const std::string &title ) : tab_data( title )
 
 void item_tab_data::init( const Character &you, map &m )
 {
+    viewer = &you;
     find_nearby_items( you, m );
     if( uistate.list_item_filter_active ) {
         filter = uistate.list_item_filter;
@@ -289,6 +262,28 @@ void item_tab_data::apply_filter()
 
     // then apply priorities
     priority_plus_end = list_filter_high_priority( filtered_list, uistate.list_item_priority );
+    tracked_stacks.clear();
+    if( viewer != nullptr && ccb::domains::crafting::has_tracked_recipes( *viewer ) ) {
+        temp_crafting_inventory carried_inv;
+        carried_inv.add_all_ref( *viewer );
+        for( const map_entity_stack<item> *st : filtered_list ) {
+            const item *ent = st != nullptr ? st->get_selected_entity() : nullptr;
+            if( ent != nullptr &&
+                ccb::domains::crafting::item_matches_tracked_recipes( *viewer, carried_inv,
+                        *ent ) ) {
+                tracked_stacks.insert( st );
+            }
+        }
+        if( !tracked_stacks.empty() && !filtered_list.empty() ) {
+            const auto rest_begin = filtered_list.begin() + ( priority_plus_end + 1 );
+            const auto new_end = std::stable_partition(
+            rest_begin, filtered_list.end(), [&]( const map_entity_stack<item> *st ) {
+                return tracked_stacks.count( st ) > 0;
+            } );
+            priority_plus_end =
+                static_cast<int>( std::distance( filtered_list.begin(), new_end ) ) - 1;
+        }
+    }
     priority_minus_start = list_filter_low_priority( filtered_list, priority_plus_end + 1,
                            uistate.list_item_downvote );
 }
@@ -296,8 +291,10 @@ void item_tab_data::apply_filter()
 int item_tab_data::get_max_entity_width()
 {
     int max_width = 0;
+    const int tracked_prefix_w = utf8_width( pgettext( "surroundings menu", "[TRACKED]" ) ) + 1;
     for( auto &it : item_list ) {
-        max_width = std::max( max_width, utf8_width( it->get_selected_name(), true ) );
+        const int extra = tracked_stacks.count( it ) > 0 ? tracked_prefix_w : 0;
+        max_width = std::max( max_width, utf8_width( it->get_selected_name(), true ) + extra );
     }
     return max_width;
 }
@@ -332,7 +329,7 @@ void item_tab_data::select_next_internal()
 
 void item_tab_data::move_selection( const int amount )
 {
-    ::move_selection( *this, amount );
+    surroundings_move_selection( *this, amount );
 }
 
 void item_tab_data::priority_popup( bool high )
@@ -362,324 +359,5 @@ void item_tab_data::priority_popup( bool high )
 void item_tab_data::set_filter_active( bool active ) const
 {
     uistate.list_item_filter_active = active;
-}
-
-monster_tab_data::monster_tab_data( const std::string &title ) :
-    tab_data( title )
-{
-    ctxt.register_action( "fire" );
-    ctxt.register_action( "SAFEMODE_BLACKLIST_ADD" );
-    ctxt.register_action( "SAFEMODE_BLACKLIST_REMOVE" );
-    ctxt.register_action( "FILTER_MONSTERS" );
-
-    filter_title = _( "Filter monsters" );
-    filter_description = _( "Type part of a monster's name to filter it." );
-    filter_identifier = "monster_filter";
-
-    hotkey_groups = {
-        { "fire", "TRAVEL_TO", "SAFEMODE_BLACKLIST_ADD", "SAFEMODE_BLACKLIST_REMOVE" },
-        { "FILTER_MONSTERS", "RESET_FILTER" }
-    };
-}
-
-void monster_tab_data::init( const Character &you )
-{
-    find_nearby_monsters( you );
-    if( uistate.list_monster_filter_active ) {
-        filter = uistate.monster_filter;
-    }
-    sort_flags = static_cast<surroundings_menu_sort_flags>( uistate.vmenu_monster_sort );
-    apply_filter();
-    if( !filtered_list.empty() ) {
-        selected_entry = filtered_list.front();
-    }
-}
-
-void monster_tab_data::find_nearby_monsters( const Character &you )
-{
-    std::vector<Creature *> mons = ccb::domains::character::get_visible_creatures( you,  radius );
-
-    for( Creature *mon : mons ) {
-        tripoint_rel_ms pos = mon->pos_bub() - ccb::domains::maps::observer_position( get_map(),  you );
-        map_entity_stack<Creature> mstack( mon, pos );
-        monsters.push_back( mstack );
-    }
-    for( map_entity_stack<Creature> &mon : monsters ) {
-        // no stack internal sorting because monsters currently don't stack
-        monster_list.push_back( &mon );
-    }
-
-    std::sort( monster_list.begin(), monster_list.end(), []( const map_entity_stack<Creature> *lhs,
-    const map_entity_stack<Creature> *rhs ) {
-        return lhs->compare( *rhs );
-    } );
-}
-
-void monster_tab_data::reset_filter()
-{
-    filter = std::string();
-    uistate.monster_filter = std::string();
-    uistate.list_monster_filter_active = false;
-    filtered_list = monster_list;
-}
-
-void monster_tab_data::apply_filter()
-{
-    filtered_list.clear();
-    uistate.monster_filter = filter;
-    uistate.vmenu_monster_sort = static_cast<int>( sort_flags );
-
-    auto filter_function = creature_filter_from_string( uistate.monster_filter );
-
-    // first apply regular filter
-    std::copy_if( monster_list.begin(), monster_list.end(), std::back_inserter( filtered_list ),
-    [filter_function]( const map_entity_stack<Creature> *monster_stack ) {
-        return filter_function( *monster_stack->get_selected_entity() );
-    } );
-
-    // then apply regular sorting
-    std::sort( filtered_list.begin(), filtered_list.end(),
-    [&]( const map_entity_stack<Creature> *lhs, const map_entity_stack<Creature> *rhs ) {
-        return lhs->compare( *rhs, sort_flags );
-    } );
-}
-
-int monster_tab_data::get_max_entity_width()
-{
-    int max_width = 0;
-    for( auto &it : monster_list ) {
-        max_width = std::max( max_width,
-                              utf8_width( remove_color_tags( it->get_selected_entity()->disp_name() ) ) );
-    }
-    return max_width;
-}
-
-std::optional<tripoint_rel_ms> monster_tab_data::get_selected_pos()
-{
-    if( !selected_entry ||
-        std::find( filtered_list.begin(), filtered_list.end(), selected_entry ) == filtered_list.end() ) {
-        return std::nullopt;
-    }
-
-    return selected_entry->get_selected_pos();
-}
-
-void monster_tab_data::select_prev_internal()
-{
-    if( !selected_entry ) {
-        return;
-    }
-
-    selected_entry->select_prev();
-}
-
-void monster_tab_data::select_next_internal()
-{
-    if( !selected_entry ) {
-        return;
-    }
-
-    selected_entry->select_next();
-}
-
-void monster_tab_data::move_selection( const int amount )
-{
-    ::move_selection( *this, amount );
-}
-
-void monster_tab_data::set_filter_active( bool active ) const
-{
-    uistate.list_monster_filter_active = active;
-}
-
-bool monster_tab_data::can_fire_at_selected( avatar &you, int max_gun_range ) const
-{
-    if( !selected_entry ) {
-        return false;
-    }
-    const Creature *critter = selected_entry->get_selected_entity();
-
-    return critter && rl_dist( you.pos_bub(), critter->pos_bub() ) <= max_gun_range;
-}
-
-bool monster_tab_data::fire_at_selected( avatar &you, int max_gun_range,
-        const tripoint_rel_ms &stored_view_offset ) const
-{
-    if( !can_fire_at_selected( you, max_gun_range ) ) {
-        return false;
-    }
-
-    you.mind().last_target = g->shared_from( *selected_entry->get_selected_entity() );
-    you.body_state().recoil = MAX_RECOIL;
-    you.mind().view_offset = stored_view_offset;
-    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-        avatar_action::fire_wielded_weapon( you );
-    } );
-
-    return true;
-}
-
-terfurn_tab_data::terfurn_tab_data( const std::string &title ) :
-    tab_data( title )
-{
-    ctxt.register_action( "LEFT", to_translation( "Previous terrain/furniture" ) );
-    ctxt.register_action( "RIGHT", to_translation( "Next terrain/furniture" ) );
-    ctxt.register_action( "FILTER" );
-
-    filter_title = _( "Filter terrain and furniture" );
-    filter_description = _( "Type part of a terrain's or furniture's name to filter it." );
-    filter_identifier = "terfurn_filter";
-
-    // only kept as a single group because of the low number
-    hotkey_groups = {
-        { "FILTER", "RESET_FILTER", "TRAVEL_TO" }
-    };
-}
-
-void terfurn_tab_data::init( const Character &you, map &m )
-{
-    find_nearby_terfurn( you, m );
-    if( uistate.list_terfurn_filter_active ) {
-        filter = uistate.terfurn_filter;
-    }
-    sort_flags = static_cast<surroundings_menu_sort_flags>( uistate.vmenu_terfurn_sort );
-    apply_filter();
-    if( !filtered_list.empty() ) {
-        selected_entry = filtered_list.front();
-    }
-}
-
-void terfurn_tab_data::add_terfurn( std::vector<std::string> &item_order,
-                                    const map_data_common_t *terfurn, const tripoint_rel_ms &relative_pos )
-{
-    const std::string name = terfurn->name();
-
-    if( std::find( item_order.begin(), item_order.end(), name ) == item_order.end() ) {
-        item_order.push_back( name );
-
-        terfurns[name] = map_entity_stack<map_data_common_t>( terfurn, relative_pos );
-    } else {
-        terfurns[name].add_at_pos( terfurn, relative_pos );
-    }
-}
-
-void terfurn_tab_data::find_nearby_terfurn( const Character &you, map &m )
-{
-    std::vector<std::string> item_order;
-
-    if( you.is_blind() ) {
-        return;
-    }
-
-    tripoint_bub_ms pos = ccb::domains::maps::observer_position( m,  you );
-
-    for( tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
-        if( points_p_it.y() >= pos.y() - radius && points_p_it.y() <= pos.y() + radius &&
-            you.sees( get_map(), points_p_it ) ) {
-            const tripoint_rel_ms relative_pos = points_p_it - pos;
-
-            ter_id ter = m.ter( points_p_it );
-            add_terfurn( item_order, &*ter, relative_pos );
-
-            if( m.has_furn( points_p_it ) ) {
-                furn_id furn = m.furn( points_p_it );
-                add_terfurn( item_order, &*furn, relative_pos );
-            }
-        }
-    }
-
-    for( const std::string &elem : item_order ) {
-        // todo: remove this extra sorting when closest_points_first supports circular distances
-        std::sort( terfurns[elem].entities.begin(), terfurns[elem].entities.end(),
-        []( const auto & lhs, const auto & rhs ) {
-            return rl_dist( tripoint_rel_ms(), lhs.pos ) < rl_dist( tripoint_rel_ms(), rhs.pos );
-        } );
-        terfurn_list.push_back( &terfurns[elem] );
-    }
-
-    // todo: remove this extra sorting when closest_points_first supports circular distances
-    std::sort( terfurn_list.begin(),
-               terfurn_list.end(), []( const map_entity_stack<map_data_common_t> *lhs,
-    const map_entity_stack<map_data_common_t> *rhs ) {
-        return lhs->compare( *rhs );
-    } );
-}
-
-void terfurn_tab_data::reset_filter()
-{
-    filter = std::string();
-    uistate.terfurn_filter = std::string();
-    uistate.list_terfurn_filter_active = false;
-    filtered_list = terfurn_list;
-}
-
-void terfurn_tab_data::apply_filter()
-{
-    filtered_list.clear();
-    uistate.terfurn_filter = filter;
-    uistate.vmenu_terfurn_sort = static_cast<int>( sort_flags );
-
-    auto filter_function = terfurn_filter_from_string( uistate.terfurn_filter );
-
-    // first apply regular filter
-    std::copy_if( terfurn_list.begin(), terfurn_list.end(), std::back_inserter( filtered_list ),
-    [filter_function]( const map_entity_stack<map_data_common_t> *terfurn_stack ) {
-        return filter_function( *terfurn_stack->get_selected_entity() );
-    } );
-
-    // then apply regular sorting
-    std::sort( filtered_list.begin(), filtered_list.end(),
-               [&]( const map_entity_stack<map_data_common_t> *lhs,
-    const map_entity_stack<map_data_common_t> *rhs ) {
-        return lhs->compare( *rhs, sort_flags );
-    } );
-}
-
-int terfurn_tab_data::get_max_entity_width()
-{
-    int max_width = 0;
-    for( auto &it : terfurn_list ) {
-        max_width = std::max( max_width,
-                              utf8_width( remove_color_tags( it->get_selected_entity()->name() ) ) );
-    }
-    return max_width;
-}
-
-std::optional<tripoint_rel_ms> terfurn_tab_data::get_selected_pos()
-{
-    if( !selected_entry ||
-        std::find( filtered_list.begin(), filtered_list.end(), selected_entry ) == filtered_list.end() ) {
-        return std::nullopt;
-    }
-
-    return selected_entry->get_selected_pos();
-}
-
-void terfurn_tab_data::select_prev_internal()
-{
-    if( !selected_entry ) {
-        return;
-    }
-
-    selected_entry->select_prev();
-}
-
-void terfurn_tab_data::select_next_internal()
-{
-    if( !selected_entry ) {
-        return;
-    }
-
-    selected_entry->select_next();
-}
-
-void terfurn_tab_data::move_selection( const int amount )
-{
-    ::move_selection( *this, amount );
-}
-
-void terfurn_tab_data::set_filter_active( bool active ) const
-{
-    uistate.list_terfurn_filter_active = active;
 }
 

@@ -1135,6 +1135,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_actions.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_entity_tabs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_prompts.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\surroundings_menu_tabs.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\text.cpp" />
