@@ -64,6 +64,7 @@ void tileset::clear()
     }
     item_layer_data.clear();
     field_layer_data.clear();
+    clear_vehicle_caches();
 }
 
 uint64_t compute_tileset_filter_fingerprint( const std::string &memory_map_mode )

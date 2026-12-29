@@ -45,6 +45,11 @@ struct tile_type {
     float pixelscale = 1.0;
     std::optional<smooth_lighting::light_anchor> light_anchor;
 
+    int spec_version = 1;
+    std::optional<int> mask_fg;
+    std::optional<std::array<int, 4>> nine_slice;
+    bool suppress_parasitic_bg = false;
+
     std::vector<std::string> available_subtiles;
 };
 
