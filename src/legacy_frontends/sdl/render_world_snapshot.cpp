@@ -51,6 +51,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/weather.h"
@@ -86,6 +87,44 @@ std::optional<RGBColor> resolve_vpart_tint( const vehicle &veh, const tripoint_r
     const vehicle_part &vp = veh.part( part_idx );
     return vp.has_custom_color() ? std::optional<RGBColor>( vp.get_color( true ).fg )
            : vp.info().default_tint_color;
+}
+
+std::optional<RGBColor> resolve_subtile_vpart_tint(
+    const vehicle &veh, const tripoint_rel_ms &world_rel )
+{
+    if( !get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
+        return std::nullopt;
+    }
+    const int part_idx = ccb::domains::vehicles::subtile::part_displayed_at_world_tile(
+                             veh, world_rel, true, true, true );
+    if( part_idx < 0 ) {
+        return std::nullopt;
+    }
+    const vehicle_part &vp = veh.part( part_idx );
+    return vp.has_custom_color() ? std::optional<RGBColor>( vp.get_color( true ).fg )
+           : vp.info().default_tint_color;
+}
+
+using fringe_vpart_map =
+    std::unordered_map<tripoint_bub_ms, render_world_snapshot_producer::fringe_vpart_ref>;
+
+void collect_subtile_vehicle_cells(
+    const map &here, const vehicle &veh, std::uint32_t &subtile_z_mask,
+    fringe_vpart_map &fringe_vparts )
+{
+    const tripoint_bub_ms veh_bub = veh.pos_bub( here );
+    for( const auto &[cell_rel, cell] : veh.world_tile_cells ) {
+        const tripoint_bub_ms cell_bub = veh_bub + cell_rel;
+        const int cell_layer = here.layer_for_z( cell_bub.z() );
+        if( cell_layer >= 0 && cell_layer < 32 ) {
+            subtile_z_mask |= ( std::uint32_t{ 1 } << cell_layer );
+        }
+        if( cell.tier == ccb::domains::vehicles::subtile::tile_occupancy_tier::fringe &&
+            !cell.part_indices.empty() && here.inbounds( cell_bub ) ) {
+            fringe_vparts.try_emplace(
+                cell_bub, render_world_snapshot_producer::fringe_vpart_ref{ &veh, cell_rel } );
+        }
+    }
 }
 
 smooth_lighting::layer_inputs build_layer_inputs( const map &here, const avatar &you, const int z )
@@ -206,8 +245,11 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
     snap.header.player_vehicle_id = player_ovp ? vehicle_stable_id( player_ovp->vehicle() ) : 0;
     auto &next_vehicle_abs = producer.scratch_vehicle_abs;
     auto &next_vehicle_exact = producer.scratch_vehicle_exact;
+    auto &fringe_vparts = producer.scratch_fringe_vparts;
     next_vehicle_abs.clear();
     next_vehicle_exact.clear();
+    fringe_vparts.clear();
+    bool player_in_subtile_seat = false;
     for( const wrapped_vehicle &elem : here.get_vehicles() ) {
         if( elem.v == nullptr ) {
             continue;
@@ -221,6 +263,7 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
             if( layer >= 0 && layer < 32 ) {
                 subtile_z_mask |= ( std::uint32_t{ 1 } << layer );
             }
+            collect_subtile_vehicle_cells( here, veh, subtile_z_mask, fringe_vparts );
         }
         double exact_x = static_cast<double>( cur_abs.x() );
         double exact_y = static_cast<double>( cur_abs.y() );
@@ -236,6 +279,7 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
                     const vehicle_part &seat = veh.part( seat_idx );
                     snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
                     snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
+                    player_in_subtile_seat = true;
                 }
             }
         }
@@ -251,6 +295,18 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
             vid, cur_abs, prev_abs, exact_x, exact_y, prev_ex.first, prev_ex.second,
             is_player_veh, veh.is_subtile()
         } );
+    }
+    if( !player_in_subtile_seat && !snap.header.in_vehicle &&
+        you.mind().view_offset == tripoint_rel_ms::zero ) {
+        const tripoint_bub_ms you_pos = you.pos_bub( here );
+        const int you_layer = here.layer_for_z( you_pos.z() );
+        if( you_layer >= 0 && you_layer < 32 &&
+            ( subtile_z_mask & ( std::uint32_t{ 1 } << you_layer ) ) != 0U ) {
+            const auto [nx, ny] =
+                ccb::domains::vehicles::subtile::compute_fringe_nudge_at( here, you_pos );
+            snap.header.camera_subtile_dx = nx;
+            snap.header.camera_subtile_dy = ny;
+        }
     }
     producer.prev_vehicle_abs.swap( next_vehicle_abs );
     producer.prev_vehicle_exact.swap( next_vehicle_exact );
@@ -284,10 +340,13 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
     snap.creature_columns.clear();
     if( g == nullptr ) {
         producer.prev_creature_abs.clear();
+        producer.prev_creature_subtile.clear();
         return;
     }
     auto &next_creature_abs = producer.scratch_creature_abs;
+    auto &next_creature_subtile = producer.scratch_creature_subtile;
     next_creature_abs.clear();
+    next_creature_subtile.clear();
     for( Creature &cr : g->all_creatures() ) {
         const tripoint_bub_ms cpos = cr.pos_bub();
         snap.creature_positions.insert( cpos );
@@ -320,10 +379,26 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
                 entry.near_subtile_vehicle = true;
                 if( p_idx >= 0 ) {
                     entry.inside_subtile_vehicle = true;
+                    entry.has_subtile_offset = true;
                     const vehicle_part &pvp = veh.part( p_idx );
                     entry.subtile_dx = pvp.world_offset[0].x - pvp.precalc[0].x();
                     entry.subtile_dy = pvp.world_offset[0].y - pvp.precalc[0].y();
                     entry.subtile_sort_y = static_cast<float>( cpos.y() + entry.subtile_dy );
+                }
+            }
+        }
+        if( !entry.inside_subtile_vehicle && entry.passenger_vehicle_id == 0 ) {
+            const int layer = here.layer_for_z( cpos.z() );
+            if( layer >= 0 && layer < 32 &&
+                ( subtile_z_mask & ( std::uint32_t{ 1 } << layer ) ) != 0U ) {
+                const auto [nx, ny] =
+                    ccb::domains::vehicles::subtile::compute_fringe_nudge_at( here, cpos );
+                if( std::abs( nx ) > 1e-6 || std::abs( ny ) > 1e-6 ) {
+                    entry.subtile_dx = nx;
+                    entry.subtile_dy = ny;
+                    entry.has_subtile_offset = true;
+                    entry.near_subtile_vehicle = true;
+                    entry.subtile_sort_y = static_cast<float>( cpos.y() + ny );
                 }
             }
         }
@@ -334,10 +409,20 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
                 ( subtile_z_mask & ( std::uint32_t{ 1 } << layer ) ) != 0U ) {
                 entry.near_subtile_vehicle = has_adjacent_subtile_vehicle( here, cpos );
             }
+        } else if( !entry.has_subtile_offset ) {
+            entry.subtile_sort_y = static_cast<float>( cpos.y() );
         }
+        const auto prev_sub_it = producer.prev_creature_subtile.find( entry.stable_id );
+        if( prev_sub_it != producer.prev_creature_subtile.end() ) {
+            entry.prev_subtile_dx = prev_sub_it->second.first;
+            entry.prev_subtile_dy = prev_sub_it->second.second;
+        }
+        next_creature_subtile.emplace(
+            entry.stable_id, std::make_pair( entry.subtile_dx, entry.subtile_dy ) );
         snap.creatures.emplace( cpos, std::move( entry ) );
     }
     producer.prev_creature_abs.swap( next_creature_abs );
+    producer.prev_creature_subtile.swap( next_creature_subtile );
 }
 
 void capture_light_layers( render_world_snapshot_producer &producer, const map &here,
@@ -422,6 +507,38 @@ void capture_light_layers( render_world_snapshot_producer &producer, const map &
     }
 }
 
+bool try_capture_fringe_subtile_vpart(
+    const tripoint_bub_ms &pos, avatar &you, const tile_render_info &tri,
+    tile_render_info::sprite *const var,
+    const fringe_vpart_map &fringe_vparts )
+{
+    if( fringe_vparts.empty() ) {
+        return false;
+    }
+    const auto fit = fringe_vparts.find( pos );
+    if( fit == fringe_vparts.end() || fit->second.veh == nullptr ) {
+        return false;
+    }
+    const vehicle &veh = *fit->second.veh;
+    const tripoint_rel_ms &world_rel = fit->second.world_rel;
+    capture_subtile_vpart( veh, world_rel, you, tri, var,
+                           resolve_subtile_vpart_tint( veh, world_rel ) );
+    if( var->vpart_content.is_null() ) {
+        return false;
+    }
+    var->vpart_vehicle_id = vehicle_stable_id( veh );
+    const int disp_idx = ccb::domains::vehicles::subtile::part_displayed_at_world_tile(
+                             veh, world_rel, true, true, true );
+    if( disp_idx >= 0 ) {
+        var->vpart_mount_pos = veh.part( disp_idx ).mount;
+    } else if( const auto *cell = veh.find_world_tile_cell( world_rel );
+               cell != nullptr && !cell->part_indices.empty() ) {
+        var->vpart_mount_pos = veh.part( cell->part_indices.front() ).mount;
+    }
+    var->has_subtile_vehicle = true;
+    return true;
+}
+
 void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &weather,
                                  const creature_tracker &creatures,
                                  const render_snapshot_capture_request &req,
@@ -429,6 +546,8 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                                  const bool legacy_no_fog, const bool nv_active,
                                  const bool has_vehicles_on_z, const bool has_veh_ladders_on_z,
                                  const int cur_z,
+                                 const std::unordered_map<tripoint_bub_ms,
+                                 render_world_snapshot_producer::fringe_vpart_ref> &fringe_vparts,
                                  std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cache,
                                  std::unordered_map<tripoint_bub_ms, memorized_tile> *mem_builder,
                                  tile_render_info &tri, render_world_snapshot &snap )
@@ -541,6 +660,9 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                     }
                 }
             }
+            if( !vpart_set ) {
+                vpart_set = try_capture_fringe_subtile_vpart( pos, you, tri, var, fringe_vparts );
+            }
         } else {
             const memorized_tile &t = mem_tile != nullptr
                                       ? *mem_tile
@@ -559,6 +681,15 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                     vpart_id( std::string( tid ) ), t.get_dec_subtile(),
                     t.get_dec_rotation(), std::string( tvar ), std::string{}, false, std::nullopt );
                 capture_memorized_subtile_vparts( t, tri, var );
+                if( !var->subtile_vparts.empty() ) {
+                    var->has_subtile_vehicle = true;
+                }
+                vpart_set = true;
+            } else if( !t.get_vehicle_parts().empty() ) {
+                var->set_vpart_content( vpart_id::NULL_ID(), 0, 0, std::string{}, std::string{},
+                                        false, std::nullopt );
+                capture_memorized_subtile_vparts( t, tri, var );
+                var->has_subtile_vehicle = true;
                 vpart_set = true;
             }
         }
@@ -736,7 +867,8 @@ void capture_and_publish_render_world_snapshot(
                 capture_dynamic_tile_entry(
                     here, you, weather, creatures, req, elevation_active, zones_open,
                     legacy_no_fog, nv_active, has_vehicles_on_z, has_veh_ladders_on_z, zlevel,
-                    snow_cache, mem_map.get(), ( *points )[index], snap );
+                    producer.scratch_fringe_vparts, snow_cache, mem_map.get(),
+                    ( *points )[index], snap );
             }
         }
     }
@@ -777,6 +909,7 @@ void capture_and_publish_render_world_snapshot(
     sort_by_pos( snap.above_shadows );
     sort_by_pos( snap.dynamic_extras );
     sort_by_pos( snap.override_views );
+    producer.scratch_fringe_vparts.clear();
     producer.channel.publish();
 }
 

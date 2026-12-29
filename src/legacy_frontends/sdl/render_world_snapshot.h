@@ -40,6 +40,7 @@ class Creature;
 using avatar = Character;
 class map;
 class tileset;
+class vehicle;
 
 using render_frame_header = ccb::session::RenderFrameHeader;
 using render_hud_summary = ccb::session::RenderHudSummary;
@@ -58,9 +59,12 @@ struct render_creature_entry {
     std::uint64_t passenger_vehicle_id = 0;
     bool near_subtile_vehicle = false;
     bool inside_subtile_vehicle = false;
+    bool has_subtile_offset = false;
     float subtile_sort_y = 0.0f;
     double subtile_dx = 0.0;
     double subtile_dy = 0.0;
+    double prev_subtile_dx = 0.0;
+    double prev_subtile_dy = 0.0;
     std::optional<creature_render_view> visible_view;
     std::optional<creature_render_view> invisible_view;
 };
@@ -284,15 +288,23 @@ struct render_snapshot_capture_request {
 };
 
 struct render_world_snapshot_producer {
+    struct fringe_vpart_ref {
+        const vehicle *veh = nullptr;
+        tripoint_rel_ms world_rel;
+    };
+
     ccb::session::TripleBufferChannel<render_world_snapshot> channel;
     mutable std::mutex vfx_mutex;
     ccb::session::SpscEventRing<ccb::session::RenderVfxEvent, 256> vfx_ring;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_creature_abs;
+    std::unordered_map<std::uint64_t, std::pair<double, double>> prev_creature_subtile;
     std::unordered_map<std::uint64_t, std::pair<double, double>> prev_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_vehicle_abs;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_creature_abs;
+    std::unordered_map<std::uint64_t, std::pair<double, double>> scratch_creature_subtile;
     std::unordered_map<std::uint64_t, std::pair<double, double>> scratch_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_vehicle_abs;
+    std::unordered_map<tripoint_bub_ms, fringe_vpart_ref> scratch_fringe_vparts;
     std::unordered_map<tripoint_abs_omt, snow_cover> scratch_snow_cache;
     std::array<smooth_lighting::layer_inputs, OVERMAP_LAYERS> cached_light_inputs;
     std::array<std::optional<smooth_lighting::lightmap_fill_settings>, OVERMAP_LAYERS>
@@ -316,11 +328,14 @@ struct render_world_snapshot_producer {
             vfx_ring.clear_consumer();
         }
         prev_creature_abs.clear();
+        prev_creature_subtile.clear();
         prev_vehicle_abs.clear();
         prev_vehicle_exact.clear();
         scratch_creature_abs.clear();
+        scratch_creature_subtile.clear();
         scratch_vehicle_abs.clear();
         scratch_vehicle_exact.clear();
+        scratch_fringe_vparts.clear();
         scratch_snow_cache.clear();
         cached_light_settings = {};
         cached_light_texels = {};

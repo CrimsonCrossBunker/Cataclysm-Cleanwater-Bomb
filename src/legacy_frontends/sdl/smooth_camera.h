@@ -13,6 +13,8 @@ struct smooth_camera_frame_info {
     bool pan_active = false;
     double cam_dx = 0.0;
     double cam_dy = 0.0;
+    double total_cam_dx = 0.0;
+    double total_cam_dy = 0.0;
     point pan_px;
     point motion_pan_px;
 };

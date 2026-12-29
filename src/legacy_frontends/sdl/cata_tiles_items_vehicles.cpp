@@ -282,7 +282,7 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
 {
     const tile_render_info::sprite &cap =
         std::get<tile_render_info::sprite>( m_cur_tile->var );
-    if( cap.vpart_content.is_null() ) {
+    if( cap.vpart_content.is_null() && cap.subtile_vparts.empty() ) {
         return false;
     }
     restore_on_out_of_scope<draw_light> restore_light( m_draw_light );

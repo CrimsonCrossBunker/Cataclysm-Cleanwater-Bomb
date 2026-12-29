@@ -79,7 +79,7 @@ struct smooth_pan_channel {
             initialized = true;
             active = false;
             last_ms.reset();
-            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero, point::zero };
+            last_frame = { now_ms, 0, false, 0.0, 0.0, 0.0, 0.0, point::zero, point::zero };
             return point::zero;
         }
         const double raw_dx = target_x - cur_x;
@@ -94,10 +94,14 @@ struct smooth_pan_channel {
             initialized = true;
             active = false;
             last_ms.reset();
-            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const double total_dx = center_x - cur_x;
+            const double total_dy = center_y - cur_y;
+            const auto [spx, spy] = project_px( total_dx, total_dy );
             const point steady_pan( static_cast<int>( std::lround( spx ) ),
                                     static_cast<int>( std::lround( spy ) ) );
-            last_frame = { now_ms, 0, false, 0.0, 0.0, steady_pan, point::zero };
+            last_frame = {
+                now_ms, 0, false, 0.0, 0.0, total_dx, total_dy, steady_pan, point::zero
+            };
             return steady_pan;
         }
         const bool starting_glide = !last_ms.has_value();
@@ -122,19 +126,28 @@ struct smooth_pan_channel {
             cur_y = target_y;
             active = false;
             last_ms.reset();
-            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const double total_dx = center_x - cur_x;
+            const double total_dy = center_y - cur_y;
+            const auto [spx, spy] = project_px( total_dx, total_dy );
             const point steady_pan( static_cast<int>( std::lround( spx ) ),
                                     static_cast<int>( std::lround( spy ) ) );
-            last_frame = { measured_now, dt_ms, false, 0.0, 0.0, steady_pan, point::zero };
+            last_frame = {
+                measured_now, dt_ms, false, 0.0, 0.0, total_dx, total_dy, steady_pan, point::zero
+            };
             return steady_pan;
         }
         active = true;
-        const auto [tpx, tpy] = project_px( center_x - cur_x, center_y - cur_y );
+        const double total_dx = center_x - cur_x;
+        const double total_dy = center_y - cur_y;
+        const auto [tpx, tpy] = project_px( total_dx, total_dy );
         const point total_pan( static_cast<int>( std::lround( tpx ) ),
                                static_cast<int>( std::lround( tpy ) ) );
         const point motion_pan( static_cast<int>( std::lround( mpx ) ),
                                 static_cast<int>( std::lround( mpy ) ) );
-        last_frame = { measured_now, dt_ms, true, motion_dx, motion_dy, total_pan, motion_pan };
+        last_frame = {
+            measured_now, dt_ms, true, motion_dx, motion_dy,
+            total_dx, total_dy, total_pan, motion_pan
+        };
         return total_pan;
     }
 };
