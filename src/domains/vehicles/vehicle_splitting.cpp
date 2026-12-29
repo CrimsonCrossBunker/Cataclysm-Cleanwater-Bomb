@@ -12,6 +12,7 @@
 #include "domains/map/clzones.h"
 #include "domains/map/map.h"
 #include "domains/map/point.h"
+#include "domains/npc/npc.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/type_id.h"
@@ -61,8 +62,23 @@ void ccb::domains::vehicles::topology::relocate_passengers( const vehicle &veh_s
     const auto boardables = veh_self.get_avail_parts( "BOARDABLE" );
     for( Character *passenger : passengers ) {
         for( const vpart_reference &vp : boardables ) {
-            if( vp.part().passenger_id == passenger->getID() ) {
-                passenger->setpos( vp.pos_abs() );
+            if( vp.part().passenger_id != passenger->getID() ) {
+                continue;
+            }
+            const tripoint_abs_ms old_abs = passenger->pos_abs();
+            passenger->setpos( vp.pos_abs() );
+            npc *const rider_npc = passenger->as_npc();
+            if( rider_npc == nullptr ) {
+                continue;
+            }
+            const tripoint_abs_ms new_abs = rider_npc->pos_abs();
+            if( rider_npc->is_guarding() ||
+                ( rider_npc->guard_pos && *rider_npc->guard_pos == old_abs ) ) {
+                rider_npc->set_guard_pos( new_abs );
+                rider_npc->goal = rider_npc->pos_abs_omt();
+            } else if( const std::optional<tripoint_abs_ms> ai_gp = rider_npc->get_ai_guard_pos();
+                       ai_gp && *ai_gp == old_abs ) {
+                rider_npc->set_ai_guard_pos( new_abs );
             }
         }
     }

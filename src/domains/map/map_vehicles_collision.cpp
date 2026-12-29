@@ -11,6 +11,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/character/character.h"
+#include "domains/npc/npc.h"
 #include "domains/vehicles/vehicle.h"
 static const damage_type_id damage_bash( "bash" );
 
@@ -426,6 +427,23 @@ bool find_vehicle_submap_slot( map &map_self, const vehicle &veh, submap *&src_s
     return false;
 }
 
+void sync_displaced_npc_guard_anchor( Creature &psg, const tripoint_abs_ms &old_abs )
+{
+    npc *const rider_npc = psg.as_npc();
+    if( rider_npc == nullptr ) {
+        return;
+    }
+    const tripoint_abs_ms new_abs = rider_npc->pos_abs();
+    if( rider_npc->is_guarding() ||
+        ( rider_npc->guard_pos && *rider_npc->guard_pos == old_abs ) ) {
+        rider_npc->set_guard_pos( new_abs );
+        rider_npc->goal = rider_npc->pos_abs_omt();
+    } else if( const std::optional<tripoint_abs_ms> ai_gp = rider_npc->get_ai_guard_pos();
+               ai_gp && *ai_gp == old_abs ) {
+        rider_npc->set_ai_guard_pos( new_abs );
+    }
+}
+
 void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *player_character,
                               const tripoint_bub_ms &src, const tripoint_bub_ms &dst,
                               const tripoint_rel_ms &dp, int ramp_offset,
@@ -513,7 +531,9 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *play
             // Riders and their supporting vehicle move together.  The vehicle
             // cache still describes the old position here, so checking gravity
             // now would drop monsters through the not-yet-moved deck.
+            const tripoint_abs_ms old_abs = psg->pos_abs();
             psg->setpos( map_self, psgp, false );
+            sync_displaced_npc_guard_anchor( *psg, old_abs );
             r.moved = true;
         }
     }

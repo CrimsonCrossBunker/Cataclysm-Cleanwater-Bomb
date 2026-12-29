@@ -39,6 +39,48 @@ void item_source::deserialize( const JsonObject &object )
     cargo = object.has_member( "cargo" ) ? object.get_int64( "cargo" ) : 0;
 }
 
+namespace
+{
+
+template<typename Pred>
+item_location resolve_vehicle_cargo_source( Character &who, map &here, const item_source &intent,
+        int range, const Pred &root_matches )
+{
+    const tripoint_abs_ms origin = who.pos_abs();
+    const int64_t dx = static_cast<int64_t>( intent.position.x() ) - origin.x();
+    const int64_t dy = static_cast<int64_t>( intent.position.y() ) - origin.y();
+    if( intent.vehicle <= 0 || intent.cargo <= 0 || intent.position.z() != origin.z() ||
+        dx < -range || dx > range || dy < -range || dy > range || !here.inbounds( intent.position ) ) {
+        return item_location();
+    }
+    const tripoint_bub_ms pos = here.get_bub( intent.position );
+    if( pos != who.pos_bub( here ) &&
+        !here.clear_path( who.pos_bub( here ), pos, range, 1, 100 ) ) {
+        return item_location();
+    }
+    for( const vpart_reference &cargo : here.veh_at( pos ).cargo_parts( true, true ) ) {
+        if( cargo.vehicle().uid().get_value() != intent.vehicle ||
+            cargo.part().get_base().uid().get_value() != intent.cargo ||
+            !cargo.part().is_available() || cargo.part().is_cleaner_on() ) {
+            continue;
+        }
+        item_location found;
+        for( item &entry : cargo.items() ) {
+            if( !root_matches( entry ) ) {
+                continue;
+            }
+            if( found ) {
+                return item_location();
+            }
+            found = item_location( vehicle_cursor( cargo.vehicle(), cargo.part_index() ), &entry );
+        }
+        return found;
+    }
+    return item_location();
+}
+
+} // namespace
+
 item_location resolve_item_source( Character &who, map &here, const item_source &intent, int range )
 {
     if( intent.path.empty() || intent.path.size() > 64 ) {
@@ -63,29 +105,7 @@ item_location resolve_item_source( Character &who, map &here, const item_source 
             }
         }
     } else if( intent.kind == "vehicle" && ( intent.vehicle != 0 || intent.cargo != 0 ) ) {
-        const tripoint_abs_ms origin = who.pos_abs();
-        const int64_t dx = static_cast<int64_t>( intent.position.x() ) - origin.x();
-        const int64_t dy = static_cast<int64_t>( intent.position.y() ) - origin.y();
-        if( intent.vehicle <= 0 || intent.cargo <= 0 || intent.position.z() != origin.z() ||
-            dx < -range || dx > range || dy < -range || dy > range || !here.inbounds( intent.position ) ) {
-            return item_location();
-        }
-        const tripoint_bub_ms pos = here.get_bub( intent.position );
-        const auto cargo = here.veh_at( pos ).cargo();
-        if( !cargo || cargo->vehicle().uid().get_value() != intent.vehicle ||
-            cargo->part().get_base().uid().get_value() != intent.cargo ||
-            !cargo->part().is_available() || cargo->part().is_cleaner_on() ||
-            ( pos != who.pos_bub( here ) && !here.clear_path( who.pos_bub( here ), pos, range, 1, 100 ) ) ) {
-            return item_location();
-        }
-        for( item &entry : cargo->items() ) {
-            if( root_matches( entry ) ) {
-                if( root ) {
-                    return item_location();
-                }
-                root = item_location( vehicle_cursor( cargo->vehicle(), cargo->part_index() ), &entry );
-            }
-        }
+        root = resolve_vehicle_cargo_source( who, here, intent, range, root_matches );
     } else if( intent.kind == "vehicle" ) {
         for( vehicle_cursor &cursor : vehicle_selector( here, who.pos_bub(), range ) ) {
             const auto items = cursor.items_with( root_matches );

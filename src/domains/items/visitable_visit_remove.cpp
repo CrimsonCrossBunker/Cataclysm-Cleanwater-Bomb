@@ -267,7 +267,12 @@ VisitResponse vehicle_cursor::visit_items(
     const std::function<VisitResponse( item *, item * )> &func ) const
 {
     const vehicle_part &vp = veh.part( part );
-    const int idx = veh.part_with_feature( vp.mount, "CARGO", true );
+    int idx = -1;
+    if( !vp.removed && !vp.is_fake && !vp.is_broken() && vp.info().has_flag( VPFLAG_CARGO ) ) {
+        idx = static_cast<int>( part );
+    } else {
+        idx = veh.part_with_feature( vp.mount_pos3(), VPFLAG_CARGO, true );
+    }
     if( idx >= 0 ) {
         for( item &e : veh.get_items( veh.part( idx ) ) ) {
             if( visit_internal( func, &e ) == VisitResponse::ABORT ) {
@@ -588,7 +593,12 @@ std::list<item> vehicle_cursor::remove_items_with( const
         return res;
     }
     const vehicle_part &vp = veh.part( part );
-    const int idx = veh.part_with_feature( vp.mount, "CARGO", false );
+    int idx = -1;
+    if( !vp.removed && !vp.is_fake && vp.info().has_flag( VPFLAG_CARGO ) ) {
+        idx = static_cast<int>( part );
+    } else {
+        idx = veh.part_with_feature( vp.mount_pos3(), VPFLAG_CARGO, false );
+    }
     if( idx < 0 ) {
         return res;
     }

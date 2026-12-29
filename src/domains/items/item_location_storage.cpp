@@ -548,8 +548,12 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             if( const std::optional<std::string> label = part_pos.get_label() ) {
                 res = colorize( *label, c_light_blue ) + " ";
             }
-            if( const int cargo_idx = part_pos.vehicle().part_with_feature(
-                                          cur.part, VPFLAG_CARGO, true ); cargo_idx >= 0 ) {
+            const vehicle_part &vp = cur.veh.part( cur.part );
+            if( !vp.removed && !vp.is_fake && !vp.is_broken() &&
+                vp.info().has_flag( VPFLAG_CARGO ) ) {
+                res += vp.name();
+            } else if( const int cargo_idx = part_pos.vehicle().part_with_feature(
+                                                 cur.part, VPFLAG_CARGO, true ); cargo_idx >= 0 ) {
                 res += cur.veh.part( cargo_idx ).name();
             } else {
                 debugmsg( "item in vehicle part without cargo storage" );

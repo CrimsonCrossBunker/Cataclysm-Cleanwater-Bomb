@@ -119,7 +119,7 @@ status_t character_oracle_t::needs_warmth_badly( std::string_view ) const
 status_t character_oracle_t::needs_water_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables thirst for NPCs.
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return status_t::success;
     }
     // Check thirst threshold.
@@ -132,7 +132,7 @@ status_t character_oracle_t::needs_water_badly( std::string_view ) const
 status_t character_oracle_t::needs_food_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables hunger for NPCs.
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return status_t::success;
     }
     // Short-term: stomach empty and actively starving.
@@ -152,7 +152,8 @@ status_t character_oracle_t::can_wear_warmer_clothes( std::string_view ) const
     // Check inventory for wearable warmer clothes, greedily.
     // Don't consider swapping clothes yet, just evaluate adding clothes.
     bool found_clothes = subject->has_item_with( [this]( const item & candidate ) {
-        return ccb::domains::items::get_warmth( candidate ) > 0 && subject->can_wear( candidate ).success() &&
+        return ccb::domains::items::get_warmth( candidate ) > 0 &&
+               subject->can_wear( candidate ).success() &&
                !subject->is_worn( candidate );
     } );
     return found_clothes ? status_t::running : status_t::failure;
@@ -234,10 +235,12 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
     // Inventory wearable warmth: the executor handles this in step 1,
     // but the predicate must detect it now that legacy
     // can_wear_warmer_clothes is no longer a separate BT goal.
-    if( subject->has_item_with( [this]( const item & it ) {
-    return ccb::domains::items::get_warmth( it ) > 0 && subject->can_wear( it ).success() &&
+    const bool found_clothes = subject->has_item_with( [this]( const item & it ) {
+        return ccb::domains::items::get_warmth( it ) > 0 &&
+               subject->can_wear( it ).success() &&
                !subject->is_worn( it );
-    } ) ) {
+    } );
+    if( found_clothes ) {
         return status_t::running;
     }
     // TODO: same const_cast caveat as can_obtain_food above.
@@ -264,7 +267,7 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
 status_t character_oracle_t::needs_sleep_badly( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return status_t::success;
     }
     // TIRED (191): low enough that off-shift NPCs go to bed early.
@@ -277,7 +280,7 @@ status_t character_oracle_t::needs_sleep_badly( std::string_view ) const
 
 float character_oracle_t::thirst_urgency( std::string_view ) const
 {
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return 0.0f;
     }
     // 0 = hydrated, 1 = dehydration death (threshold 1200, character_health.cpp).
@@ -287,7 +290,7 @@ float character_oracle_t::thirst_urgency( std::string_view ) const
 
 float character_oracle_t::hunger_urgency( std::string_view ) const
 {
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return 0.0f;
     }
     // 0 = healthy weight, 1 = starvation death (stored_kcal <= 0, character_health.cpp).
@@ -320,7 +323,7 @@ float character_oracle_t::warmth_urgency( std::string_view ) const
 status_t character_oracle_t::can_sleep( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return status_t::failure;
     }
     // Meth is the only hard blocker in Character::can_sleep().
@@ -339,7 +342,7 @@ status_t character_oracle_t::can_sleep( std::string_view ) const
 float character_oracle_t::sleepiness_urgency( std::string_view ) const
 {
     // NO_NPC_FOOD disables sleep for NPCs.
-    if( !ccb::domains::character::needs_food( *(subject) ) ) {
+    if( !ccb::domains::character::needs_food( *( subject ) ) ) {
         return 0.0f;
     }
     // 0 = rested, 1 = forced unconsciousness (MASSIVE_SLEEPINESS = 1000).
@@ -411,6 +414,9 @@ status_t character_oracle_t::displaced_from_post( std::string_view ) const
     if( n->is_walking_with() ) {
         return status_t::failure;
     }
+    if( n->body_state().in_vehicle && n->is_guarding() ) {
+        return status_t::failure;
+    }
     std::optional<tripoint_abs_ms> gp = n->get_guard_post();
     if( !gp ) {
         return status_t::failure;
@@ -450,7 +456,7 @@ float character_oracle_t::duty_urgency( std::string_view ) const
     const int hour = to_hours<int>( time_past_midnight( calendar::now( n->world() ) ) );
     const bool on = is_within_work_hours( hour, start, end );
 
-    if( n->pos_abs() == *gp ) {
+    if( n->pos_abs() == *gp || ( n->body_state().in_vehicle && n->is_guarding() ) ) {
         // At post: on-shift returns a baseline that resists moderate
         // tiredness. Off-shift returns 0 so needs (sleep) can win.
         return on ? 0.45f : 0.0f;
