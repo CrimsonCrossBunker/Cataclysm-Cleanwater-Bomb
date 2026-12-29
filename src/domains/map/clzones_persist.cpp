@@ -75,7 +75,8 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         } );
     }
     std::sort( types_vec.begin(), types_vec.end(),
-    []( const std::pair<zone_type_id, zone_type> &lhs, const std::pair<zone_type_id, zone_type> &rhs ) {
+    []( const std::pair<zone_type_id, zone_type> &lhs,
+    const std::pair<zone_type_id, zone_type> &rhs ) {
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
@@ -139,9 +140,11 @@ namespace
 cata_path _savefile( const zone_manager &mgr, std::string const &suffix, bool player )
 {
     if( player ) {
-        return PATH_INFO::player_base_save_path( mgr.world() ) + string_format( ".zones%s.json", suffix );
+        return PATH_INFO::player_base_save_path( mgr.world() ) +
+               string_format( ".zones%s.json", suffix );
     } else {
-        return PATH_INFO::world_base_save_path( mgr.world() ) / string_format( "zones%s.json", suffix );
+        return PATH_INFO::world_base_save_path( mgr.world() ) /
+               string_format( "zones%s.json", suffix );
     }
 }
 } // namespace
