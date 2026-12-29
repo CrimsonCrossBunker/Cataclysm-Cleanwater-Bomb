@@ -335,3 +335,71 @@ TEST_CASE( "item_stacks_with_ignores_unordered_item_vars_bucket_order",
     CHECK_FALSE( a.stacks_with( b ) );
     CHECK_FALSE( b.stacks_with( a ) );
 }
+
+TEST_CASE( "AIM_cursor_does_not_skip_row_when_redrawn_during_move_activity",
+           "[items][advanced_inv][activity]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    restore_on_out_of_scope<advanced_inv_save_state> restore( uistate.transfer_save );
+    on_out_of_scope reset_menu( []() {
+        get_avatar().cancel_activity();
+        uistate.open_menu = nullptr;
+        cancel_aim_processing();
+    } );
+    const restore_on_out_of_scope<int> restore_termx( TERMX );
+    const restore_on_out_of_scope<int> restore_termy( TERMY );
+    TERMX = 120;
+    TERMY = 40;
+
+    avatar &you = get_avatar();
+    map &here = get_map();
+    REQUIRE( you.wear_item( item( itype_debug_backpack ) ) );
+    const tripoint_bub_ms pos = you.pos_bub();
+    here.add_item( pos, make_named_knife( "01_a" ) );
+    here.add_item( pos, make_named_knife( "02_b" ) );
+    here.add_item( pos, make_named_knife( "03_c" ) );
+    here.add_item( pos, make_named_knife( "04_d" ) );
+
+    advanced_inventory advinv;
+    advinv.init();
+    init_panes( advinv, AIM_CENTER, AIM_INVENTORY );
+    advinv.layout_windows();
+    advanced_inventory_pane &spane = advinv.get_pane( advinv.get_src() );
+    spane.sortby = SORTBY_NAME;
+    recalc_panes( advinv );
+    spane.index = 0;
+    REQUIRE( cur_item_name( spane ) == "01_a" );
+
+    SECTION( "mid-activity redraw does not consume target or skip a row" ) {
+        advinv.process_action( "MOVE_SINGLE_ITEM" );
+        REQUIRE( you.mind().activity );
+        advinv.redraw_pane( advanced_inventory::side::left );
+        advinv.redraw_pane( advanced_inventory::side::right );
+        CHECK( spane.index == 0 );
+        CHECK( spane.target_item_after_recalc );
+        CHECK( spane.expected_removed_item_after_recalc );
+
+        process_activity( you );
+        REQUIRE_FALSE( you.mind().activity );
+        advinv.redraw_pane( advanced_inventory::side::left );
+        advinv.redraw_pane( advanced_inventory::side::right );
+        CHECK( spane.index == 0 );
+        CHECK( cur_item_name( spane ) == "02_b" );
+        CHECK_FALSE( spane.target_item_after_recalc );
+        CHECK_FALSE( spane.fallback_target_item_after_recalc );
+        CHECK_FALSE( spane.expected_removed_item_after_recalc );
+    }
+
+    SECTION( "cancelled move keeps cursor on the unmoved item" ) {
+        advinv.process_action( "MOVE_SINGLE_ITEM" );
+        REQUIRE( you.mind().activity );
+        you.cancel_activity();
+        recalc_panes( advinv );
+        CHECK( spane.index == 0 );
+        CHECK( cur_item_name( spane ) == "01_a" );
+        CHECK_FALSE( spane.target_item_after_recalc );
+        CHECK_FALSE( spane.fallback_target_item_after_recalc );
+        CHECK_FALSE( spane.expected_removed_item_after_recalc );
+    }
+}

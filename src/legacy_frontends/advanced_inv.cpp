@@ -92,6 +92,21 @@ void populate_sort_keys( advanced_inventory_pane &pane, const Character &player_
     }
 }
 
+std::optional<int> find_target_index( const advanced_inventory_pane &p, const item_location &t )
+{
+    if( !t ) {
+        return std::nullopt;
+    }
+    for( size_t i = 0; i < p.items.size(); i++ ) {
+        for( const item_location &loc : p.items[i].items ) {
+            if( loc == t ) {
+                return static_cast<int>( i );
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 bool compare_ammo_entries( const advanced_inv_listitem &d1, const advanced_inv_listitem &d2,
                            bool &out )
 {
@@ -519,28 +534,24 @@ void advanced_inventory::recalc_pane( side p )
     std::stable_sort( pane.items.begin(), pane.items.end(), advanced_inv_sorter( pane.sortby ) );
 
     // Attempt to move to the target item if there is one.
-    const auto find_target_index = [&]( const item_location &target ) -> std::optional<int> {
-        if( !target ) {
-            return std::nullopt;
+    bool has_pending_target = static_cast<bool>( pane.target_item_after_recalc );
+    has_pending_target = has_pending_target || pane.fallback_target_item_after_recalc;
+    has_pending_target = has_pending_target || pane.expected_removed_item_after_recalc;
+    if( player_character.mind().activity.is_null() && has_pending_target ) {
+        const item_location &removed = pane.expected_removed_item_after_recalc;
+        std::optional<int> next_idx = find_target_index( pane, removed );
+        if( !next_idx ) {
+            next_idx = find_target_index( pane, pane.target_item_after_recalc );
         }
-        for( size_t i = 0; i < pane.items.size(); i++ ) {
-            for( const item_location &loc : pane.items[i].items ) {
-                if( loc == target ) {
-                    return static_cast<int>( i );
-                }
-            }
+        if( !next_idx ) {
+            next_idx = find_target_index( pane, pane.fallback_target_item_after_recalc );
         }
-        return std::nullopt;
-    };
-    if( pane.target_item_after_recalc || pane.fallback_target_item_after_recalc ) {
-        if( const std::optional<int> found = find_target_index( pane.target_item_after_recalc ) ) {
-            pane.index = *found;
-        } else if( const std::optional<int> fallback =
-                       find_target_index( pane.fallback_target_item_after_recalc ) ) {
-            pane.index = *fallback;
+        if( next_idx ) {
+            pane.index = *next_idx;
         }
         pane.target_item_after_recalc = item_location::nowhere;
         pane.fallback_target_item_after_recalc = item_location::nowhere;
+        pane.expected_removed_item_after_recalc = item_location::nowhere;
     }
 }
 
@@ -554,6 +565,8 @@ void advanced_inventory::swap_panes()
     std::swap( panes[left].target_item_after_recalc, panes[right].target_item_after_recalc );
     std::swap( panes[left].fallback_target_item_after_recalc,
                panes[right].fallback_target_item_after_recalc );
+    std::swap( panes[left].expected_removed_item_after_recalc,
+               panes[right].expected_removed_item_after_recalc );
     // Window pointer must be unchanged!
     std::swap( panes[left].window, panes[right].window );
     // Recalculation required for weight & volume

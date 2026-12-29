@@ -438,8 +438,8 @@ ccb.runtime.handler("dlg_act_free_merchants_merchant_exodii_mission_meet_free_me
 end)
 
 ccb.runtime.handler("dlg_act_free_merchants_merchant_exodii_mission_meet_free_merchants_6", function(ctx)
-    local _n153, _u154 = dlg.npc(ctx), dlg.u(ctx)
-    if _n153 and _u154 then services.trade.pay(_n153, _u154, -10000) end
+    local _n153 = dlg.npc(ctx)
+    if _n153 then services.npcs.add_debt(_n153, 10000) end
 end)
 
 local REFUGEE_GROUP_13 = {

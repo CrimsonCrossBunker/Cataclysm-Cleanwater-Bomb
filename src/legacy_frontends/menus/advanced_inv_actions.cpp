@@ -155,6 +155,7 @@ void remember_cursor_target_after_move( advanced_inventory_pane &spane,
 {
     spane.target_item_after_recalc = item_location::nowhere;
     spane.fallback_target_item_after_recalc = item_location::nowhere;
+    spane.expected_removed_item_after_recalc = item_location::nowhere;
     if( sitem.items.empty() ) {
         return;
     }
@@ -203,8 +204,14 @@ void remember_cursor_target_after_move( advanced_inventory_pane &spane,
     } else if( next_target ) {
         spane.target_item_after_recalc = next_target;
         spane.fallback_target_item_after_recalc = prev_target;
+        if( !moved_items.empty() ) {
+            spane.expected_removed_item_after_recalc = moved_items.back();
+        }
     } else {
         spane.target_item_after_recalc = prev_target;
+        if( !moved_items.empty() ) {
+            spane.expected_removed_item_after_recalc = moved_items.back();
+        }
     }
 }
 } // namespace
@@ -249,6 +256,7 @@ void advanced_inventory::change_square( const aim_location changeSquare,
     if( changeSquare == AIM_PARENT && spane.container ) {
         spane.target_item_after_recalc = spane.container;
         spane.fallback_target_item_after_recalc = item_location::nowhere;
+        spane.expected_removed_item_after_recalc = item_location::nowhere;
         if( !spane.container.has_parent() ) {
             change_square( spane.container_base_loc, dpane, spane );
         } else if( spane.container_base_loc == AIM_INVENTORY &&
@@ -288,6 +296,7 @@ void advanced_inventory::change_square( const aim_location changeSquare,
         spane.index = 0;
         spane.target_item_after_recalc = item_location::nowhere;
         spane.fallback_target_item_after_recalc = item_location::nowhere;
+        spane.expected_removed_item_after_recalc = item_location::nowhere;
         spane.recalc = true;
         if( dpane.get_area() == AIM_ALL ) {
             dpane.recalc = true;
