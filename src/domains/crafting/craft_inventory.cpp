@@ -200,6 +200,7 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
         return conts;
     }
     map &here = char_self.world()->current_map();
+    std::set<std::pair<const vehicle *, int>> seen_cargo;
     // get all potential containers within pickup_range tiles including vehicles
     for( const tripoint_bub_ms &loc : closest_points_first( char_self.pos_bub(),
             pickup_range ) ) {
@@ -215,8 +216,11 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
             }
         }
 
-        if( const std::optional<vpart_reference> vp = here.veh_at( loc ).cargo() ) {
-            for( const item &it : vp->items() ) {
+        for( const vpart_reference &vp : here.veh_at( loc ).cargo_parts( true, true ) ) {
+            if( !seen_cargo.emplace( &vp.vehicle(), static_cast<int>( vp.part_index() ) ).second ) {
+                continue;
+            }
+            for( const item &it : vp.items() ) {
                 std::vector<const item *> eligible = get_eligible_containers_recursive( it, true );
                 conts.insert( conts.begin(), eligible.begin(), eligible.end() );
             }

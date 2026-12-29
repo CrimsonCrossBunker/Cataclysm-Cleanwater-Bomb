@@ -114,23 +114,32 @@ static int has_quality_internal( const T &self, const quality_id &qual, int leve
     return std::min( qty, limit );
 }
 
+static std::vector<int> vpart_indices_for_quality( const vehicle &veh, int part )
+{
+    const vehicle_part &vp = veh.part( part );
+    if( veh.is_subtile() ) {
+        return veh.parts_at_world_tile( vp.precalc[0] );
+    }
+    return veh.parts_at_relative( vp.mount_pos3(), true );
+}
+
 static int has_quality_from_vpart( const vehicle &veh, int part, const quality_id &qual, int level,
                                    int limit )
 {
     int qty = 0;
 
-    point_rel_ms pos = veh.part( part ).mount;
-    for( const int n : veh.parts_at_relative( pos, true ) ) {
+    for( const int n : vpart_indices_for_quality( veh, part ) ) {
         const vehicle_part &vp = veh.part( n );
-        // only unbroken parts can provide tool qualities
-        if( !vp.is_broken() ) {
-            auto tq = vp.info().qualities;
-            auto iter = tq.find( qual );
+        // only unbroken real parts can provide tool qualities
+        if( vp.removed || vp.is_fake || vp.is_broken() ) {
+            continue;
+        }
+        const auto &tq = vp.info().qualities;
+        const auto iter = tq.find( qual );
 
-            // does the part provide this quality?
-            if( iter != tq.end() && iter->second >= level ) {
-                qty = visitable_sum_no_wrap( qty, 1 );
-            }
+        // does the part provide this quality?
+        if( iter != tq.end() && iter->second >= level ) {
+            qty = visitable_sum_no_wrap( qty, 1 );
         }
     }
     return std::min( qty, limit );
@@ -342,19 +351,19 @@ static int max_quality_from_vpart( const vehicle &veh, int part, const quality_i
 {
     int res = INT_MIN;
 
-    point_rel_ms pos = veh.part( part ).mount;
-    for( const int &n : veh.parts_at_relative( pos, true ) ) {
+    for( const int n : vpart_indices_for_quality( veh, part ) ) {
         const vehicle_part &vp = veh.part( n );
 
-        // only unbroken parts can provide tool qualities
-        if( !vp.is_broken() ) {
-            auto tq = vp.info().qualities;
-            auto iter = tq.find( qual );
+        // only unbroken real parts can provide tool qualities
+        if( vp.removed || vp.is_fake || vp.is_broken() ) {
+            continue;
+        }
+        const auto &tq = vp.info().qualities;
+        const auto iter = tq.find( qual );
 
-            // does the part provide this quality?
-            if( iter != tq.end() ) {
-                res = std::max( res, iter->second );
-            }
+        // does the part provide this quality?
+        if( iter != tq.end() ) {
+            res = std::max( res, iter->second );
         }
     }
     return res;

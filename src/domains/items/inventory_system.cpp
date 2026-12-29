@@ -37,10 +37,10 @@ item_location resolve_pickup_entry( map &here, const protocol::PickupItemEntry &
         }
     }
     if( const optional_vpart_position vp = here.veh_at( bub_pos ) ) {
-        if( const std::optional<vpart_reference> cargo = vp.cargo() ) {
-            vehicle &veh = cargo->vehicle();
-            const std::ptrdiff_t part = static_cast<std::ptrdiff_t>( cargo->part_index() );
-            for( item &it : cargo->items() ) {
+        for( const vpart_reference &cargo : vp.cargo_parts( true, true ) ) {
+            vehicle &veh = cargo.vehicle();
+            const std::ptrdiff_t part = static_cast<std::ptrdiff_t>( cargo.part_index() );
+            for( item &it : cargo.items() ) {
                 if( it.uid().get_value() == entry.item_uid ) {
                     return item_location( vehicle_cursor( veh, part ), &it );
                 }

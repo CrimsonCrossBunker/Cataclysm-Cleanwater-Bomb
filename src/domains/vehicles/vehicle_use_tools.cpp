@@ -97,8 +97,8 @@ static const itype_id itype_water_faucet( "water_faucet" );
 void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
                                      std::set<::vehicle *> &veh ) const
 {
-    if( const std::optional<vpart_reference> vp_cargo = part_with_feature( VPFLAG_CARGO, true ) ) {
-        for( item &it : vp_cargo->items() ) {
+    for( const vpart_reference &vp_cargo : cargo_parts( true, true ) ) {
+        for( item &it : vp_cargo.items() ) {
             // crafting query walks the whole tree under each entry, so a container
             // holding a reserved provider is hidden with it
             if( craft_reservation::contains_reserved( here.world(), it ) ) {
@@ -109,8 +109,8 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
                 const int count = it.count_by_charges() ? it.charges : 1;
                 inv.update_liq_container_count( it.typeId(), count );
             }
-            inv.add_item_loc( item_location( vehicle_cursor( vp_cargo->vehicle(), vp_cargo->part_index() ),
-                                             &it ) );
+            inv.add_item_loc( item_location( vehicle_cursor( vp_cargo.vehicle(),
+                                             vp_cargo.part_index() ), &it ) );
         }
     }
 
