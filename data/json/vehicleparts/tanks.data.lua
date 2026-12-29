@@ -761,6 +761,16 @@ ccb.content.define_vehicle_part {
 }
 
 ccb.content.define_vehicle_part {
+    id = "tank_66l",
+    copy_from = "tank",
+    name = ccb.content.text("vehicle tank (66 L)"),
+    item = "metal_tank_66l",
+    looks_like = "tank",
+    sub_size = { 4, 4 },
+    hardness = 27,
+}
+
+ccb.content.define_vehicle_part {
     id = "tank_large",
     copy_from = "tank",
     name = ccb.content.text("vehicle tank (100 L)"),

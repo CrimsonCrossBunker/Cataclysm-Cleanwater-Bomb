@@ -767,6 +767,7 @@ return {
         calls = {
             { "tool_any", {
                 { id = "metal_tank", count = 1 },
+                { id = "metal_tank_66l", count = 1 },
                 { id = "metal_tank_large", count = 1 },
                 { id = "30gal_drum", count = 1 },
                 { id = "55gal_drum", count = 1 },

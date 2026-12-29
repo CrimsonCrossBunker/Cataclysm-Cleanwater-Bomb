@@ -2414,6 +2414,37 @@ end
 
 do
     local item = content.Item {
+        id = "metal_tank_66l",
+        category = "container",
+        looks_like = "metal_tank",
+        name = ccb.content.plural_text("metal tank (66 L)", "metal tanks (66 L)"),
+        description = ccb.content.text("A large metal tank for holding liquids.  Useful for crafting."),
+        ascii_picture = "metal_tank",
+        mass_milligrams = 6062800,
+        volume_ml = 66050,
+        price_cents = 10000,
+        price_postapoc_cents = 250,
+        melee_to_hit = -3,
+        symbol = "}",
+        color = "light_cyan",
+        replace_pockets = true,
+        replace_qualities = true,
+    }
+    item:material("steel", 1)
+    item:container_pocket { max_volume_ml = 66000, max_weight_milligrams = 600000000, rigid = true, watertight = true }
+    item:clear_use_actions()
+    item:native_use("HEAT_LIQUID_ITEMS")
+    item:quality("BOIL", 2)
+    item:quality("CONTAIN", 1)
+    item:clear_flags()
+    item:flag("COLLAPSE_CONTENTS")
+    item:clear_melee_damage()
+    item:melee_damage("bash", 6)
+    content.add(item)
+end
+
+do
+    local item = content.Item {
         id = "metal_tank_large",
         category = "container",
         looks_like = "metal_tank",
