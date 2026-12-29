@@ -33,7 +33,7 @@ ccb::sim::session::QueuedGameplayInput build_queued_named_gameplay_action(
     const std::string_view act_id, bool &out_is_hot )
 {
     const action_id aid = look_up_action( std::string( act_id ) );
-    out_is_hot = is_hot_sim_only_gameplay_action( aid );
+    out_is_hot = is_nonmodal_instant_gameplay_action( aid );
     ccb::sim::session::QueuedGameplayInput out;
     out.event_type = static_cast<int>( input_event_t::error );
     out.action.assign( act_id );

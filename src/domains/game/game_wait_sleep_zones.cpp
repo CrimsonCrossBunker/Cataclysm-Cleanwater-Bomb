@@ -262,6 +262,9 @@ bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text 
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( sw.u.has_destination() ) {
         if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
+            if( sw.u.mind().activity ) {
+                sw.u.cancel_activity();
+            }
             return true;
         } else {
             if( is_choice_pending( &wr ) ) {
@@ -531,38 +534,39 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
         return false;
     }
     if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
-        if( choices ? choices->drop_aid == "vines" : local_input &&
-            confirm_choice( who.world(), "game::stairs_vines_descend",
-                            _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
-            if( who.has_trait( trait_VINES2 ) ) {
-                if( choices ? choices->detach_vine : local_input &&
-                    confirm_choice( who.world(), "game::stairs_detach_vine",
-                                    _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
-                    rope_ladder = true;
-                    who.add_msg_if_player( m_bad,
-                                           _( "You descend on your vines, though leaving a part of you behind stings." ) );
-                    who.mod_pain( 5 );
-                    who.apply_damage( nullptr, bodypart_id( "torso" ), 5 );
-                    if( !lifetime ) {
-                        return false;
-                    }
-                    who.mod_stored_kcal( -87 );
-                    who.mod_thirst( 10 );
-                } else if( !is_choice_pending( who.world() ) ) {
-                    who.add_msg_if_player( _( "You gingerly descend using your vines." ) );
-                } else {
-                    return false;
-                }
-            } else {
-                who.add_msg_if_player(
-                    _( "You effortlessly lower yourself and leave a vine rooted for future use." ) );
-                rope_ladder = true;
-                who.mod_stored_kcal( -87 );
-                who.mod_thirst( 10 );
-            }
+        if( !( choices ? choices->drop_aid == "vines" : local_input &&
+               confirm_choice( who.world(), "game::stairs_vines_descend",
+                               _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) ) {
+            return false;
+        }
+        if( !who.has_trait( trait_VINES2 ) ) {
+            who.add_msg_if_player(
+                _( "You effortlessly lower yourself and leave a vine rooted for future use." ) );
+            rope_ladder = true;
+            who.mod_stored_kcal( -87 );
+            who.mod_thirst( 10 );
             return true;
         }
-        return false;
+        if( choices ? choices->detach_vine : local_input &&
+            confirm_choice( who.world(), "game::stairs_detach_vine",
+                            _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
+            rope_ladder = true;
+            who.add_msg_if_player( m_bad,
+                                   _( "You descend on your vines, though leaving a part of you behind stings." ) );
+            who.mod_pain( 5 );
+            who.apply_damage( nullptr, bodypart_id( "torso" ), 5 );
+            if( !lifetime ) {
+                return false;
+            }
+            who.mod_stored_kcal( -87 );
+            who.mod_thirst( 10 );
+            return true;
+        }
+        if( is_choice_pending( who.world() ) ) {
+            return false;
+        }
+        who.add_msg_if_player( _( "You gingerly descend using your vines." ) );
+        return true;
     }
     if( who.has_amount( itype_grapnel, 1 ) ) {
         if( choices ? choices->drop_aid == "grapnel" : local_input &&

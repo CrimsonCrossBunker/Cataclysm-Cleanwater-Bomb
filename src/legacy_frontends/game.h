@@ -46,6 +46,7 @@ void delete_game_mid_step_render_state( game_mid_step_render_state *state ) noex
 input_context get_default_mode_input_context();
 const input_context &get_default_mode_input_context_for_mode( bool driving );
 bool is_hot_sim_only_gameplay_action( action_id act ) noexcept;
+bool is_nonmodal_instant_gameplay_action( action_id act ) noexcept;
 void observe_sim_frontier_position( game &g_inst );
 void step_sim_idle_frontier_pregen( game &g_inst );
 void step_sim_leading_frontier_pregen( game &g_inst );

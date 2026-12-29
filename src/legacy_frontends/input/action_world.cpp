@@ -5,8 +5,10 @@
 #include "domains/combat/combat_internal.h"
 #include "domains/game/world_ops.h"
 #include "game.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
@@ -24,6 +26,7 @@
 #include <initializer_list>
 #include <list>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -131,6 +134,23 @@
 
 enum class direction : unsigned int;
 
+namespace
+{
+
+struct deferred_options_save_state {
+    std::mutex mutex;
+    bool dirty = false;
+    std::chrono::steady_clock::time_point dirty_since{};
+};
+
+deferred_options_save_state &options_save_state()
+{
+    static deferred_options_save_state state;
+    return state;
+}
+
+} // namespace
+
 namespace ccb::internal::combat_split
 {
 
@@ -226,7 +246,13 @@ void action_set_next_option( const std::string &option )
     options_manager &opts = get_options();
     options_manager::cOpt &opt = opts.get_option( option );
     opt.setNext();
-    opts.save();
+    opts.update_options_cache();
+    {
+        deferred_options_save_state &state = options_save_state();
+        std::lock_guard<std::mutex> lock( state.mutex );
+        state.dirty = true;
+        state.dirty_since = std::chrono::steady_clock::now();
+    }
     add_msg( _( "Set %s to %s." ), opt.getMenuText(), opt.getValueName() );
 }
 
@@ -450,4 +476,36 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
 }
 
 } // namespace ccb::internal::combat_split
+
+namespace ccb::legacy_frontends
+{
+
+bool has_pending_deferred_options_save()
+{
+    deferred_options_save_state &state = options_save_state();
+    std::lock_guard<std::mutex> lock( state.mutex );
+    return state.dirty;
+}
+
+bool flush_deferred_options_save( const bool force )
+{
+    constexpr auto debounce = std::chrono::milliseconds( 500 );
+    deferred_options_save_state &state = options_save_state();
+    {
+        std::lock_guard<std::mutex> lock( state.mutex );
+        if( !state.dirty ) {
+            return false;
+        }
+        if( !force && std::chrono::steady_clock::now() - state.dirty_since < debounce ) {
+            return false;
+        }
+        state.dirty = false;
+    }
+    ccb::sim::session::marshal_to_ui_if_on_sim( []() {
+        get_options().save();
+    } );
+    return true;
+}
+
+} // namespace ccb::legacy_frontends
 

@@ -17,6 +17,7 @@
 #include "domains/systems/json.h"
 #include "domains/systems/options.h"
 #include "game.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/input/mouse_button_capture.h"
@@ -332,6 +333,7 @@ void dispatch_other_sdl_event( const SDL_Event &ev, const SDL_Event &ev_display,
     if( g ) {
         ( void )ccb::domains::savegame::flush_async_saves( &g->runtime() );
     }
+    ccb::legacy_frontends::flush_deferred_options_save( true );
     dev_bridge::stop();
     Json::globally_report_unvisited_members( false );
     input_replay::finish();
@@ -474,7 +476,7 @@ bool enqueue_top_level_event_from_ui( const input_event &evt, const bool is_repe
         act_str != "toggle_language_to_en" &&
         act_str != "HELP_KEYBINDINGS" ) {
         const action_id aid = look_up_action( act_str );
-        hot = is_hot_sim_only_gameplay_action( aid );
+        hot = is_nonmodal_instant_gameplay_action( aid );
     }
     if( !hot ) {
         // Pause forwarding before waking sim so menu keys stay in SDL / dev_bridge queues.

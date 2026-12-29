@@ -340,6 +340,7 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             if( has_unfinished_activity || u.has_destination()
                 || cata_mp::is_host_waiting_for_client() ) {
                 input_context ctxt = get_default_mode_input_context();
+                input_context::scoped_activation active_ctxt( ctxt );
                 const std::string action = ctxt.handle_input( timeout );
                 if( cata_mp::is_hosting() && cata_mp::is_host_waiting_for_client() &&
                     !action.empty() && action != "ANY_INPUT" && action != "TIMEOUT" ) {
@@ -391,6 +392,8 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                     refresh_display();
                 }
             } else {
+                input_context ctxt = get_default_mode_input_context();
+                input_context::scoped_activation active_ctxt( ctxt );
                 refresh_display();
                 inp_mngr.pump_events();
             }

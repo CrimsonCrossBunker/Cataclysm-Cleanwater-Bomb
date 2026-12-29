@@ -24,6 +24,7 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/input_popup.h"
@@ -650,6 +651,7 @@ std::optional<std::string> run_options_ui_loop( options_show_state &state )
 
 std::string options_manager::show( bool ingame, const bool world_options_only, bool with_tabs )
 {
+    ccb::legacy_frontends::flush_deferred_options_save( true );
     const int iWorldOptPage = std::find_if( pages_.begin(), pages_.end(), [&]( const Page & p ) {
         return p.id_ == "world_default";
     } ) - pages_.begin();

@@ -1,3 +1,4 @@
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/inventory_action_ui.h"
@@ -93,6 +94,7 @@ void game::unserialize_master( const JsonValue &jv )
 }
 bool game::save()
 {
+    ccb::legacy_frontends::flush_deferred_options_save( true );
     return dgame::save( runtime() );
 }
 std::vector<std::string> game::list_active_saves()
@@ -813,6 +815,7 @@ bool game::disable_robot( const tripoint_bub_ms &p )
 }
 void game::quicksave( bool automatic )
 {
+    ccb::legacy_frontends::flush_deferred_options_save( true );
     dgame::quicksave( runtime(), automatic );
 }
 void game::save_pending_dimension_checkpoint()

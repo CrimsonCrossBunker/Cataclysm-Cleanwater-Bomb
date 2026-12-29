@@ -11,6 +11,7 @@
 
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/character.h"
+#include "domains/character/player_session_state.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
@@ -19,6 +20,7 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/options.h"
@@ -351,8 +353,16 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
     double sidebar_ms = 0.0;
     double weather_ms = 0.0;
     double snap_ms = 0.0;
+    try_activate_zone_sort_viewport();
+    const restore_on_out_of_scope restore_view_offset( u.mind().view_offset );
+    const ccb::domains::character::zone_sort_viewport_t &zone_viewport =
+        ccb::domains::character::player_session( u ).zone_sort_viewport;
+    if( zone_viewport.active ) {
+        u.mind().view_offset = here.get_bub( zone_viewport.center ) - u.pos_bub( here );
+    }
     const int prev_z = u.posz();
     ter_view_p = u.pos_bub( here ) + u.mind().view_offset;
+    ter_view_p.z() = std::clamp( ter_view_p.z(), here.min_z(), here.max_z() );
     if( !map_cache_ready || ter_view_p.z() != prev_z ) {
         ccb::domains::maps::build_map_cache( here, ter_view_p.z() );
         here.update_visibility_cache( ter_view_p.z() );
