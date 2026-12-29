@@ -38,6 +38,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -399,6 +400,11 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         return false;
     }
     if( target_range <= 1 ) {
+        if( pos.z() == critter.posz() &&
+            ccb::domains::vehicles::subtile::has_subtile_opaque_barrier(
+                here, pos, critter_pos, as_character(), ch ) ) {
+            return false;
+        }
         return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) &&
                target_character_is_visible( ch, pc );
     }

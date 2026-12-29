@@ -222,6 +222,34 @@ static bool can_monster_z_step( const monster &mon, const map &here,
     return can_z_move;
 }
 
+static int estimate_subtile_bash_rating( const map &here, const tripoint_bub_ms &loc,
+        const tripoint_bub_ms &candidate, const std::map<damage_type_id, int> &bash_est )
+{
+    const optional_vpart_position vp_loc = here.veh_at( loc );
+    const optional_vpart_position vp_cand = here.veh_at( candidate );
+    if( !( ( vp_loc && vp_loc->vehicle().is_subtile() ) ||
+           ( vp_cand && vp_cand->vehicle().is_subtile() ) ||
+           ccb::domains::vehicles::subtile::has_nearby_subtile_boundary(
+               here, loc, candidate ) ) ) {
+        return 0;
+    }
+    ccb::domains::vehicles::subtile::step_actor_ctx ctx;
+    ctx.ch = nullptr;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = true;
+    const ccb::domains::vehicles::subtile::subtile_step_plan plan =
+        ccb::domains::vehicles::subtile::evaluate_vehicle_step( here, loc, candidate, ctx );
+    if( plan.verdict == ccb::domains::vehicles::subtile::step_verdict::clear ||
+        plan.target_vehicle == nullptr || plan.blocker_part_idx < 0 ||
+        plan.blocker_part_idx >= plan.target_vehicle->part_count() ) {
+        return 0;
+    }
+    const tripoint_bub_ms bash_pos =
+        plan.target_vehicle->bub_part_pos( here, plan.blocker_part_idx );
+    return ccb::domains::maps::bash_rating( here, bash_est, bash_pos );
+}
+
 static monster_step_selection select_monster_move_step( monster &mon, map &here,
         creature_tracker &creatures, const tripoint_bub_ms &destination,
         const bool pathed, const bool can_open_doors )
@@ -267,6 +295,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
         }
 
         bool bad_choice = false;
+        bool melee_blocked = false;
         const Creature *target = creatures.creature_at( candidate, mon.is_hallucination() );
         if( target != nullptr ) {
             if( mon.is_hallucination() != target->is_hallucination() &&
@@ -277,21 +306,26 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
             }
             const Creature::Attitude att = mon.attitude_to( *target );
             if( att == Creature::Attitude::HOSTILE &&
-                ( !is_z_move || here.on_matching_stairs( mon.pos_bub(), candidate ) ) &&
-                !ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                    here, mon.pos_bub(), candidate, target, &mon ) ) {
-                consider( { candidate_abs, monster_step_kind::attack } );
-                break;
+                ( !is_z_move || here.on_matching_stairs( mon.pos_bub(), candidate ) ) ) {
+                melee_blocked = !is_z_move &&
+                                ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                                    here, mon.pos_bub(), candidate, target, &mon );
+                if( !melee_blocked ) {
+                    consider( { candidate_abs, monster_step_kind::attack } );
+                    break;
+                }
+                bad_choice = true;
+            } else {
+                if( att == Creature::Attitude::FRIENDLY &&
+                    ( target->has_multi_part_anatomy() ||
+                      target->has_flag( mon_flag_QUEEN ) ) ) {
+                    continue;
+                }
+                if( !mon.has_flag( mon_flag_ATTACKMON ) && !mon.has_flag( mon_flag_PUSH_MON ) ) {
+                    continue;
+                }
+                bad_choice = true;
             }
-            if( att == Creature::Attitude::FRIENDLY &&
-                ( target->has_multi_part_anatomy() ||
-                  target->has_flag( mon_flag_QUEEN ) ) ) {
-                continue;
-            }
-            if( !mon.has_flag( mon_flag_ATTACKMON ) && !mon.has_flag( mon_flag_PUSH_MON ) ) {
-                continue;
-            }
-            bad_choice = true;
         }
 
         if( can_open_doors &&
@@ -301,16 +335,20 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
             continue;
         }
         ccb::domains::creatures::shove_vehicle( mon,  destination, tripoint_bub_ms( candidate ) );
-        if( !pathed && !mon.can_move_to( candidate ) ) {
+        if( melee_blocked || ( !pathed && !mon.can_move_to( candidate ) ) ) {
             if( !can_bash || mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
                 continue;
             }
-            if( !mon.provocative_sound && mon.is_wandering() &&
+            if( !melee_blocked && !mon.provocative_sound && mon.is_wandering() &&
                 destination == here.get_bub( mon.wander_pos ) ) {
                 continue;
             }
-            const int estimate = ccb::domains::maps::bash_rating( here,
-                                 ccb::domains::creatures::bash_estimate( mon ), candidate );
+            const std::map<damage_type_id, int> bash_est =
+                ccb::domains::creatures::bash_estimate( mon );
+            int estimate = ccb::domains::maps::bash_rating( here, bash_est, candidate );
+            if( estimate <= 0 && !is_z_move ) {
+                estimate = estimate_subtile_bash_rating( here, loc, candidate, bash_est );
+            }
             if( estimate <= 0 ) {
                 continue;
             }

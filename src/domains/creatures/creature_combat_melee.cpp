@@ -46,6 +46,7 @@
 #include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -110,6 +111,10 @@ bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) 
 
     map &here = target_map( *this );
     if( posz() == target->posz() ) {
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, pos_bub( here ), target->pos_bub( here ), target, this ) ) {
+            return false;
+        }
         return
             /* either target or attacker are underwater and separated by vehicle tiles */
             !( underwater != target->underwater &&

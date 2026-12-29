@@ -6,12 +6,16 @@
 #include "domains/character/player_control.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
 #include "domains/npc/npc.h"
+#include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
+#include "domains/vehicles/vpart_position.h"
 #include "domains/map/map.h"
 #include "domains/creatures/monster.h"
 
@@ -74,6 +78,79 @@ bool npc::update_path( const tripoint_bub_ms &p, const bool no_bashing, bool for
     return false;
 }
 
+static bool can_npc_open_subtile_door( const npc &who, const map &here,
+                                       const tripoint_bub_ms &pos, const tripoint_bub_ms &p )
+{
+    if( pos.z() != p.z() ) {
+        return false;
+    }
+    const optional_vpart_position vp_from = here.veh_at( pos );
+    const optional_vpart_position vp_to = here.veh_at( p );
+    if( !( ( vp_from && vp_from->vehicle().is_subtile() ) ||
+           ( vp_to && vp_to->vehicle().is_subtile() ) ||
+           who.body_state().in_vehicle ||
+           ccb::domains::vehicles::subtile::has_nearby_subtile_boundary( here, pos, p ) ) ) {
+        return false;
+    }
+    ccb::domains::vehicles::subtile::step_actor_ctx ctx;
+    ctx.ch = &who;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = false;
+    const ccb::domains::vehicles::subtile::subtile_step_plan plan =
+        ccb::domains::vehicles::subtile::evaluate_vehicle_step( here, pos, p, ctx );
+    if( plan.verdict != ccb::domains::vehicles::subtile::step_verdict::blocked_door ||
+        plan.target_vehicle == nullptr || plan.blocker_part_idx < 0 ||
+        plan.blocker_part_idx >= plan.target_vehicle->part_count() ) {
+        return false;
+    }
+    const vehicle_part &dvp = plan.target_vehicle->part( plan.blocker_part_idx );
+    const bool outside = plan.target_vehicle->find_passenger_part( who ) < 0;
+    return !dvp.locked && ( !outside || !dvp.info().has_flag( "OPENCLOSE_INSIDE" ) );
+}
+
+static std::optional<bool> evaluate_npc_subtile_move( const npc &who, map &here,
+        const tripoint_bub_ms &pos, const tripoint_bub_ms &p, const bool no_bashing )
+{
+    if( pos.z() != p.z() ) {
+        return std::nullopt;
+    }
+    const optional_vpart_position vp_from = here.veh_at( pos );
+    const optional_vpart_position vp_to = here.veh_at( p );
+    if( !( ( vp_from && vp_from->vehicle().is_subtile() ) ||
+           ( vp_to && vp_to->vehicle().is_subtile() ) ||
+           who.body_state().in_vehicle ||
+           ccb::domains::vehicles::subtile::has_nearby_subtile_boundary( here, pos, p ) ) ) {
+        return std::nullopt;
+    }
+    ccb::domains::vehicles::subtile::step_actor_ctx ctx;
+    ctx.ch = &who;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = false;
+    const ccb::domains::vehicles::subtile::subtile_step_plan plan =
+        ccb::domains::vehicles::subtile::evaluate_vehicle_step( here, pos, p, ctx );
+    if( plan.verdict == ccb::domains::vehicles::subtile::step_verdict::clear ) {
+        if( plan.target_part_idx >= 0 || plan.is_threshold_step ) {
+            const bool floor_ok = plan.target_part_idx >= 0 || here.passable_ter_furn( p );
+            return floor_ok && !ccb::domains::maps::impassable_field_at( here, p );
+        }
+        return std::nullopt;
+    }
+    if( plan.verdict == ccb::domains::vehicles::subtile::step_verdict::blocked_door &&
+        who.can_open_door( p, !here.is_outside( pos ) ) && !who.is_hallucination() ) {
+        return true;
+    }
+    if( !no_bashing && plan.target_vehicle != nullptr && plan.blocker_part_idx >= 0 &&
+        plan.blocker_part_idx < plan.target_vehicle->part_count() ) {
+        const tripoint_bub_ms bash_pos =
+            plan.target_vehicle->bub_part_pos( here, plan.blocker_part_idx );
+        return ccb::domains::maps::bash_rating( here, who.smash_ability(), bash_pos ) > 0 &&
+               !craft_reservation::bashing_would_break_reservation( here, who, bash_pos );
+    }
+    return false;
+}
+
 bool npc::can_open_door( const tripoint_bub_ms &p, const bool inside ) const
 {
     if( is_hallucination() || rules.has_flag( ally_rule::avoid_doors ) ) {
@@ -82,6 +159,9 @@ bool npc::can_open_door( const tripoint_bub_ms &p, const bool inside ) const
     const ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
     map &here = rt->current_map();
+    if( can_npc_open_subtile_door( *this, here, pos_bub( here ), p ) ) {
+        return true;
+    }
     return here.open_door( *this, p, inside, true );
 }
 
@@ -90,12 +170,20 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
     const ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
     map &here = rt->current_map();
+    const tripoint_bub_ms pos = pos_bub( here );
+
+    if( rl_dist( pos, p ) > 1 || ccb::domains::game::is_dangerous_tile( *rt, p ) ) {
+        return false;
+    }
+    if( const std::optional<bool> subtile_ok =
+            evaluate_npc_subtile_move( *this, here, pos, p, no_bashing ) ) {
+        return *subtile_ok;
+    }
 
     // Allow moving into any bashable spots, but penalize them during pathing
     // Doors are not passable for hallucinations
-    return( rl_dist( pos_bub(), p ) <= 1 && ccb::domains::maps::has_floor_or_water( here,  p ) &&
-            !ccb::domains::game::is_dangerous_tile( *rt, p ) &&
-            ( here.passable_through( p ) || ( can_open_door( p, !here.is_outside( pos_bub() ) ) &&
+    return( ccb::domains::maps::has_floor_or_water( here,  p ) &&
+            ( here.passable_through( p ) || ( can_open_door( p, !here.is_outside( pos ) ) &&
                     !is_hallucination() ) ||
               ( !no_bashing && ccb::domains::maps::bash_rating( here,  smash_ability(), p ) > 0 &&
                 !craft_reservation::bashing_would_break_reservation( here, *this, p ) ) )
@@ -142,6 +230,12 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         return true;
     }
     if( who.attitude_to( critter ) == Creature::Attitude::HOSTILE ) {
+        if( pos.z() == p.z() &&
+            ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, pos, p, &critter, &who ) ) {
+            who.move_pause();
+            return true;
+        }
         if( !no_bashing ) {
             who.warn_about( "cant_flee", 5_turns + ccb::sim::random::range( who.world(),  0, 5 ) * 1_turns );
             who.melee_attack( critter, true );

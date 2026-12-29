@@ -9,7 +9,11 @@
 #include "domains/map/map.h"
 #include "domains/creatures/monster.h"
 #include "sim/world/world_runtime.h"
+#include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_subtile.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/creatures/monster_ops.h"
 
@@ -58,6 +62,54 @@ monster_movement_plan::monster_movement_plan( monster &source, map &here,
         vehicle_part_ = vp->part_index();
     }
 }
+
+namespace
+{
+
+bool try_monster_open_subtile_door( monster &source, map &here, const tripoint_bub_ms &step,
+                                    const optional_vpart_position &vp )
+{
+    if( step.z() != source.posz() ) {
+        return false;
+    }
+    const tripoint_bub_ms src_pos = source.pos_bub( here );
+    const optional_vpart_position vp_src = here.veh_at( src_pos );
+    if( !( ( vp_src && vp_src->vehicle().is_subtile() ) ||
+           ( vp && vp->vehicle().is_subtile() ) ||
+           ccb::domains::vehicles::subtile::has_nearby_subtile_boundary( here, src_pos, step ) ) ) {
+        return false;
+    }
+    ccb::domains::vehicles::subtile::step_actor_ctx ctx;
+    ctx.ch = nullptr;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = true;
+    const ccb::domains::vehicles::subtile::subtile_step_plan plan =
+        ccb::domains::vehicles::subtile::evaluate_vehicle_step( here, src_pos, step, ctx );
+    if( plan.verdict != ccb::domains::vehicles::subtile::step_verdict::blocked_door ||
+        plan.target_vehicle == nullptr || plan.blocker_part_idx < 0 ) {
+        return false;
+    }
+    vehicle *const bveh =
+        vehicle::find_vehicle_by_uid( here, plan.target_vehicle->uid().get_value() );
+    if( bveh == nullptr || plan.blocker_part_idx >= bveh->part_count() ) {
+        return false;
+    }
+    const vehicle_part &dvp = bveh->part( plan.blocker_part_idx );
+    const bool outside = !vp_src || &vp_src->vehicle() != bveh;
+    if( dvp.locked || ( outside && dvp.info().has_flag( "OPENCLOSE_INSIDE" ) ) ) {
+        return false;
+    }
+    if( outside ) {
+        ccb::domains::vehicles::interaction::open_all_at( *bveh, here, plan.blocker_part_idx );
+    } else {
+        ccb::domains::vehicles::interaction::open( *bveh, here, plan.blocker_part_idx );
+    }
+    source.mod_moves( -source.get_speed() );
+    return true;
+}
+
+} // namespace
 
 monster_movement_result monster_movement_plan::commit( const monster_movement_proposal &proposal,
         map &here )
@@ -119,11 +171,18 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
     // Keep the old lazy order, including inside/outside and stagger queries.
     // Successful actions stop immediately; failed actions may have effects.
     if( !proposal.pacified ) {
-        if( source->attack_at( step ) ) {
+        const bool melee_blocked =
+            step.z() == source->posz() &&
+            ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, source->pos_bub( here ), step, occupant, source );
+        if( !melee_blocked && source->attack_at( step ) ) {
             return monster_movement_result::acted;
         }
         if( !still_active() ) {
             return monster_movement_result::cancelled;
+        }
+        if( proposal.can_open_doors && try_monster_open_subtile_door( *source, here, step, vp ) ) {
+            return monster_movement_result::acted;
         }
         if( proposal.can_open_doors &&
             here.open_door( *source, step, !here.is_outside( source->pos_bub() ) ) ) {
