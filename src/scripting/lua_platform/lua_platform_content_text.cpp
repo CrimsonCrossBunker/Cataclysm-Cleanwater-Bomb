@@ -12,8 +12,7 @@ namespace cata::lua_platform::detail
 namespace
 {
 
-std::optional<std::string> parse_optional_context( const sol::object &context,
-        const char *api_name )
+std::optional<std::string> parse_optional_context( const sol::object &context, const char *api )
 {
     if( !context.valid() || context.get_type() == sol::type::nil ) {
         return std::nullopt;
@@ -21,49 +20,54 @@ std::optional<std::string> parse_optional_context( const sol::object &context,
     if( context.get_type() == sol::type::string ) {
         return context.as<std::string>();
     }
+    const std::string prefix( api );
     if( context.get_type() != sol::type::table ) {
-        throw std::invalid_argument( std::string( api_name ) +
-                                     " context must be a string or { context = string }" );
+        throw std::invalid_argument( prefix + " context must be a string or { context = string }" );
     }
     const sol::table options = context.as<sol::table>();
     std::optional<std::string> resolved;
     for( const auto &[key, val] : options ) {
         if( key.get_type() != sol::type::string || key.as<std::string>() != "context" ) {
-            throw std::invalid_argument( std::string( api_name ) +
-                                         " context options table only accepts 'context'" );
+            throw std::invalid_argument( prefix + " context options table only accepts 'context'" );
         }
         if( val.get_type() != sol::type::string ) {
-            throw std::invalid_argument( std::string( api_name ) +
-                                         " context option must be a string" );
+            throw std::invalid_argument( prefix + " context option must be a string" );
         }
         resolved = val.as<std::string>();
     }
     return resolved;
 }
 
+localized_text make_content_text( std::string text, const sol::object &ctx )
+{
+    std::optional<std::string> parsed = parse_optional_context( ctx, "ccb.content.text" );
+    return make_localized_text( std::move( text ), std::nullopt, std::move( parsed ) );
+}
+
+localized_text make_plural_text( std::string s, std::string p, const sol::object &ctx )
+{
+    std::optional<std::string> parsed = parse_optional_context( ctx, "ccb.content.plural_text" );
+    return make_localized_text( std::move( s ), std::move( p ), std::move( parsed ) );
+}
+
+localized_text make_raw_text( std::string s, sol::optional<std::string> p, const sol::object &c )
+{
+    std::optional<std::string> pl;
+    if( p ) {
+        pl = std::move( *p );
+    }
+    const char *const api = "ccb.content.text_without_extraction";
+    std::optional<std::string> parsed = parse_optional_context( c, api );
+    return make_localized_text( std::move( s ), std::move( pl ), std::move( parsed ) );
+}
+
 } // namespace
 
 void install_content_text( sol::table &content )
 {
-    content.set_function( "text", []( std::string text,
-                                      const sol::object & context ) {
-        std::optional<std::string> ctx = parse_optional_context( context, "ccb.content.text" );
-        return make_localized_text( std::move( text ), std::nullopt, std::move( ctx ) );
-    } );
-    content.set_function( "plural_text", []( std::string singular, std::string plural,
-            const sol::object & context ) {
-        std::optional<std::string> ctx = parse_optional_context( context,
-            "ccb.content.plural_text" );
-        return make_localized_text( std::move( singular ), std::move( plural ), std::move( ctx ) );
-    } );
-    content.set_function( "text_without_extraction", []( std::string singular,
-            sol::optional<std::string> plural, const sol::object & context ) {
-        std::optional<std::string> pl = plural ? std::optional<std::string>( std::move( *plural ) ) :
-                                        std::nullopt;
-        std::optional<std::string> ctx = parse_optional_context( context,
-            "ccb.content.text_without_extraction" );
-        return make_localized_text( std::move( singular ), std::move( pl ), std::move( ctx ) );
-    } );
+    content.set_function( "text", &make_content_text );
+    content.set_function( "plural_text", &make_plural_text );
+    content.set_function( "text_without_extraction", &make_raw_text );
 }
 
 authored_text read_singular_text( const sol::object &value, const std::string &fallback,
