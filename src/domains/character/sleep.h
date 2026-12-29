@@ -134,9 +134,11 @@ struct comfort_data {
     /** The comfort data of an unmutated human **/
     static const comfort_data &human();
     /** The comfort of a location as provided by its furniture/traps/terrain **/
-    static int human_comfort_at( const map &here, const tripoint_bub_ms &p );
+    static int human_comfort_at( const map &here, const tripoint_bub_ms &p,
+                                 const Character *who = nullptr );
     /** If there is a sleep aid at a location. The sleep aid will be stored in `result` if it exists **/
-    static bool try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, item &result );
+    static bool try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, item &result,
+                                      const Character *who = nullptr );
     /** Deserializes an int or string to a comfort value (int) and stores it in `member` **/
     static void deserialize_comfort( const JsonObject &jo, bool was_loaded,
                                      const std::string &name, int &member );
@@ -146,7 +148,7 @@ struct comfort_data {
     response get_comfort_at( const Character &guy, const tripoint_bub_ms &p,
                              const time_point &now ) const;
     response get_comfort_at( map &here, const tripoint_bub_ms &p,
-                             const time_point &now ) const;
+                             const time_point &now, const Character *who = nullptr ) const;
 
     void deserialize( const JsonObject &jo );
     bool was_loaded = false;
