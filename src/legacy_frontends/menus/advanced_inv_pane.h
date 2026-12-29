@@ -77,6 +77,7 @@ class advanced_inventory_pane
         bool recalc = false;
         item_location target_item_after_recalc;
         item_location fallback_target_item_after_recalc;
+        item_location expected_removed_item_after_recalc;
 
         /**
         * The active container item in container view.
