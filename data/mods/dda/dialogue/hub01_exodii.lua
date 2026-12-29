@@ -201,8 +201,8 @@ for _, entry in ipairs(EXODII_GROUP_6) do
 end
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_1_complete", function(ctx)
-    local _n52, _u53 = dlg.npc(ctx), dlg.u(ctx)
-    if _n52 and _u53 then services.trade.pay(_n52, _u53, -50000) end
+    local _n52 = dlg.npc(ctx)
+    if _n52 then services.npcs.add_debt(_n52, 50000) end
 end)
 
 local EXODII_GROUP_7 = {
@@ -225,13 +225,13 @@ for _, entry in ipairs(EXODII_GROUP_7) do
 end
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_2_complete_pay", function(ctx)
-    local _n54, _u55 = dlg.npc(ctx), dlg.u(ctx)
-    if _n54 and _u55 then services.trade.pay(_n54, _u55, -150000) end
+    local _n54 = dlg.npc(ctx)
+    if _n54 then services.npcs.add_debt(_n54, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_2_exodiiframe_no", function(ctx)
-    local _n56, _u57 = dlg.npc(ctx), dlg.u(ctx)
-    if _n56 and _u57 then services.trade.pay(_n56, _u57, -150000) end
+    local _n56 = dlg.npc(ctx)
+    if _n56 then services.npcs.add_debt(_n56, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_2_exodiiframe_yes_furniture_f_autodoc", function(ctx)
@@ -245,18 +245,18 @@ ccb.runtime.handler("dlg_act_exodii_merchant_mission_2_exodiiframe_yes_furniture
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_2_exodiiframe_yes", function(ctx)
-    local _n60, _u61 = dlg.npc(ctx), dlg.u(ctx)
-    if _n60 and _u61 then services.trade.pay(_n60, _u61, -150000) end
+    local _n60 = dlg.npc(ctx)
+    if _n60 then services.npcs.add_debt(_n60, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_3_complete", function(ctx)
-    local _n62, _u63 = dlg.npc(ctx), dlg.u(ctx)
-    if _n62 and _u63 then services.trade.pay(_n62, _u63, -150000) end
+    local _n62 = dlg.npc(ctx)
+    if _n62 then services.npcs.add_debt(_n62, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_3_exodiiframe_no", function(ctx)
-    local _n64, _u65 = dlg.npc(ctx), dlg.u(ctx)
-    if _n64 and _u65 then services.trade.pay(_n64, _u65, -150000) end
+    local _n64 = dlg.npc(ctx)
+    if _n64 then services.npcs.add_debt(_n64, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_3_exodiiframe_yes_furniture_f_autodoc", function(ctx)
@@ -270,8 +270,8 @@ ccb.runtime.handler("dlg_act_exodii_merchant_mission_3_exodiiframe_yes_furniture
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_3_exodiiframe_yes", function(ctx)
-    local _n68, _u69 = dlg.npc(ctx), dlg.u(ctx)
-    if _n68 and _u69 then services.trade.pay(_n68, _u69, -150000) end
+    local _n68 = dlg.npc(ctx)
+    if _n68 then services.npcs.add_debt(_n68, 150000) end
 end)
 
 local EXODII_GROUP_8 = {
@@ -296,23 +296,23 @@ ccb.runtime.handler("dlg_act_exodii_merchant_mission_4_complete_furniture_f_auto
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_4_complete", function(ctx)
-    local _n72, _u73 = dlg.npc(ctx), dlg.u(ctx)
-    if _n72 and _u73 then services.trade.pay(_n72, _u73, -250000) end
+    local _n72 = dlg.npc(ctx)
+    if _n72 then services.npcs.add_debt(_n72, 250000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_4_complete_partial", function(ctx)
-    local _n74, _u75 = dlg.npc(ctx), dlg.u(ctx)
-    if _n74 and _u75 then services.trade.pay(_n74, _u75, -100000) end
+    local _n74 = dlg.npc(ctx)
+    if _n74 then services.npcs.add_debt(_n74, 100000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_string_dimension_exodii_mission_complete", function(ctx)
-    local _n76, _u77 = dlg.npc(ctx), dlg.u(ctx)
-    if _n76 and _u77 then services.trade.pay(_n76, _u77, -150000) end
+    local _n76 = dlg.npc(ctx)
+    if _n76 then services.npcs.add_debt(_n76, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_string_dimension_exodiiframe_no", function(ctx)
-    local _n78, _u79 = dlg.npc(ctx), dlg.u(ctx)
-    if _n78 and _u79 then services.trade.pay(_n78, _u79, -150000) end
+    local _n78 = dlg.npc(ctx)
+    if _n78 then services.npcs.add_debt(_n78, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_string_dimension_exodiiframe_yes", function(ctx)
@@ -326,8 +326,8 @@ ccb.runtime.handler("dlg_act_exodii_merchant_mission_string_dimension_exodiifram
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_mission_string_dimension_exodiiframe_yes_2", function(ctx)
-    local _n82, _u83 = dlg.npc(ctx), dlg.u(ctx)
-    if _n82 and _u83 then services.trade.pay(_n82, _u83, -150000) end
+    local _n82 = dlg.npc(ctx)
+    if _n82 then services.npcs.add_debt(_n82, 150000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_donetrade_on_enter", function(ctx)
@@ -390,8 +390,8 @@ end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_experiment_prototype_cyborg_rescue", function(ctx)
     dlg.consume_item(dlg.u(ctx), "bot_prototype_cyborg", 1, 0)
-    local _n91, _u92 = dlg.npc(ctx), dlg.u(ctx)
-    if _n91 and _u92 then services.trade.pay(_n91, _u92, -20000) end
+    local _n91 = dlg.npc(ctx)
+    if _n91 then services.npcs.add_debt(_n91, 20000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_experiment_broken_cyborg_rescue_exodii_merchant", function(ctx)
@@ -408,8 +408,8 @@ end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_experiment_broken_cyborg_rescue", function(ctx)
     dlg.consume_item(dlg.u(ctx), "bot_prototype_cyborg", 1, 0)
-    local _n97, _u98 = dlg.npc(ctx), dlg.u(ctx)
-    if _n97 and _u98 then services.trade.pay(_n97, _u98, -15000) end
+    local _n97 = dlg.npc(ctx)
+    if _n97 then services.npcs.add_debt(_n97, 15000) end
 end)
 
 local EXODII_GROUP_11 = {
@@ -429,8 +429,8 @@ ccb.runtime.handler("dlg_act_exodii_merchant_exodizeme2_bio_power_storage_bio_ca
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_exodizeme2", function(ctx)
-    local _n99, _u100 = dlg.npc(ctx), dlg.u(ctx)
-    if _n99 and _u100 then services.trade.pay(_n99, _u100, -40000) end
+    local _n99 = dlg.npc(ctx)
+    if _n99 then services.npcs.add_debt(_n99, 40000) end
 end)
 
 ccb.runtime.handler("dlg_act_exodii_merchant_exodizenope_on_enter", function(ctx)

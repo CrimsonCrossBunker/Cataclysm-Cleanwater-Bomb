@@ -1,6 +1,12 @@
 #include "npc_talk_test_helpers.h"
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "domains/systems/debug.h"
+    #include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#endif
 
 static const itype_id itype_bottle_glass( "bottle_glass" );
+static const itype_id itype_broken_yrax_triakis( "broken_yrax_triakis" );
+static const itype_id itype_debug_backpack( "debug_backpack" );
 static const itype_id itype_test_rock( "test_rock" );
 
 static const mission_type_id mission_TEST_MISSION_FIND_ITEM( "TEST_MISSION_FIND_ITEM" );
@@ -389,4 +395,41 @@ TEST_CASE( "interleaved_dialogues_isolate_selected_missions_and_preserve_clones"
     CHECK( provider.opinion_of( remote.getID() ).value > remote_value_before );
     CHECK( provider.opinion_of( host.getID() ).value == host_value_before );
 }
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+TEST_CASE( "dialogue_npc_credit_reward_handlers_add_owed_without_lua_error",
+           "[npc_talk][lua][dialogue]" )
+{
+    dialogue d;
+    npc &merchant = prep_test( d );
+    merchant.op_of_u = npc_opinion();
+    d.add_topic( "TALK_EXODII_MERCHANT_mission_1_complete" );
+
+    const std::string exodii_errors = capture_debugmsg_during( [&]() {
+        cata::lua_platform::detail::invoke_ordered_dialogue_action(
+            "ccb", "dlg_act_exodii_merchant_mission_1_complete", d );
+    } );
+    CHECK( exodii_errors.empty() );
+    CHECK( merchant.op_of_u.owed == 50000 );
+
+    const std::string refugee_errors = capture_debugmsg_during( [&]() {
+        cata::lua_platform::detail::invoke_ordered_dialogue_action(
+            "ccb", "dlg_act_free_merchants_merchant_exodii_mission_meet_free_merchants_6", d );
+    } );
+    CHECK( refugee_errors.empty() );
+    CHECK( merchant.op_of_u.owed == 60000 );
+
+    avatar &you = get_avatar();
+    REQUIRE( you.wear_item( item( itype_debug_backpack ) ) );
+    REQUIRE( you.i_add( item( itype_broken_yrax_triakis ) ) );
+    REQUIRE( you.has_amount( itype_broken_yrax_triakis, 1 ) );
+    merchant.op_of_u.owed = -100000;
+    const std::string robofac_errors = capture_debugmsg_during( [&]() {
+        cata::lua_platform::detail::invoke_ordered_dialogue_action(
+            "ccb", "dlg_act_robofac_intercom_sell_yrax_toys_robofac_intercom_sell_broken_4", d );
+    } );
+    CHECK( robofac_errors.empty() );
+    CHECK( merchant.op_of_u.owed == -99000 );
+}
+#endif // CATA_ENABLE_LUA_PLATFORM
 

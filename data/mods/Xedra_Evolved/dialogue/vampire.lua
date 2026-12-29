@@ -354,9 +354,8 @@ end)
 
 ccb.runtime.handler("dlg_act_hunter_doctor_intro_vampire_hunters_owed_help_2", function(dctx)
     local npc = dctx:interlocutor()
-    local u = dctx:speaker()
-    if npc and u then
-        services.trade.pay(npc, u, -2000)
+    if npc then
+        services.npcs.add_debt(npc, 2000)
     end
     core.set_global("vampire_hunters_owed_help", core.global_num("vampire_hunters_owed_help") - 1)
 end)
@@ -390,9 +389,8 @@ end)
 
 ccb.runtime.handler("dlg_act_hunter_mundane_train_vampire_hunters_owed_help", function(dctx)
     local npc = dctx:interlocutor()
-    local u = dctx:speaker()
-    if npc and u then
-        services.trade.pay(npc, u, -2500)
+    if npc then
+        services.npcs.add_debt(npc, 2500)
     end
     core.set_global("vampire_hunters_owed_help", core.global_num("vampire_hunters_owed_help") - 1)
 end)

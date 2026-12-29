@@ -534,8 +534,8 @@ end)
 ccb.runtime.handler("dlg_act_robofac_intercom_sell_yrax_toys_robofac_intercom_sell_broken_4", function(ctx)
     dlg.consume_item(dlg.u(ctx), "broken_yrax_triakis", 1, 0)
     dlg.set_var(dlg.u(ctx), "broken_yrax_triakis_sold", (dlg.var_num(dlg.u(ctx), "broken_yrax_triakis_sold")) + 1)
-    local _n177, _u178 = dlg.npc(ctx), dlg.u(ctx)
-    if _n177 and _u178 then services.trade.pay(_n177, _u178, -1000) end
+    local _n177 = dlg.npc(ctx)
+    if _n177 then services.npcs.add_debt(_n177, 1000) end
 end)
 
 ccb.runtime.handler("dlg_act_robofac_intercom_sell_yrax_toys_robofac_intercom_sell_broken_2", function(ctx)
@@ -547,8 +547,8 @@ end)
 ccb.runtime.handler("dlg_act_robofac_intercom_sell_yrax_toys_robofac_intercom_broken_yrax", function(ctx)
     dlg.consume_item(dlg.u(ctx), "broken_yrax_delta", 1, 0)
     dlg.set_var(dlg.u(ctx), "broken_yrax_delta_sold", (dlg.var_num(dlg.u(ctx), "broken_yrax_delta_sold")) + 1)
-    local _n179, _u180 = dlg.npc(ctx), dlg.u(ctx)
-    if _n179 and _u180 then services.trade.pay(_n179, _u180, -200) end
+    local _n179 = dlg.npc(ctx)
+    if _n179 then services.npcs.add_debt(_n179, 200) end
 end)
 
 ccb.runtime.handler("dlg_act_robofac_intercom_sell_yrax_toys_robofac_intercom_sell_broken_3", function(ctx)
