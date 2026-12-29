@@ -190,10 +190,12 @@ void draw_fast_forward_bar( const ccb::sim::session::ActivityProgressSnapshot &p
                     SDL_Color{ 34, 42, 62, 225 } );
     const SDL_Color fill_col = prog.sleeping
                                ? SDL_Color{ 120, 140, 235, 235 }
-                               : SDL_Color{ 82, 192, 255, 240 };
+                               :
+                               SDL_Color{ 82, 192, 255, 240 };
     const SDL_Color edge_col = prog.sleeping
                                ? SDL_Color{ 195, 210, 255, 250 }
-                               : SDL_Color{ 195, 242, 255, 255 };
+                               :
+                               SDL_Color{ 195, 242, 255, 255 };
     if( prog.has_progress_ratio ) {
         const float ratio = std::clamp( prog.progress_ratio, 0.0f, 1.0f );
         const int fill_w = static_cast<int>( std::lround( bar_w * ratio ) );
@@ -275,13 +277,16 @@ void draw_activity_fast_forward_overlay()
 
     const SDL_Color bg_col = prog.sleeping
                              ? SDL_Color{ 14, 15, 30, 214 }
-                             : SDL_Color{ 12, 16, 26, 210 };
+                             :
+                             SDL_Color{ 12, 16, 26, 210 };
     const SDL_Color border_col = prog.sleeping
                                  ? SDL_Color{ 118, 134, 218, 200 }
-                                 : SDL_Color{ 84, 174, 238, 205 };
+                                 :
+                                 SDL_Color{ 84, 174, 238, 205 };
     const SDL_Color accent_col = prog.sleeping
                                  ? SDL_Color{ 132, 148, 240, 225 }
-                                 : SDL_Color{ 92, 204, 255, 230 };
+                                 :
+                                 SDL_Color{ 92, 204, 255, 230 };
 
     geometry->rect( renderer, SDL_Rect{ x0, y0, box_w, box_h }, bg_col );
     geometry->rect( renderer, SDL_Rect{ x0, y0, box_w, 2 }, accent_col );

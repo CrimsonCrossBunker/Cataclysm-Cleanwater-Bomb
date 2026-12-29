@@ -186,9 +186,9 @@ struct SimWorld {
     // Shared runtime UI-state mirrors accessed by sim world ops and bound by legacy game shell.
     bool is_looking = false; // NOLINT(cata-serialize)
     std::map<tripoint_bub_ms, std::pair<std::string, nc_color>>
-    async_anim_layer_curses; // NOLINT(cata-serialize)
+            async_anim_layer_curses; // NOLINT(cata-serialize)
     std::map<tripoint_bub_ms, std::pair<std::string, nc_color>>
-    blink_layer_curses; // NOLINT(cata-serialize)
+            blink_layer_curses; // NOLINT(cata-serialize)
     bool blink_active_phase = true; // NOLINT(cata-serialize)
     bool vehicle_guidance = false; // NOLINT(cata-serialize)
     std::optional<action_id> displaying_overlays; // NOLINT(cata-serialize)

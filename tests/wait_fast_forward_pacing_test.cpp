@@ -399,10 +399,14 @@ void simulate_steady_wait_audio_turn()
 {
     ss::play_active_music();
     ss::deactivate_music_id( ss::SoundMusicId::sound );
-    for( const int ch : { 12, 23, 24, 25, 26 } ) {
+    for( const int ch : {
+             12, 23, 24, 25, 26
+         } ) {
         ss::stop_reserved_channel( ch, 200 );
     }
-    for( const int grp : { 1, 2, 4 } ) {
+    for( const int grp : {
+             1, 2, 4
+         } ) {
         ss::fade_audio_group( grp, 1000 );
     }
     ss::play_ambient_variant_sound(

@@ -379,7 +379,7 @@ void game::handle_progress_ui()
             if( ccb::sim::session::on_sim_thread() &&
                 ccb::legacy_frontends::is_tileset_render_active() ) {
                 publish_gameplay_render_snapshot( /*map_cache_ready=*/false,
-                                                  /*refresh_sidebar=*/true );
+                        /*refresh_sidebar=*/true );
                 ccb::sim::session::request_viewport_invalidation_from_sim();
                 sim_world().last_async_render_pub = std::chrono::steady_clock::now();
                 sim_world().last_async_sidebar_pub = sim_world().last_async_render_pub;
