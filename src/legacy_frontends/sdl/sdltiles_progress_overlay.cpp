@@ -294,7 +294,8 @@ void draw_activity_fast_forward_overlay()
     const unsigned char badge_color = static_cast<unsigned char>( badge_nc.to_color_pair_index() );
     const unsigned char text_color = static_cast<unsigned char>( c_white.to_color_pair_index() );
     const unsigned char right_color = static_cast<unsigned char>( right_nc.to_color_pair_index() );
-    const unsigned char hint_color = static_cast<unsigned char>( c_light_gray.to_color_pair_index() );
+    const unsigned char hint_color =
+        static_cast<unsigned char>( c_light_gray.to_color_pair_index() );
 
     const int text_y = y0 + row1_y_off;
     draw_string( *font, renderer, badge, point( x0 + pad_x, text_y ), badge_color );

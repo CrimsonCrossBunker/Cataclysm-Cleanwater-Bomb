@@ -216,13 +216,15 @@ void update_async_fast_forward_ui(
         sw.ff_adaptive_render_interval_ms = player_is_sleeping ? 100 : 16;
     } else {
         const auto rate_dt = now - sw.ff_rate_sample_wall;
-        const auto rate_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>( rate_dt ).count();
+        const auto rate_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    rate_dt ).count();
         if( rate_dt_ms >= 80 ) {
             const int delta_turns = std::max( 0, cur_turn - sw.ff_rate_sample_turn );
             const float instant_x = static_cast<float>( delta_turns ) * 1000.0f /
                                     static_cast<float>( rate_dt_ms );
             const float prev_x = sw.ff_smoothed_speed_x;
-            sw.ff_smoothed_speed_x = prev_x <= 0.1f ? instant_x : ( prev_x * 0.65f + instant_x * 0.35f );
+            sw.ff_smoothed_speed_x =
+                prev_x <= 0.1f ? instant_x : ( prev_x * 0.65f + instant_x * 0.35f );
             sw.ff_rate_sample_wall = now;
             sw.ff_rate_sample_turn = cur_turn;
         }
@@ -237,7 +239,8 @@ void update_async_fast_forward_ui(
         if( !player_is_sleeping ) {
             const player_activity &act = sw.u.mind().activity;
             map &here = g_inst.runtime().current_map();
-            const std::optional<float> ratio = compute_activity_progress_ratio( act, here, caption );
+            const std::optional<float> ratio =
+                compute_activity_progress_ratio( act, here, caption );
             if( ratio ) {
                 snap.has_progress_ratio = true;
                 snap.progress_ratio = *ratio;
@@ -267,7 +270,8 @@ void update_async_fast_forward_ui(
         ccb::sim::session::request_viewport_invalidation_from_sim();
         const auto cap_end = std::chrono::steady_clock::now();
         const int cap_ms = static_cast<int>(
-                               std::chrono::duration_cast<std::chrono::milliseconds>( cap_end - cap_start ).count() );
+                               std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   cap_end - cap_start ).count() );
         sw.ff_adaptive_render_interval_ms = player_is_sleeping
                                             ? std::clamp( cap_ms * 8, 100, 250 )
                                             : std::clamp( cap_ms * 5, 16, 50 );
@@ -432,8 +436,9 @@ bool game::do_turn()
                 const bool sleeping = sim_world().u.has_effect( effect_sleep );
                 const int moves = sim_world().u.get_moves();
                 const activity_id activity = sim_world().u.mind().activity.id();
-                cata_mp::set_client_turn_activity( multiplayer_session(),
-                                                   sim_world().u.mind().activity ? activity.str() : "" );
+                cata_mp::set_client_turn_activity(
+                    multiplayer_session(),
+                    sim_world().u.mind().activity ? activity.str() : "" );
                 ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
                 if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
                     sim_world().u.set_moves( 0 );
@@ -593,7 +598,8 @@ bool game::do_avatar_action_loop()
                     if( cata_mp::is_hosting( multiplayer_session() ) ) {
                         cata_mp::host_broadcast_post_action( runtime() );
                     }
-                } else if( had_pending_choice && runtime().activity_choices().has_pending_choice() ) {
+                } else if( had_pending_choice &&
+                           runtime().activity_choices().has_pending_choice() ) {
                     break;
                 }
             }

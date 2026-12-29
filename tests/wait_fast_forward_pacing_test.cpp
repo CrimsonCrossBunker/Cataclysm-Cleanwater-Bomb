@@ -46,7 +46,8 @@ class MockWaitAudioPort final : public ss::IAudioPresentationPort
         std::atomic<bool> sound_enabled{ false };
         std::atomic<bool> has_variant{ false };
         std::atomic<int> synced_music_id{ -1 };
-        std::atomic<std::uint8_t> active_music_mask{ 1u << static_cast<int>( ss::SoundMusicId::title ) };
+        std::atomic<std::uint8_t> active_music_mask{
+            1u << static_cast<int>( ss::SoundMusicId::title ) };
         std::array<std::atomic<bool>, 64> channel_playing{};
         std::array<std::atomic<bool>, 64> channel_fading_out{};
         std::atomic<bool> group1_playing{ false };
@@ -68,7 +69,9 @@ class MockWaitAudioPort final : public ss::IAudioPresentationPort
             }
             return idx == expected.size();
         }
-        bool is_sound_initialized() const override { return true; }
+        bool is_sound_initialized() const override {
+            return true;
+        }
         bool is_sound_enabled() const override {
             return sound_enabled.load( std::memory_order_acquire );
         }
@@ -86,13 +89,15 @@ class MockWaitAudioPort final : public ss::IAudioPresentationPort
             }
             return ss::SoundMusicId::title;
         }
-        std::string active_music_id_string() const override { return "title"; }
+        std::string active_music_id_string() const override {
+            return "title";
+        }
         void activate_music_id( const ss::SoundMusicId id ) override {
             synced_music_id.store( -1, std::memory_order_release );
             const int idx = static_cast<int>( id );
             if( idx >= 0 && idx < 8 ) {
                 active_music_mask.fetch_or( static_cast<std::uint8_t>( 1u << idx ),
-                                             std::memory_order_acq_rel );
+                                            std::memory_order_acq_rel );
             }
             record( id == ss::SoundMusicId::sound ? "activate:sound" : "activate:other" );
         }
@@ -104,7 +109,7 @@ class MockWaitAudioPort final : public ss::IAudioPresentationPort
             const int idx = static_cast<int>( id );
             if( idx >= 0 && idx < 8 ) {
                 active_music_mask.fetch_and( static_cast<std::uint8_t>( ~( 1u << idx ) ),
-                                              std::memory_order_acq_rel );
+                                             std::memory_order_acq_rel );
             }
             record( id == ss::SoundMusicId::sound ? "deactivate:sound" : "deactivate:other" );
         }
@@ -126,7 +131,8 @@ class MockWaitAudioPort final : public ss::IAudioPresentationPort
             synced_music_id.store( -1, std::memory_order_release );
         }
         void play_active_music() override {
-            synced_music_id.store( static_cast<int>( active_music_id() ), std::memory_order_release );
+            synced_music_id.store(
+                static_cast<int>( active_music_id() ), std::memory_order_release );
             record( "play_active_music" );
         }
         bool is_active_music_synced_cached() const override {
@@ -282,11 +288,21 @@ class CountingGameplayPromptPort final : public sp::IGameplayPromptPort
     public:
         std::atomic<int> redraw_calls{ 0 };
 
-        bool confirm_gameplay_yn( const char *, const std::string & ) override { return false; }
-        int confirm_gameplay_ynq( const char *, const std::string & ) override { return 0; }
-        bool notify_gameplay_popup( const char *, const std::string &, int ) override { return false; }
-        bool notify_gameplay_popup_getkey( const char *, const std::string & ) override { return false; }
-        bool notify_gameplay_popup_ontop( const char *, const std::string & ) override { return false; }
+        bool confirm_gameplay_yn( const char *, const std::string & ) override {
+            return false;
+        }
+        int confirm_gameplay_ynq( const char *, const std::string & ) override {
+            return 0;
+        }
+        bool notify_gameplay_popup( const char *, const std::string &, int ) override {
+            return false;
+        }
+        bool notify_gameplay_popup_getkey( const char *, const std::string & ) override {
+            return false;
+        }
+        bool notify_gameplay_popup_ontop( const char *, const std::string & ) override {
+            return false;
+        }
         int choose_gameplay_menu(
             const char *, const sp::PromptMenuConfig &,
             const std::vector<sp::PromptMenuOption> &, int *, std::string * ) override {
@@ -324,7 +340,9 @@ class CountingGameplayPromptPort final : public sp::IGameplayPromptPort
             const char *, const sp::PromptTextInputConfig & ) override {
             return std::nullopt;
         }
-        int prompt_gameplay_getkey( const char *, const std::string & ) override { return 0; }
+        int prompt_gameplay_getkey( const char *, const std::string & ) override {
+            return 0;
+        }
         int prompt_terminal_ynq(
             const char *, const std::string &,
             const std::function<void( const std::string & )> &,
@@ -358,13 +376,23 @@ class CountingGameplayPromptPort final : public sp::IGameplayPromptPort
             redraw_calls.fetch_add( 1, std::memory_order_relaxed );
         }
         void redraw_invalidated_gameplay_ui() override {}
-        int gameplay_ui_stack_depth() override { return 1; }
+        int gameplay_ui_stack_depth() override {
+            return 1;
+        }
         void show_messages_dialog_view(
             const std::vector<sp::GameplayMessageView> &,
             const std::vector<std::pair<int, const char *>> &, bool ) override {}
-        std::unique_ptr<sp::IScopedStatusPopupHandle> make_status_popup() override { return nullptr; }
-        std::unique_ptr<sp::IScopedUiGuardHandle> make_deathcam_popup( const std::string & ) override { return nullptr; }
-        std::unique_ptr<sp::IScopedUiGuardHandle> make_world_gen_wait( const std::string & ) override { return nullptr; }
+        std::unique_ptr<sp::IScopedStatusPopupHandle> make_status_popup() override {
+            return nullptr;
+        }
+        std::unique_ptr<sp::IScopedUiGuardHandle> make_deathcam_popup(
+            const std::string & ) override {
+            return nullptr;
+        }
+        std::unique_ptr<sp::IScopedUiGuardHandle> make_world_gen_wait(
+            const std::string & ) override {
+            return nullptr;
+        }
 };
 
 void simulate_steady_wait_audio_turn()
@@ -377,7 +405,8 @@ void simulate_steady_wait_audio_turn()
     for( const int grp : { 1, 2, 4 } ) {
         ss::fade_audio_group( grp, 1000 );
     }
-    ss::play_ambient_variant_sound( "environment", "daytime", "spring", false, false, 100, 3, 1000 );
+    ss::play_ambient_variant_sound(
+        "environment", "daytime", "spring", false, false, 100, 3, 1000 );
 }
 
 } // namespace
