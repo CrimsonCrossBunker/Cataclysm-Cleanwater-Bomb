@@ -32,7 +32,7 @@ class InventorySystem
                 ccb::sim::WorldMutationLog *log = nullptr ) const;
 };
 
-InventorySystem &default_inventory_system();
+const InventorySystem &default_inventory_system();
 
 } // namespace ccb::domains::items
 

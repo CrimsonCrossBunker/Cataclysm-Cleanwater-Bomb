@@ -77,9 +77,9 @@ void record_item_transfer( ccb::sim::WorldMutationLog *const log, const Characte
 
 } // namespace
 
-InventorySystem &default_inventory_system()
+const InventorySystem &default_inventory_system()
 {
-    static InventorySystem instance;
+    static const InventorySystem instance;
     return instance;
 }
 
