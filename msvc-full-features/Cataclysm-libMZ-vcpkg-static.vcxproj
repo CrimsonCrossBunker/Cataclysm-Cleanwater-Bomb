@@ -1251,6 +1251,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_input_polling.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_overmap_draw.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_present.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_progress_overlay.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_recovery_planner.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_recovery_recipes.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_recovery_test_support.cpp" />

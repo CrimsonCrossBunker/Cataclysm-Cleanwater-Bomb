@@ -262,6 +262,7 @@ void try_sdl_update();
 void reset_display_buffer_scope_for_test();
 bool apply_resize_layout( int w, int h );
 void draw_gamepad_radial_menu();
+void draw_progress_overlays();
 point draw_string( Font &font, const SDL_Renderer_Ptr &renderer,
                    const std::string &str, point p, unsigned char color );
 bool draw_window( Font_Ptr &font, const catacurses::window &w, const point &offset,

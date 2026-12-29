@@ -5,6 +5,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <optional>
@@ -18,6 +19,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
+#include "domains/systems/display.h"
 #include "domains/systems/distraction_manager.h"
 #include "domains/character/character_actions.h"
 #include "domains/character/char_movement_ops.h"
@@ -163,6 +165,120 @@ bool is_progress_overlay_fast_forward( const avatar &u )
     return static_cast<bool>( u.mind().activity.get_progress_message( u ) );
 }
 
+std::optional<float> parse_trailing_percent_ratio( const std::string &text )
+{
+    const std::size_t pct_pos = text.rfind( '%' );
+    if( pct_pos == std::string::npos || pct_pos == 0 ) {
+        return std::nullopt;
+    }
+    std::size_t start = pct_pos;
+    while( start > 0 && std::isdigit( static_cast<unsigned char>( text[start - 1] ) ) ) {
+        --start;
+    }
+    if( start == pct_pos ) {
+        return std::nullopt;
+    }
+    const int pct = std::atoi( text.substr( start, pct_pos - start ).c_str() );
+    return std::clamp( static_cast<float>( pct ) / 100.0f, 0.0f, 1.0f );
+}
+
+std::optional<float> compute_activity_progress_ratio(
+    const player_activity &act, const map &here, const std::string &caption )
+{
+    if( act.actor ) {
+        const std::optional<int> counter = act.actor->explicit_progress_counter( here );
+        if( counter ) {
+            return std::clamp( static_cast<float>( *counter ) / 10000000.0f, 0.0f, 1.0f );
+        }
+    }
+    if( act.moves_total > 1 && act.moves_total < calendar::INDEFINITELY_LONG / 2 &&
+        act.moves_left >= 0 && act.moves_left <= act.moves_total ) {
+        const float done = static_cast<float>( act.moves_total - act.moves_left );
+        const float total = static_cast<float>( act.moves_total );
+        return std::clamp( done / total, 0.0f, 1.0f );
+    }
+    return parse_trailing_percent_ratio( caption );
+}
+
+void update_async_fast_forward_ui(
+    game &g_inst, const bool player_is_sleeping, const std::string &caption,
+    const std::string &hint_text )
+{
+    ccb::sim::SimWorld &sw = g_inst.sim_world();
+    const auto now = std::chrono::steady_clock::now();
+    const int cur_turn = to_turn<int>( calendar::now( &g_inst.runtime() ) );
+    const bool first_frame = sw.first_redraw_since_waiting_started;
+    if( first_frame ) {
+        g_inst.wait_popup_reset();
+        sw.ff_rate_sample_wall = now;
+        sw.ff_rate_sample_turn = cur_turn;
+        sw.ff_smoothed_speed_x = 0.0f;
+        sw.ff_adaptive_render_interval_ms = player_is_sleeping ? 100 : 16;
+    } else {
+        const auto rate_dt = now - sw.ff_rate_sample_wall;
+        const auto rate_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>( rate_dt ).count();
+        if( rate_dt_ms >= 80 ) {
+            const int delta_turns = std::max( 0, cur_turn - sw.ff_rate_sample_turn );
+            const float instant_x = static_cast<float>( delta_turns ) * 1000.0f /
+                                    static_cast<float>( rate_dt_ms );
+            const float prev_x = sw.ff_smoothed_speed_x;
+            sw.ff_smoothed_speed_x = prev_x <= 0.1f ? instant_x : ( prev_x * 0.65f + instant_x * 0.35f );
+            sw.ff_rate_sample_wall = now;
+            sw.ff_rate_sample_turn = cur_turn;
+        }
+    }
+
+    const auto hud_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               now - sw.last_ff_hud_pub ).count();
+    if( first_frame || hud_dt_ms >= 16 ) {
+        ccb::sim::session::ActivityProgressSnapshot snap;
+        snap.active = true;
+        snap.sleeping = player_is_sleeping;
+        if( !player_is_sleeping ) {
+            const player_activity &act = sw.u.mind().activity;
+            map &here = g_inst.runtime().current_map();
+            const std::optional<float> ratio = compute_activity_progress_ratio( act, here, caption );
+            if( ratio ) {
+                snap.has_progress_ratio = true;
+                snap.progress_ratio = *ratio;
+            }
+        }
+        snap.speed_multiplier = sw.ff_smoothed_speed_x;
+        snap.caption = caption;
+        snap.clock_text = display::time_string( sw.u );
+        snap.hint_text = hint_text;
+        ccb::sim::session::set_activity_progress( snap );
+        sw.last_ff_hud_pub = now;
+    }
+
+    const int min_interval_ms = player_is_sleeping ? 100 : 16;
+    const int max_interval_ms = player_is_sleeping ? 250 : 50;
+    const int interval_ms = std::clamp( sw.ff_adaptive_render_interval_ms,
+                                        min_interval_ms, max_interval_ms );
+    const auto render_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  now - sw.last_async_render_pub ).count();
+    if( first_frame || render_dt_ms >= interval_ms ) {
+        const auto sidebar_dt_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                       now - sw.last_async_sidebar_pub ).count();
+        const int sidebar_budget_ms = player_is_sleeping ? 100 : 80;
+        const bool sidebar_due = first_frame || sidebar_dt_ms >= sidebar_budget_ms;
+        const auto cap_start = std::chrono::steady_clock::now();
+        g_inst.publish_gameplay_render_snapshot( /*map_cache_ready=*/false, sidebar_due );
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+        const auto cap_end = std::chrono::steady_clock::now();
+        const int cap_ms = static_cast<int>(
+                               std::chrono::duration_cast<std::chrono::milliseconds>( cap_end - cap_start ).count() );
+        sw.ff_adaptive_render_interval_ms = player_is_sleeping
+                                            ? std::clamp( cap_ms * 8, 100, 250 )
+                                            : std::clamp( cap_ms * 5, 16, 50 );
+        sw.last_async_render_pub = cap_end;
+        if( sidebar_due ) {
+            sw.last_async_sidebar_pub = cap_end;
+        }
+    }
+    sw.first_redraw_since_waiting_started = false;
+}
+
 frontier_motion_tracker g_frontier_motion;
 
 } // namespace
@@ -171,26 +287,31 @@ void game::handle_progress_ui()
 {
     const bool player_is_sleeping = sim_world().u.has_effect( effect_sleep );
     bool wait_redraw = false;
+    std::string wait_caption;
+    std::string wait_hint;
     std::string wait_message;
     time_duration wait_refresh_rate;
     if( player_is_sleeping ) {
         wait_redraw = true;
-        wait_message = _( "Wait till you wake up…" );
+        wait_caption = _( "Wait till you wake up…" );
+        wait_message = wait_caption;
         wait_refresh_rate = 30_minutes;
     } else if( const std::optional<std::string> progress =
                    sim_world().u.mind().activity.get_progress_message( sim_world().u ) ) {
         wait_redraw = true;
-        wait_message = *progress;
+        wait_caption = *progress;
         if( ( cata_mp::is_client_mode( multiplayer_session() ) ||
               cata_mp::is_hosting( multiplayer_session() ) ) &&
             sim_world().u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
-            wait_message = string_format( _( "%s: %d%%" ),
+            wait_caption = string_format( _( "%s: %d%%" ),
                                           sim_world().u.mind().activity.get_verb().translated(),
                                           cata_mp::partner_activity_pct( runtime() ) );
         }
+        wait_message = wait_caption;
         if( sim_world().u.mind().activity.is_interruptible() &&
             sim_world().u.mind().activity.interruptable_with_kb ) {
-            wait_message += string_format( _( "\n%s to interrupt" ), press_x( ACTION_PAUSE ) );
+            wait_hint = string_format( _( "%s to interrupt" ), press_x( ACTION_PAUSE ) );
+            wait_message += "\n" + wait_hint;
         }
         if( sim_world().u.mind().activity.id() == ACT_AUTODRIVE ) {
             wait_refresh_rate = 1_turns;
@@ -207,6 +328,16 @@ void game::handle_progress_ui()
         }
     }
     if( wait_redraw ) {
+        const bool use_async_ff =
+            !test_mode &&
+            ccb::sim::session::on_sim_thread() &&
+            ccb::legacy_frontends::is_tileset_render_active() &&
+            !cata_mp::is_session_active( multiplayer_session() ) &&
+            is_progress_overlay_fast_forward( sim_world().u );
+        if( use_async_ff ) {
+            update_async_fast_forward_ui( *this, player_is_sleeping, wait_caption, wait_hint );
+            return;
+        }
         const bool ff_active = cata_mp::should_fast_forward( runtime() );
         const bool throttle_by_wall_clock = !test_mode && wait_refresh_rate > 1_turns;
         const auto now = std::chrono::steady_clock::now();
@@ -235,7 +366,21 @@ void game::handle_progress_ui()
             first_redraw_since_waiting_started = false;
         }
     } else {
+        const bool was_async_ff = ccb::sim::session::is_activity_progress_active();
         wait_popup_reset();
+        if( was_async_ff ) {
+            sim_world().ff_rate_sample_wall = {};
+            sim_world().ff_smoothed_speed_x = 0.0f;
+            sim_world().ff_adaptive_render_interval_ms = 16;
+            if( ccb::sim::session::on_sim_thread() &&
+                ccb::legacy_frontends::is_tileset_render_active() ) {
+                publish_gameplay_render_snapshot( /*map_cache_ready=*/false,
+                                                  /*refresh_sidebar=*/true );
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                sim_world().last_async_render_pub = std::chrono::steady_clock::now();
+                sim_world().last_async_sidebar_pub = sim_world().last_async_render_pub;
+            }
+        }
         first_redraw_since_waiting_started = true;
     }
 }
@@ -480,7 +625,16 @@ bool game::do_avatar_action_loop()
 
     std::chrono::steady_clock::time_point &last_poll = runtime().activity_interrupt_poll_time();
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    if( now - last_poll >= std::chrono::milliseconds( 100 ) ) {
+    const bool async_ff_active = ccb::sim::session::is_activity_progress_active();
+    bool interrupt_signaled = false;
+    if( async_ff_active ) {
+        const bool key_int = ccb::sim::session::consume_key_interrupt_from_sim();
+        const bool cancel_int = ccb::sim::session::consume_cancel_from_sim();
+        interrupt_signaled = key_int || cancel_int;
+    }
+    const bool periodic_poll =
+        !async_ff_active && now - last_poll >= std::chrono::milliseconds( 100 );
+    if( interrupt_signaled || periodic_poll ) {
         cata_mp::world_session &session = multiplayer_session();
         const bool had_act_pre = cata_mp::is_client_mode( session ) &&
                                  sim_world().u.mind().activity;
