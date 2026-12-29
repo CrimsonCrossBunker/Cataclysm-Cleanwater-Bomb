@@ -10,6 +10,7 @@
 #include <sstream>
 #include <stack>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domains/systems/cached_options.h" // IWYU pragma: keep
@@ -24,10 +25,74 @@
 
 
 
+namespace
+{
+
+void update_open_color_tags( const std::string &rawwline, std::vector<std::string> &tags )
+{
+    for( const size_t tag_pos : get_tag_positions( rawwline ) ) {
+        if( tag_pos + 1 < rawwline.size() && rawwline[tag_pos + 1] == '/' ) {
+            if( !tags.empty() ) {
+                tags.pop_back();
+            }
+            continue;
+        }
+        const size_t tag_end = rawwline.find( '>', tag_pos );
+        if( tag_end != std::string::npos ) {
+            tags.emplace_back( rawwline.substr( tag_pos, tag_end + 1 - tag_pos ) );
+        }
+    }
+}
+
+std::string balance_line_color_tags( std::string wline, std::vector<std::string> &tags )
+{
+    const std::string rawwline = wline;
+    if( !tags.empty() ) {
+        std::string swline;
+        for( const std::string &tag : tags ) {
+            swline += tag;
+        }
+        swline += wline;
+        wline = std::move( swline );
+    }
+    update_open_color_tags( rawwline, tags );
+    for( auto it = tags.rbegin(); it != tags.rend(); ++it ) {
+        // currently the only closing tag is </color>
+        wline += "</color>";
+    }
+    return wline;
+}
+
+bool is_semantic_color_tag_name( const std::string_view name ) noexcept
+{
+    static constexpr std::array<std::string_view, 8> semantic_names = {
+        "info", "stat", "header", "bold", "dark", "good", "bad", "neutral"
+    };
+    for( const std::string_view candidate : semantic_names ) {
+        if( name == candidate ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool is_removable_color_tag( const std::string_view inner ) noexcept
+{
+    if( inner.empty() || inner.find( '<' ) != std::string_view::npos ) {
+        return false;
+    }
+    if( inner == "/color" || ( inner.size() >= 6 && inner.substr( 0, 6 ) == "color_" ) ) {
+        return true;
+    }
+    return is_semantic_color_tag_name( inner.front() == '/' ? inner.substr( 1 ) : inner );
+}
+
+} // namespace
+
 std::vector<std::string> foldstring( const std::string &str, int width, const char split )
 {
     std::vector<std::string> lines;
-    bool should_wrap = width >= 1;
+    const bool should_wrap = width >= 1;
     std::stringstream sstr( str );
     std::string strline;
     std::vector<std::string> tags;
@@ -36,49 +101,14 @@ std::vector<std::string> foldstring( const std::string &str, int width, const ch
             // Special case empty lines as std::getline() sets failbit immediately
             // if the line is empty.
             lines.emplace_back();
-        } else {
-            std::string wrapped = should_wrap ? word_rewrap( strline, width, split ) : strline;
-            std::stringstream swrapped( wrapped );
-            std::string wline;
-            while( std::getline( swrapped, wline, '\n' ) ) {
-                // Ensure that each line is independently color-tagged
-                // Re-add tags closed in the previous line
-                const std::string rawwline = wline;
-                if( !tags.empty() ) {
-                    std::string swline;
-                    for( const std::string &tag : tags ) {
-                        swline += tag;
-                    }
-                    swline += wline;
-                    wline = swline;
-                }
-                // Process the additional tags in the current line
-                const std::vector<size_t> tags_pos = get_tag_positions( rawwline );
-                for( const size_t tag_pos : tags_pos ) {
-                    if( tag_pos + 1 < rawwline.size() && rawwline[tag_pos + 1] == '/' ) {
-                        if( !tags.empty() ) {
-                            tags.pop_back();
-                        }
-                    } else {
-                        size_t tag_end = rawwline.find( '>', tag_pos );
-                        if( tag_end != std::string::npos ) {
-                            tags.emplace_back( rawwline.substr( tag_pos, tag_end + 1 - tag_pos ) );
-                        }
-                    }
-                }
-                // Close any unclosed tags
-                if( !tags.empty() ) {
-                    std::string swline;
-                    swline += wline;
-                    for( auto it = tags.rbegin(); it != tags.rend(); ++it ) {
-                        // currently the only closing tag is </color>
-                        swline += "</color>";
-                    }
-                    wline = swline;
-                }
-                // The resulting line can be printed independently and have the correct color
-                lines.emplace_back( wline );
-            }
+            continue;
+        }
+        const std::string wrapped = should_wrap ? word_rewrap( strline, width, split ) : strline;
+        std::stringstream swrapped( wrapped );
+        std::string wline;
+        while( std::getline( swrapped, wline, '\n' ) ) {
+            // The resulting line can be printed independently and have the correct color
+            lines.emplace_back( balance_line_color_tags( std::move( wline ), tags ) );
         }
     }
     return lines;
@@ -100,19 +130,29 @@ std::vector<std::string> split_by_color( std::string_view s )
 
 std::string remove_color_tags( std::string_view s )
 {
-    std::string ret;
-    std::vector<size_t> tag_positions = get_tag_positions( s );
-    if( tag_positions.empty() ) {
+    size_t pos = s.find( '<' );
+    if( pos == std::string_view::npos ) {
         return std::string( s );
     }
 
-    size_t next_pos = 0;
-    for( size_t tag_position : tag_positions ) {
-        ret += s.substr( next_pos, tag_position - next_pos );
-        next_pos = s.find( ">", tag_position, 1 ) + 1;
+    std::string ret;
+    ret.reserve( s.size() );
+    size_t copied = 0;
+    while( pos != std::string_view::npos ) {
+        const size_t close = s.find( '>', pos + 1 );
+        if( close == std::string_view::npos ) {
+            break;
+        }
+        const std::string_view inner = s.substr( pos + 1, close - pos - 1 );
+        if( is_removable_color_tag( inner ) ) {
+            ret.append( s.substr( copied, pos - copied ) );
+            copied = close + 1;
+            pos = s.find( '<', copied );
+        } else {
+            pos = s.find( '<', pos + 1 );
+        }
     }
-
-    ret += s.substr( next_pos, std::string::npos );
+    ret.append( s.substr( copied ) );
     return ret;
 }
 

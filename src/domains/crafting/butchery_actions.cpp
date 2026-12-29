@@ -584,8 +584,8 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
         const std::string label = string_format( "%s (%s)", _( d.title ) + progress_str( d.type ),
                                   time_or_disabled( d.type ) );
         const std::string desc_text = d.use_fine_tool
-                                      ? wrap60( string_format( "%s  %s%s", _( d.desc ), msg_factor_d, dissect_wp_hint ) )
-                                      : wrap60( string_format( "%s  %s", _( d.desc ), msg_factor ) );
+                                      ? string_format( "%s  %s%s", _( d.desc ), msg_factor_d, dissect_wp_hint )
+                                      : string_format( "%s  %s", _( d.desc ), msg_factor );
         menu_opts.push_back( { d.id, label, enabled, desc_text } );
     }
 

@@ -27,6 +27,21 @@ TEST_CASE( "string_test" )
                                 "TestStringWithoutClosingColorTag" );
         test_remove_color_tags( "<color_green>Test</color>StringWithMultiple<color_light_gray>ColorTags",
                                 "TestStringWithMultipleColorTags" );
+        test_remove_color_tags( "<info>i</info><stat>s</stat><header>h</header><bold>b</bold>"
+                                "<dark>d</dark><good>g</good><bad>x</bad><neutral>n</neutral>",
+                                "ishbdgxn" );
+        test_remove_color_tags( "<bold>Bonus:</bold> <stat>+50%</stat> <color_yellow>ready</color>",
+                                "Bonus: +50% ready" );
+        test_remove_color_tags( "a < b && c > d",
+                                "a < b && c > d" );
+        test_remove_color_tags( "<npcname> says <foo>bar</foo>",
+                                "<npcname> says <foo>bar</foo>" );
+        test_remove_color_tags( "a < b <bold>c</bold>",
+                                "a < b c" );
+        test_remove_color_tags( "<bold_x>keep</bold_x>",
+                                "<bold_x>keep</bold_x>" );
+        test_remove_color_tags( "<color_red",
+                                "<color_red" );
     }
 }
 

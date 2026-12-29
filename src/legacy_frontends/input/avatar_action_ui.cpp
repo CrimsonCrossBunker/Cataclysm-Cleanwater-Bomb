@@ -276,7 +276,14 @@ void active_technique( avatar &you, map &m )
                                                avatar_action::mounted_charge_available(
                                                        you, technique == tec_wild_charge ) ) );
         const std::string state = status.success() ? _( "Ready" ) : status.str();
-        std::string description = technique->get_description() + "\n" + state;
+        std::string description = technique->get_description( &you );
+        while( !description.empty() && description.back() == '\n' ) {
+            description.pop_back();
+        }
+        if( !description.empty() ) {
+            description += '\n';
+        }
+        description += state;
         if( !technique->grapple_action.empty() ) {
             enabled = enabled && technique->activation_allowed( you, "start" );
             if( you.has_effect( technique->grapple_cooldown_effect() ) ) {

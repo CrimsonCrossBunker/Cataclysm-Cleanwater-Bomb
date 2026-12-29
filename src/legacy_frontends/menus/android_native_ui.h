@@ -25,6 +25,9 @@ struct native_list_eligibility {
     bool allow_anykey = false;
     bool allow_additional = false;
     bool has_categories = false;
+    bool allow_disabled = false;
+    bool allow_cancel = true;
+    bool has_footer_text = false;
 };
 
 bool can_use_native_single_choice_list( const native_list_eligibility &cfg ) noexcept;

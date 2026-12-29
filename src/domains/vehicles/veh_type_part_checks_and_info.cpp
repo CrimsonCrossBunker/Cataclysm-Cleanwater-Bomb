@@ -368,7 +368,7 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     }
 
     if( !long_descrip.empty() ) {
-        const auto wrap_descrip = foldstring( long_descrip, width );
+        const auto wrap_descrip = foldstring( replace_colors( long_descrip ), width );
         msg += wrap_descrip[0];
         for( size_t i = 1; i < wrap_descrip.size(); i++ ) {
             msg += "\n  " + wrap_descrip[i];

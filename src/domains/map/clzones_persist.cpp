@@ -29,7 +29,6 @@
 #include "domains/items/item_pocket.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/localized_comparator.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
@@ -84,7 +83,7 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
     options.reserve( types_vec.size() );
     for( const auto &entry : types_vec ) {
         options.push_back( {
-            entry.first.str(), entry.second.name(), true, wrap60( entry.second.desc() )
+            entry.first.str(), entry.second.name(), true, entry.second.desc()
         } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
