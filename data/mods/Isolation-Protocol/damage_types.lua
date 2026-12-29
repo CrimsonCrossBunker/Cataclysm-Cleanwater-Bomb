@@ -46,7 +46,7 @@ end
 replace_damage_types {
     {
         id = "bullet",
-        name = content.text("ballistic"),
+        name = content.text("ballistic", { context = "damage_type" }),
         magic_color = "light_red",
         bash_conversion_factor = 0.5,
         physical = true,
