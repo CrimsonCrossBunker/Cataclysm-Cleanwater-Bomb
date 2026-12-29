@@ -1,6 +1,7 @@
 #include "domains/movement/movement_walk_feedback.h"
 #include "domains/movement/grappling.h"
 #include "domains/movement/movement_system.h"
+#include "domains/movement/movement_walk_subtile.h"
 
 #include <algorithm>
 #include <chrono>
@@ -43,6 +44,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -379,19 +381,33 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
     return true;
 }
 
-void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos,
-                           const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &dest_loc_abs,
-                           const bool furniture_move, const WalkGrabState &grab_st,
-                           const character_action_guard &lifetime,
-                           ccb::sim::WorldMutationLog *const log, WalkStepProfiler &prof )
+void commit_walk_position(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &dest_loc_abs,
+    const bool furniture_move, const WalkGrabState &grab_st,
+    const character_action_guard &lifetime,
+    ccb::sim::WorldMutationLog *const log, WalkStepProfiler &prof,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
 {
     tripoint_bub_ms oldpos = pos;
-    const tripoint_abs_ms old_abs_pos = here.get_abs( oldpos );
+    const tripoint_abs_ms old_abs_pos = who.pos_abs();
     const bool moving = dest_loc != oldpos;
+    const detail::SubtileWalkBoardState board_st =
+        detail::prepare_subtile_walk_board_state( who, here, pos, subtile_plan );
+
     const point_rel_sm submap_shift = ccb::internal::game_split::place_character( who, dest_loc );
     prof.mark( prof.place_ms );
     const point_rel_ms ms_shift = coords::project_to<coords::ms>( submap_shift );
     oldpos = oldpos - ms_shift.raw();
+    if( !lifetime ) {
+        return;
+    }
+    const bool did_move_or_slide = board_st.is_same_tile_slide || who.pos_abs() != old_abs_pos;
+    if( !did_move_or_slide ) {
+        detail::restore_subtile_walk_on_abort( who, here, board_st );
+        return;
+    }
+    detail::finalize_subtile_walk_board_state( who, here, board_st, subtile_plan, log );
     if( !lifetime ) {
         return;
     }
@@ -457,13 +473,19 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     prof.mark( prof.on_move_ms );
 }
 
-bool check_walk_destination_passable( Character &who, map &here, const tripoint_bub_ms &pos,
-                                      const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
-                                      const std::function<bool( vehicle & )> &permitted_vehicle )
+bool check_walk_destination_passable(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+    const std::function<bool( vehicle & )> &permitted_vehicle,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
 {
     const std::vector<field_type_id> impassable_field_ids =
         ccb::domains::maps::get_impassable_field_type_ids_at( here, dest_loc );
-    if( ( !ccb::domains::maps::passable_skip_fields( here, dest_loc ) ||
+    const bool passable_base =
+        detail::is_clear_subtile_plan( subtile_plan )
+        ? detail::subtile_destination_floor_ok( here, dest_loc, subtile_plan )
+        : ccb::domains::maps::passable_skip_fields( here, dest_loc );
+    if( ( !passable_base ||
           ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
         !grab_st.pushing && !grab_st.shifting_furniture ) {
         const optional_vpart_position vp_there = here.veh_at( dest_loc );
@@ -490,11 +512,13 @@ bool check_walk_destination_passable( Character &who, map &here, const tripoint_
     return true;
 }
 
-bool check_walk_vehicle_permissions( Character &who, map &here, const tripoint_bub_ms &pos,
-                                     const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
-                                     const walk_move_choices *const choices,
-                                     const std::function<bool()> &still_at_origin,
-                                     const std::function<bool( vehicle & )> &permitted_vehicle )
+bool check_walk_vehicle_permissions(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+    const walk_move_choices *const choices,
+    const std::function<bool()> &still_at_origin,
+    const std::function<bool( vehicle & )> &permitted_vehicle,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
 {
     if( const optional_vpart_position vp_grab = here.veh_at( pos + who.body_state().grab_point );
         choices && vp_grab && who.get_grab_type() == object_type::VEHICLE &&
@@ -506,30 +530,43 @@ bool check_walk_vehicle_permissions( Character &who, map &here, const tripoint_b
         vp_there && !permitted_vehicle( vp_there->vehicle() ) ) {
         return false;
     }
+    if( detail::is_clear_subtile_plan( subtile_plan ) && subtile_plan->target_vehicle != nullptr ) {
+        if( vehicle *const tveh = vehicle::find_vehicle_by_uid(
+                here, subtile_plan->target_vehicle->uid().get_value() );
+            tveh != nullptr && !permitted_vehicle( *tveh ) ) {
+            return false;
+        }
+    }
     if( !still_at_origin() ) {
         return false;
     }
-    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
-        who.is_mounted() && !grab_st.pushing && vp_there ) {
+    const bool entering_vehicle_target =
+        here.veh_at( dest_loc ).has_value() ||
+        ( detail::is_clear_subtile_plan( subtile_plan ) && subtile_plan->target_part_idx >= 0 );
+    if( who.is_mounted() && !grab_st.pushing && entering_vehicle_target ) {
         who.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
         return false;
     }
     return true;
 }
 
-bool verify_walk_state_after_hooks( Character &who, map &here, const tripoint_bub_ms &pos,
-                                    const tripoint_bub_ms &dest_loc, bool furniture_move,
-                                    const WalkGrabState &grab_st,
-                                    const std::function<bool()> &still_at_origin,
-                                    const vehicle *&grabbed_vehicle,
-                                    std::vector<field_type_id> &impassable_field_ids )
+bool verify_walk_state_after_hooks(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const tripoint_bub_ms &dest_loc, bool furniture_move,
+    const WalkGrabState &grab_st, const std::function<bool()> &still_at_origin,
+    const vehicle *&grabbed_vehicle, std::vector<field_type_id> &impassable_field_ids,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
 {
     const optional_vpart_position vp_grab_now = here.veh_at( pos + who.body_state().grab_point );
     grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
     impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, dest_loc );
+    const bool passable_base =
+        detail::is_clear_subtile_plan( subtile_plan )
+        ? detail::subtile_destination_floor_ok( here, dest_loc, subtile_plan )
+        : ccb::domains::maps::passable_skip_fields( here, dest_loc );
     if( !still_at_origin() ||
         ( !grab_st.pushing && !grab_st.shifting_furniture &&
-          ( !ccb::domains::maps::passable_skip_fields( here, dest_loc ) ||
+          ( !passable_base ||
             ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
         return false;
     }
@@ -548,15 +585,16 @@ bool verify_walk_state_after_hooks( Character &who, map &here, const tripoint_bu
     return true;
 }
 
-bool resolve_walk_cost_and_grab( Character &who, map &here, const tripoint_bub_ms &pos,
-                                 const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
-                                 const vehicle *const grabbed_vehicle,
-                                 const std::vector<field_type_id> &impassable_field_ids,
-                                 const bool via_ramp, const bool furniture_move,
-                                 const int climb_cost, const tripoint_abs_ms &original_position,
-                                 const walk_move_choices *const choices,
-                                 const std::function<bool()> &still_at_origin,
-                                 ccb::sim::WorldMutationLog *const log, bool &out_result )
+bool resolve_walk_cost_and_grab(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+    const vehicle *const grabbed_vehicle,
+    const std::vector<field_type_id> &impassable_field_ids,
+    const bool via_ramp, const bool furniture_move, const int climb_cost,
+    const tripoint_abs_ms &original_position, const walk_move_choices *const choices,
+    const std::function<bool()> &still_at_origin,
+    ccb::sim::WorldMutationLog *const log, bool &out_result,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
 {
     const int mcost_from = here.move_cost( pos );
     int modifier = 0;
@@ -564,10 +602,25 @@ bool resolve_walk_cost_and_grab( Character &who, map &here, const tripoint_bub_m
         ( pos + who.body_state().grab_point ) == dest_loc ) {
         modifier = -here.furn( dest_loc ).obj().movecost;
     }
-    const int mcost = ccb::domains::maps::combined_movecost( here, pos, dest_loc,
-                      grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
-                      !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
-    if( !furniture_move &&
+    const bool ignore_fields = !impassable_field_ids.empty() &&
+                               who.is_immune_fields( impassable_field_ids );
+    const bool is_same_tile_slide = detail::is_clear_subtile_plan( subtile_plan ) &&
+                                    subtile_plan->is_same_tile_slide;
+    const vehicle *const ignored_veh = grab_st.grabbed ? grabbed_vehicle : nullptr;
+    const bool use_subtile_cost =
+        detail::is_clear_subtile_plan( subtile_plan ) &&
+        ( is_same_tile_slide || subtile_plan->target_part_idx >= 0 ||
+          here.move_cost( dest_loc, ignored_veh, ignore_fields ) == 0 );
+    int mcost = use_subtile_cost
+                ? detail::compute_subtile_fallback_movecost(
+                    here, pos, dest_loc, ignored_veh, modifier, ignore_fields, *subtile_plan )
+                : ccb::domains::maps::combined_movecost(
+                    here, pos, dest_loc, ignored_veh, modifier, false, via_ramp, ignore_fields );
+    if( mcost == 0 && detail::is_clear_subtile_plan( subtile_plan ) ) {
+        mcost = detail::compute_subtile_fallback_movecost(
+                    here, pos, dest_loc, ignored_veh, modifier, ignore_fields, *subtile_plan );
+    }
+    if( !furniture_move && !is_same_tile_slide &&
         ccb::internal::game_split::dispatch_grabbed_move( who, dest_loc - pos, via_ramp, false,
                 choices ) ) {
         detail::record_move_mutation( log, who, original_position, who.pos_abs() );
@@ -592,6 +645,40 @@ bool resolve_walk_cost_and_grab( Character &who, map &here, const tripoint_bub_m
         return false;
     }
     return true;
+}
+
+bool check_walk_dest_occupancy(
+    Character &who, map &here, creature_tracker *const creatures,
+    const tripoint_bub_ms &effective_dest, const bool is_same_tile_slide,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const active_plan )
+{
+    if( is_same_tile_slide || creatures == nullptr ) {
+        return true;
+    }
+    const Character *const occ = creatures->creature_at<Character>( effective_dest );
+    return occ == nullptr || occ == &who ||
+           detail::can_share_subtile_vehicle_tile( here, who, *occ, active_plan );
+}
+
+bool validate_walk_entry_preconditions(
+    Character &who, map &here, creature_tracker *const creatures,
+    const tripoint_bub_ms &effective_dest, const bool furniture_move,
+    const bool is_same_tile_slide, const walk_move_choices *const choices,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const active_plan )
+{
+    if( !here.inbounds( effective_dest ) ||
+        ( north_america::elevation_active( here.world() ) &&
+          !north_america::within_altitude_limits(
+              north_america::altitude_at( here, effective_dest ) ) ) ) {
+        return false;
+    }
+    if( !furniture_move && who.get_grab_type() != object_type::NONE &&
+        !ccb::domains::character::validate_grab( who, here ) ) {
+        who.grab( object_type::NONE );
+    }
+    return check_walk_dest_occupancy( who, here, creatures, effective_dest, is_same_tile_slide,
+                                      active_plan ) &&
+           detail::check_subtile_seat_unoccupied( who, here, choices, active_plan );
 }
 
 } // namespace
@@ -624,31 +711,34 @@ const MovementSystem &default_movement_system()
     return instance;
 }
 
-bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_loc,
-                                   const bool via_ramp, const bool furniture_move,
-                                   const walk_move_choices *const choices,
-                                   ccb::sim::WorldMutationLog *const log,
-                                   const bool climb_slope ) const
+bool MovementSystem::execute_walk(
+    Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp,
+    const bool furniture_move, const walk_move_choices *const choices,
+    ccb::sim::WorldMutationLog *const log, const bool climb_slope,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan ) const
 {
     WalkStepProfiler prof;
     map &here = who.active_map();
     creature_tracker *const creatures = who.world() != nullptr ? who.world()->creatures() : nullptr;
     const character_action_guard lifetime( who );
-    if( !lifetime || !here.inbounds( dest_loc ) ||
-        ( north_america::elevation_active( here.world() ) &&
-          !north_america::within_altitude_limits(
-              north_america::altitude_at( here, dest_loc ) ) ) ) {
+    if( !lifetime ) {
         return false;
     }
-    if( !furniture_move && who.get_grab_type() != object_type::NONE &&
-        !ccb::domains::character::validate_grab( who, here ) ) {
-        who.grab( object_type::NONE );
-    }
-    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>
-                                    ( dest_loc ) : nullptr ) {
-        if( occupant != &who ) {
-            return false;
-        }
+    const tripoint_bub_ms pos = who.pos_bub( here );
+    std::optional<ccb::domains::vehicles::subtile::subtile_step_plan> fallback_plan;
+    const auto *const active_plan = detail::resolve_active_subtile_walk_plan(
+                                        who, here, pos, dest_loc, furniture_move,
+                                        subtile_plan, fallback_plan );
+    const bool clear_subtile = detail::is_clear_subtile_plan( active_plan );
+    const bool is_same_tile_slide = clear_subtile && active_plan->is_same_tile_slide;
+    const tripoint_bub_ms effective_dest =
+        clear_subtile
+        ? ( active_plan->is_threshold_step ? active_plan->landing_tile
+            : ( is_same_tile_slide ? pos : dest_loc ) )
+        : dest_loc;
+    if( !validate_walk_entry_preconditions( who, here, creatures, effective_dest, furniture_move,
+                                            is_same_tile_slide, choices, active_plan ) ) {
+        return false;
     }
     const tripoint_abs_ms original_position = who.pos_abs();
     const auto still_at_origin = [&]() {
@@ -665,72 +755,73 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return target.handle_potential_theft( who ) && still_at_origin();
     };
     if( who.has_flag( json_flag_PHASE_MOVEMENT ) ) {
-        ccb::internal::game_split::place_character( who, dest_loc );
+        ccb::internal::game_split::place_character( who, effective_dest );
         detail::record_move_mutation( log, who, original_position, who.pos_abs() );
         return true;
     }
-    if( !check_walk_passage_and_mount( who, here, dest_loc, via_ramp ) ) {
+    if( !check_walk_passage_and_mount( who, here, effective_dest, via_ramp ) ) {
         return false;
     }
-    const tripoint_bub_ms pos = who.pos_bub( here );
-    const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
+    const tripoint_abs_ms dest_loc_abs = here.get_abs( effective_dest );
     int climb_cost = 0;
-    if( !compute_walk_slope_climb_cost( who, here, pos, dest_loc, via_ramp, climb_slope,
+    if( !compute_walk_slope_climb_cost( who, here, pos, effective_dest, via_ramp, climb_slope,
                                         climb_cost ) ) {
         return false;
     }
-    const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, dest_loc, furniture_move );
-
-    if( !check_walk_destination_passable( who, here, pos, dest_loc, grab_st, permitted_vehicle ) ||
-        !check_walk_vehicle_permissions( who, here, pos, dest_loc, grab_st, choices,
-                                         still_at_origin, permitted_vehicle ) ) {
+    const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, effective_dest,
+                                  furniture_move );
+    if( active_plan != nullptr &&
+        active_plan->verdict != ccb::domains::vehicles::subtile::step_verdict::clear &&
+        !grab_st.pushing && !grab_st.shifting_furniture ) {
+        return false;
+    }
+    if( !check_walk_destination_passable( who, here, pos, effective_dest, grab_st,
+                                          permitted_vehicle, active_plan ) ||
+        !check_walk_vehicle_permissions( who, here, pos, effective_dest, grab_st, choices,
+                                         still_at_origin, permitted_vehicle, active_plan ) ) {
         return false;
     }
     prof.mark( prof.checks_ms );
     ccb::domains::character::set_underwater( who, false );
-    if( !dispatch_lua_try_move_hooks( who, pos, dest_loc, via_ramp, still_at_origin ) ) {
+    if( !dispatch_lua_try_move_hooks( who, pos, effective_dest, via_ramp, still_at_origin ) ) {
         return false;
     }
-
     const vehicle *grabbed_vehicle = nullptr;
     std::vector<field_type_id> impassable_field_ids;
-    if( !verify_walk_state_after_hooks( who, here, pos, dest_loc, furniture_move, grab_st,
-                                        still_at_origin, grabbed_vehicle, impassable_field_ids ) ) {
+    if( !verify_walk_state_after_hooks( who, here, pos, effective_dest, furniture_move, grab_st,
+                                        still_at_origin, grabbed_vehicle, impassable_field_ids,
+                                        active_plan ) ) {
         return false;
     }
     prof.mark( prof.hooks_ms );
-
     bool danger_handled = false;
-    if( !check_walk_dangers( who, here, dest_loc, choices, grab_st.shifting_furniture,
+    if( !is_same_tile_slide &&
+        !check_walk_dangers( who, here, effective_dest, choices, grab_st.shifting_furniture,
                              grab_st.pushing, danger_handled ) ) {
         return false;
     }
     if( danger_handled ) {
         return true;
     }
-    if( !still_at_origin() ) {
+    if( !still_at_origin() ||
+        !check_walk_dest_occupancy( who, here, creatures, effective_dest, is_same_tile_slide,
+                                    active_plan ) ) {
         return false;
     }
-    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>
-                                    ( dest_loc ) : nullptr ) {
-        if( occupant != &who ) {
-            return false;
-        }
-    }
-
     bool resolved_result = false;
     if( !resolve_walk_cost_and_grab(
-            who, here, pos, dest_loc, grab_st, grabbed_vehicle, impassable_field_ids,
+            who, here, pos, effective_dest, grab_st, grabbed_vehicle, impassable_field_ids,
             via_ramp, furniture_move, climb_cost, original_position, choices,
-            still_at_origin, log, resolved_result ) ) {
+            still_at_origin, log, resolved_result, active_plan ) ) {
         return resolved_result;
     }
     prof.mark( prof.cost_noise_ms );
-    if( !ccb::domains::grappling::prepare_drag( who, here, dest_loc ) ) {
+    if( !is_same_tile_slide &&
+        !ccb::domains::grappling::prepare_drag( who, here, effective_dest ) ) {
         return false;
     }
-    commit_walk_position( who, here, pos, dest_loc, dest_loc_abs, furniture_move, grab_st, lifetime,
-                          log, prof );
+    commit_walk_position( who, here, pos, effective_dest, dest_loc_abs, furniture_move, grab_st,
+                          lifetime, log, prof, active_plan );
     return true;
 }
 

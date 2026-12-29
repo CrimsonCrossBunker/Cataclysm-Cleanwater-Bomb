@@ -17,6 +17,11 @@ class monster;
 class turret_data;
 struct walk_move_choices;
 
+namespace ccb::domains::vehicles::subtile
+{
+struct subtile_step_plan;
+} // namespace ccb::domains::vehicles::subtile
+
 namespace avatar_action
 {
 
@@ -85,10 +90,12 @@ void use_item( Character &you, item_location &loc, std::string const &method = {
 /** Check if avatar is stealing a weapon. */
 bool check_stealing( Character &who, item &weapon );
 
-bool handle_subtile_vehicle_step( Character &you, map &m, const tripoint_bub_ms &you_pos,
-                                  const tripoint_bub_ms &dest_loc,
-                                  const walk_move_choices *choices, bool local_input,
-                                  const std::function<bool()> &at_origin, bool &out_result );
+bool handle_subtile_vehicle_step(
+    Character &you, map &m, const tripoint_bub_ms &you_pos,
+    const tripoint_bub_ms &dest_loc,
+    const walk_move_choices *choices, bool local_input,
+    const std::function<bool()> &at_origin, bool &out_result,
+    std::optional<ccb::domains::vehicles::subtile::subtile_step_plan> *out_plan = nullptr );
 } // namespace avatar_action
 
 #endif // CATA_SRC_AVATAR_ACTION_H

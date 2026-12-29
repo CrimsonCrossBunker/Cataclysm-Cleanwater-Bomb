@@ -22,6 +22,11 @@ namespace ccb::sim
 class WorldMutationLog;
 } // namespace ccb::sim
 
+namespace ccb::domains::vehicles::subtile
+{
+struct subtile_step_plan;
+} // namespace ccb::domains::vehicles::subtile
+
 namespace ccb::domains::movement
 {
 
@@ -38,10 +43,12 @@ class MovementSystem
                                          map &here,
                                          ccb::sim::WorldMutationLog *log = nullptr ) const;
 
-        bool execute_walk( Character &who, const tripoint_bub_ms &dest_loc, bool via_ramp,
-                           bool furniture_move, const walk_move_choices *choices,
-                           ccb::sim::WorldMutationLog *log = nullptr,
-                           bool climb_slope = false ) const;
+        bool execute_walk(
+            Character &who, const tripoint_bub_ms &dest_loc, bool via_ramp,
+            bool furniture_move, const walk_move_choices *choices,
+            ccb::sim::WorldMutationLog *log = nullptr, bool climb_slope = false,
+            const ccb::domains::vehicles::subtile::subtile_step_plan *subtile_plan =
+                nullptr ) const;
 
         void execute_vertical( Character &who, int movez, bool force, bool peeking,
                                const vertical_move_choices *choices,
