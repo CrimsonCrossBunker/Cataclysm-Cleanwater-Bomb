@@ -12,6 +12,7 @@
 #include "domains/creatures/monster_weather_dormancy.h"
 #include "domains/character/character.h"
 #include "domains/map/map.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/creatures/monster.h"
 namespace
 {
@@ -215,6 +216,10 @@ bool monster::melee_attack( Creature &target, float accuracy )
         return false;
     }
     if( !sees( here, target ) && !target.is_hallucination() ) {
+        return false;
+    }
+    if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+            here, pos_bub( here ), target.pos_bub( here ), &target ) ) {
         return false;
     }
     if( is_underwater() && !target.is_underwater() &&

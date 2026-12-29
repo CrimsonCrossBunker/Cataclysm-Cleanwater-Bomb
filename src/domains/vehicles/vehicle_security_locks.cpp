@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 
 #include <algorithm>
 #include <climits>
@@ -184,6 +185,71 @@ bool vehicle::has_broken_window_for_part( int part_index ) const
     }
     return false;
 }
+
+namespace
+{
+
+std::vector<int> candidate_parts_for_window_query( const vehicle &veh, const int part_index )
+{
+    const vehicle_part &target = veh.parts[part_index];
+    std::vector<int> result = veh.parts_at_relative( target.mount_pos3(), true, true );
+    if( veh.is_subtile() && target.info().has_flag( "DOOR" ) &&
+        !target.info().has_flag( "CABIN_WINDOW" ) ) {
+        for( const int elem : veh.parts_at_world_tile( target.precalc[0] ) ) {
+            const vehicle_part &vp = veh.parts[elem];
+            if( !vp.removed && vp.mount_level == target.mount_level &&
+                rl_dist( tripoint( vp.mount.raw(), 0 ), tripoint( target.mount.raw(), 0 ) ) <= 2 ) {
+                result.push_back( elem );
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+namespace ccb::domains::vehicles::subtile
+{
+
+bool has_unbroken_window_guard_for_part( const vehicle &veh, const int part_index )
+{
+    if( part_index < 0 || part_index >= veh.part_count() ) {
+        return false;
+    }
+    for( const int elem : candidate_parts_for_window_query( veh, part_index ) ) {
+        const vehicle_part &vp = veh.parts[elem];
+        if( !vp.removed && !vp.is_broken() && vp.info().has_flag( "NEEDS_WINDOW" ) &&
+            vp.info().has_flag( VPFLAG_ARMOR ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool has_open_cabin_window_for_part( const vehicle &veh, const int part_index )
+{
+    if( part_index < 0 || part_index >= veh.part_count() ) {
+        return false;
+    }
+    for( const int elem : candidate_parts_for_window_query( veh, part_index ) ) {
+        const vehicle_part &vp = veh.parts[elem];
+        if( !vp.removed && !vp.is_broken() && vp.info().has_flag( "CABIN_WINDOW" ) && vp.open ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool door_allows_melee_reach_through( const vehicle &veh, const int door_part_index )
+{
+    if( has_unbroken_window_guard_for_part( veh, door_part_index ) ) {
+        return false;
+    }
+    return veh.has_broken_window_for_part( door_part_index ) ||
+           has_open_cabin_window_for_part( veh, door_part_index );
+}
+
+} // namespace ccb::domains::vehicles::subtile
 
 bool vehicle::part_has_electronic_lock( int part_index ) const
 {
