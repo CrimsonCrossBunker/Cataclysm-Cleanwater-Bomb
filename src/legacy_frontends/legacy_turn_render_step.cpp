@@ -216,10 +216,11 @@ std::shared_ptr<const ccb::session::RenderWeatherSnapshot> capture_weather_overl
     static thread_local int s_weather_last_z = 0;
     static thread_local std::mt19937 s_weather_rng( 0x5eed1234u );
     const auto now = std::chrono::steady_clock::now();
+    const int weather_interval_ms = ccb::sim::session::is_activity_progress_active() ? 45 : 125;
     const bool due = !s_weather_cache || s_weather_last_id != wid ||
                      s_weather_last_z != g_inst.ter_view_p.z() ||
                      std::chrono::duration_cast<std::chrono::milliseconds>(
-                         now - s_weather_last ).count() >= 125;
+                         now - s_weather_last ).count() >= weather_interval_ms;
     if( !due ) {
         return s_weather_cache;
     }

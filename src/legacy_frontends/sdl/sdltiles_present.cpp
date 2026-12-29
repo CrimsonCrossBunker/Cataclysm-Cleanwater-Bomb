@@ -379,53 +379,7 @@ void refresh_display()
 #endif
     draw_gamepad_radial_menu();
     ccb::frame_profiler::draw_perf_overlay();
-    {
-        const ccb::sim::session::LoadingProgressSnapshot prog =
-            ccb::sim::session::read_loading_progress();
-        if( prog.active && sdltiles_shared::renderer && sdltiles_shared::font &&
-            sdltiles_shared::geometry ) {
-            int rw = 0;
-            int rh = 0;
-            GetRenderCoordinateSpaceSize( sdltiles_shared::renderer, &rw, &rh );
-            if( rw > 0 && rh > 0 ) {
-                const int box_w = std::min( 420, std::max( 220, rw / 2 ) );
-                const int box_h = std::max( 52, sdltiles_shared::font->height * 2 + 24 );
-                const int x0 = ( rw - box_w ) / 2;
-                const int y0 = std::max( 16, rh - box_h - 48 );
-                SDL_BlendMode prev_blend = SDL_BLENDMODE_NONE;
-                GetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
-                SetRenderDrawBlendMode( sdltiles_shared::renderer, SDL_BLENDMODE_BLEND );
-                sdltiles_shared::geometry->rect(
-                    sdltiles_shared::renderer, SDL_Rect{ x0, y0, box_w, box_h },
-                    SDL_Color{ 14, 18, 28, 225 } );
-                SetRenderDrawColor( sdltiles_shared::renderer, 110, 150, 200, 210 );
-                const SDL_Rect border{ x0, y0, box_w, box_h };
-                RenderDrawRect( sdltiles_shared::renderer, &border );
-                const std::string caption = prog.label.empty() ? std::string( "Loading..." ) : prog.label;
-                sdltiles_shared::draw_string(
-                    *sdltiles_shared::font, sdltiles_shared::renderer, caption,
-                    point( x0 + 12, y0 + 8 ),
-                    static_cast<unsigned char>( c_white.to_color_pair_index() ) );
-                if( prog.total > 0 ) {
-                    const int bar_x = x0 + 12;
-                    const int bar_y = y0 + sdltiles_shared::font->height + 16;
-                    const int bar_w = std::max( 40, box_w - 24 );
-                    const int bar_h = 10;
-                    sdltiles_shared::geometry->rect(
-                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, bar_w, bar_h },
-                        SDL_Color{ 40, 48, 66, 220 } );
-                    const float ratio = std::clamp(
-                                            static_cast<float>( prog.completed ) / static_cast<float>( prog.total ),
-                                            0.0f, 1.0f );
-                    const int fill_w = std::max( 1, static_cast<int>( bar_w * ratio ) );
-                    sdltiles_shared::geometry->rect(
-                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, fill_w, bar_h },
-                        SDL_Color{ 90, 180, 255, 240 } );
-                }
-                SetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
-            }
-        }
-    }
+    draw_progress_overlays();
     int64_t present_dur_us = 0;
     {
         ccb::frame_profiler::scoped_phase prof_present( ccb::frame_profiler::frame_phase::present );
@@ -735,6 +689,11 @@ bool present_published_gameplay_frame_from_ui_loop()
             ccb::sim::session::signal_key_interrupt_from_ui();
         }
 #endif
+        SDL_Event pad_peek[1];
+        if( SDL_PeepEvents( pad_peek, 1, SDL_PEEKEVENT,
+                            SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_DOWN ) > 0 ) {
+            ccb::sim::session::signal_key_interrupt_from_ui();
+        }
         SDL_Event quit_ev;
         if( SDL_PeepEvents( &quit_ev, 1, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT ) > 0 ) {
             ccb::sim::session::signal_cancel_from_ui();
@@ -749,9 +708,10 @@ bool present_published_gameplay_frame_from_ui_loop()
     if( renderer_should_abort_frame() || renderer_coordinator.lifecycle_paused() ) {
         return false;
     }
-    static bool last_loading = false, last_gp_overlay = false;
+    static bool last_loading = false, last_gp_overlay = false, last_activity_progress = false;
     static std::uint64_t last_gp_present_seq = 0;
     const bool loading_now = ccb::sim::session::read_loading_progress().active;
+    const bool activity_now = ccb::sim::session::is_activity_progress_active();
     const bool gp_overlay = gamepad::is_active() &&
                             ( gamepad::get_left_stick_direction() != gamepad::direction::NONE ||
                               ( gamepad::is_alt_held() &&
@@ -759,7 +719,8 @@ bool present_published_gameplay_frame_from_ui_loop()
     bool force_present = renderer_recovery_redraw_pending() ||
                          display_present_seq != last_gp_present_seq || !get_shockwaves().empty() ||
                          ccb::frame_profiler::profiler().overlay_enabled() || loading_now ||
-                         last_loading || gp_overlay || last_gp_overlay;
+                         last_loading || activity_now || last_activity_progress ||
+                         gp_overlay || last_gp_overlay;
 #if defined(__ANDROID__)
     static bool last_android_overlay = false;
     const bool android_overlay = finger_down_time > 0 ||
@@ -776,6 +737,7 @@ bool present_published_gameplay_frame_from_ui_loop()
         return false;
     }
     last_loading = loading_now;
+    last_activity_progress = activity_now;
     last_gp_overlay = gp_overlay;
 #if defined(__ANDROID__)
     last_android_overlay = android_overlay;

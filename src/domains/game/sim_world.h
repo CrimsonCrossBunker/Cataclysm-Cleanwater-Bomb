@@ -118,7 +118,8 @@ struct SimWorld {
     std::unique_ptr<ccb::sim::SimConfig> sim_config_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::SimulationRegion> primary_region_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::IWorldSimOps> sim_ops_ptr; // NOLINT(cata-serialize)
-    std::unique_ptr<ccb::sim::session::ISessionDomainOps> session_domain_ops_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<ccb::sim::session::ISessionDomainOps>
+    session_domain_ops_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::session::IMpSessionHooks> mp_hooks_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<mapbuffer> owned_submaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<overmapbuffer> owned_overmaps_ptr; // NOLINT(cata-serialize)
@@ -163,6 +164,12 @@ struct SimWorld {
     std::chrono::steady_clock::time_point last_wait_overlay_redraw{}; // NOLINT(cata-serialize)
     std::chrono::steady_clock::time_point last_wait_terrain_redraw{}; // NOLINT(cata-serialize)
     std::chrono::steady_clock::time_point last_async_render_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_async_sidebar_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_ff_hud_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point ff_rate_sample_wall{}; // NOLINT(cata-serialize)
+    int ff_rate_sample_turn = 0; // NOLINT(cata-serialize)
+    float ff_smoothed_speed_x = 0.0f; // NOLINT(cata-serialize)
+    int ff_adaptive_render_interval_ms = 16; // NOLINT(cata-serialize)
     int moves_since_last_save = 0; // NOLINT(cata-serialize)
     std::time_t last_save_timestamp = 0; // NOLINT(cata-serialize)
 
@@ -178,8 +185,10 @@ struct SimWorld {
 
     // Shared runtime UI-state mirrors accessed by sim world ops and bound by legacy game shell.
     bool is_looking = false; // NOLINT(cata-serialize)
-    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> async_anim_layer_curses; // NOLINT(cata-serialize)
-    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> blink_layer_curses; // NOLINT(cata-serialize)
+    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>>
+            async_anim_layer_curses; // NOLINT(cata-serialize)
+    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>>
+            blink_layer_curses; // NOLINT(cata-serialize)
     bool blink_active_phase = true; // NOLINT(cata-serialize)
     bool vehicle_guidance = false; // NOLINT(cata-serialize)
     std::optional<action_id> displaying_overlays; // NOLINT(cata-serialize)

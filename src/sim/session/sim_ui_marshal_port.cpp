@@ -93,6 +93,34 @@ LoadingProgressSnapshot read_loading_progress() noexcept
     }
 }
 
+void set_activity_progress( const ActivityProgressSnapshot &snap ) noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->set_activity_progress( snap );
+    }
+}
+
+void clear_activity_progress() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->set_activity_progress( ActivityProgressSnapshot{} );
+    }
+}
+
+ActivityProgressSnapshot read_activity_progress() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        return m->read_activity_progress();
+    }
+    return {};
+}
+
+bool is_activity_progress_active() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->is_activity_progress_active();
+}
+
 ScopedLoadingProgress::ScopedLoadingProgress(
     const std::string_view label, const int completed, const int total ) noexcept
     : active_( true )

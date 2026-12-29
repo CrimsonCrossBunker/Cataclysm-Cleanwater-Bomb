@@ -1,4 +1,5 @@
 #include "domains/game/do_turn.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
@@ -392,10 +393,19 @@ void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,
                zero_move_steps++ < 16 ) ) ) {
         if( poll_interrupt && u.get_moves() > 0 ) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+            const bool async_ff_active = ccb::sim::session::is_activity_progress_active();
+            bool interrupt_signaled = false;
+            if( async_ff_active ) {
+                const bool key_int = ccb::sim::session::consume_key_interrupt_from_sim();
+                const bool cancel_int = ccb::sim::session::consume_cancel_from_sim();
+                interrupt_signaled = key_int || cancel_int;
+            }
+            const bool periodic_poll =
+                !async_ff_active && now - last_poll >= std::chrono::milliseconds( 100 );
             // A charge advances one tile per actor call.  Poll at every tile so a
             // fast mount cannot consume all four steps before cancellation input.
-            if( u.mind().activity.id() == ACT_MOUNTED_CHARGE ||
-                now - last_poll >= std::chrono::milliseconds( 100 ) ) {
+            if( u.mind().activity.id() == ACT_MOUNTED_CHARGE || interrupt_signaled ||
+                periodic_poll ) {
                 ::handle_key_blocking_activity( 0 );
                 last_poll = std::chrono::steady_clock::now();
                 if( !u.mind().activity || u.get_moves() <= 0 ) {
