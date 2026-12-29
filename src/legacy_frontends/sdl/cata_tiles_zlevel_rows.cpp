@@ -330,6 +330,11 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
         m_zlev_tint_bound = false;
     } );
 
+    if( !smooth_lighting_active &&
+        m_vehicle_prepass_snapshot_gen != snap.header.snapshot_generation ) {
+        prepare_subtile_vehicles_prepass( snap );
+    }
+
     tile_preparation::frame::lease preparation_lease = acquire_and_run_tile_preparation(
                 snap, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
     const bool captured_frame = static_cast<bool>( preparation_lease );
@@ -352,11 +357,12 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
         lit_ground_dy = divide_round_down( -( cur_zlevel - center.z() ) * zlevel_height * tile_width,
                                            tileset_ptr->get_tile_width() );
         lit_level_height_3d = ( cur_zlevel - center.z() ) * zlevel_height;
+        build_vehicle_z_cell_visibility( snap, cur_zlevel, cur_any_tile_range );
         draw_zlevel_rows( snap, center, cur_zlevel, cur_any_tile_range, zlev_has_color,
                           iso, shader_tint, captured_frame, do_draw_shadow, drawing_layers,
                           preparation_index, row_sprites, row_tinted,
                           command_frame, draw_aborted, invalid_silhouette_sprite );
-        flush_subtile_pass_for_z();
+        flush_subtile_pass_for_z( cur_zlevel, center.z() );
         draw_deferred_glide_vparts_for_z( false );
         draw_deferred_glide_critters_for_z();
         draw_deferred_glide_vparts_for_z( true );
@@ -471,6 +477,9 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         const unsigned required_layer = sparse_layer_for( f );
         if( f == &cata_tiles::draw_furniture && cur_zlevel >= 0 ) {
             draw_ground_snow_row( snap, cur_zlevel, center.z(), iso, row_sprites );
+        }
+        if( f == &cata_tiles::draw_field_or_item ) {
+            draw_composited_vehicles_floor_for_row( snap, cur_zlevel, center.z(), row_sprites );
         }
         const bool track_bounds = !iso && f != &cata_tiles::draw_zone_mark &&
                                   f != &cata_tiles::draw_zombie_revival_indicators;

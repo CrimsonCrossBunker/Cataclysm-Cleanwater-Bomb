@@ -115,8 +115,10 @@ mod_tileset::mod_tileset( const cata_path &new_base_path, std::string owner,
 
 bool mod_tileset::is_compatible( const std::string &tileset_id ) const
 {
-    const auto iter = std::find( compatibility.begin(), compatibility.end(), tileset_id );
-    return iter != compatibility.end();
+    return std::any_of( compatibility.begin(), compatibility.end(),
+    [&tileset_id]( const std::string & entry ) {
+        return entry == "*" || entry == tileset_id;
+    } );
 }
 
 void mod_tileset::add_compatible_tileset( const std::string &tileset_id )

@@ -483,9 +483,16 @@ std::array<lit_vertex, 4> lit_quad( const lit_quad_params &p )
     }
     const float cx = ( x0 + x1 ) / 2.0f;
     const float cy = ( y0 + y1 ) / 2.0f;
+    const bool has_arbitrary_angle = std::abs( p.angle_deg ) > 1e-4;
+    const double rad = has_arbitrary_angle ? p.angle_deg * ( 3.14159265358979323846 / 180.0 ) : 0.0;
+    const float cs = has_arbitrary_angle ? static_cast<float>( std::cos( rad ) ) : 1.0f;
+    const float sn = has_arbitrary_angle ? static_cast<float>( std::sin( rad ) ) : 0.0f;
     const auto place = [&]( const float x, const float y ) {
         const float dx = x - cx;
         const float dy = y - cy;
+        if( has_arbitrary_angle ) {
+            return std::array<float, 2> { cx + dx * cs - dy * sn, cy + dx * sn + dy * cs };
+        }
         switch( p.turn ) {
             case quarter_turn::clockwise:
                 return std::array<float, 2> { cx - dy, cy + dx };

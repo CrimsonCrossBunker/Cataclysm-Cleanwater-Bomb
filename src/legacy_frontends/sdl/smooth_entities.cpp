@@ -23,9 +23,18 @@ struct smooth_actor_track {
     bool active = false;
 };
 
+struct smooth_angle_track {
+    double cur_deg = 0.0;
+    uint64_t last_frame_id = 0;
+    int64_t last_seen_ms = 0;
+    double cached_deg = 0.0;
+    bool active = false;
+};
+
 struct smooth_entities_state {
     std::unordered_map<std::uintptr_t, smooth_actor_track> creatures;
     std::unordered_map<std::uintptr_t, smooth_actor_track> vehicles;
+    std::unordered_map<std::uintptr_t, smooth_angle_track> vehicle_angles;
     uint64_t frame_id = 0;
     int64_t now_ms = 0;
     int64_t dt_ms = 0;
@@ -45,8 +54,8 @@ struct smooth_entities_state {
 
 smooth_entities_state g_entities;
 
-void prune_stale_tracks( std::unordered_map<std::uintptr_t, smooth_actor_track> &tracks,
-                         const int64_t now_ms )
+template<typename TrackMap>
+void prune_stale_tracks( TrackMap &tracks, const int64_t now_ms )
 {
     for( auto it = tracks.begin(); it != tracks.end(); ) {
         if( now_ms - it->second.last_seen_ms > 350 ) {
@@ -55,6 +64,24 @@ void prune_stale_tracks( std::unordered_map<std::uintptr_t, smooth_actor_track> 
             ++it;
         }
     }
+}
+
+double wrap_angle_delta_deg( const double delta )
+{
+    double d = std::fmod( delta + 180.0, 360.0 );
+    if( d < 0.0 ) {
+        d += 360.0;
+    }
+    return d - 180.0;
+}
+
+double normalize_angle_360( const double deg )
+{
+    double d = std::fmod( deg, 360.0 );
+    if( d < 0.0 ) {
+        d += 360.0;
+    }
+    return d;
 }
 
 point offset_tiles_to_px( const double ex, const double ey, const int tile_w,
@@ -291,6 +318,7 @@ void smooth_entities_begin_frame(
 
     prune_stale_tracks( g_entities.creatures, g_entities.now_ms );
     prune_stale_tracks( g_entities.vehicles, g_entities.now_ms );
+    prune_stale_tracks( g_entities.vehicle_angles, g_entities.now_ms );
 }
 
 point smooth_subtile_offset_px(
@@ -392,6 +420,52 @@ point smooth_vehicle_offset_px_exact(
                true, prev_x, prev_y, target_z );
 }
 
+double smooth_vehicle_angle_deg_exact(
+    const std::uint64_t stable_id, const double prev_face_deg, const double face_deg,
+    const bool is_player_vehicle )
+{
+    ( void )is_player_vehicle;
+    const double target_deg = normalize_angle_360( face_deg );
+    if( !smooth_entities_enabled() || stable_id == 0 ) {
+        return target_deg;
+    }
+    const std::uintptr_t key = static_cast<std::uintptr_t>( stable_id );
+    smooth_angle_track &track = g_entities.vehicle_angles[key];
+    if( track.last_frame_id == g_entities.frame_id ) {
+        return track.cached_deg;
+    }
+    const bool first_seen = track.last_frame_id == 0;
+    const double prev_norm = normalize_angle_360( prev_face_deg );
+    const double init_delta = wrap_angle_delta_deg( target_deg - prev_norm );
+    const bool prev_differs = std::abs( init_delta ) > 1e-4 && std::abs( init_delta ) <= 179.0;
+    if( first_seen ) {
+        track.cur_deg = prev_differs ? prev_norm : target_deg;
+    }
+    track.last_frame_id = g_entities.frame_id;
+    track.last_seen_ms = g_entities.now_ms;
+
+    if( first_seen && !prev_differs ) {
+        track.cur_deg = target_deg;
+        track.cached_deg = target_deg;
+        track.active = false;
+        return target_deg;
+    }
+
+    const double shortest_delta = wrap_angle_delta_deg( target_deg - track.cur_deg );
+    track.cur_deg = normalize_angle_360( track.cur_deg + shortest_delta * g_entities.alpha );
+    const double remaining = wrap_angle_delta_deg( target_deg - track.cur_deg );
+    if( std::abs( remaining ) < 0.08 ) {
+        track.cur_deg = target_deg;
+        track.cached_deg = target_deg;
+        track.active = false;
+        return target_deg;
+    }
+    track.active = true;
+    track.cached_deg = track.cur_deg;
+    g_entities.any_active = true;
+    return track.cached_deg;
+}
+
 bool smooth_entities_active()
 {
     return smooth_entities_enabled() && g_entities.any_active;
@@ -401,6 +475,7 @@ void smooth_entities_snap_all()
 {
     g_entities.creatures.clear();
     g_entities.vehicles.clear();
+    g_entities.vehicle_angles.clear();
     g_entities.any_active = false;
     g_entities.independent_last_ms.reset();
 }

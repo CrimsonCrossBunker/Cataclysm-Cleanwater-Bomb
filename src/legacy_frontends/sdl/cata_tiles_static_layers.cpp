@@ -140,7 +140,7 @@ sprite_geometry_input build_sprite_geometry_input(
     geometry_input.isometric = isometric;
     geometry_input.allow_diagonal_rotation = allow_diagonal_rota;
     geometry_input.calculate_opaque_bounds = track_bounds;
-    if( geometry_input.calculate_opaque_bounds ) {
+    if( sprite_tex ) {
         const SDL_Rect opaque = sprite_tex->get_opaque_rect();
         geometry_input.source_opaque_bounds = {
             point( opaque.x, opaque.y ), point( opaque.w, opaque.h )
@@ -149,22 +149,37 @@ sprite_geometry_input build_sprite_geometry_input(
     return geometry_input;
 }
 
+std::optional<size_t> resolve_tile_mask_fg( const tile_type &tile, const bool rota_fg )
+{
+    if( rota_fg && tile.mask_fg.has_value() && *tile.mask_fg >= 0 ) {
+        return static_cast<size_t>( *tile.mask_fg );
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
-const texture *cata_tiles::resolve_lit_and_graded_sprite( const int sprite_index,
-        const tile_render_params &rp, const cata_shader::variant_kind variant,
-        const bool shader_bound )
+const texture *cata_tiles::resolve_lit_and_graded_sprite(
+    const int sprite_index, const tile_render_params &rp,
+    const cata_shader::variant_kind variant, const bool shader_bound,
+    const std::optional<size_t> mask_fg )
 {
     const texture *sprite_tex = tileset_ptr->get_tile( sprite_index );
     if( rp.tint ) {
-        if( const texture *tinted = tileset_ptr->get_tinted_tile(
-                                        renderer, sprite_index, *rp.tint, sprite_tex ) ) {
+        const texture *tinted =
+            mask_fg.has_value()
+            ? tileset_ptr->get_masked_tinted_tile(
+                renderer, static_cast<size_t>( sprite_index ), mask_fg,
+                rp.tint, std::nullopt, false )
+            : tileset_ptr->get_tinted_tile(
+                renderer, sprite_index, *rp.tint, sprite_tex );
+        if( tinted != nullptr ) {
             sprite_tex = tinted;
         } else if( renderer_boundary_recovery_pending() ||
                    display_buffer_scope_recovery_pending() ) {
             display_buffer_scope_signal_recovery_required();
             throw std::runtime_error(
-                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
+                "cata_tiles::draw_sprite_at: tint lost render target boundary" );
         }
     }
     if( rp.color_grading && rp.color_grading->active() ) {
@@ -263,7 +278,8 @@ bool cata_tiles::draw_sprite_at(
     }
 
     const bool allow_subtile_angle = !is_isometric() && pending_part_exact_angle_deg_.has_value() &&
-                                     rp.tint.has_value() == pending_part_tint_.has_value();
+                                     rp.tint.has_value() == pending_part_tint_.has_value() &&
+                                     ( tile.rotates || tile.spec_version >= 2 );
     bool rotate_sprite = false;
     const int sprite_num = pick_rotation_for_sprite( *picked, rota_fg, rota,
                            allow_subtile_angle, rotate_sprite );
@@ -282,10 +298,9 @@ bool cata_tiles::draw_sprite_at(
 
     const cata_shader::variant_kind variant = compute_variant_kind( rp.ll,
             rp.use_night_vision_tiles );
-    const bool use_subtile_angle = rotate_sprite && pending_part_exact_angle_deg_.has_value();
     const bool scene_lit = smooth_lighting::lit_path_for( smooth_lighting_active,
                            rp.light == draw_light::scene, lit_extent.covers( rp.pos ) ) &&
-                           !allow_diagonal_rota && !use_subtile_angle;
+                           !allow_diagonal_rota;
     const bool shown_unlit = smooth_lighting_active && !scene_lit;
     if( test_draw_light_log && test_draw_id ) {
         test_draw_light_log->push_back( { *test_draw_id, rp.light,
@@ -313,7 +328,8 @@ bool cata_tiles::draw_sprite_at(
 
     const auto [sprite_tex, effective_offset] = resolve_warped_sprite_with_guard(
                 renderer, *tileset_ptr, active_uv_warp_,
-                resolve_lit_and_graded_sprite( sprite_index, rp, variant, shader_bound ),
+                resolve_lit_and_graded_sprite( sprite_index, rp, variant, shader_bound,
+                        resolve_tile_mask_fg( tile, rota_fg ) ),
                 tile, retract, offset );
     int width = 0;
     int height = 0;
@@ -344,6 +360,10 @@ bool cata_tiles::draw_sprite_at(
     apply_sprite_lighting_command( tile, rp, sprite_tex, p, destination, render_turn, render_flip,
                                    width, height, retract, height_3d, effective_offset, variant,
                                    shader_bound, command );
+    if( command.lighting && render_turn == smooth_lighting::quarter_turn::none &&
+        std::abs( geometry.angle ) > 1e-4 ) {
+        command.lighting->angle_deg = geometry.angle;
+    }
     if( pending_gray_overlay_ ) {
         const SDL_Color &color = *pending_gray_overlay_;
         command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b,
@@ -371,7 +391,8 @@ bool cata_tiles::draw_tile_at(
     const point &offset, bool allow_diagonal_rota )
 {
     int fake_int = height_3d;
-    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground ) {
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground &&
+        !tile.suppress_parasitic_bg ) {
         draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
                         retract, fake_int, offset, allow_diagonal_rota );
     }

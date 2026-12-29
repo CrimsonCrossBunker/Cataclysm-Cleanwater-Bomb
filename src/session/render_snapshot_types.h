@@ -18,6 +18,11 @@
 #include "domains/systems/coordinates.h"
 #include "session/spsc_event_ring.h"
 
+namespace ccb::domains::vehicles::render_plan
+{
+struct vehicle_render_plan;
+} // namespace ccb::domains::vehicles::render_plan
+
 namespace ccb::session
 {
 
@@ -130,7 +135,12 @@ struct RenderVehicleEntry {
     double exact_y = 0.0;
     double prev_exact_x = 0.0;
     double prev_exact_y = 0.0;
+    double face_deg = 0.0;
+    double prev_face_deg = 0.0;
+    std::uint64_t render_revision = 0;
+    std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan> render_plan;
     bool is_player_vehicle = false;
+    bool player_inside = false;
     bool is_subtile = false;
 };
 

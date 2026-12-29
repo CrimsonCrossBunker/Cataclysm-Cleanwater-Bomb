@@ -293,6 +293,9 @@ bool cata_tiles::draw_from_published_snapshot(
         color_blocks = {};
     }
 
+    // Bake dirty subtile vehicle layers before entering smooth lighting / variant_pass.
+    prepare_subtile_vehicles_prepass( snap );
+
     const bool lit_this_frame = begin_smooth_lighting( snap, snap.light_fill_area,
                                 snap.header.draw_min_z, center.z() );
     on_out_of_scope end_smooth_lighting( [this, lit_this_frame]() {
@@ -340,6 +343,158 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, const i
     capture_sim_snapshot( dest, center, width, height, point::zero, nullptr,
                           pixel_minimap_option );
     draw_from_published_snapshot( dest, width, height, overlay_strings, color_blocks );
+}
+
+void cata_tiles::reset_vehicle_compositor()
+{
+    if( m_vehicle_compositor ) {
+        m_vehicle_compositor->release_all();
+    }
+    m_vehicle_prepass_snapshot_gen = 0;
+    m_vehicle_z_cell_vis.clear();
+}
+
+void cata_tiles::abandon_vehicle_compositor()
+{
+    if( m_vehicle_compositor ) {
+        m_vehicle_compositor->abandon_all();
+    }
+    m_vehicle_prepass_snapshot_gen = 0;
+    m_vehicle_z_cell_vis.clear();
+}
+
+void cata_tiles::prepare_subtile_vehicles_prepass( const render_world_snapshot &snap )
+{
+    if( smooth_lighting_active || !tileset_ptr || renderer_boundary_recovery_pending() ||
+        display_buffer_scope_recovery_pending() ) {
+        return;
+    }
+    if( snap.vehicles.empty() ) {
+        m_vehicle_prepass_snapshot_gen = snap.header.snapshot_generation;
+        return;
+    }
+    if( !m_vehicle_compositor ) {
+        m_vehicle_compositor = std::make_unique<vehicle_compositor>();
+    }
+    const int zoom_px = std::max( tile_width, tile_height );
+    m_vehicle_compositor->prepare_frame_vehicles( renderer, *tileset_ptr, snap, zoom_px, false );
+    m_vehicle_prepass_snapshot_gen = snap.header.snapshot_generation;
+}
+
+void cata_tiles::build_vehicle_z_cell_visibility(
+    const render_world_snapshot &snap, const int cur_zlevel,
+    const half_open_rectangle<point> &cur_any_tile_range )
+{
+    m_vehicle_z_cell_vis.clear();
+    if( !m_vehicle_compositor || !m_vehicle_compositor->has_any_cached_for_z( snap, cur_zlevel ) ) {
+        return;
+    }
+    for( int row = cur_any_tile_range.p_min.y; row < cur_any_tile_range.p_max.y; ++row ) {
+        const draw_points_cache_t::row_vec *points =
+            snap.draw_points_cache.tiles[cur_zlevel].find( row );
+        if( points == nullptr ) {
+            continue;
+        }
+        for( const std::size_t idx : points->sprite_indices() ) {
+            const tile_render_info &tri = ( *points )[idx];
+            const tile_render_info::sprite &sp = std::get<tile_render_info::sprite>( tri.var );
+            vehicle_compositor_cell_vis vis;
+            vis.ll = sp.ll;
+            vis.memorized = ( sp.ll == lit_level::MEMORIZED );
+            vis.visible = !sp.invisible[0] && sp.ll != lit_level::BLANK &&
+                          sp.ll != lit_level::MEMORIZED;
+            m_vehicle_z_cell_vis[tri.view.pos.xy()] = vis;
+        }
+    }
+}
+
+void cata_tiles::draw_composited_vehicles_floor_for_row(
+    const render_world_snapshot &snap, const int cur_zlevel, const int center_z,
+    const std::vector<row_sprite_entry> &row_sprites )
+{
+    if( !m_vehicle_compositor || !tileset_ptr || row_sprites.empty() ||
+        !m_vehicle_compositor->has_any_cached_for_z( snap, cur_zlevel ) ) {
+        return;
+    }
+    std::vector<tripoint_bub_ms> row_tiles;
+    row_tiles.reserve( row_sprites.size() );
+    for( const row_sprite_entry &entry : row_sprites ) {
+        if( entry.tile != nullptr ) {
+            row_tiles.push_back( entry.tile->view.pos );
+        }
+    }
+    if( row_tiles.empty() ) {
+        return;
+    }
+    vehicle_compositor_view_params vp;
+    vp.o = o;
+    vp.op = op;
+    vp.tile_width = tile_width;
+    vp.tile_height = tile_height;
+    vp.screentile_width = screentile_width;
+    vp.screentile_height = screentile_height;
+    vp.z_shift_px = divide_round_down( ( cur_zlevel - center_z ) * zlevel_height * tile_width,
+                                       std::max( 1, tileset_ptr->get_tile_width() ) );
+    vp.cur_zlevel = cur_zlevel;
+    vp.isometric = is_isometric();
+    vp.smooth_lighting_active = smooth_lighting_active;
+    vp.nv_goggles_activated = nv_goggles_activated;
+    vp.lit_extent = lit_extent;
+    vp.row_tile_filter = &row_tiles;
+    vp.cell_vis_map = &m_vehicle_z_cell_vis;
+
+    for( const auto &[vid, veh_entry] : snap.vehicles ) {
+        if( !veh_entry.is_subtile || !veh_entry.render_plan ) {
+            continue;
+        }
+        const int deck = cur_zlevel - veh_entry.abs_pos.z();
+        if( deck < veh_entry.render_plan->min_deck || deck > veh_entry.render_plan->max_deck ||
+            !m_vehicle_compositor->has_cached_vehicle( vid, deck ) ) {
+            continue;
+        }
+        m_vehicle_compositor->draw_vehicle_bucket(
+            renderer, snap, veh_entry, deck,
+            ccb::domains::vehicles::render_plan::composite_bucket::floor_pass, false, vp );
+    }
+}
+
+void cata_tiles::draw_composited_vehicles_bucket_for_z(
+    const render_world_snapshot &snap, const int cur_zlevel, const int center_z,
+    const ccb::domains::vehicles::render_plan::composite_bucket bucket,
+    const bool emissive_pass )
+{
+    if( !m_vehicle_compositor || !tileset_ptr ||
+        !m_vehicle_compositor->has_any_cached_for_z( snap, cur_zlevel ) ) {
+        return;
+    }
+    vehicle_compositor_view_params vp;
+    vp.o = o;
+    vp.op = op;
+    vp.tile_width = tile_width;
+    vp.tile_height = tile_height;
+    vp.screentile_width = screentile_width;
+    vp.screentile_height = screentile_height;
+    vp.z_shift_px = divide_round_down( ( cur_zlevel - center_z ) * zlevel_height * tile_width,
+                                       std::max( 1, tileset_ptr->get_tile_width() ) );
+    vp.cur_zlevel = cur_zlevel;
+    vp.isometric = is_isometric();
+    vp.smooth_lighting_active = smooth_lighting_active;
+    vp.nv_goggles_activated = nv_goggles_activated;
+    vp.lit_extent = lit_extent;
+    vp.cell_vis_map = &m_vehicle_z_cell_vis;
+
+    for( const auto &[vid, veh_entry] : snap.vehicles ) {
+        if( !veh_entry.is_subtile || !veh_entry.render_plan ) {
+            continue;
+        }
+        const int deck = cur_zlevel - veh_entry.abs_pos.z();
+        if( deck < veh_entry.render_plan->min_deck || deck > veh_entry.render_plan->max_deck ||
+            !m_vehicle_compositor->has_cached_vehicle( vid, deck ) ) {
+            continue;
+        }
+        m_vehicle_compositor->draw_vehicle_bucket(
+            renderer, snap, veh_entry, deck, bucket, emissive_pass, vp );
+    }
 }
 
 #endif // TILES
