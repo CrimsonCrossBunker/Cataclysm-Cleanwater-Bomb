@@ -74,7 +74,10 @@ bool android_native_ui::can_use_native_single_choice_list(
            !cfg.has_additional_actions &&
            !cfg.allow_anykey &&
            !cfg.allow_additional &&
-           !cfg.has_categories;
+           !cfg.has_categories &&
+           !cfg.allow_disabled &&
+           cfg.allow_cancel &&
+           !cfg.has_footer_text;
 }
 
 #if defined(__ANDROID__)

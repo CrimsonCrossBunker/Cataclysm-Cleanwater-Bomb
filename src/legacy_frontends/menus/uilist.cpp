@@ -509,6 +509,9 @@ bool uilist::query_setup()
         allow_anykey,
         allow_additional,
         !categories.empty(),
+        allow_disabled,
+        allow_cancel,
+        !footer_text.empty(),
     };
     if( android_native_ui::can_use_native_single_choice_list( native_cfg ) ) {
         if( !started ) {

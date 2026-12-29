@@ -250,7 +250,8 @@ std::pair<int, int> selected_trait_points( const Character &u )
     int positive = 0;
     int negative = 0;
     for( const trait_id &trait : u.get_mutations( true ) ) {
-        bool locked = get_scenario()->is_locked_trait( trait ) || u.identity().prof->is_locked_trait( trait );
+        bool locked = get_scenario()->is_locked_trait( trait ) ||
+                      u.identity().prof->is_locked_trait( trait );
         for( const profession *hobby : u.identity().hobbies ) {
             locked = locked || hobby->is_locked_trait( trait );
         }
@@ -294,7 +295,7 @@ static matype_id choose_ma_style( const character_type type, const std::vector<m
 
     for( const matype_id &s : styles ) {
         const martialart &style = s.obj();
-        menu.addentry_desc( style.name.translated(), wrap60( style.description.translated() ) );
+        menu.addentry_desc( style.name.translated(), style.description.translated() );
     }
     while( true ) {
         menu.query( true );
@@ -384,7 +385,7 @@ bool create_avatar( Character &u, character_type type, const std::string &tempna
                                      type == character_type::TEMPLATE;
 
     const std::vector<pool_type> world_pools = allowed_point_pools(
-            get_option<std::string>( "CHARACTER_POINT_POOLS" ) );
+                get_option<std::string>( "CHARACTER_POINT_POOLS" ) );
     pool_type pool = world_pools.front();
 
     switch( type ) {
@@ -435,8 +436,8 @@ bool create_avatar( Character &u, character_type type, const std::string &tempna
     auto nameExists = [&]( const std::string & name ) {
         return world_generator->current_world->save_exists( save_t::from_save_id( name ) ) &&
                !query_yn( _( "A save with the name '%s' already exists in this world.\n"
-                      "Saving will overwrite the already existing character.\n\n"
-                      "Continue anyways?" ), name );
+                             "Saving will overwrite the already existing character.\n\n"
+                             "Continue anyways?" ), name );
     };
     u.set_body();
 

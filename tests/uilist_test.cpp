@@ -195,4 +195,40 @@ TEST_CASE( "android_native_ui_skips_positioned_or_interactive_uilists",
     inv_menu.has_additional_actions = true;
     inv_menu.allow_anykey = true;
     CHECK_FALSE( can_use_native_single_choice_list( inv_menu ) );
+
+    native_list_eligibility allow_disabled = cfg;
+    allow_disabled.allow_disabled = true;
+    CHECK_FALSE( can_use_native_single_choice_list( allow_disabled ) );
+
+    native_list_eligibility no_cancel = cfg;
+    no_cancel.allow_cancel = false;
+    CHECK_FALSE( can_use_native_single_choice_list( no_cancel ) );
+
+    native_list_eligibility with_footer = cfg;
+    with_footer.has_footer_text = true;
+    CHECK_FALSE( can_use_native_single_choice_list( with_footer ) );
+}
+
+TEST_CASE( "android_native_ui_strips_semantic_markup_tags", "[ui][uilist][android]" )
+{
+    const std::string tech_desc =
+        "<bold>类型：</bold>进攻类\n"
+        "* 行动点消耗：<stat>50%</stat>\n"
+        "<bold>所需伤害类型：</bold>bash: <stat>12</stat>\n"
+        "* <info>只能</info>在<info>装备武器</info>时使用\n"
+        "<header>H</header><dark>D</dark><good>G</good><bad>B</bad><neutral>N</neutral>\n"
+        "未满足招式要求。\n";
+    const std::string expected_desc =
+        "类型：进攻类\n"
+        "* 行动点消耗：50%\n"
+        "所需伤害类型：bash: 12\n"
+        "* 只能在装备武器时使用\n"
+        "HDGBN\n"
+        "未满足招式要求。";
+    CHECK( android_native_ui::sanitize_dialog_text( tech_desc ) == expected_desc + "\n" );
+    CHECK( android_native_ui::format_list_header( "<bold>要使用哪个主动技能？</bold>",
+            "<info>说明</info>\n" ) == "要使用哪个主动技能？\n说明" );
+    CHECK( android_native_ui::format_list_entry(
+               "震慑打击 [未满足招式要求。]", "", tech_desc, true ) ==
+           "震慑打击 [未满足招式要求。]\n" + expected_desc );
 }
