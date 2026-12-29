@@ -143,6 +143,13 @@ register_entries {
         list_order = 5,
     },
     {
+        id = "on_window_guard",
+        name = "On Window Guard",
+        description = "Exterior reinforcement mounted over a vehicle window",
+        z_order = -1,
+        list_order = 5,
+    },
+    {
         id = "structural",
         name = "Structural",
         description = "An overhead structural element such as an external balloon",

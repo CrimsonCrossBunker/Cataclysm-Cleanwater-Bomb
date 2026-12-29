@@ -141,14 +141,19 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
     ccb::internal::vehicle_use_split::add_vehicle_hood_menu(
         veh_self, menu, here, player_character );
 
-    bool has_immobilizer = false;
-    for( const vehicle_part *part_ptr : vp_parts ) {
-        if( part_ptr->has_fault_flag( "IMMOBILIZER" ) ) {
-            has_immobilizer = true;
-        }
-    }
+    const bool has_immobilizer =
+        ccb::domains::vehicles::interaction::has_active_immobilizer( veh_self );
 
     if( ( veh_self.is_locked || has_immobilizer ) && controls_here ) {
+        if( veh_self.character_has_matching_key( player_character ) ) {
+            menu.add( _( "Unlock with key fob" ) )
+            .skip_theft_check()
+            .skip_locked_check()
+            .hotkey( "UNLOCK_DOOR" )
+            .on_submit( [&veh_self, &player_character, vppos] {
+                veh_self.try_unlock_with_key( player_character, &vppos );
+            } );
+        }
         if( player_inside ) {
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
             const float skill = std::max( 1.0f, player_character.get_skill_level( skill_mechanics ) );

@@ -82,6 +82,7 @@
 #include "domains/map/map.h"
 #include "domains/npc/npc.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 
 namespace
 {
@@ -387,6 +388,30 @@ bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_b
     return false;
 }
 
+bool reach_vehicle_path_blocked( const map &here, Character &char_self,
+                                 const tripoint_bub_ms &source,
+                                 const std::vector<tripoint_bub_ms> &path,
+                                 const tripoint_bub_ms &target_pos, const Creature *critter )
+{
+    tripoint_bub_ms prev_point = source;
+    for( const tripoint_bub_ms &path_point : path ) {
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, prev_point, path_point, nullptr,
+                prev_point == source ? &char_self : nullptr ) ) {
+            char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
+            return true;
+        }
+        prev_point = path_point;
+    }
+    if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+            here, prev_point, target_pos, critter,
+            prev_point == source ? &char_self : nullptr ) ) {
+        char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
+        return true;
+    }
+    return false;
+}
+
 bool allow_reach_interception( Character &attacker, const Creature &inter,
                                const std::optional<bool> allow_collateral )
 {
@@ -446,6 +471,9 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
     int t = 0;
     std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), p, t, 0 );
     path.pop_back(); // Last point is our critter
+    if( reach_vehicle_path_blocked( here, char_self, source, path, p, critter ) ) {
+        return std::nullopt;
+    }
     for( const tripoint_bub_ms &path_point : path ) {
         // Possibly hit some unintended target instead
         Creature *inter = ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr )

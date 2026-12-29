@@ -163,13 +163,7 @@ bool vehicle_security_control_accessible( const Character &who, map &here, const
         return false;
     }
     if( hotwire || alarm ) {
-        bool immobilizer = false;
-        for( const vpart_reference &part : target.get_all_parts() ) {
-            if( part.pos_abs() == position && part.part().is_available() &&
-                part.part().has_fault_flag( "IMMOBILIZER" ) ) {
-                immobilizer = true;
-            }
-        }
+        const bool immobilizer = ccb::domains::vehicles::interaction::has_active_immobilizer( target );
         if( ( !target.is_locked && !immobilizer ) ||
             ( hotwire && !who.crafting_inventory( &here ).has_quality( quality_id( "SCREW" ) ) ) ) {
             return false;

@@ -93,7 +93,7 @@ void ccb::domains::vehicles::interaction::unlock( vehicle &veh_self )
         if( vp.info().has_flag( "SECURITY" ) ) {
             vp.enabled = false;
         }
-        if( vp.is_engine() ) {
+        if( vp.is_engine() || vp.info().has_flag( "SECURITY" ) ) {
             ccb::domains::items::remove_fault( vp.base,  fault_engine_immobiliser );
         }
     }

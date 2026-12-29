@@ -218,6 +218,85 @@ void ccb::domains::vehicles::interaction::open_all_at( vehicle &veh_self,  map &
     }
 }
 
+namespace
+{
+
+std::string resolve_vehicle_open_close_variant( const ccb::sim::WorldRuntime *const wr,
+        const std::string &sound_id, const vpart_info &vpi )
+{
+    const std::string id = vpi.id.str();
+    if( wr == nullptr || sfx::has_exact_variant_sound( wr, sound_id, id ) ) {
+        return id;
+    }
+    const auto try_sound = [&]( const std::string & candidate ) {
+        return !candidate.empty() && sfx::has_exact_variant_sound( wr, sound_id, candidate );
+    };
+    static const std::array<std::pair<const char *, std::array<const char *, 4>>, 14> table = {{
+            { "door_subtile", { "door", "door_internal", nullptr, nullptr } },
+            { "door_subtile_opaque", { "door_opaque", "door", "door_internal", nullptr } },
+            { "door_subtile_heavy", { "hddoor", "door", "door_internal", nullptr } },
+            { "hdfrunk", { "hddoor_trunk", "door_trunk", "hatchback_trunk", "hdhatch" } },
+            { "frunk", { "door_trunk", "hatchback_trunk", "hatch", nullptr } },
+            { "xlfrunk", { "door_trunk", "hatchback_trunk", "hatch", nullptr } },
+            { "hdhood", { "hddoor_trunk", "door_trunk", "hatchback_trunk", "hddoor" } },
+            { "hood", { "door_trunk", "hatchback_trunk", "door", nullptr } },
+            { "xlhood", { "door_trunk", "hatchback_trunk", "door", nullptr } },
+            { "hatchback_trunk", { "door_trunk", "hatch", "door", nullptr } },
+            { "door_wood", { "door", "door_internal", nullptr, nullptr } },
+            { "door_wood_opaque", { "door_opaque", "door", "door_internal", nullptr } },
+            { "cloth_flap_door", { "v_curtain", nullptr, nullptr, nullptr } },
+            { "cloth_curtain_door", { "v_curtain", nullptr, nullptr, nullptr } },
+        }
+    };
+    for( const auto &[key, fallbacks] : table ) {
+        if( id == key ) {
+            for( const char *fb : fallbacks ) {
+                if( fb != nullptr && try_sound( fb ) ) {
+                    return fb;
+                }
+            }
+        }
+    }
+    for( const char *suffix : {
+             "_5", "_7", "_glass"
+         } ) {
+        const std::string sfx( suffix );
+        if( id.size() > sfx.size() && id.compare( id.size() - sfx.size(), sfx.size(), sfx ) == 0 ) {
+            const std::string base = id.substr( 0, id.size() - sfx.size() );
+            if( try_sound( base ) ) {
+                return base;
+            }
+        }
+    }
+    if( vpi.has_flag( "CABIN_WINDOW" ) ) {
+        return id;
+    }
+    if( vpi.has_flag( "ENGINE_HOOD" ) || vpi.has_flag( "LOCKABLE_CARGO" ) ) {
+        for( const char *fb : {
+                 "door_trunk", "hddoor_trunk", "hatch", "door"
+             } ) {
+            if( try_sound( fb ) ) {
+                return fb;
+            }
+        }
+    } else if( vpi.has_flag( "CURTAIN" ) ) {
+        if( try_sound( "v_curtain" ) ) {
+            return "v_curtain";
+        }
+    } else if( vpi.has_flag( "DOOR" ) ) {
+        const char *preferred = vpi.has_flag( "OPAQUE" ) ? "door_opaque" : "door";
+        if( try_sound( preferred ) ) {
+            return preferred;
+        }
+        if( try_sound( "door" ) ) {
+            return "door";
+        }
+    }
+    return id;
+}
+
+} // namespace
+
 /**
  * Opens or closes an openable part at the specified index based on the @opening value passed.
  * If it's a multipart, opens or closes all attached parts as well.
@@ -260,21 +339,8 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;
     if( dist < 20 ) {
         const std::string sound_id = opening ? "vehicle_open" : "vehicle_close";
-        std::string variant = veh_self.parts[part_index].info().id.str();
-        if( ( variant == "frunk" || variant == "hdfrunk" || variant == "xlfrunk" ) &&
-            !sfx::has_exact_variant_sound( wr, sound_id, variant ) ) {
-            const std::array<std::string, 3> fallbacks = {
-                variant == "hdfrunk" ? "hddoor_trunk" : "door_trunk",
-                "door_trunk", "hatchback_trunk"
-            };
-            variant = "door_trunk";
-            for( const std::string &fallback : fallbacks ) {
-                if( sfx::has_exact_variant_sound( wr, sound_id, fallback ) ) {
-                    variant = fallback;
-                    break;
-                }
-            }
-        }
+        const std::string variant = resolve_vehicle_open_close_variant(
+                                        wr, sound_id, veh_self.parts[part_index].info() );
         sfx::play_variant_sound( wr, sound_id, variant, 100 - dist * 3 );
     }
     for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,

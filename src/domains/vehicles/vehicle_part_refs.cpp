@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_tool_source.h"
@@ -231,8 +232,12 @@ bool vpart_position::can_climb_through_window() const
     }
     const std::optional<vpart_reference> window = part_with_feature( "CABIN_WINDOW", false, true );
     const std::optional<vpart_reference> obstacle = obstacle_at_part();
-    return window && ( window->part().open || window->part().is_broken() ) &&
-           obstacle && obstacle->has_feature( VPFLAG_OPENABLE );
+    if( !window || !( window->part().open || window->part().is_broken() ) ||
+        !obstacle || !obstacle->has_feature( VPFLAG_OPENABLE ) ) {
+        return false;
+    }
+    return !ccb::domains::vehicles::subtile::has_unbroken_window_guard_for_part(
+               vehicle(), window->part_index() );
 }
 
 std::optional<vpart_reference> vpart_position::part_displayed() const

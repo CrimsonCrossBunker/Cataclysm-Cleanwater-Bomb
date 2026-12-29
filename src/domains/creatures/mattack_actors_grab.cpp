@@ -62,6 +62,7 @@
 #include "domains/creatures/monster_ops.h"
 #include "domains/character/character.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/map/map.h"
 
 static const damage_type_id damage_bash( "bash" );
@@ -228,8 +229,13 @@ Creature *melee_actor::find_target( monster &z ) const
         return nullptr;
     }
 
-    if( range == 1 && !z.is_adjacent( target, /*bool allow_z_levels =*/ false ) ) {
-        return nullptr;
+    if( range == 1 ) {
+        if( !z.is_adjacent( target, /*bool allow_z_levels =*/ false ) ||
+            ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, z.pos_bub( here ), target->pos_bub( here ), target, &z ) ) {
+            return nullptr;
+        }
+        return target;
     }
 
     if( range > 1 ) {
@@ -253,16 +259,28 @@ Creature *melee_actor::find_target( monster &z ) const
         // Scaled-down reimplementation of Character::reach_attack() with character-specific values removed.
         const ccb::sim::WorldRuntime *const rt = z.world();
         cata_assert( rt != nullptr && rt->creatures() != nullptr );
+        tripoint_bub_ms prev_point = z.pos_bub( here );
         for( const tripoint_bub_ms &path_point : path ) {
             Creature *collateral_damage = rt->creatures()->creature_at( path_point );
             if( collateral_damage ) {
                 return nullptr; // Something else in the way, can't attack
+            }
+            if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                    here, prev_point, path_point, nullptr,
+                    prev_point == z.pos_bub( here ) ? &z : nullptr ) ) {
+                return nullptr;
             }
             // All ranged melee specials are considered to be "Spear" type attacks or otherwise capable of passing through thin obstacles
             if( here.impassable( path_point ) &&
                 !here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) {
                 return nullptr; // Wall or something
             }
+            prev_point = path_point;
+        }
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, prev_point, target->pos_bub( here ), target,
+                prev_point == z.pos_bub( here ) ? &z : nullptr ) ) {
+            return nullptr;
         }
         return target; // Nothing in the way, is in range, we can hit it!
     }

@@ -139,7 +139,7 @@ ccb.content.define_vehicle {
     rear_tire = "wheel_275_35r19_performance",
     replace_parts = {
         { from = "engine_v8", to = "engine_v8_50_road" },
-        { from = "tank", to = "tank_large" },
+        { from = "tank", to = "tank_66l" },
         { from = "transmission_us_at6", to = "transmission_jp_at8" },
     },
     name = ccb.content.text("5.0 L V8 Sports Sedan"),

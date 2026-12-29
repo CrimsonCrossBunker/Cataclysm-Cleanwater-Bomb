@@ -8,10 +8,13 @@
 #include <vector>
 
 #include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/map/map.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_part_location.h"
+#include "domains/vehicles/vpart_position.h"
 
 namespace
 {
@@ -77,7 +80,10 @@ double interior_walk_clearance( double fx, double fy, double tx, double ty,
 
 struct ray_obstacle_result {
     bool solid = false;
+    int solid_blocker = -1;
+    double solid_t = 1e9;
     int door_blocker = -1;
+    double door_t = 1e9;
 };
 
 ray_obstacle_result trace_move_ray( const vehicle &veh, int skip_from, int skip_cand,
@@ -99,7 +105,8 @@ ray_obstacle_result trace_move_ray( const vehicle &veh, int skip_from, int skip_
         const vpart_info &ovpi = ovp.info();
         const bool is_door = is_openable_door_part( ovpi );
         const bool is_wall = ovpi.has_flag( VPFLAG_OBSTACLE );
-        if( ( treat_boardable_as_clear && !is_wall ) || ( !treat_boardable_as_clear && !is_door && !is_wall ) ) {
+        if( ( treat_boardable_as_clear && !is_wall ) || ( !treat_boardable_as_clear && !is_door &&
+                !is_wall ) ) {
             continue;
         }
         if( is_door && ovp.open ) {
@@ -125,9 +132,14 @@ ray_obstacle_result trace_move_ray( const vehicle &veh, int skip_from, int skip_
             if( t_hit < closest_t ) {
                 closest_t = t_hit;
                 res.door_blocker = obs_idx;
+                res.door_t = t_hit;
             }
         } else if( treat_boardable_as_clear || !ovpi.has_flag( VPFLAG_BOARDABLE ) ) {
             res.solid = true;
+            if( t_hit < res.solid_t ) {
+                res.solid_t = t_hit;
+                res.solid_blocker = obs_idx;
+            }
             if( treat_boardable_as_clear ) {
                 return res;
             }

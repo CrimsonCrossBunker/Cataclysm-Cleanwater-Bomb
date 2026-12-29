@@ -65,6 +65,7 @@
 #include "domains/creatures/monster_ops.h"
 #include "domains/npc/npc.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/map/map.h"
 
 using ccb::internal::monmove_split::target_map;
@@ -484,18 +485,30 @@ bool ccb::domains::creatures::bash_at( monster &mon,  const tripoint_bub_ms &p )
         return false;
     }
 
+    tripoint_bub_ms bash_pos = p;
     if( !( ccb::domains::maps::is_bashable_furn( here,  p ) || here.veh_at( p ).obstacle_at_part() ) ) {
-        // if the only thing here is road or flat, rarely bash it
-        bool flat_ground = here.has_flag( ter_furn_flag::TFLAG_ROAD, p ) ||
-                           here.has_flag( ter_furn_flag::TFLAG_FLAT, p );
-        if( !ccb::domains::maps::is_bashable_ter( here,  p ) || ( flat_ground &&
-                !ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  50 ) ) ) {
-            return false;
+        tripoint_bub_ms blocker_pos = p;
+        const bool veh_blocked =
+            ccb::domains::vehicles::subtile::find_vehicle_melee_blocker(
+                here, mon.pos_bub(), p, nullptr, blocker_pos ) >= 0 &&
+            blocker_pos.z() == mon.posz() && rl_dist( mon.pos_bub(), blocker_pos ) <= 1 &&
+            here.veh_at( blocker_pos ).obstacle_at_part();
+        if( veh_blocked ) {
+            bash_pos = blocker_pos;
+        } else {
+            // if the only thing here is road or flat, rarely bash it
+            bool flat_ground = here.has_flag( ter_furn_flag::TFLAG_ROAD, p ) ||
+                               here.has_flag( ter_furn_flag::TFLAG_FLAT, p );
+            if( !ccb::domains::maps::is_bashable_ter( here,  p ) || ( flat_ground &&
+                    !ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  50 ) ) ) {
+                return false;
+            }
         }
     }
 
-    std::map<damage_type_id, int> bashskill = ccb::domains::creatures::group_bash_skill( mon, p );
-    ccb::domains::maps::bash( here,  p, bashskill );
+    std::map<damage_type_id, int> bashskill = ccb::domains::creatures::group_bash_skill( mon,
+            bash_pos );
+    ccb::domains::maps::bash( here,  bash_pos, bashskill );
     mon.mod_moves( -mon.get_speed() );
     return true;
 }
@@ -603,6 +616,10 @@ bool monster::attack_at( const tripoint_bub_ms &p )
     // Targeting player location
     if( p == player_character.pos_bub() &&
         ( p.z() == pos_bub().z() || here.on_matching_stairs( pos_bub(), p ) ) ) {
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, pos_bub(), p, &player_character, this ) ) {
+            return false;
+        }
         if( sees( here, player_character ) ) {
             return melee_attack( player_character );
         } else {
@@ -625,6 +642,11 @@ bool monster::attack_at( const tripoint_bub_ms &p )
             return false;
         }
 
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, pos_bub(), p, &mon, this ) ) {
+            return false;
+        }
+
         Creature::Attitude attitude = attitude_to( mon );
         // mon_flag_ATTACKMON == hulk behavior, whack everything in your way
         if( attitude == Attitude::HOSTILE || has_flag( mon_flag_ATTACKMON ) ) {
@@ -643,6 +665,10 @@ bool monster::attack_at( const tripoint_bub_ms &p )
 
     npc *const guy = creatures.creature_at<npc>( p, is_hallucination() );
     if( guy && type->melee_dice > 0 ) {
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, pos_bub(), p, guy, this ) ) {
+            return false;
+        }
         // For now we're always attacking NPCs that are getting into our
         // way. This is consistent with how it worked previously, but
         // later on not hitting allied NPCs would be cool.

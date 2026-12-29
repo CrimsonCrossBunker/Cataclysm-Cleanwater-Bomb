@@ -67,6 +67,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/character/char_bionics_ops.h"
@@ -231,6 +232,11 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
     if( !is_adjacent( &t, false ) &&
         !here.on_matching_stairs( pos_bub( here ), t.pos_bub( here ) ) &&
         !( body_state_.reach_attacking && validated_technique ) ) {
+        return false;
+    }
+    if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+            here, pos_bub( here ), t.pos_bub( here ), &t, this ) ) {
+        add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
         return false;
     }
 
@@ -653,6 +659,11 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     if( t.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, t.pos_bub( here ) ) ) {
         char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
+        return false;
+    }
+    if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+            here, char_self.pos_bub( here ), t.pos_bub( here ), &t, &char_self ) ) {
+        char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
         return false;
     }
     if( !ensure_melee_stance( char_self ) ) {

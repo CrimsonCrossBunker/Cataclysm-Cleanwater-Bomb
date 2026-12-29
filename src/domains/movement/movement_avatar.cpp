@@ -319,7 +319,9 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
                 return false;
             }
             const int hp_before = critter.get_hp();
-            you.melee_attack( critter, true );
+            if( !you.melee_attack( critter, true ) ) {
+                return false;
+            }
             const int dam_dealt = std::max( 0, hp_before - critter.get_hp() );
             if( critter.is_hallucination() ) {
                 critter.die( &m, &you );
@@ -357,7 +359,9 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
                 ccb::protocol::MeleeActionKind::strike );
             return false;
         }
-        you.melee_attack( np, true );
+        if( !you.melee_attack( np, true ) ) {
+            return false;
+        }
         np.make_angry();
         return false;
     }

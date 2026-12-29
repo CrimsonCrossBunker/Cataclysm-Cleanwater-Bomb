@@ -13,6 +13,7 @@
 #include "domains/systems/units.h"
 
 class Character;
+class Creature;
 class map;
 class vehicle;
 class vpart_info;
@@ -83,6 +84,16 @@ bool is_subtile_structure_connected( const vehicle &self, const vehicle_part &to
                                      const vehicle_part &from, const vehicle_part &excluded );
 std::vector<std::vector<int>> find_subtile_split_components( const vehicle &self,
                            const std::set<int> &exclude );
+bool has_unbroken_window_guard_for_part( const vehicle &veh, int part_index );
+bool has_open_cabin_window_for_part( const vehicle &veh, int part_index );
+bool door_allows_melee_reach_through( const vehicle &veh, int door_part_index );
+int find_vehicle_melee_blocker( const map &here, const tripoint_bub_ms &from,
+                                const tripoint_bub_ms &to, const Creature *target,
+                                tripoint_bub_ms &out_blocker_pos,
+                                const Creature *attacker = nullptr );
+bool is_melee_blocked_by_vehicle( const map &here, const tripoint_bub_ms &from,
+                                  const tripoint_bub_ms &to, const Creature *target = nullptr,
+                                  const Creature *attacker = nullptr );
 
 } // namespace ccb::domains::vehicles::subtile
 

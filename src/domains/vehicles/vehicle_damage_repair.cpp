@@ -77,6 +77,38 @@ using namespace ccb::internal::vehicle_split;
 
 static const damage_type_id damage_heat( "heat" );
 static const damage_type_id damage_pure( "pure" );
+static const fault_id fault_broken_window( "fault_broken_window" );
+
+namespace
+{
+
+void notify_window_shattered( const vehicle &veh_self, const map &here,
+                              const vehicle_part &vp, const tripoint_bub_ms &pos )
+{
+    if( !here.is_reality_bubble() ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+            veh_self.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    const Character *const u = wr->primary_character();
+    bool player_in_same_veh = false;
+    if( u != nullptr ) {
+        const optional_vpart_position u_vp = here.veh_at( u->pos_bub( here ) );
+        player_in_same_veh = u_vp && &u_vp->vehicle() == &veh_self;
+    }
+    const bool player_sees = wr->player_view() != nullptr && wr->player_view()->sees( here, pos );
+    if( player_sees || player_in_same_veh ) {
+        ccb::sim::messages::push( wr, m_bad, _( "The %1$s's %2$s shatters!" ),
+                                  veh_self.name, vp.name() );
+    }
+    sounds::sound( wr, pos, 14, sounds::sound_t::combat, _( "glass shattering." ),
+                   false, "smash_success", "smash_glass_contents" );
+}
+
+} // namespace
 
 /**
  * Smashes up a vehicle that has already been placed; used for generating
@@ -586,8 +618,13 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
         if( type == damage_heat && vp.is_fuel_store() ) {
             ccb::domains::vehicles::collision::explode_fuel( veh_self,  here, vp, type );
         } else if( vpi.has_flag( "FRAGILE_COMPONENTS" ) && ccb::sim::random::chance( here.world(),  5 ) ) {
+            const bool is_win = vpi.has_flag( VPFLAG_WINDOW );
+            const bool had_broken_window = is_win && vp.has_fault( fault_broken_window );
             // Then any damage has a chance to cause faults, even if it would be nulled out.
             ccb::domains::items::set_random_fault_of_type( vp.base,  "mechanical_damage" );
+            if( is_win && !had_broken_window && vp.has_fault( fault_broken_window ) ) {
+                notify_window_shattered( veh_self, here, vp, vppos );
+            }
         }
 
         return dmg;
@@ -598,6 +635,9 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     }
     int overkill_dmg = dmg - vp.hp();
     if( veh_self.mod_hp( vp, -dmg ) ) {
+        if( vpi.has_flag( VPFLAG_WINDOW ) ) {
+            notify_window_shattered( veh_self, here, vp, vppos );
+        }
         veh_self.enchantment_cache_dirty = true;
         if( veh_self.is_flyable() && !veh_self.rotors.empty() && !vpi.has_flag( VPFLAG_SIMPLE_PART ) ) {
             // If we break a part, we can no longer fly the vehicle.
