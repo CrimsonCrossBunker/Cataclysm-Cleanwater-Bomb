@@ -414,10 +414,28 @@ void debug_menu_game_state()
     g->disp_NPCs();
 }
 
+static void give_spawned_vehicle_key( map &here, vehicle &veh, Character &who )
+{
+    if( veh.is_appliance() || veh.magic ||
+        ( !veh.has_part( "LOCKABLE_DOOR" ) && !veh.has_part( "SECURITY" ) && !veh.has_electronic_lock ) ) {
+        return;
+    }
+    veh.has_electronic_lock = true;
+    veh.assign_electronic_key_id();
+    veh.key_spawn_pending = false;
+    item key( itype_id( "car_key_fob" ), calendar::now( here.world() ) );
+    key.set_var( "vehicle_lock_id", std::to_string( veh.lock_key_id ) );
+    key.set_var( "vehicle_key_name", veh.name );
+    who.i_add( key );
+    who.add_msg_if_player( m_good, _( "A paired %s for the %s is added to your inventory." ),
+                           key.tname(), veh.name );
+}
+
 static void board_spawned_vehicle( map &here, vehicle &veh, const tripoint_bub_ms &dest,
                                    Character &who )
 {
     ccb::domains::vehicles::interaction::unlock( veh );
+    give_spawned_vehicle_key( here, veh, who );
     if( here.veh_at( dest ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         ccb::domains::maps::board_vehicle( here, dest, &who );
         return;
@@ -448,47 +466,47 @@ void debug_menu_spawn_vehicle()
     if( here.veh_at( player_character.pos_bub() ) ) {
         dbg( D_ERROR ) << "game:load: There's already vehicle here";
         debugmsg( "There's already vehicle here" );
-    } else {
-        // Vector of name, id so that we can sort by name
-        std::vector<std::pair<std::string, vproto_id>> veh_strings;
-        for( const vehicle_prototype &proto : vehicles::get_all_prototypes() ) {
-            if( !proto.parts.empty() ) {
-                veh_strings.emplace_back( proto.name.translated(), proto.id );
-            }
+        return;
+    }
+    // Vector of name, id so that we can sort by name
+    std::vector<std::pair<std::string, vproto_id>> veh_strings;
+    for( const vehicle_prototype &proto : vehicles::get_all_prototypes() ) {
+        if( !proto.parts.empty() ) {
+            veh_strings.emplace_back( proto.name.translated(), proto.id );
         }
-        std::sort( veh_strings.begin(), veh_strings.end(), localized_compare );
-        uilist veh_menu;
-        veh_menu.text = _( "Choose vehicle to spawn" );
-        int menu_ind = 0;
-        for( auto &elem : veh_strings ) {
-            //~ Menu entry in vehicle wish menu: 1st string: displayed name, 2nd string: internal name of vehicle
-            veh_menu.addentry( menu_ind, true, MENU_AUTOASSIGN, _( "%1$s (%2$s)" ),
-                               elem.first, elem.second.c_str() );
-            ++menu_ind;
-        }
-        veh_menu.query();
-        if( veh_menu.ret >= 0 && veh_menu.ret < static_cast<int>( veh_strings.size() ) ) {
-            // Didn't cancel
-            const vproto_id &selected_opt = veh_strings[veh_menu.ret].second;
-            tripoint_bub_ms dest = player_character.pos_bub();
-            uilist veh_cond_menu;
-            veh_cond_menu.text = _( "Vehicle condition" );
-            veh_cond_menu.addentry( 3, true, MENU_AUTOASSIGN, _( "Undamaged" ) );
-            veh_cond_menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Light damage" ) );
-            veh_cond_menu.addentry( 2, true, MENU_AUTOASSIGN, _( "Disabled (tires or engine)" ) );
-            veh_cond_menu.query();
+    }
+    std::sort( veh_strings.begin(), veh_strings.end(), localized_compare );
+    uilist veh_menu;
+    veh_menu.text = _( "Choose vehicle to spawn" );
+    int menu_ind = 0;
+    for( auto &elem : veh_strings ) {
+        //~ Menu entry in vehicle wish menu: 1st string: displayed name, 2nd string: internal name of vehicle
+        veh_menu.addentry( menu_ind, true, MENU_AUTOASSIGN, _( "%1$s (%2$s)" ),
+                           elem.first, elem.second.c_str() );
+        ++menu_ind;
+    }
+    veh_menu.query();
+    if( veh_menu.ret >= 0 && veh_menu.ret < static_cast<int>( veh_strings.size() ) ) {
+        // Didn't cancel
+        const vproto_id &selected_opt = veh_strings[veh_menu.ret].second;
+        tripoint_bub_ms dest = player_character.pos_bub();
+        uilist veh_cond_menu;
+        veh_cond_menu.text = _( "Vehicle condition" );
+        veh_cond_menu.addentry( 3, true, MENU_AUTOASSIGN, _( "Undamaged" ) );
+        veh_cond_menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Light damage" ) );
+        veh_cond_menu.addentry( 2, true, MENU_AUTOASSIGN, _( "Disabled (tires or engine)" ) );
+        veh_cond_menu.query();
 
-            if( veh_cond_menu.ret >= 0 && veh_cond_menu.ret < 4 ) {
-                int angle = -90;
-                if( query_int( angle, true,
-                               _( "Direction in degrees? (0=East, 90=South, 180=West, -90=North)" ) ) ) {
-                    vehicle *veh = here.add_vehicle(
-                                       selected_opt, dest, units::from_degrees( angle ), 100,
-                                       static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
-                                       true );
-                    if( veh != nullptr ) {
-                        board_spawned_vehicle( here, *veh, dest, player_character );
-                    }
+        if( veh_cond_menu.ret >= 0 && veh_cond_menu.ret < 4 ) {
+            int angle = -90;
+            if( query_int( angle, true,
+                           _( "Direction in degrees? (0=East, 90=South, 180=West, -90=North)" ) ) ) {
+                vehicle *veh = here.add_vehicle(
+                                   selected_opt, dest, units::from_degrees( angle ), 100,
+                                   static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
+                                   true );
+                if( veh != nullptr ) {
+                    board_spawned_vehicle( here, *veh, dest, player_character );
                 }
             }
         }
