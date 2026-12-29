@@ -46,9 +46,9 @@ static const faction_id faction_your_followers( "your_followers" );
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world(),
-            ccb::protocol::ChoiceSpec::text_input(
-                "clzones::query_name", _( "Zone name:" ), true, default_name ) );
+                world(),
+                ccb::protocol::ChoiceSpec::text_input(
+                    "clzones::query_name", _( "Zone name:" ), true, default_name ) );
     if( ans == nullptr || ans->cancelled ) {
         return std::nullopt;
     }
@@ -75,7 +75,7 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         } );
     }
     std::sort( types_vec.begin(), types_vec.end(),
-    []( const std::pair<zone_type_id, zone_type> &lhs,
+               []( const std::pair<zone_type_id, zone_type> &lhs,
     const std::pair<zone_type_id, zone_type> &rhs ) {
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
@@ -88,9 +88,9 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "clzones::query_type", _( "Select zone type:" ), options ) );
+                world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "clzones::query_type", _( "Select zone type:" ), options ) );
     if( ans == nullptr || ans->cancelled ) {
         return {};
     }
