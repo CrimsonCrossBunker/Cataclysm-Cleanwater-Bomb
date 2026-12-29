@@ -107,6 +107,7 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.item_processor_parts.clear();
     veh.misc_active_parts.clear();
     veh.world_tile_parts.clear();
+    veh.world_tile_cells.clear();
     veh.has_fluid_tanks = false;
     veh.has_multi_z_parts = false;
 
@@ -259,6 +260,9 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
 
 void rebuild_vehicle_fake_parts( vehicle &veh, bool remove_fakes )
 {
+    if( veh.is_subtile() ) {
+        return;
+    }
     const auto need_fake_part = [&]( const tripoint_rel_ms & real_mount, const std::string & flag ) {
         int real = veh.part_with_feature( real_mount, flag, false );
         if( real >= 0 && real < veh.part_count() ) {

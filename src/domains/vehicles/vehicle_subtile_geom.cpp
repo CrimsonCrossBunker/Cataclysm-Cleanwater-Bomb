@@ -6,6 +6,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -45,29 +46,128 @@ int round_tile_coord( const double val )
            : -static_cast<int>( std::floor( -val + 0.5 + 1e-7 ) );
 }
 
-void orient_non_square_subsize( const point_rel_ms &mount, const std::string &variant, point &sz )
+std::string_view strip_variant_base_prefix( const vpart_info &vpi, const std::string &variant,
+        bool &had_full_prefix )
 {
-    if( sz.x == sz.y ) {
+    had_full_prefix = false;
+    std::string_view base( variant );
+    for( const auto &[prefix, label] : vpi.variants_bases ) {
+        ( void )label;
+        if( prefix.empty() || base.size() <= prefix.size() ) {
+            continue;
+        }
+        if( base.compare( 0, prefix.size(), prefix ) == 0 && base[prefix.size()] == '_' ) {
+            if( prefix == "full" ) {
+                had_full_prefix = true;
+            }
+            base.remove_prefix( prefix.size() + 1 );
+            return base;
+        }
+    }
+    constexpr std::string_view full_prefix = "full_";
+    if( base.size() > full_prefix.size() &&
+        base.compare( 0, full_prefix.size(), full_prefix ) == 0 ) {
+        had_full_prefix = true;
+        base.remove_prefix( full_prefix.size() );
+    }
+    return base;
+}
+
+bool sv_starts_with( const std::string_view s, const std::string_view prefix )
+{
+    return s.size() >= prefix.size() && s.compare( 0, prefix.size(), prefix ) == 0;
+}
+
+std::optional<point> find_underlying_structure_size( const vehicle &veh, const point_rel_ms &mount,
+        const int mount_level )
+{
+    const auto it = veh.relative_parts.find( mount );
+    if( it == veh.relative_parts.end() ) {
+        return std::nullopt;
+    }
+    for( const int idx : it->second ) {
+        if( idx < 0 || idx >= static_cast<int>( veh.parts.size() ) ) {
+            continue;
+        }
+        const vehicle_part &vp = veh.parts[idx];
+        if( vp.removed || vp.is_fake || vp.mount_level != mount_level ) {
+            continue;
+        }
+        if( vp.info().location == ccb::internal::vehicle_split::vpart_location_structure ) {
+            return veh.effective_sub_size( vp );
+        }
+    }
+    return std::nullopt;
+}
+
+void apply_variant_orientation_rules( const vehicle &veh, const point_rel_ms &mount,
+                                      const int mount_level, const vpart_info &vpi,
+                                      const std::string &variant, point &sz )
+{
+    // Deterministic orientation rules. Never flip wheels.
+    if( sz.x == sz.y || vpi.has_flag( VPFLAG_WHEEL ) ) {
         return;
     }
-    const bool has_vert_var =
-        string_starts_with( variant, "vertical" ) ||
-        variant == "left" || variant == "right" ||
-        variant == "wheel_left" || variant == "wheel_right" ||
-        variant == "nw_edge" || variant == "ne_edge" ||
-        variant == "sw_edge" || variant == "se_edge";
-    const bool has_horiz_var =
-        variant == "front" || variant == "rear" ||
-        variant == "cover_left" || variant == "cover_right" ||
-        string_starts_with( variant, "horizontal" );
+
+    bool had_full_prefix = false;
+    const std::string_view base = strip_variant_base_prefix( vpi, variant, had_full_prefix );
+
+    if( base.empty() ) {
+        if( vpi.location != ccb::internal::vehicle_split::vpart_location_structure ) {
+            if( const std::optional<point> frame_sz =
+                    find_underlying_structure_size( veh, mount, mount_level ) ) {
+                if( ( frame_sz->x > frame_sz->y && sz.x < sz.y ) ||
+                    ( frame_sz->y > frame_sz->x && sz.x > sz.y ) ) {
+                    std::swap( sz.x, sz.y );
+                }
+            }
+        }
+        return;
+    }
+
     if( sz.x < sz.y ) {
-        if( has_vert_var ||
-            ( !has_horiz_var && std::abs( mount.y() ) > std::abs( mount.x() ) &&
-              std::abs( mount.y() ) >= 6 ) ) {
+        const bool is_explicit_vertical =
+            sv_starts_with( base, "vertical" ) ||
+            base == "left" || base == "right" ||
+            base == "nw_edge" || base == "ne_edge" ||
+            base == "sw_edge" || base == "se_edge" ||
+            ( had_full_prefix && ( base == "wheel_left" || base == "wheel_right" ) );
+        if( is_explicit_vertical ) {
             std::swap( sz.x, sz.y );
         }
-    } else if( sz.x > sz.y && has_horiz_var ) {
-        std::swap( sz.x, sz.y );
+    } else if( sz.x > sz.y ) {
+        const bool is_explicit_horizontal =
+            sv_starts_with( base, "horizontal" ) ||
+            base == "front" || base == "rear" ||
+            sv_starts_with( base, "cover" );
+        if( is_explicit_horizontal ) {
+            std::swap( sz.x, sz.y );
+        }
+    }
+}
+
+void apply_thin_frame_narrowing( const vehicle &veh, const point_rel_ms &mount,
+                                 const int mount_level, const vpart_info &vpi,
+                                 point &sz )
+{
+    if( vpi.location == ccb::internal::vehicle_split::vpart_location_structure ||
+        !vpi.has_flag( VPFLAG_OBSTACLE ) ||
+        std::min( sz.x, sz.y ) <= 2 ) {
+        return;
+    }
+    if( vpi.has_flag( "SEAT" ) || vpi.has_flag( "BED" ) || vpi.has_flag( VPFLAG_AISLE ) ||
+        vpi.has_flag( "ENGINE_HOOD" ) || vpi.has_flag( "WINDSHIELD" ) ) {
+        return;
+    }
+    const std::optional<point> frame_sz = find_underlying_structure_size( veh, mount, mount_level );
+    if( !frame_sz ) {
+        return;
+    }
+    if( frame_sz->x <= 2 ) {
+        sz.x = std::min( sz.x, std::max( 1, frame_sz->x ) );
+    }
+    if( frame_sz->y <= 2 ) {
+        sz.y = std::min( sz.y, std::max( 1, frame_sz->y ) );
     }
 }
 
@@ -289,27 +389,8 @@ point effective_sub_size( const vehicle &veh, const point_rel_ms &mount,
     if( !veh.is_subtile() || vpi.has_flag( "PROTRUSION" ) ) {
         return sz;
     }
-    orient_non_square_subsize( mount, variant, sz );
-    if( vpi.location == ccb::internal::vehicle_split::vpart_location_structure ||
-        !vpi.has_flag( VPFLAG_OBSTACLE ) || vpi.has_flag( VPFLAG_BOARDABLE ) ) {
-        return sz;
-    }
-    for( const vehicle_part &svp : veh.parts ) {
-        if( svp.removed || svp.is_fake || svp.mount != mount || svp.mount_level != mount_level ||
-            svp.info().location != ccb::internal::vehicle_split::vpart_location_structure ) {
-            continue;
-        }
-        const point ssz = svp.info().sub_size;
-        if( ( ssz.x == 6 && ssz.y == 1 ) || ( ssz.x == 1 && ssz.y == 6 ) ) {
-            const point esz = veh.effective_sub_size( svp );
-            if( esz.x > 2 && esz.y <= 2 ) {
-                sz.y = std::min( sz.y, 2 );
-            } else if( esz.y > 2 && esz.x <= 2 ) {
-                sz.x = std::min( sz.x, 2 );
-            }
-            break;
-        }
-    }
+    apply_variant_orientation_rules( veh, mount, mount_level, vpi, variant, sz );
+    apply_thin_frame_narrowing( veh, mount, mount_level, vpi, sz );
     return sz;
 }
 
@@ -329,6 +410,7 @@ void rebuild_world_tile_parts( vehicle &veh )
             return veh.parts[a].info().location->list_order < veh.parts[b].info().location->list_order;
         } );
     }
+    refresh_subtile_tile_cells( veh );
 }
 
 int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &precalc_pos,
@@ -526,12 +608,19 @@ point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &
 
 point vehicle::effective_sub_size( const vehicle_part &vp ) const
 {
-    if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
-        point size = vp.info().sub_size;
-        if( std::abs( units::sin( vp.direction ) ) > 0.5 ) {
-            std::swap( size.x, size.y );
+    // Explicit per-part direction at 90/270 deg swaps sub_size axes for non-square parts,
+    // while preserving PROTRUSION/WHEEL protection and thin-frame narrowing.
+    if( std::abs( units::sin( vp.direction ) ) > 0.5 ) {
+        const vpart_info &vpi = vp.info();
+        point sz = vpi.sub_size;
+        if( !is_subtile() || vpi.has_flag( "PROTRUSION" ) ) {
+            return sz;
         }
-        return size;
+        if( !vpi.has_flag( VPFLAG_WHEEL ) ) {
+            std::swap( sz.x, sz.y );
+        }
+        apply_thin_frame_narrowing( *this, vp.mount, vp.mount_level, vpi, sz );
+        return sz;
     }
     return effective_sub_size( vp.mount, vp.info(), vp.variant, vp.mount_level );
 }
