@@ -498,10 +498,11 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
 }
 
 void apply_vehicle_mirrors_to_seen_cache( map &map_self, const tripoint_bub_ms &origin,
-        int extension_range, int penalty, cata::mdarray<float, point_bub_ms> &out_cache,
-        cata::mdarray<float, point_bub_ms> &camera_cache,
-        const cata::mdarray<float, point_bub_ms> &transparency_cache )
+        int extension_range, int penalty, bool camera )
 {
+    if( !map_self.inbounds( origin ) ) {
+        return;
+    }
     const optional_vpart_position vp = map_self.veh_at( origin );
     if( !vp ) {
         return;
@@ -517,11 +518,13 @@ void apply_vehicle_mirrors_to_seen_cache( map &map_self, const tripoint_bub_ms &
             continue;
         }
         const tripoint_bub_ms mirror_pos = vpr.pos_bub( map_self );
-        if( rl_dist( origin, mirror_pos ) > extension_range ) {
+        if( !map_self.inbounds( mirror_pos ) || rl_dist( origin, mirror_pos ) > extension_range ) {
             continue;
         }
+        const level_cache &mirror_lc = map_self.get_cache_ref( mirror_pos.z() );
+        const auto &mirror_out = camera ? mirror_lc.camera_cache : mirror_lc.seen_cache;
         if( !vpr.info().has_flag( "CAMERA" ) &&
-            out_cache[mirror_pos.x()][mirror_pos.y()] < LIGHT_TRANSPARENCY_SOLID + 0.1 ) {
+            mirror_out[mirror_pos.x()][mirror_pos.y()] < LIGHT_TRANSPARENCY_SOLID + 0.1 ) {
             continue;
         } else if( !vpr.info().has_flag( "CAMERA_CONTROL" ) ) {
             mirrors.emplace_back( static_cast<int>( vpr.part_index() ) );
@@ -541,18 +544,29 @@ void apply_vehicle_mirrors_to_seen_cache( map &map_self, const tripoint_bub_ms &
         }
 
         const tripoint_bub_ms mirror_pos = veh->bub_part_pos( map_self, vp_mirror );
+        if( !map_self.inbounds( mirror_pos ) ) {
+            continue;
+        }
+        level_cache &mirror_lc = map_self.get_cache( mirror_pos.z() );
         int offsetDistance;
-        cata::mdarray<float, point_bub_ms> *mocache = &out_cache;
+        cata::mdarray<float, point_bub_ms> *mocache = nullptr;
         if( !is_camera ) {
             offsetDistance = penalty + rl_dist( origin, mirror_pos );
+            mocache = camera ? &mirror_lc.camera_cache : &mirror_lc.seen_cache;
+            if( camera ) {
+                mirror_lc.camera_cache_empty = false;
+            } else {
+                mirror_lc.seen_cache_empty = false;
+            }
         } else {
             offsetDistance = MAX_VIEW_DISTANCE - vpi_mirror.bonus * vp_mirror.hp() / vpi_mirror.durability;
-            mocache = &camera_cache;
+            mocache = &mirror_lc.camera_cache;
+            mirror_lc.camera_cache_empty = false;
             ( *mocache )[mirror_pos.x()][mirror_pos.y()] = LIGHT_TRANSPARENCY_OPEN_AIR;
         }
 
         castLightAll<float, float, sight_calc, sight_check, update_light, accumulate_transparency>(
-            *mocache, transparency_cache, mirror_pos.xy(), offsetDistance );
+            *mocache, mirror_lc.vision_transparency_cache, mirror_pos.xy(), offsetDistance );
     }
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 }
@@ -563,13 +577,8 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         const int target_z, int extension_range, bool cumulative, bool camera, int penalty )
 {
     // Notify consumers of both direct sight and camera coverage changes.
+    ( void )target_z;
     map_self.invalidate_visibility_cache();
-    level_cache &map_cache = map_self.get_cache( target_z );
-    using mdarray = cata::mdarray<float, point_bub_ms>;
-    mdarray &transparency_cache = map_cache.vision_transparency_cache;
-    mdarray &seen_cache = map_cache.seen_cache;
-    mdarray &camera_cache = map_cache.camera_cache;
-    mdarray &out_cache = camera ? camera_cache : seen_cache;
     const bool capture_floor_blocked = !camera && map_self.supports_zlevels() && is_draw_tiles_mode();
     array_of_grids_of<float> floor_blocked_caches;
 
@@ -614,21 +623,21 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
             directions_to_cast = vertical_direction::UP;
         }
     }
-    if( origin.z() == target_z ) {
-        ( *seen_caches[ map_self.layer_for_z( target_z ) ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
+    std::uint32_t touched_out_z_mask = 0U;
+    std::uint32_t touched_blocked_z_mask = 0U;
+    if( map_self.inbounds( origin ) ) {
+        level_cache &origin_cache = map_self.get_cache( origin.z() );
+        const int origin_layer = map_self.layer_for_z( origin.z() );
+        ( *seen_caches[origin_layer] )[origin.x()][origin.y()] = VISIBILITY_FULL;
         if( camera ) {
-            map_cache.camera_cache_empty = false;
+            origin_cache.camera_cache_empty = false;
         } else {
-            map_cache.seen_cache_empty = false;
+            origin_cache.seen_cache_empty = false;
         }
+        touched_out_z_mask |= ( std::uint32_t{ 1 } << origin_layer );
     }
 
     const tripoint_bub_ms window_origin( origin.xy(), origin.z() - map_self.z_origin() );
-    std::uint32_t touched_out_z_mask = 0U;
-    std::uint32_t touched_blocked_z_mask = 0U;
-    if( origin.z() == target_z ) {
-        touched_out_z_mask |= ( std::uint32_t{ 1 } << map_self.layer_for_z( target_z ) );
-    }
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
                                 window_origin, penalty, directions_to_cast,
                                 capture_floor_blocked ? &floor_blocked_caches : nullptr,
@@ -660,12 +669,7 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 
-    if( map_self.veh_at( origin ) ) {
-        map_cache.seen_cache_empty = false;
-        map_cache.camera_cache_empty = false;
-    }
-    apply_vehicle_mirrors_to_seen_cache( map_self, origin, extension_range, penalty,
-                                         out_cache, camera_cache, transparency_cache );
+    apply_vehicle_mirrors_to_seen_cache( map_self, origin, extension_range, penalty, camera );
 }
 
 void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,

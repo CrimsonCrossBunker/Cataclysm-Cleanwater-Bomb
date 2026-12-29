@@ -317,7 +317,11 @@ bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
     }
 
     ch.floor_cache_dirty = false;
-    return map_self.supports_zlevels();
+    if( map_self.supports_zlevels() ) {
+        ch.seen_cache_dirty = true;
+        return true;
+    }
+    return false;
 }
 
 
@@ -564,11 +568,13 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
         }
         seen_cache_dirty |= floor_cache_was_dirty || map_self.get_cache( z ).seen_cache_dirty;
     }
+    bool vehicle_overlay_changed = false;
     probe.veh_ov_ms = timed_cache_ms( probe.slow_ms, [&]() {
-        ccb::internal::map_split::update_vehicle_overlays_for_cache(
-            map_self, minz, maxz, dirty_transp_sm,
-            pre_veh_ov_dirty, pre_outside_dirty, floor_was_dirty );
+        vehicle_overlay_changed = ccb::internal::map_split::update_vehicle_overlays_for_cache(
+                                      map_self, minz, maxz, dirty_transp_sm,
+                                      pre_veh_ov_dirty, pre_outside_dirty, floor_was_dirty );
     } );
+    seen_cache_dirty |= vehicle_overlay_changed;
     probe.vtransp_ms = timed_cache_ms( probe.slow_ms, [&]() {
         for( int z = minz; z <= maxz; z++ ) {
             const bool vt = ccb::domains::maps::build_vision_transparency_cache( map_self, z );
