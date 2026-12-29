@@ -385,15 +385,6 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
         } else {
             apply_part_initial_damage( veh, vp, pt, init_veh_status, flags, blood_inside_pos );
         }
-        //sets the vehicle to locked, if there is no key and an alarm part exists
-        if( vp.has_feature( "SECURITY" ) && flags.has_no_key && pt.is_available() ) {
-            veh.is_locked = true;
-
-            if( ccb::sim::random::chance( fuel_world,  2 ) ) {
-                // if vehicle has immobilizer 50% chance to add additional fault
-                pt.fault_set( fault_engine_immobiliser );
-            }
-        }
     }
 }
 
@@ -495,8 +486,11 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     }
     if( init_veh_status != veh_spawn_status::PRISTINE &&
         veh_status != veh_spawn_status::UNDAMAGED &&
-        !is_appliance() && !magic && !force_status && has_part( "LOCKABLE_DOOR" ) ) {
-        apply_init_door_locks( *this, placed_on, flags.has_no_key );
+        !is_appliance() && !magic && !force_status ) {
+        if( has_part( "LOCKABLE_DOOR" ) ) {
+            apply_init_door_locks( *this, placed_on, flags.has_no_key );
+        }
+        apply_init_security_state( *this, flags.has_no_key );
     }
 
     for( const int p : engines ) {

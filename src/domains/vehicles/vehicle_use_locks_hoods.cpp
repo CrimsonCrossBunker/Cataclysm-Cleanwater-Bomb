@@ -91,8 +91,8 @@ void add_vehicle_board_seat_menu( vehicle &veh_self, veh_menu &menu, map *here,
         return;
     }
     menu.add( _( "Board seat" ) )
-        .skip_theft_check()
-        .skip_locked_check()
+    .skip_theft_check()
+    .skip_locked_check()
     .on_submit( [&player_character, here, vppos] {
         if( vppos != player_character.pos_bub( *here ) )
         {
@@ -123,14 +123,14 @@ void add_vehicle_hood_menu( vehicle &veh_self, veh_menu &menu, map *here,
         }
         const bool locked = collect_hood_panel_lock( veh_self, index, listed_hoods );
         menu.add( string_format( hood.open ? _( "Close %s" ) : _( "Open %s" ), hood.name() ) )
-            .skip_theft_check()
-            .skip_locked_check()
-            .enable( hood.open || !locked )
+        .skip_theft_check()
+        .skip_locked_check()
+        .enable( hood.open || !locked )
         .on_submit( [&veh_self, here, index, &player_character] {
             const auto request = query_vehicle_hood( player_character, *here, veh_self, index );
             ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
-                                               ( player_character.world() != nullptr ?
-                                                 player_character.world() : here->world() );
+            ( player_character.world() != nullptr ?
+              player_character.world() : here->world() );
             if( request && ( wr == nullptr || wr->mp_hooks() == nullptr ||
                              !wr->mp_hooks()->client_vehicle_control( *wr, *request ) ) )
             {
@@ -150,36 +150,43 @@ void add_vehicle_door_locks_menu( vehicle &veh_self, veh_menu &menu, map *here,
     if( state.locked_door_vp != nullptr ) {
         if( veh_self.character_has_matching_key( player_character ) ) {
             menu.add( string_format( _( "Unlock %s with key fob" ), state.locked_door_vp->name() ) )
-                .hotkey( "UNLOCK_DOOR" )
+            .hotkey( "UNLOCK_DOOR" )
             .on_submit( [&veh_self, p, &player_character] {
                 veh_self.try_unlock_with_key( player_character, &p );
             } );
         } else if( doors::can_unlock_door( *here, player_character, p ) ) {
             menu.add( string_format( _( "Unlock %s" ), state.locked_door_vp->name() ) )
-                .hotkey( "UNLOCK_DOOR" )
+            .hotkey( "UNLOCK_DOOR" )
             .on_submit( [p, here, &player_character] {
                 doors::unlock_door( *here, player_character, p );
             } );
         } else if( state.tile_has_elock ) {
             menu.add( string_format( _( "Bypass electronic lock on %s" ), state.locked_door_vp->name() ) )
-                .hotkey( "LOCKPICK" )
+            .hotkey( "LOCKPICK" )
             .on_submit( [p, &player_character] {
                 iexamine::locked_object( player_character, p );
             } );
         } else {
             menu.add( string_format( _( "Check the lock on %s" ), state.locked_door_vp->name() ) )
-                .hotkey( "LOCKPICK" )
+            .hotkey( "LOCKPICK" )
             .on_submit( [p, &player_character] {
                 iexamine::locked_object( player_character, p );
             } );
         }
-    } else if( state.closed_unlocked_door_vp != nullptr &&
-               doors::can_lock_door( *here, player_character, p ) ) {
-        menu.add( string_format( _( "Lock %s" ), state.closed_unlocked_door_vp->name() ) )
+    } else if( state.closed_unlocked_door_vp != nullptr ) {
+        if( veh_self.character_has_matching_key( player_character ) ) {
+            menu.add( string_format( _( "Lock %s with key fob" ), state.closed_unlocked_door_vp->name() ) )
             .hotkey( "LOCK_DOOR" )
-        .on_submit( [p, here, &player_character] {
-            doors::lock_door( *here, player_character, p );
-        } );
+            .on_submit( [&veh_self, p, &player_character] {
+                ccb::domains::vehicles::interaction::try_lock_with_key( veh_self, player_character, &p );
+            } );
+        } else if( doors::can_lock_door( *here, player_character, p ) ) {
+            menu.add( string_format( _( "Lock %s" ), state.closed_unlocked_door_vp->name() ) )
+            .hotkey( "LOCK_DOOR" )
+            .on_submit( [p, here, &player_character] {
+                doors::lock_door( *here, player_character, p );
+            } );
+        }
     }
 }
 

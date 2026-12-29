@@ -500,11 +500,13 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
         // Success
         who.add_msg_if_player( _( "You found the wire that starts the engine." ) );
         veh.is_locked = false;
+        ccb::domains::vehicles::interaction::clear_immobilizer( veh );
     } else if( skill > ccb::sim::random::range( who.world(),  0, 4 ) ) {
         // Soft fail
         who.add_msg_if_player( _( "You found a wire that looks like the right one." ) );
         veh.is_alarm_on = ccb::domains::vehicles::interaction::has_security_working( veh,  here );
         veh.is_locked = false;
+        ccb::domains::vehicles::interaction::clear_immobilizer( veh );
     } else if( !veh.is_alarm_on ) {
         // Hard fail
         who.add_msg_if_player( _( "The red wire always starts the engine, doesn't it?" ) );
@@ -514,6 +516,7 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
         who.add_msg_if_player(
             _( "By process of elimination, you found the wire that starts the engine." ) );
         veh.is_locked = false;
+        ccb::domains::vehicles::interaction::clear_immobilizer( veh );
     }
 }
 

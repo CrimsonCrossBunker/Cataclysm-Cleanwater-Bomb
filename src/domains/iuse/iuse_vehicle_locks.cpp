@@ -24,6 +24,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -101,17 +102,15 @@ std::optional<int> iuse::car_key( Character *p, item *it, const tripoint_bub_ms 
         return 0;
     }
     const bool any_locked = paired_veh->is_locked ||
+                            ccb::domains::vehicles::interaction::has_active_immobilizer( *paired_veh ) ||
                             std::any_of( paired_veh->get_all_parts().begin(), paired_veh->get_all_parts().end(),
     []( const vpart_reference & vpr ) {
-        return vpr.part().locked;
+        return !vpr.part().removed && vpr.part().locked;
     } );
     if( any_locked ) {
         paired_veh->try_unlock_with_key( *p, &veh_pos );
-    } else if( paired_veh->handle_potential_theft( *p ) ) {
-        paired_veh->lock_all_closed();
-        sounds::sound( here.world(), veh_pos, 4, sounds::sound_t::activity, _( "chirp-chirp!" ) );
-        p->add_msg_if_player( m_good, _( "You remotely lock the %s with your paired car key fob." ),
-                              paired_veh->name );
+    } else {
+        ccb::domains::vehicles::interaction::try_lock_with_key( *paired_veh, *p, &veh_pos );
     }
     p->mod_moves( -20 );
     return 0;

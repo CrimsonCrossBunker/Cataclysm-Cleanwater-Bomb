@@ -51,6 +51,7 @@ extern const translation power_grid_name;
 
 void apply_init_window_wear( vehicle &veh, const ccb::sim::WorldRuntime *wr );
 void apply_init_door_locks( vehicle &veh, map &placed_on, bool had_no_key );
+void apply_init_security_state( vehicle &veh, bool had_no_key );
 
 inline constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
         tripoint( 1, 0, 0 ), tripoint( -1, 0, 0 ), tripoint( 0, 1, 0 ),
@@ -59,7 +60,7 @@ inline constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
 };
 
 bool is_sm_tile_over_water( const ccb::sim::WorldRuntime *world,
-                             const tripoint_abs_ms &real_global_pos );
+                            const tripoint_abs_ms &real_global_pos );
 bool is_sm_tile_outside( const ccb::sim::WorldRuntime *world,
                          const tripoint_abs_ms &real_global_pos );
 int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpos,

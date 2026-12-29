@@ -10,6 +10,7 @@
 
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"
+#include "domains/items/item_crafting_ops.h"
 #include "item.h"
 #include "domains/map/line.h"
 #include "domains/systems/calendar.h"
@@ -154,6 +155,26 @@ void vehicle::lock_all_closed()
             vp.info().has_flag( "LOCKABLE_DOOR" ) &&
             ccb::domains::vehicles::interaction::part_has_lock( *this, i ) ) {
             ccb::domains::vehicles::interaction::lock( *this, i );
+        }
+    }
+    if( has_electronic_lock ) {
+        is_locked = true;
+    }
+    bool armed_security = false;
+    for( const int s : speciality ) {
+        vehicle_part &vp = parts[s];
+        if( !vp.removed && !vp.is_fake && vp.is_available() && vp.info().has_flag( "SECURITY" ) ) {
+            vp.enabled = true;
+            armed_security = true;
+        }
+    }
+    if( armed_security ) {
+        is_alarm_on = false;
+        for( const int e : engines ) {
+            vehicle_part &ep = parts[e];
+            if( !ep.removed && !ep.is_fake && ep.is_available() ) {
+                ep.fault_set( ccb::internal::vehicle_split::fault_engine_immobiliser );
+            }
         }
     }
 }
@@ -510,7 +531,9 @@ bool vehicle::try_unlock_with_key( Character &who, const tripoint_bub_ms *pos )
     if( !character_has_matching_key( who ) ) {
         return false;
     }
-    const bool any_locked = is_locked || std::any_of( parts.begin(), parts.end(),
+    const bool any_locked = is_locked ||
+                            ccb::domains::vehicles::interaction::has_active_immobilizer( *this ) ||
+                            std::any_of( parts.begin(), parts.end(),
     []( const vehicle_part & vp ) {
         return !vp.removed && vp.locked;
     } );
@@ -525,6 +548,62 @@ bool vehicle::try_unlock_with_key( Character &who, const tripoint_bub_ms *pos )
     who.add_msg_if_player( m_good, _( "You unlock the %s with your paired car key fob." ), name );
     return true;
 }
+
+namespace ccb::domains::vehicles::interaction
+{
+
+bool has_active_immobilizer( const vehicle &veh_self )
+{
+    for( const int e : veh_self.engines ) {
+        const vehicle_part &ep = veh_self.parts[e];
+        if( !ep.removed && !ep.is_fake && ep.is_available() && ep.has_fault_flag( "IMMOBILIZER" ) ) {
+            return true;
+        }
+    }
+    for( const int s : veh_self.speciality ) {
+        const vehicle_part &sp = veh_self.parts[s];
+        if( !sp.removed && !sp.is_fake && sp.is_available() && sp.info().has_flag( "SECURITY" ) &&
+            sp.has_fault_flag( "IMMOBILIZER" ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void clear_immobilizer( vehicle &veh_self )
+{
+    for( const int e : veh_self.engines ) {
+        vehicle_part &ep = veh_self.parts[e];
+        if( !ep.removed && !ep.is_fake ) {
+            ccb::domains::items::remove_fault( ep.base,
+                                               ccb::internal::vehicle_split::fault_engine_immobiliser );
+        }
+    }
+    for( const int s : veh_self.speciality ) {
+        vehicle_part &sp = veh_self.parts[s];
+        if( !sp.removed && !sp.is_fake && sp.info().has_flag( "SECURITY" ) ) {
+            ccb::domains::items::remove_fault( sp.base,
+                                               ccb::internal::vehicle_split::fault_engine_immobiliser );
+        }
+    }
+}
+
+bool try_lock_with_key( vehicle &veh_self, Character &who, const tripoint_bub_ms *pos )
+{
+    if( !veh_self.character_has_matching_key( who ) || !veh_self.handle_potential_theft( who ) ) {
+        return false;
+    }
+    veh_self.lock_all_closed();
+    if( pos != nullptr ) {
+        sounds::sound( who.world() != nullptr ? who.world() : veh_self.world(), *pos, 4,
+                       sounds::sound_t::activity, _( "chirp-chirp!" ) );
+    }
+    who.add_msg_if_player( m_good, _( "You lock the %s with your paired car key fob." ),
+                           veh_self.name );
+    return true;
+}
+
+} // namespace ccb::domains::vehicles::interaction
 
 bool vehicle::is_part_locked_or_covered( int part_index, const Character *who,
         bool check_cargo_lids ) const
@@ -630,7 +709,6 @@ void apply_init_door_locks( vehicle &veh, map &placed_on, bool had_no_key )
         return;
     }
     const bool prefer_electronic = veh.has_part( "DOOR_ELOCKING" ) ||
-                                   veh.has_part( "SECURITY" ) ||
                                    veh.has_part( "CTRL_ELECTRONIC" ) ||
                                    ccb::domains::vehicles::fuel::has_engine_type( veh, fuel_type_battery, false ) ||
                                    ccb::sim::random::chance( wr, 3 );
@@ -659,6 +737,32 @@ void apply_init_door_locks( vehicle &veh, map &placed_on, bool had_no_key )
             }
         }
         veh.parts[i].locked = true;
+    }
+}
+
+void apply_init_security_state( vehicle &veh, bool had_no_key )
+{
+    if( !veh.is_locked && !had_no_key ) {
+        return;
+    }
+    bool has_security = false;
+    for( const int s : veh.speciality ) {
+        vehicle_part &vp = veh.parts[s];
+        if( !vp.removed && !vp.is_fake && vp.is_available() && vp.info().has_flag( "SECURITY" ) ) {
+            vp.enabled = true;
+            has_security = true;
+        }
+    }
+    if( !has_security || !had_no_key ) {
+        return;
+    }
+    if( ccb::sim::random::chance( veh.world(), 2 ) ) {
+        for( const int e : veh.engines ) {
+            vehicle_part &ep = veh.parts[e];
+            if( !ep.removed && !ep.is_fake && ep.is_available() ) {
+                ep.fault_set( fault_engine_immobiliser );
+            }
+        }
     }
 }
 
