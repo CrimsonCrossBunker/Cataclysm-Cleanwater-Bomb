@@ -5,6 +5,7 @@
 #include <array>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <string_view>
 #include <unordered_map>
@@ -21,6 +22,7 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vehicle_part_sprite.h"
+#include "domains/vehicles/vehicle_render_plan.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -104,7 +106,20 @@ void apply_variant_orientation_rules( const vehicle &veh, const point_rel_ms &mo
                                       const int mount_level, const vpart_info &vpi,
                                       const std::string &variant, point &sz )
 {
-    // Deterministic orientation rules. Never flip wheels.
+    // Priority 2: explicit variant metadata (sub_size / swap_axes).
+    const auto vit = vpi.variants.find( variant );
+    if( vit != vpi.variants.end() ) {
+        if( vit->second.sub_size.has_value() ) {
+            sz = *vit->second.sub_size;
+            return;
+        }
+        if( vit->second.swap_axes ) {
+            std::swap( sz.x, sz.y );
+            return;
+        }
+    }
+
+    // Priority 3: deterministic orientation rules. Never flip wheels.
     if( sz.x == sz.y || vpi.has_flag( VPFLAG_WHEEL ) ) {
         return;
     }
@@ -113,14 +128,14 @@ void apply_variant_orientation_rules( const vehicle &veh, const point_rel_ms &mo
     const std::string_view base = strip_variant_base_prefix( vpi, variant, had_full_prefix );
 
     if( base.empty() ) {
-        if( vpi.location != ccb::internal::vehicle_split::vpart_location_structure ) {
-            if( const std::optional<point> frame_sz =
-                    find_underlying_structure_size( veh, mount, mount_level ) ) {
-                if( ( frame_sz->x > frame_sz->y && sz.x < sz.y ) ||
-                    ( frame_sz->y > frame_sz->x && sz.x > sz.y ) ) {
-                    std::swap( sz.x, sz.y );
-                }
-            }
+        if( vpi.location == ccb::internal::vehicle_split::vpart_location_structure ) {
+            return;
+        }
+        const std::optional<point> frame_sz =
+            find_underlying_structure_size( veh, mount, mount_level );
+        if( frame_sz && ( ( frame_sz->x > frame_sz->y && sz.x < sz.y ) ||
+                          ( frame_sz->y > frame_sz->x && sz.x > sz.y ) ) ) {
+            std::swap( sz.x, sz.y );
         }
         return;
     }
@@ -309,16 +324,6 @@ void collect_open_door_forwarded_cargo( const vehicle &veh, const tripoint_rel_m
     }
 }
 
-float visual_subtile_scale( const int dimension )
-{
-    if( dimension >= 6 ) {
-        return std::clamp( static_cast<float>( dimension ) / 6.0f, 0.95f, 1.5f );
-    }
-    if( dimension >= 5 ) {
-        return 0.85f;
-    }
-    return std::clamp( static_cast<float>( dimension ) / 6.5f, 0.35f, 0.85f );
-}
 
 int score_world_tile_part( const vehicle &veh, const int test_index,
                            const tripoint_rel_ms &precalc_pos )
@@ -416,42 +421,70 @@ void apply_world_tile_colors( const vehicle &veh, const std::vector<int> &tile_p
 }
 
 vehicle_part_sprite build_sprite_entry( const vehicle &veh, const int index,
-                                        const bool roof, const bool use_tint )
+                                        const bool roof, const bool use_tint,
+                                        const std::uint8_t roof_neighbor_mask )
 {
+    namespace rp = ccb::domains::vehicles::render_plan;
+
     const vehicle_part &vp = veh.part( index );
     const vpart_info &info = vp.info();
+    const rp::render_layer layer = rp::classify_part_layer( info );
+    const int sub_priority = rp::compute_part_sub_priority( info, layer );
+
     vehicle_part_sprite entry;
     entry.id = info.id;
     entry.subtile = vp.open && info.has_flag( VPFLAG_OPENABLE ) ? open_ :
                     vp.is_broken() ? broken : 0;
-    const units::angle orientation = info.has_flag( "SELECTABLE_ORIENTATION" ) ?
-                                     vp.direction : 0_degrees;
+
+    const units::angle orientation = vp.direction;
     entry.rotation = angle_to_dir4( veh.face.dir() - 270_degrees + orientation );
-    entry.z_order = info.has_flag( VPFLAG_LIGHT ) ? std::max( info.location->z_order, 6 ) :
-                    info.location->z_order;
     entry.exact_angle_deg = units::to_degrees( veh.face.dir() - 270_degrees + orientation );
+
+    if( layer == rp::render_layer::on_roof ) {
+        entry.z_order = std::max( info.location->z_order, 9 );
+    } else if( layer == rp::render_layer::roof_deck || info.is_illumination_part() ) {
+        entry.z_order = std::max( info.location->z_order, 8 );
+    } else if( layer == rp::render_layer::interior_high ) {
+        entry.z_order = std::max( info.location->z_order, 7 );
+    } else {
+        entry.z_order = info.location->z_order;
+    }
+    entry.render_layer_z = static_cast<int>( layer ) * 10 + sub_priority;
+
     entry.offset_x = vp.world_offset[0].x - vp.precalc[0].x();
     entry.offset_y = vp.world_offset[0].y - vp.precalc[0].y();
-    const point size = info.has_flag( "SELECTABLE_ORIENTATION" ) ? info.sub_size :
-                       veh.effective_sub_size( vp );
-    entry.scale_x = visual_subtile_scale( size.y );
-    entry.scale_y = visual_subtile_scale( size.x );
-    if( veh.is_subtile() && ( info.location == ccb::internal::vehicle_split::vpart_location_structure ||
-                              info.has_flag( "EXHAUST_PIPE" ) || info.has_flag( "WOOD_GAS_PIPE" ) ||
-                              info.has_flag( "MUFFLER" ) ) ) {
-        entry.scale_x = static_cast<float>( size.y ) / 8.0f;
-        entry.scale_y = static_cast<float>( size.x ) / 8.0f;
+    entry.local_mount_x = vp.mount.x();
+    entry.local_mount_y = vp.mount.y();
+    entry.is_point_accessory = rp::is_point_accessory_part( info );
+    entry.is_emissive =
+        info.is_illumination_part() && vp.enabled && !vp.is_broken() && !vp.power_disabled;
+    entry.roof_neighbor_mask = roof_neighbor_mask;
+
+    // Linear physical scaling: eff_size / grid_scale.
+    // When vp.direction rotates the sprite by 90/270 deg, use unrotated info.sub_size so rotation
+    // and scale axes are not swapped twice.
+    const bool rotated_90 = std::abs( units::sin( orientation ) ) > 0.5;
+    const point size = rotated_90 ? info.sub_size : veh.effective_sub_size( vp );
+    const float grid_f = static_cast<float>( veh.is_subtile() ? std::max( 1, veh.grid_scale ) : 8 );
+    float sx = static_cast<float>( size.y ) / grid_f;
+    float sy = static_cast<float>( size.x ) / grid_f;
+    if( entry.is_point_accessory ) {
+        const float min_dim = std::min( sx, sy );
+        if( min_dim > 0.0f && min_dim < 0.375f ) {
+            const float factor = 0.375f / min_dim;
+            sx *= factor;
+            sy *= factor;
+        }
     }
-    if( info.location == vpart_location_engine_block ) {
-        entry.scale_x = std::min( entry.scale_x, 0.72f );
-        entry.scale_y = std::min( entry.scale_y, 0.72f );
-    }
+    entry.scale_x = sx;
+    entry.scale_y = sy;
+
     entry.is_roof = roof;
     entry.has_cargo = info.has_flag( VPFLAG_CARGO ) && !veh.get_items( vp ).empty() &&
                       ( !info.has_flag( "ENGINE_HOOD" ) || vp.open || vp.is_broken() );
     entry.variant = vp.variant;
     entry.carried_furn = vp.get_base().get_var( "tied_down_furniture" );
-    if( use_tint ) {
+    if( use_tint && !info.suppresses_body_paint_tint() ) {
         entry.tint = info.default_tint_color;
         if( vp.has_custom_color() ) {
             entry.tint = vp.get_color( true ).fg;
@@ -522,12 +555,6 @@ int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &pre
     if( roof && veh.world() != nullptr && veh.world()->primary_character() != nullptr ) {
         in_vehicle = veh.is_passenger( *veh.world()->primary_character() );
     }
-    const int hide_z_at_or_above = in_vehicle
-                                   ? ccb::internal::vehicle_split::vpart_location_on_roof->z_order
-                                   : INT_MAX;
-    const int min_z_order = below_roof ? 0 :
-                            ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
-
     int best_idx = -1;
     int best_score = INT_MIN;
     for( const int test_index : parts_in_tile ) {
@@ -535,8 +562,18 @@ int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &pre
         if( vp.removed || ( !include_fake && vp.is_fake ) || veh.part_hidden_by_hood( test_index ) ) {
             continue;
         }
-        const int z_order = vp.info().location->z_order;
-        if( z_order < min_z_order || z_order >= hide_z_at_or_above ) {
+        const vpart_info &vpi = vp.info();
+        const bool is_roof_part =
+            ccb::domains::vehicles::render_plan::is_roof_layer(
+                ccb::domains::vehicles::render_plan::classify_part_layer( vpi ) );
+        if( in_vehicle && is_roof_part ) {
+            continue;
+        }
+        if( !below_roof && !is_roof_part ) {
+            continue;
+        }
+        const int z_order = vpi.location->z_order;
+        if( z_order < 0 ) {
             continue;
         }
         const int score = score_world_tile_part( veh, test_index, precalc_pos );
@@ -562,6 +599,9 @@ vpart_display get_display_of_world_tile( const vehicle &veh, const tripoint_rel_
     }
     const vpart_info &vpi = vp.info();
     auto variant_it = vpi.variants.find( vp.variant );
+    if( variant_it == vpi.variants.end() ) {
+        variant_it = vpi.variants.find( vpi.variant_default );
+    }
     if( variant_it == vpi.variants.end() ) {
         variant_it = vpi.variants.begin();
     }
@@ -593,6 +633,8 @@ vpart_display get_display_of_world_tile( const vehicle &veh, const tripoint_rel_
 std::vector<vehicle_part_sprite> build_subtile_sprites( const vehicle &veh,
         const tripoint_rel_ms &world_rel, bool include_roof )
 {
+    namespace rp = ccb::domains::vehicles::render_plan;
+
     const std::vector<int> &tile_parts = veh.parts_at_world_tile( world_rel );
     const auto covered_by_board = [&veh, &tile_parts]( const point_rel_ms & mount ) {
         return std::any_of( tile_parts.begin(), tile_parts.end(), [&veh, mount]( int index ) {
@@ -605,24 +647,61 @@ std::vector<vehicle_part_sprite> build_subtile_sprites( const vehicle &veh,
     };
     const bool use_tint = options_manager::get_option<bool>(
                               veh.world() != nullptr ? veh.world()->options() : nullptr, "VEHICLE_PART_COLOR" );
+
+    std::shared_ptr<const rp::vehicle_render_plan> plan;
+    const auto lookup_roof_mask = [&]( const int part_index ) -> std::uint8_t {
+        if( !plan ) {
+            plan = veh.get_render_plan();
+        }
+        if( !plan ) {
+            return 0;
+        }
+        for( const rp::render_part_item &item : plan->items ) {
+            if( item.part_index == part_index ) {
+                return item.roof_neighbor_mask;
+            }
+        }
+        return 0;
+    };
+
     std::vector<vehicle_part_sprite> result;
     result.reserve( tile_parts.size() );
-    for( int index : tile_parts ) {
+    for( const int index : tile_parts ) {
         const vehicle_part &vp = veh.part( index );
         const vpart_info &info = vp.info();
-        const bool roof = info.location->z_order >=
-                          ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
-        if( vp.removed || vp.is_fake || vp.hidden || info.location->z_order < 0 ||
+        const rp::render_layer layer = rp::classify_part_layer( info );
+        const bool roof = rp::is_roof_layer( layer );
+        if( vp.removed || vp.is_fake || vp.hidden || !rp::should_include_part_in_visuals( info ) ||
             veh.part_hidden_by_hood( index ) || ( roof && !include_roof ) ||
-            ( ( info.location == vpart_location_engine_block || info.has_flag( "ALTERNATOR" ) ) &&
+            ( ( info.location == vpart_location_engine_block ||
+                info.has_flag( VPFLAG_ALTERNATOR ) ) &&
               covered_by_board( vp.mount ) ) ) {
             continue;
         }
-        result.emplace_back( build_sprite_entry( veh, index, roof, use_tint ) );
+        const std::uint8_t mask =
+            ( layer == rp::render_layer::roof_deck && !info.has_flag( VPFLAG_SHELL ) )
+            ? lookup_roof_mask( index ) : 0;
+        result.emplace_back( build_sprite_entry( veh, index, roof, use_tint, mask ) );
     }
     std::stable_sort( result.begin(), result.end(), []( const vehicle_part_sprite & a,
     const vehicle_part_sprite & b ) {
-        return a.z_order != b.z_order ? a.z_order < b.z_order : a.offset_y < b.offset_y;
+        if( a.render_layer_z != b.render_layer_z ) {
+            return a.render_layer_z < b.render_layer_z;
+        }
+        const float area_a = a.scale_x * a.scale_y;
+        const float area_b = b.scale_x * b.scale_y;
+        if( std::abs( area_a - area_b ) > 1e-4f ) {
+            return area_a > area_b;
+        }
+        const int abs_ya = std::abs( a.local_mount_y );
+        const int abs_yb = std::abs( b.local_mount_y );
+        if( abs_ya != abs_yb ) {
+            return abs_ya < abs_yb;
+        }
+        if( a.local_mount_x != b.local_mount_x ) {
+            return a.local_mount_x > b.local_mount_x;
+        }
+        return a.offset_y < b.offset_y;
     } );
     return result;
 }
@@ -706,8 +785,8 @@ point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &
 
 point vehicle::effective_sub_size( const vehicle_part &vp ) const
 {
-    // Explicit per-part direction at 90/270 deg swaps sub_size axes for non-square parts,
-    // while preserving PROTRUSION/WHEEL protection and thin-frame narrowing.
+    // Priority 1: explicit per-part direction at 90/270 deg swaps sub_size axes for non-square
+    // parts while preserving PROTRUSION/WHEEL protection and thin-frame narrowing.
     if( std::abs( units::sin( vp.direction ) ) > 0.5 ) {
         const vpart_info &vpi = vp.info();
         point sz = vpi.sub_size;

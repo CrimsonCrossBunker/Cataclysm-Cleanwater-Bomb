@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_render_plan.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -641,40 +642,36 @@ int vehicle::index_of_part( const vehicle_part *part, bool include_removed ) con
 int vehicle::part_displayed_at( const tripoint_rel_ms &dp, bool include_fake, bool below_roof,
                                 bool roof ) const
 {
-    std::vector<int> parts_in_square = parts_at_relative( dp, true, include_fake );
-
+    namespace rp = ccb::domains::vehicles::render_plan;
+    const std::vector<int> parts_in_square = parts_at_relative( dp, true, include_fake );
     if( parts_in_square.empty() ) {
         return -1;
     }
-
     bool in_vehicle = !roof;
-
     if( roof ) {
         in_vehicle = world() != nullptr && world()->primary_character() != nullptr &&
                      is_passenger( *world()->primary_character() );
     }
-
-    int hide_z_at_or_above = in_vehicle ? vpart_location_on_roof->z_order : INT_MAX;
-
     int top_part = -1;
-    int top_z_order = ( below_roof ? 0 : vpart_location_on_roof->z_order ) - 1;
+    int top_z_order = -1;
     for( size_t index = 0; index < parts_in_square.size(); index++ ) {
-        int test_index = parts_in_square[index];
+        const int test_index = parts_in_square[index];
         const vehicle_part &vp = parts.at( test_index );
         if( !vp.is_real_or_active_fake() || part_hidden_by_hood( test_index ) ) {
             continue;
         }
-        int test_z_order = vp.info().location->z_order;
-        if( ( top_z_order < test_z_order ) && ( test_z_order < hide_z_at_or_above ) ) {
-            top_part = index;
+        const vpart_info &vpi = vp.info();
+        const bool is_roof_part = rp::is_roof_layer( rp::classify_part_layer( vpi ) );
+        if( ( in_vehicle && is_roof_part ) || ( !below_roof && !is_roof_part ) ) {
+            continue;
+        }
+        const int test_z_order = vpi.location->z_order;
+        if( test_z_order >= 0 && top_z_order < test_z_order ) {
+            top_part = static_cast<int>( index );
             top_z_order = test_z_order;
         }
     }
-    if( top_part < 0 ) {
-        return top_part;
-    }
-
-    return parts_in_square[top_part];
+    return top_part < 0 ? -1 : parts_in_square[top_part];
 }
 
 int vehicle::roof_at_part( const int part ) const
