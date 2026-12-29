@@ -532,20 +532,19 @@ void advanced_inventory::recalc_pane( side p )
         }
         return std::nullopt;
     };
-    const bool has_pending_target =
-        pane.target_item_after_recalc ||
-        pane.fallback_target_item_after_recalc ||
-        pane.expected_removed_item_after_recalc;
+    bool has_pending_target = static_cast<bool>( pane.target_item_after_recalc );
+    has_pending_target = has_pending_target || pane.fallback_target_item_after_recalc;
+    has_pending_target = has_pending_target || pane.expected_removed_item_after_recalc;
     if( player_character.mind().activity.is_null() && has_pending_target ) {
-        if( const std::optional<int> still_present =
-                find_target_index( pane.expected_removed_item_after_recalc ) ) {
-            pane.index = *still_present;
-        } else if( const std::optional<int> found =
-                       find_target_index( pane.target_item_after_recalc ) ) {
-            pane.index = *found;
-        } else if( const std::optional<int> fallback =
-                       find_target_index( pane.fallback_target_item_after_recalc ) ) {
-            pane.index = *fallback;
+        std::optional<int> next_idx = find_target_index( pane.expected_removed_item_after_recalc );
+        if( !next_idx ) {
+            next_idx = find_target_index( pane.target_item_after_recalc );
+        }
+        if( !next_idx ) {
+            next_idx = find_target_index( pane.fallback_target_item_after_recalc );
+        }
+        if( next_idx ) {
+            pane.index = *next_idx;
         }
         pane.target_item_after_recalc = item_location::nowhere;
         pane.fallback_target_item_after_recalc = item_location::nowhere;
