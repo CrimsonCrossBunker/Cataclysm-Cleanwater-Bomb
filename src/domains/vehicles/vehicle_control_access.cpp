@@ -154,8 +154,7 @@ bool vehicle_direct_control_accessible( const Character &who, map &here, const v
 }
 
 bool vehicle_security_control_accessible( const Character &who, map &here, const vehicle &target,
-        const tripoint_abs_ms &position, const bool hotwire, const bool alarm,
-        const bool smash_alarm )
+        const bool hotwire, const bool alarm, const bool smash_alarm )
 {
     const optional_vpart_position inside = here.veh_at( who.pos_bub() );
     if( ( hotwire || smash_alarm ) && ( !inside || &inside->vehicle() != &target ||
@@ -265,8 +264,8 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
                                             security, electronics ) ) {
         return false;
     }
-    if( security && !vehicle_security_control_accessible( who, here, target, position, hotwire,
-            alarm, smash_alarm ) ) {
+    if( security && !vehicle_security_control_accessible( who, here, target, hotwire, alarm,
+            smash_alarm ) ) {
         return false;
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
