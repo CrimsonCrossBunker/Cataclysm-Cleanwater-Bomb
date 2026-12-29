@@ -47,6 +47,10 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         void set_loading_progress( bool active, int completed, int total,
                                    std::string_view label ) noexcept override;
         ccb::sim::session::LoadingProgressSnapshot read_loading_progress() const noexcept override;
+        void set_activity_progress(
+            const ccb::sim::session::ActivityProgressSnapshot &snap ) noexcept override;
+        ccb::sim::session::ActivityProgressSnapshot read_activity_progress() const noexcept override;
+        bool is_activity_progress_active() const noexcept override;
         void begin_modal_ui_session() noexcept override;
         void end_modal_ui_session() noexcept override;
         bool is_modal_ui_session_active() const noexcept override;
@@ -122,6 +126,11 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         int loading_completed_ = 0;
         int loading_total_ = 0;
         std::string loading_label_;
+
+        // Lock-free-when-inactive activity fast-forward HUD state
+        std::atomic<bool> activity_progress_active_{ false };
+        mutable std::mutex activity_progress_mtx_;
+        ccb::sim::session::ActivityProgressSnapshot activity_progress_;
         std::function<void()> *sync_fn_ = nullptr;
         std::exception_ptr sync_exception_;
         std::mutex sync_wait_mtx_;

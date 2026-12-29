@@ -580,3 +580,62 @@ TEST_CASE( "handle_progress_ui_throttles_long_wait_overlay_and_preserves_autodri
         CHECK( gameplay_prompt.redraw_calls.load() == 4 );
     }
 }
+
+TEST_CASE( "activity_fast_forward_hud_snapshot_is_lockfree_and_clears_on_reset",
+           "[wait_pacing]" )
+{
+    CountingBridgePort bridge;
+    sp::IGameplayBridgePort *const prev_bridge = sp::gameplay_bridge_port();
+    sp::register_gameplay_bridge_port( &bridge );
+    on_out_of_scope restore_bridge( [&]() {
+        sp::reset_gameplay_wait_popup();
+        sp::register_gameplay_bridge_port( prev_bridge );
+    } );
+
+    bool saw_active = false;
+    bool saw_cleared_by_reset = false;
+    bool saw_cleared_by_legacy_overlay = false;
+    ss::ActivityProgressSnapshot captured;
+
+    const auto sim_fn = [&]() {
+        ss::ActivityProgressSnapshot snap;
+        snap.active = true;
+        snap.sleeping = false;
+        snap.has_progress_ratio = true;
+        snap.progress_ratio = 0.42f;
+        snap.speed_multiplier = 180.0f;
+        snap.caption = "Waiting...";
+        snap.clock_text = "14:30:00";
+        snap.hint_text = ". to interrupt";
+        ss::set_activity_progress( snap );
+        saw_active = ss::is_activity_progress_active();
+        captured = ss::read_activity_progress();
+
+        sp::reset_gameplay_wait_popup();
+        saw_cleared_by_reset = !ss::is_activity_progress_active();
+
+        ss::set_activity_progress( snap );
+        sp::show_gameplay_wait_overlay( "Legacy fallback" );
+        saw_cleared_by_legacy_overlay = !ss::is_activity_progress_active();
+        sp::reset_gameplay_wait_popup();
+    };
+    const auto render_fn = []( bool & ) {};
+    const std::chrono::microseconds period( 2000 );
+    const ccb::session::SimThreadStats stats =
+        ccb::session::run_with_sim_thread( sim_fn, render_fn, period );
+
+    CHECK( saw_active );
+    CHECK( captured.active );
+    CHECK_FALSE( captured.sleeping );
+    CHECK( captured.has_progress_ratio );
+    CHECK( captured.progress_ratio == Approx( 0.42f ) );
+    CHECK( captured.speed_multiplier == Approx( 180.0f ) );
+    CHECK( captured.caption == "Waiting..." );
+    CHECK( captured.clock_text == "14:30:00" );
+    CHECK( captured.hint_text == ". to interrupt" );
+    CHECK( saw_cleared_by_reset );
+    CHECK( saw_cleared_by_legacy_overlay );
+    // Only the explicit legacy show_gameplay_wait_overlay triggered a sync UI call;
+    // set_activity_progress and reset_gameplay_wait_popup stayed completely non-blocking.
+    CHECK( stats.sync_ui_calls == 1 );
+}

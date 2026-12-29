@@ -163,6 +163,12 @@ struct SimWorld {
     std::chrono::steady_clock::time_point last_wait_overlay_redraw{}; // NOLINT(cata-serialize)
     std::chrono::steady_clock::time_point last_wait_terrain_redraw{}; // NOLINT(cata-serialize)
     std::chrono::steady_clock::time_point last_async_render_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_async_sidebar_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point last_ff_hud_pub{}; // NOLINT(cata-serialize)
+    std::chrono::steady_clock::time_point ff_rate_sample_wall{}; // NOLINT(cata-serialize)
+    int ff_rate_sample_turn = 0; // NOLINT(cata-serialize)
+    float ff_smoothed_speed_x = 0.0f; // NOLINT(cata-serialize)
+    int ff_adaptive_render_interval_ms = 16; // NOLINT(cata-serialize)
     int moves_since_last_save = 0; // NOLINT(cata-serialize)
     std::time_t last_save_timestamp = 0; // NOLINT(cata-serialize)
 

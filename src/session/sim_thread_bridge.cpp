@@ -93,6 +93,47 @@ ccb::sim::session::LoadingProgressSnapshot SimThreadBridge::read_loading_progres
     }
 }
 
+void SimThreadBridge::set_activity_progress(
+    const ccb::sim::session::ActivityProgressSnapshot &snap ) noexcept
+{
+    try {
+        std::lock_guard<std::mutex> lock( activity_progress_mtx_ );
+        if( !snap.active ) {
+            activity_progress_ = {};
+            activity_progress_active_.store( false, std::memory_order_release );
+        } else {
+            activity_progress_ = snap;
+            activity_progress_active_.store( true, std::memory_order_release );
+        }
+    } catch( ... ) {
+        activity_progress_active_.store( false, std::memory_order_release );
+    }
+    if( snap.active ) {
+        notify_ui_waiter_if_sleeping();
+    }
+}
+
+ccb::sim::session::ActivityProgressSnapshot SimThreadBridge::read_activity_progress() const noexcept
+{
+    if( !activity_progress_active_.load( std::memory_order_acquire ) ) {
+        return {};
+    }
+    try {
+        std::lock_guard<std::mutex> lock( activity_progress_mtx_ );
+        if( !activity_progress_active_.load( std::memory_order_relaxed ) ) {
+            return {};
+        }
+        return activity_progress_;
+    } catch( ... ) {
+        return {};
+    }
+}
+
+bool SimThreadBridge::is_activity_progress_active() const noexcept
+{
+    return activity_progress_active_.load( std::memory_order_acquire );
+}
+
 void SimThreadBridge::notify_ui_waiter_if_sleeping() noexcept
 {
     ui_wake_flag_.store( true, std::memory_order_seq_cst );

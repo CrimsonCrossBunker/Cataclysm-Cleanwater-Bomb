@@ -41,6 +41,17 @@ struct LoadingProgressSnapshot {
     std::string label;
 };
 
+struct ActivityProgressSnapshot {
+    bool active = false;
+    bool sleeping = false;
+    bool has_progress_ratio = false;
+    float progress_ratio = 0.0f;
+    float speed_multiplier = 0.0f;
+    std::string caption;
+    std::string clock_text;
+    std::string hint_text;
+};
+
 /**
  * Pure-L1 UI marshaling port implemented in L2 (SimThreadBridge).
  *
@@ -70,6 +81,13 @@ class ISimUiMarshaler
         virtual void set_loading_progress( bool, int, int, std::string_view ) noexcept {}
         virtual LoadingProgressSnapshot read_loading_progress() const noexcept {
             return {};
+        }
+        virtual void set_activity_progress( const ActivityProgressSnapshot & ) noexcept {}
+        virtual ActivityProgressSnapshot read_activity_progress() const noexcept {
+            return {};
+        }
+        virtual bool is_activity_progress_active() const noexcept {
+            return false;
         }
         virtual void begin_modal_ui_session() noexcept {}
         virtual void end_modal_ui_session() noexcept {}
@@ -115,6 +133,10 @@ bool is_in_sim_ui_sync_call() noexcept;
 void set_loading_progress( bool active, int completed, int total, std::string_view label ) noexcept;
 void update_loading_progress_if_active( int completed, int total ) noexcept;
 LoadingProgressSnapshot read_loading_progress() noexcept;
+void set_activity_progress( const ActivityProgressSnapshot &snap ) noexcept;
+void clear_activity_progress() noexcept;
+ActivityProgressSnapshot read_activity_progress() noexcept;
+bool is_activity_progress_active() noexcept;
 
 class ScopedLoadingProgress
 {

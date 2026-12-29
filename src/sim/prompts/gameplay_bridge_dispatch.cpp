@@ -24,6 +24,7 @@ void show_gameplay_progress_popup( const std::string &wait_message )
 
 void reset_gameplay_wait_popup()
 {
+    ccb::sim::session::clear_activity_progress();
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
             if( ccb::sim::session::on_sim_thread() ) {
@@ -45,6 +46,7 @@ void reset_gameplay_wait_popup()
 
 void show_gameplay_wait_overlay( const std::string &wait_message )
 {
+    ccb::sim::session::clear_activity_progress();
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
             g_wait_popup_active.store( true, std::memory_order_release );
