@@ -219,7 +219,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
         return false;
     }
     if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-            here, pos_bub( here ), target.pos_bub( here ), &target ) ) {
+            here, pos_bub( here ), target.pos_bub( here ), &target, this ) ) {
         return false;
     }
     if( is_underwater() && !target.is_underwater() &&

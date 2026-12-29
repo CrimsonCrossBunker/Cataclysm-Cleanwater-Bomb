@@ -19,6 +19,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translations.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
@@ -97,6 +98,8 @@ bool execute_creature_grab( Character &who, map &here, const grab_selection &cho
         rl_dist( who.pos_abs(), choice.position ) != 1 ||
         who.pos_abs().z() != choice.position.z() ||
         !ccb::domains::maps::valid_move( here, who.pos_bub(), victim->pos_bub(), false, false ) ||
+        ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+            here, who.pos_bub(), victim->pos_bub(), victim, &who ) ||
         ( hostile_grab( *victim ) && !choice.attack ) ) {
         return false;
     }

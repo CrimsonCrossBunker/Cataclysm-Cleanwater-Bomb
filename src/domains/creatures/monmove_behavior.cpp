@@ -617,7 +617,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
     if( p == player_character.pos_bub() &&
         ( p.z() == pos_bub().z() || here.on_matching_stairs( pos_bub(), p ) ) ) {
         if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, pos_bub(), p, &player_character ) ) {
+                here, pos_bub(), p, &player_character, this ) ) {
             return false;
         }
         if( sees( here, player_character ) ) {
@@ -643,7 +643,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
         }
 
         if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, pos_bub(), p, &mon ) ) {
+                here, pos_bub(), p, &mon, this ) ) {
             return false;
         }
 
@@ -666,7 +666,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
     npc *const guy = creatures.creature_at<npc>( p, is_hallucination() );
     if( guy && type->melee_dice > 0 ) {
         if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, pos_bub(), p, guy ) ) {
+                here, pos_bub(), p, guy, this ) ) {
             return false;
         }
         // For now we're always attacking NPCs that are getting into our

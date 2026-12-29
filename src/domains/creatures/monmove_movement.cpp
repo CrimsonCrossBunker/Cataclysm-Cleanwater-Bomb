@@ -279,7 +279,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
             if( att == Creature::Attitude::HOSTILE &&
                 ( !is_z_move || here.on_matching_stairs( mon.pos_bub(), candidate ) ) &&
                 !ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                    here, mon.pos_bub(), candidate, target ) ) {
+                    here, mon.pos_bub(), candidate, target, &mon ) ) {
                 consider( { candidate_abs, monster_step_kind::attack } );
                 break;
             }

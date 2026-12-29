@@ -232,7 +232,7 @@ Creature *melee_actor::find_target( monster &z ) const
     if( range == 1 ) {
         if( !z.is_adjacent( target, /*bool allow_z_levels =*/ false ) ||
             ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, z.pos_bub( here ), target->pos_bub( here ), target ) ) {
+                here, z.pos_bub( here ), target->pos_bub( here ), target, &z ) ) {
             return nullptr;
         }
         return target;
@@ -266,7 +266,8 @@ Creature *melee_actor::find_target( monster &z ) const
                 return nullptr; // Something else in the way, can't attack
             }
             if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                    here, prev_point, path_point, nullptr ) ) {
+                    here, prev_point, path_point, nullptr,
+                    prev_point == z.pos_bub( here ) ? &z : nullptr ) ) {
                 return nullptr;
             }
             // All ranged melee specials are considered to be "Spear" type attacks or otherwise capable of passing through thin obstacles
@@ -277,7 +278,8 @@ Creature *melee_actor::find_target( monster &z ) const
             prev_point = path_point;
         }
         if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, prev_point, target->pos_bub( here ), target ) ) {
+                here, prev_point, target->pos_bub( here ), target,
+                prev_point == z.pos_bub( here ) ? &z : nullptr ) ) {
             return nullptr;
         }
         return target; // Nothing in the way, is in range, we can hit it!

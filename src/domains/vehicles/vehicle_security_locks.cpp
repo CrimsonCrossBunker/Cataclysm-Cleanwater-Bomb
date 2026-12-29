@@ -3,10 +3,13 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domains/character/character.h"
+#include "domains/creatures/creature.h"
 #include "item.h"
 #include "domains/map/line.h"
 #include "domains/systems/calendar.h"
@@ -247,6 +250,199 @@ bool door_allows_melee_reach_through( const vehicle &veh, const int door_part_in
     }
     return veh.has_broken_window_for_part( door_part_index ) ||
            has_open_cabin_window_for_part( veh, door_part_index );
+}
+
+namespace
+{
+
+constexpr double subtile_melee_clearance = 0.0625;
+
+bool is_openable_door_for_melee( const vpart_info &vpi )
+{
+    return vpi.has_flag( VPFLAG_OPENABLE ) && !vpi.has_flag( "CABIN_WINDOW" ) &&
+           !vpi.has_flag( "ENGINE_HOOD" );
+}
+
+std::pair<double, double> world_dir_to_veh_local( const units::angle &dir,
+        const point_rel_ms &world_dir )
+{
+    const double c = units::cos( dir );
+    const double s = units::sin( dir );
+    const double wx = static_cast<double>( world_dir.x() );
+    const double wy = static_cast<double>( world_dir.y() );
+    return { wx *c + wy * s, -wx *s + wy * c };
+}
+
+bool segment_hits_melee_box( const double ax, const double ay, const double bx, const double by,
+                             const double cx, const double cy, const double hx, const double hy,
+                             double &t_hit )
+{
+    const double dx = bx - ax;
+    const double dy = by - ay;
+    double tmin = 0.0;
+    double tmax = 1.0;
+    const auto clip_axis = [&]( double origin, double delta, double center, double half ) {
+        if( std::abs( delta ) < 1e-6 ) {
+            return origin >= center - half && origin <= center + half;
+        }
+        double t1 = ( center - half - origin ) / delta;
+        double t2 = ( center + half - origin ) / delta;
+        if( t1 > t2 ) {
+            std::swap( t1, t2 );
+        }
+        tmin = std::max( tmin, t1 );
+        tmax = std::min( tmax, t2 );
+        return tmin <= tmax;
+    };
+    if( !clip_axis( ax, dx, cx, hx ) || !clip_axis( ay, dy, cy, hy ) ) {
+        return false;
+    }
+    t_hit = tmin;
+    return true;
+}
+
+std::pair<double, double> resolve_melee_endpoint_local( const vehicle &veh,
+        const tripoint_rel_ms &rel, const Creature *who, const double scale )
+{
+    const Character *const ch = who != nullptr ? who->as_character() : nullptr;
+    const int seat = ch != nullptr ? veh.find_passenger_part( *ch ) : -1;
+    if( seat >= 0 && veh.parts[seat].precalc[0] == rel ) {
+        return { veh.parts[seat].mount.x() / scale, veh.parts[seat].mount.y() / scale };
+    }
+    for( const int idx : veh.parts_at_world_tile( rel ) ) {
+        const vehicle_part &vp = veh.parts[idx];
+        if( !vp.removed && !vp.is_fake && vp.is_available() && vp.mount_level == rel.z() &&
+            vp.info().has_flag( VPFLAG_BOARDABLE ) ) {
+            return { vp.mount.x() / scale, vp.mount.y() / scale };
+        }
+    }
+    const auto [lx, ly] = world_dir_to_veh_local( veh.pivot_rotation[0], rel.xy() );
+    return { lx + veh.pivot_anchor[0].x() / scale, ly + veh.pivot_anchor[0].y() / scale };
+}
+
+int find_melee_blocker_one_way( const vehicle &veh, const map &here,
+                                const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+                                const Creature *attacker, const Creature *target,
+                                tripoint_bub_ms &out_blocker_pos )
+{
+    const tripoint_bub_ms origin_bub = veh.pos_bub( here );
+    const tripoint_rel_ms from_rel = from - origin_bub;
+    const tripoint_rel_ms to_rel = to - origin_bub;
+    if( !veh.is_subtile() ) {
+        for( const int idx : veh.parts_at_relative( to_rel, true, false ) ) {
+            const vehicle_part &vp = veh.parts[idx];
+            if( vp.removed || vp.is_fake || vp.is_broken() ||
+                !vp.info().has_flag( VPFLAG_OBSTACLE ) ) {
+                continue;
+            }
+            const bool is_door = is_openable_door_for_melee( vp.info() );
+            if( ( is_door && !vp.open && !door_allows_melee_reach_through( veh, idx ) ) ||
+                ( !is_door && !vp.info().has_flag( VPFLAG_BOARDABLE ) ) ) {
+                out_blocker_pos = to;
+                return idx;
+            }
+        }
+        return -1;
+    }
+    const double scale = static_cast<double>( std::max( 1, veh.grid_scale ) );
+    const auto [fx, fy] = resolve_melee_endpoint_local( veh, from_rel, attacker, scale );
+    const auto [tx, ty] = resolve_melee_endpoint_local( veh, to_rel, target, scale );
+    int best_idx = -1;
+    double best_t = 1e9;
+    for( int obs_idx = 0; obs_idx < static_cast<int>( veh.parts.size() ); ++obs_idx ) {
+        const vehicle_part &ovp = veh.parts[obs_idx];
+        if( ovp.removed || ovp.is_fake || ovp.is_broken() || ovp.mount_level != to_rel.z() ) {
+            continue;
+        }
+        const vpart_info &ovpi = ovp.info();
+        const bool is_door = is_openable_door_for_melee( ovpi );
+        const bool is_wall = ovpi.has_flag( VPFLAG_OBSTACLE ) && !ovpi.has_flag( VPFLAG_BOARDABLE );
+        if( !is_door && !is_wall ) {
+            continue;
+        }
+        if( is_door && ( ovp.open || door_allows_melee_reach_through( veh, obs_idx ) ) ) {
+            continue;
+        }
+        const double ox = static_cast<double>( ovp.mount.x() ) / scale;
+        const double oy = static_cast<double>( ovp.mount.y() ) / scale;
+        const point osz = veh.effective_sub_size( ovp );
+        const double hx = osz.x / ( 2.0 * scale );
+        const double hy = osz.y / ( 2.0 * scale );
+        const auto gap = [&]( double x, double y ) {
+            return std::max( { std::abs( x - ox ) - hx, std::abs( y - oy ) - hy, 0.0 } );
+        };
+        const double clr = std::max( 0.0,
+                                     std::min( { subtile_melee_clearance, gap( fx, fy ), gap( tx, ty ) } ) - 1e-6 );
+        double t_hit = 0.0;
+        if( segment_hits_melee_box( fx, fy, tx, ty, ox, oy, hx + clr, hy + clr, t_hit ) &&
+            t_hit < best_t ) {
+            best_t = t_hit;
+            best_idx = obs_idx;
+        }
+    }
+    if( best_idx >= 0 ) {
+        out_blocker_pos = veh.bub_part_pos( here, best_idx );
+    }
+    return best_idx;
+}
+
+bool is_corner_solid_for_melee( const map &here, const tripoint_bub_ms &p )
+{
+    if( const optional_vpart_position vp = here.veh_at( p ) ) {
+        if( const std::optional<vpart_reference> obs = vp.obstacle_at_part() ) {
+            if( !is_openable_door_for_melee( obs->info() ) ) {
+                return true;
+            }
+            return !door_allows_melee_reach_through( vp->vehicle(), obs->part_index() );
+        }
+    }
+    return !here.passable_ter_furn( p ) && !here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, p );
+}
+
+} // namespace
+
+int find_vehicle_melee_blocker( const map &here, const tripoint_bub_ms &from,
+                                const tripoint_bub_ms &to, const Creature *target,
+                                tripoint_bub_ms &out_blocker_pos, const Creature *attacker )
+{
+    out_blocker_pos = to;
+    if( from == to || from.z() != to.z() ) {
+        return -1;
+    }
+    const optional_vpart_position vp_to = here.veh_at( to );
+    const optional_vpart_position vp_from = here.veh_at( from );
+    if( vp_to ) {
+        const int hit = find_melee_blocker_one_way( vp_to->vehicle(), here, from, to,
+                        attacker, target, out_blocker_pos );
+        if( hit >= 0 ) {
+            return hit;
+        }
+    }
+    if( vp_from && ( !vp_to || &vp_from->vehicle() != &vp_to->vehicle() ) ) {
+        const int hit = find_melee_blocker_one_way( vp_from->vehicle(), here, to, from,
+                        target, attacker, out_blocker_pos );
+        if( hit >= 0 ) {
+            return hit;
+        }
+    }
+    if( std::abs( from.x() - to.x() ) == 1 && std::abs( from.y() - to.y() ) == 1 ) {
+        const tripoint_bub_ms c1( to.x(), from.y(), from.z() );
+        const tripoint_bub_ms c2( from.x(), to.y(), from.z() );
+        if( ( here.veh_at( c1 ) || here.veh_at( c2 ) ) &&
+            is_corner_solid_for_melee( here, c1 ) && is_corner_solid_for_melee( here, c2 ) ) {
+            out_blocker_pos = here.veh_at( c1 ) ? c1 : c2;
+            return 0;
+        }
+    }
+    return -1;
+}
+
+bool is_melee_blocked_by_vehicle( const map &here, const tripoint_bub_ms &from,
+                                  const tripoint_bub_ms &to, const Creature *target,
+                                  const Creature *attacker )
+{
+    tripoint_bub_ms blocker_pos;
+    return find_vehicle_melee_blocker( here, from, to, target, blocker_pos, attacker ) >= 0;
 }
 
 } // namespace ccb::domains::vehicles::subtile

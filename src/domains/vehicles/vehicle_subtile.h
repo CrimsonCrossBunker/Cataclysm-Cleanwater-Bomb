@@ -89,9 +89,11 @@ bool has_open_cabin_window_for_part( const vehicle &veh, int part_index );
 bool door_allows_melee_reach_through( const vehicle &veh, int door_part_index );
 int find_vehicle_melee_blocker( const map &here, const tripoint_bub_ms &from,
                                 const tripoint_bub_ms &to, const Creature *target,
-                                tripoint_bub_ms &out_blocker_pos );
+                                tripoint_bub_ms &out_blocker_pos,
+                                const Creature *attacker = nullptr );
 bool is_melee_blocked_by_vehicle( const map &here, const tripoint_bub_ms &from,
-                                  const tripoint_bub_ms &to, const Creature *target = nullptr );
+                                  const tripoint_bub_ms &to, const Creature *target = nullptr,
+                                  const Creature *attacker = nullptr );
 
 } // namespace ccb::domains::vehicles::subtile
 
