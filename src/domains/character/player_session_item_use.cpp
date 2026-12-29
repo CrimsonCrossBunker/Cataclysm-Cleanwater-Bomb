@@ -132,10 +132,16 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
         options.push_back( { e.first, e.second.get_name(), res.success(), res.str() } );
     }
     if( lua_only ) {
-        options.push_back( { "lua_scripted", _( "Use scripted action" ), true } );
+        options.push_back( {
+            "lua_scripted", _( "Use scripted action" ), true,
+            _( "Run the Lua action registered for this item." )
+        } );
     }
     if( has_relic ) {
-        options.push_back( { "use_relic", _( "Use relic" ), true } );
+        options.push_back( {
+            "use_relic", _( "Use relic" ), true,
+            _( "Activate this relic." )
+        } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 world(),

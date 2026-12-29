@@ -161,24 +161,123 @@ void debug_toggle_item_fault( Character &char_self, item_location &obj, bool rem
     }
 }
 
+std::string build_fault_fix_description( const Character &char_self, const item &obj,
+        const temp_crafting_inventory &inv, const mend_item_option &opt )
+{
+    constexpr int fold_width = 80;
+    const fault_fix &fix = opt.fix;
+    const nc_color col = opt.doable ? c_white : c_light_gray;
+    const requirement_data &reqs = fix.get_requirements();
+    const std::vector<std::string> tools =
+        reqs.get_folded_tools_list( &char_self, fold_width, col, inv );
+    const std::vector<std::string> comps = reqs.get_folded_components_list(
+            &char_self, fold_width, col, inv, is_crafting_component );
+
+    const std::string raw_fault_desc = ccb::domains::items::get_fault_description( obj, opt.fault );
+    std::string descr = word_rewrap( raw_fault_desc, fold_width ) + "\n\n";
+    for( const fault_id &fid : fix.faults_removed ) {
+        if( ccb::domains::items::has_fault( obj, fid ) ) {
+            descr += string_format( _( "Removes fault: <color_green>%s</color>\n" ), fid->name() );
+        } else {
+            descr += string_format( _( "Removes fault: <color_light_gray>%s</color>\n" ),
+                                    fid->name() );
+        }
+    }
+    for( const fault_id &fid : fix.faults_added ) {
+        descr += string_format( _( "Adds fault: <color_yellow>%s</color>\n" ), fid->name() );
+    }
+    if( fix.mod_damage < 0 ) {
+        descr += string_format( _( "<color_green>Repairs</color> %d damage.\n" ),
+                                -fix.mod_damage / itype::damage_scale );
+    } else if( fix.mod_damage > 0 ) {
+        descr += string_format( _( "<color_red>Applies</color> %d damage.\n" ),
+                                fix.mod_damage / itype::damage_scale );
+    }
+
+    descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
+                            to_string_approx( char_self.world(), opt.time_to_fix ) );
+    if( fix.skills.empty() ) {
+        descr += _( "Skills: <color_cyan>none</color>\n" );
+    } else {
+        std::vector<std::string> skill_parts;
+        skill_parts.reserve( fix.skills.size() );
+        for( const std::pair<const skill_id, int> &sk : fix.skills ) {
+            const int cur = static_cast<int>(
+                                ccb::domains::character::get_greater_skill_or_knowledge_level(
+                                    char_self, sk.first ) );
+            const char *fmt = cur >= sk.second ?
+                              pgettext( "skill requirement",
+                                        "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ) :
+                              pgettext( "skill requirement",
+                                        "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" );
+            skill_parts.push_back( string_format( fmt, sk.first->name(), cur, sk.second ) );
+        }
+        descr += string_format( _( "Skills: %s\n" ), enumerate_as_string( skill_parts ) );
+    }
+
+    for( const std::string &line : tools ) {
+        descr += line + "\n";
+    }
+    for( const std::string &line : comps ) {
+        descr += line + "\n";
+    }
+    return colorize( descr, col );
+}
+
+std::string build_repair_tool_description( const Character &char_self, const item &obj,
+        const item_repair::tool_option &opt )
+{
+    const std::pair<float, float> chances =
+        opt.actor->repair_chance( char_self, obj, repair_item_actor::RT_REPAIR );
+    const time_duration attempt_time = time_duration::from_moves( opt.actor->move_cost );
+    std::string descr = string_format(
+                            _( "Repair ordinary damage; no fault is required.\n"
+                               "Skill: %s\nTime per attempt: %s\n"
+                               "Success chance: %.1f%%\nDamage chance: %.1f%%\n" ),
+                            opt.actor->used_skill->name(),
+                            to_string_approx( char_self.world(), attempt_time ),
+                            chances.first * 100.0f, chances.second * 100.0f );
+    std::vector<std::string> mat_names;
+    const std::set<itype_id> mats = opt.actor->get_valid_repair_materials( obj );
+    mat_names.reserve( mats.size() );
+    for( const itype_id &id : mats ) {
+        mat_names.push_back( item::nname( id ) );
+    }
+    descr += string_format(
+                 _( "Repair materials: %s\n" ),
+                 enumerate_as_string( mat_names, enumeration_conjunction::or_ ) );
+    if( !opt.available ) {
+        descr += _( "The tool or required materials are currently unavailable.\n" );
+    }
+    return colorize( descr, opt.available ? c_white : c_light_gray );
+}
+
 std::vector<ccb::protocol::ChoiceOption> build_mend_item_prompt_options(
     Character &char_self, item_location &obj, const temp_crafting_inventory &inv,
     std::vector<mend_item_option> &mending_options,
     const std::vector<item_repair::tool_option> &repair_options )
 {
-    ( void )inv;
     std::vector<ccb::protocol::ChoiceOption> prompt_opts;
     prompt_opts.reserve( mending_options.size() + repair_options.size() );
     for( mend_item_option &opt : mending_options ) {
         const fault_fix &fix = opt.fix;
         opt.time_to_fix = item_repair::fault_repair_time( char_self, *obj, fix );
-        prompt_opts.push_back( { fix.id.str(), fix.name.translated(), true } );
+        const std::string label = opt.doable ?
+                                  fix.name.translated() :
+                                  colorize( fix.name.translated(), c_light_gray );
+        const std::string descr = build_fault_fix_description( char_self, *obj, inv, opt );
+        prompt_opts.push_back( { fix.id.str(), label, true, descr } );
     }
     for( const item_repair::tool_option &opt : repair_options ) {
+        const std::string base_label =
+            string_format( _( "Repair damage using %s" ), opt.tool->tname() );
+        const std::string label = opt.available ?
+                                  base_label :
+                                  colorize( base_label, c_light_gray );
+        const std::string descr = build_repair_tool_description( char_self, *obj, opt );
         prompt_opts.push_back( {
             opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
-            string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
-            true
+            label, true, descr
         } );
     }
     return prompt_opts;

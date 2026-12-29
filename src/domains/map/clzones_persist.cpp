@@ -29,6 +29,7 @@
 #include "domains/items/item_pocket.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/localized_comparator.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
@@ -45,9 +46,9 @@ static const faction_id faction_your_followers( "your_followers" );
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world(),
-            ccb::protocol::ChoiceSpec::text_input(
-                "clzones::query_name", _( "Zone name:" ), true, default_name ) );
+                world(),
+                ccb::protocol::ChoiceSpec::text_input(
+                    "clzones::query_name", _( "Zone name:" ), true, default_name ) );
     if( ans == nullptr || ans->cancelled ) {
         return std::nullopt;
     }
@@ -74,19 +75,22 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         } );
     }
     std::sort( types_vec.begin(), types_vec.end(),
-    []( const std::pair<zone_type_id, zone_type> &lhs, const std::pair<zone_type_id, zone_type> &rhs ) {
+               []( const std::pair<zone_type_id, zone_type> &lhs,
+    const std::pair<zone_type_id, zone_type> &rhs ) {
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( types_vec.size() );
     for( const auto &entry : types_vec ) {
-        options.push_back( { entry.first.str(), entry.second.name(), true } );
+        options.push_back( {
+            entry.first.str(), entry.second.name(), true, wrap60( entry.second.desc() )
+        } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "clzones::query_type", _( "Select zone type:" ), options ) );
+                world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "clzones::query_type", _( "Select zone type:" ), options ) );
     if( ans == nullptr || ans->cancelled ) {
         return {};
     }
@@ -136,9 +140,11 @@ namespace
 cata_path _savefile( const zone_manager &mgr, std::string const &suffix, bool player )
 {
     if( player ) {
-        return PATH_INFO::player_base_save_path( mgr.world() ) + string_format( ".zones%s.json", suffix );
+        return PATH_INFO::player_base_save_path( mgr.world() ) +
+               string_format( ".zones%s.json", suffix );
     } else {
-        return PATH_INFO::world_base_save_path( mgr.world() ) / string_format( "zones%s.json", suffix );
+        return PATH_INFO::world_base_save_path( mgr.world() ) /
+               string_format( "zones%s.json", suffix );
     }
 }
 } // namespace

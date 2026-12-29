@@ -176,7 +176,7 @@ const mutation_variant *mutation_branch::pick_variant_menu(
     std::vector<ccb::protocol::ChoiceOption> menu_opts;
     menu_opts.reserve( options.size() );
     for( const mutation_variant *var : options ) {
-        menu_opts.push_back( { var->id, name( var->id ), true } );
+        menu_opts.push_back( { var->id, name( var->id ), true, desc( var->id ) } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 world,

@@ -273,7 +273,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( entries.size() );
     for( const quern_entry &entry : entries ) {
-        options.push_back( { entry.id, entry.label, entry.enabled } );
+        options.push_back( { entry.id, entry.label, entry.enabled, entry.desc } );
     }
     const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
                                    who.world(), "iexamine::quern", menu_title, std::move( options ), true );
@@ -322,6 +322,7 @@ namespace
 {
 
 std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
+    const ccb::sim::WorldRuntime *world, const furn_id &f,
     const bool active, const bool portable, const bool grain_dryer,
     const bool empty, const bool full,
     const bool f_check, const bool has_coal, const bool has_enough_coal,
@@ -344,7 +345,13 @@ std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
                 _( "Light up and smoke food… need extra %d charges of charcoal" ),
                 need_charges - coal_charges ) :
             ( grain_dryer ? _( "Light up and dry food" ) : _( "Light up and smoke food" ) );
-        options.push_back( { "light", light_label, !empty &&has_enough_coal } );
+        const std::string light_desc = grain_dryer ?
+                                       string_format(
+                                           _( "Light up the grain dryer and start drying.  Drying will take about %s." ),
+                                           to_string_approx( world, time_duration::from_turns(
+                                                   smoking_rack::cycle_duration_turns( f ) ) ) ) :
+                                       _( "Light up the smoking rack and start smoking.  Smoking will take about 6 hours." );
+        options.push_back( { "light", light_label, !empty &&has_enough_coal, light_desc } );
 
         const std::string load_label =
             full ? ( grain_dryer ?
@@ -354,7 +361,10 @@ std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
                            _( "Insert food for drying… remaining capacity is %s %s" ) :
                            _( "Insert food for smoking… remaining capacity is %s %s" ),
                            format_volume( remaining_capacity ), volume_units_abbr() );
-        options.push_back( { "load_food", load_label, !full } );
+        const std::string load_desc = grain_dryer ?
+                                      _( "Fill the grain dryer with dehydratable food such as grain, fruit, vegetables, or raw meat." ) :
+                                      _( "Fill the smoking rack with raw meat, fish or sausages for smoking or fruit or vegetable or smoked meat for drying." );
+        options.push_back( { "load_food", load_label, !full, load_desc } );
 
         if( portable ) {
             options.push_back( { "disassemble", _( "Disassemble the smoking rack" ), true } );
@@ -372,13 +382,25 @@ std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
               ( grain_dryer ? _( "Reload with charcoal or coal… at maximum capacity" ) :
                 _( "Reload with charcoal… at maximum capacity" ) ) :
               ( grain_dryer ? _( "Reload with charcoal or coal" ) : _( "Reload with charcoal" ) ) );
+        const std::string fuel_desc = grain_dryer ?
+                                      string_format(
+                                          _( "Minimal amount of charcoal or coal is %d charges; larger batches require more fuel." ),
+                                          smoking_rack::fuel_required( f, 0_ml ) ) :
+                                      string_format(
+                                          _( "You need %d charges of charcoal for %s %s of food.  Minimal amount of charcoal is %d charges." ),
+                                          smoking_rack::fuel_per_liter, format_volume( 1_liter ),
+                                          volume_units_long(), smoking_rack::minimum_fuel );
         options.push_back( {
-            "load_fuel", fuel_label, has_coal_in_inventory &&coal_charges < max_charges
+            "load_fuel", fuel_label, has_coal_in_inventory &&coal_charges < max_charges,
+            fuel_desc
         } );
     } else {
+        const std::string quench_desc = grain_dryer ?
+                                        _( "Quenching will stop the drying process, but also destroy all used fuel." ) :
+                                        _( "Quenching will stop smoking process, but also destroy all used charcoal." );
         options.push_back( { "quench",
                              grain_dryer ? _( "Quench burning fuel" ) : _( "Quench burning charcoal" ),
-                             true } );
+                             true, quench_desc } );
     }
 
     if( has_coal ) {
@@ -596,8 +618,8 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     const int max_charges = smoking_rack::fuel_capacity( f );
 
     std::vector<ccb::protocol::ChoiceOption> options =
-        build_smoker_menu_options( active, portable, grain_dryer, f_volume == 0_ml,
-                                   remaining_capacity <= 0_ml,
+        build_smoker_menu_options( you.world(), f, active, portable, grain_dryer,
+                                   f_volume == 0_ml, remaining_capacity <= 0_ml,
                                    f_check, coal_charges > 0, coal_charges >= need_charges,
                                    has_coal_in_inventory, coal_charges, need_charges, max_charges,
                                    remaining_capacity );
