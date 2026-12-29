@@ -41,7 +41,7 @@ register_entries {
         id = "roof",
         name = "Roof",
         description = "",
-        z_order = -1,
+        z_order = 8,
         list_order = 4,
     },
     {

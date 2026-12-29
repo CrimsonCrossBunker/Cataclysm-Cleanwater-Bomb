@@ -227,6 +227,8 @@ class vpart_variant
         std::string id;
         std::array<char32_t, 8> symbols;
         std::array<char32_t, 8> symbols_broken;
+        std::optional<point> sub_size;
+        bool swap_axes = false;
 
         std::string get_label() const;
 
@@ -249,6 +251,17 @@ class vpart_variant
         std::string label_;
         friend class vpart_info;
         void load( const JsonObject &jo, bool was_loaded );
+};
+
+enum class vpart_paint_channel : int {
+    auto_detect = 0, // 兼容未显式标注的旧部件/MOD
+    none,            // 永不染车身漆（玻璃、车轮、灯具、机械件）
+    body_primary,    // 主车身漆
+    body_secondary,  // 副车漆/拉花
+    trim,
+    interior,
+    wood,
+    canvas
 };
 
 class vpart_info
@@ -276,6 +289,9 @@ class vpart_info
             return bitflags.test( flag );
         }
         void set_flag( const std::string &flag );
+
+        bool is_illumination_part() const;
+        bool suppresses_body_paint_tint() const;
 
         int ladder_length() const {
             return has_flag( "LADDER" ) ? ladder_info->length : 0;
@@ -375,8 +391,12 @@ class vpart_info
         std::map<std::string, vpart_variant> variants;
         // default variant to use when no variant is selected
         std::string variant_default;
+        // first variant id in definition order (avoids std::map lexicographical fallback)
+        std::optional<std::string> first_loaded_variant;
         // used in vpart_info::finalize() to generate cosmetic variants sets
         std::vector<std::pair<std::string, std::string>> variants_bases;
+        // explicit or auto-detected paint tint channel
+        vpart_paint_channel paint_channel = vpart_paint_channel::auto_detect;
 
         /** Required skills to install, repair, or remove this component */
         std::map<skill_id, int> install_skills;

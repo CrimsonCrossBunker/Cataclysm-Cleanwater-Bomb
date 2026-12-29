@@ -210,6 +210,32 @@ void vpart_info::set_flag( const std::string &flag )
     }
 }
 
+bool vpart_info::is_illumination_part() const
+{
+    return has_flag( VPFLAG_LIGHT ) ||
+           has_flag( VPFLAG_CONE_LIGHT ) ||
+           has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
+           has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ||
+           has_flag( VPFLAG_CIRCLE_LIGHT ) ||
+           has_flag( VPFLAG_DOME_LIGHT ) ||
+           has_flag( VPFLAG_AISLE_LIGHT ) ||
+           has_flag( VPFLAG_ATOMIC_LIGHT );
+}
+
+bool vpart_info::suppresses_body_paint_tint() const
+{
+    if( paint_channel == vpart_paint_channel::none ) {
+        return true;
+    }
+    if( paint_channel != vpart_paint_channel::auto_detect ) {
+        return false;
+    }
+    return has_flag( VPFLAG_WINDOW ) ||
+           has_flag( "WINDSHIELD" ) ||
+           has_flag( VPFLAG_WHEEL ) ||
+           is_illumination_part();
+}
+
 const std::set<std::string> &vpart_info::get_categories() const
 {
     return this->categories;
@@ -524,9 +550,16 @@ void vpart_info::finalize()
         vv.symbols_broken.fill( '?' );
         variants.emplace( vv.id, vv );
         variant_default = vv.id;
+        first_loaded_variant = vv.id;
     }
     if( variants.count( variant_default ) == 0 ) {
-        variant_default = variants.begin()->first;
+        if( first_loaded_variant && variants.count( *first_loaded_variant ) > 0 ) {
+            variant_default = *first_loaded_variant;
+        } else if( variants.count( "" ) > 0 ) {
+            variant_default = "";
+        } else {
+            variant_default = variants.begin()->first;
+        }
     }
 
     // add the base item to the installation requirements
