@@ -411,6 +411,9 @@ status_t character_oracle_t::displaced_from_post( std::string_view ) const
     if( n->is_walking_with() ) {
         return status_t::failure;
     }
+    if( n->body_state().in_vehicle && n->is_guarding() ) {
+        return status_t::failure;
+    }
     std::optional<tripoint_abs_ms> gp = n->get_guard_post();
     if( !gp ) {
         return status_t::failure;
@@ -450,7 +453,7 @@ float character_oracle_t::duty_urgency( std::string_view ) const
     const int hour = to_hours<int>( time_past_midnight( calendar::now( n->world() ) ) );
     const bool on = is_within_work_hours( hour, start, end );
 
-    if( n->pos_abs() == *gp ) {
+    if( n->pos_abs() == *gp || ( n->body_state().in_vehicle && n->is_guarding() ) ) {
         // At post: on-shift returns a baseline that resists moderate
         // tiredness. Off-shift returns 0 so needs (sleep) can win.
         return on ? 0.45f : 0.0f;
