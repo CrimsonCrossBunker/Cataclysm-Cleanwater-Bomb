@@ -4,8 +4,10 @@
     #define __has_feature(x) 0
 #endif
 
-// snmalloc isn't compatible with any sanitizers or standalone link probes without third-party/snmalloc.
-#if !defined(CCB_DISABLE_SNMALLOC) && !defined(__SANITIZE_ADDRESS__) && \
+// snmalloc isn't compatible with any sanitizers, standalone link probes without
+// third-party/snmalloc, or MinGW builds where TLS teardown runs before static
+// destructors and DLLs mix CRT/libstdc++ allocators.
+#if !defined(CCB_DISABLE_SNMALLOC) && !defined(__MINGW32__) && !defined(__SANITIZE_ADDRESS__) && \
     !__has_feature(address_sanitizer) && !defined(__SANITIZE_THREAD__) && \
     !__has_feature(thread_sanitizer) && !__has_feature(memory_sanitizer)
     #define CATA_USE_SNMALLOC
