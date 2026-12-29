@@ -192,18 +192,29 @@ bool vehicle::is_passenger( Character &c ) const
 Character *vehicle::get_passenger( int you ) const
 {
     const int orig_you = you;
-    if( you >= 0 && you < static_cast<int>( parts.size() ) &&
-        !parts[you].removed && parts[you].has_flag( vp_flag::passenger_flag ) &&
-        world() != nullptr && world()->creatures() != nullptr ) {
+    if( orig_you < 0 || orig_you >= static_cast<int>( parts.size() ) ||
+        world() == nullptr || world()->creatures() == nullptr ) {
+        return nullptr;
+    }
+    if( !parts[orig_you].removed && parts[orig_you].has_flag( vp_flag::passenger_flag ) ) {
+        return world()->creatures()->critter_by_id<Character>( parts[orig_you].passenger_id );
+    }
+    you = part_with_feature( orig_you, VPFLAG_BOARDABLE, false );
+    if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) ) {
         return world()->creatures()->critter_by_id<Character>( parts[you].passenger_id );
     }
-    you = part_with_feature( you, VPFLAG_BOARDABLE, false );
-    if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) &&
-        world() != nullptr && world()->creatures() != nullptr ) {
-        return world()->creatures()->critter_by_id<Character>( parts[you].passenger_id );
-    }
-    if( is_subtile() && orig_you >= 0 && orig_you < static_cast<int>( parts.size() ) &&
-        world() != nullptr && world()->creatures() != nullptr ) {
+    if( is_subtile() ) {
+        for( const int idx : parts_at_relative( parts[orig_you].mount_pos3(), true, false ) ) {
+            if( idx >= 0 && idx < static_cast<int>( parts.size() ) &&
+                !parts[idx].removed && parts[idx].has_flag( vp_flag::passenger_flag ) ) {
+                return world()->creatures()->critter_by_id<Character>( parts[idx].passenger_id );
+            }
+        }
+        // When querying a specific standable/boardable mount (e.g. co-driver seat),
+        // never bleed a passenger seated at a different mount sharing the same world tile.
+        if( you >= 0 || can_stand_on_part( orig_you ) ) {
+            return nullptr;
+        }
         for( const int idx : parts_at_world_tile( parts[orig_you].precalc[0] ) ) {
             if( idx >= 0 && idx < static_cast<int>( parts.size() ) &&
                 !parts[idx].removed && parts[idx].has_flag( vp_flag::passenger_flag ) ) {

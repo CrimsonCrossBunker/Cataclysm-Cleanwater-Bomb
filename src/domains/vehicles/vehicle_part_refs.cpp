@@ -87,6 +87,8 @@ item_group::ItemList vehicle_part::pieces_for_broken_part( const time_point &now
 namespace
 {
 
+const fault_id fault_broken_window( "fault_broken_window" );
+
 template<typename Flag>
 std::optional<vpart_reference> find_avail_world_part( const vpart_position &pos, const Flag &f )
 {
@@ -106,9 +108,74 @@ std::optional<vpart_reference> find_avail_world_part( const vpart_position &pos,
     return std::nullopt;
 }
 
+bool subtile_leaves_other_standing_part( const vehicle &veh, const std::vector<int> &candidates,
+        const vehicle_part &wall_vp )
+{
+    const point wsz = veh.effective_sub_size( wall_vp );
+    for( const int sidx : candidates ) {
+        const vehicle_part &svp = veh.part( sidx );
+        if( svp.removed || svp.is_fake || svp.is_broken() ||
+            svp.mount_level != wall_vp.mount_level || svp.mount == wall_vp.mount ||
+            !veh.can_stand_on_part( sidx ) ) {
+            continue;
+        }
+        if( 2 * std::abs( svp.mount.x() - wall_vp.mount.x() ) > wsz.x ||
+            2 * std::abs( svp.mount.y() - wall_vp.mount.y() ) > wsz.y ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool subtile_has_climbable_window_at_mount( const vehicle &veh, const std::vector<int> &tile_parts,
+        const point_rel_ms &mount, const int mount_level )
+{
+    for( const int widx : tile_parts ) {
+        const vehicle_part &wvp = veh.part( widx );
+        if( wvp.removed || wvp.mount != mount || wvp.mount_level != mount_level ) {
+            continue;
+        }
+        const vpart_info &wvpi = wvp.info();
+        const bool window_broken = wvp.is_broken() || wvp.has_fault( fault_broken_window );
+        if( wvpi.has_flag( "CABIN_WINDOW" ) && ( wvp.open != 0 || window_broken ) ) {
+            return true;
+        }
+        if( wvpi.has_flag( VPFLAG_WINDOW ) && !wvpi.has_flag( VPFLAG_CURTAIN ) && window_broken ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool subtile_can_climb_through_window( const vehicle &veh, const tripoint_rel_ms &tile_rel )
+{
+    const std::vector<int> &tile_parts = veh.parts_at_world_tile( tile_rel );
+    for( const int didx : tile_parts ) {
+        const vehicle_part &dvp = veh.part( didx );
+        if( dvp.removed || dvp.is_broken() || dvp.open != 0 ) {
+            continue;
+        }
+        const vpart_info &dvpi = dvp.info();
+        if( !dvpi.has_flag( VPFLAG_OPENABLE ) || dvpi.has_flag( "CABIN_WINDOW" ) ||
+            dvpi.has_flag( "ENGINE_HOOD" ) || dvpi.has_flag( VPFLAG_CURTAIN ) ||
+            ( !dvpi.has_flag( "DOOR" ) && !dvpi.has_flag( VPFLAG_BOARDABLE ) ) ) {
+            continue;
+        }
+        if( subtile_has_climbable_window_at_mount( veh, tile_parts, dvp.mount, dvp.mount_level ) &&
+            !ccb::domains::vehicles::subtile::has_unbroken_window_guard_for_part( veh, didx ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
+        const tripoint_rel_ms &tile_rel,
         const std::vector<int> &candidates, const bool has_boardable )
 {
+    const auto *cell = veh.find_world_tile_cell( tile_rel );
+    const bool has_free_standing_space =
+        has_boardable && ( cell == nullptr || ( cell->walkable_mask & ~cell->solid_mask ) != 0 );
     const auto has_open_door_at_mount = [&]( const tripoint_rel_ms & mount ) {
         for( const int other_idx : candidates ) {
             const vehicle_part &ovp = veh.part( other_idx );
@@ -141,6 +208,9 @@ std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
         if( has_boardable && ( thin_edge || vp.info().has_flag( VPFLAG_SHELL ) ) ) {
             continue;
         }
+        if( has_free_standing_space && subtile_leaves_other_standing_part( veh, candidates, vp ) ) {
+            continue;
+        }
         return vpart_reference( veh, idx );
     }
     return std::nullopt;
@@ -151,8 +221,9 @@ std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
 std::optional<vpart_reference> vpart_position::obstacle_at_part() const
 {
     ::vehicle &veh = this->vehicle();
+    const tripoint_rel_ms tile_rel = veh.part( part_index() ).precalc[0];
     const std::vector<int> candidates = veh.is_subtile()
-                                        ? veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] )
+                                        ? veh.parts_at_world_tile( tile_rel )
                                         : veh.parts_at_relative( mount_pos3(), false );
     bool has_boardable = false;
     for( const int idx : candidates ) {
@@ -177,7 +248,7 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
     }
 
     if( veh.is_subtile() ) {
-        return find_subtile_obstacle( veh, candidates, has_boardable );
+        return find_subtile_obstacle( veh, tile_rel, candidates, has_boardable );
     }
 
     std::optional<vpart_reference> part = part_with_feature( VPFLAG_OBSTACLE, true, true );
@@ -227,8 +298,12 @@ int vpart_position::get_movecost() const
 
 bool vpart_position::can_climb_through_window() const
 {
-    if( vehicle().is_moving() || vehicle().vertical_velocity != 0 ) {
+    ::vehicle &veh = vehicle();
+    if( veh.is_moving() || veh.vertical_velocity != 0 ) {
         return false;
+    }
+    if( veh.is_subtile() ) {
+        return subtile_can_climb_through_window( veh, veh.part( part_index() ).precalc[0] );
     }
     const std::optional<vpart_reference> window = part_with_feature( "CABIN_WINDOW", false, true );
     const std::optional<vpart_reference> obstacle = obstacle_at_part();
@@ -237,7 +312,7 @@ bool vpart_position::can_climb_through_window() const
         return false;
     }
     return !ccb::domains::vehicles::subtile::has_unbroken_window_guard_for_part(
-               vehicle(), window->part_index() );
+               veh, window->part_index() );
 }
 
 std::optional<vpart_reference> vpart_position::part_displayed() const
