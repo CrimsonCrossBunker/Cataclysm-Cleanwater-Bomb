@@ -644,15 +644,24 @@ TEST_CASE( "disabling_light_color_preserves_smooth_brightness_visibility_and_rea
     REQUIRE( neutral.size() == colored.size() );
     const size_t index = smooth_lighting::light_index( at );
     CHECK_FALSE( neutral[index] == colored[index] );
-    CHECK( neutral[index] == smooth_lighting::encode_light_texel(
-               smooth_lighting::classify_light_cell( cache.visibility_cache[at.x][at.y],
-                       ccb::domains::maps::apparent_light_helper( cache, tripoint_bub_ms( at.x, at.y, 0 ) ).apparent_light,
-                       settings.vision_threshold ), { 1.0f, 1.0f, 1.0f }, false ) );
+    const smooth_lighting::lightmap_texel expected_neutral = smooth_lighting::encode_light_texel(
+                smooth_lighting::classify_light_cell( cache.visibility_cache[at.x][at.y],
+                        ccb::domains::maps::apparent_light_helper( cache, tripoint_bub_ms( at.x, at.y, 0 ) ).apparent_light,
+                        settings.vision_threshold ), { 1.0f, 1.0f, 1.0f }, false );
+    constexpr uint8_t vis_flags = smooth_lighting::texel_detail | smooth_lighting::texel_barrier;
+    if( !settings.masks ) {
+        CHECK( neutral[index] == expected_neutral );
+    } else {
+        CHECK( neutral[index].r == expected_neutral.r );
+        CHECK( neutral[index].g == expected_neutral.g );
+        CHECK( neutral[index].b == expected_neutral.b );
+        CHECK( ( neutral[index].a & vis_flags ) == ( expected_neutral.a & vis_flags ) );
+    }
     for( int x = settings.area.p_min.x; x < settings.area.p_max.x; ++x ) {
         for( int y = settings.area.p_min.y; y < settings.area.p_max.y; ++y ) {
             const size_t light = smooth_lighting::light_index( point( x, y ) );
             CHECK( neutral[light].r == colored[light].r );
-            CHECK( neutral[light].a == colored[light].a );
+            CHECK( ( neutral[light].a & vis_flags ) == ( colored[light].a & vis_flags ) );
             const size_t reach = smooth_lighting::reach_index( point( x, y ) );
             CHECK( neutral[reach] == colored[reach] );
         }
@@ -1281,5 +1290,57 @@ TEST_CASE( "lit_sprite_corners_map_the_iso_diamond", "[smooth_lighting]" )
     THEN( "the diamond's left corner is the cell's top left" ) {
         CHECK( v[3].light.x == Approx( 10.0f ) );
         CHECK( v[3].light.y == Approx( row_of( pos ) ) );
+    }
+}
+
+TEST_CASE( "uniform_reach_flag_tracks_reachable_light_and_chroma_differences",
+           "[smooth_lighting][vision]" )
+{
+    scoped_weather_override weather( WEATHER_CLEAR );
+    build_lit_ground();
+    map &here = get_map();
+    smooth_lighting::lightmap_fill_settings settings;
+    settings.area = half_open_rectangle<point>( point( 50, 50 ), point( 71, 71 ) );
+    settings.vision_threshold = here.get_visibility_variables_cache().vision_threshold;
+    settings.tint = true;
+    const auto has_uniform = []( const std::vector<smooth_lighting::lightmap_texel> &layer,
+    const point & p ) {
+        return ( layer[smooth_lighting::light_index( p )].a & smooth_lighting::texel_uniform ) != 0;
+    };
+
+    GIVEN( "uniform sunlit floor" ) {
+        settle_caches( 0 );
+        settings.masks = true;
+        std::vector<smooth_lighting::lightmap_texel> masked;
+        REQUIRE( smooth_lighting::encode_lightmap_layer( here, 0, settings, masked ) );
+        CHECK( has_uniform( masked, point( 60, 60 ) ) );
+
+        settings.masks = false;
+        std::vector<smooth_lighting::lightmap_texel> unmasked;
+        REQUIRE( smooth_lighting::encode_lightmap_layer( here, 0, settings, unmasked ) );
+        CHECK_FALSE( has_uniform( unmasked, point( 60, 60 ) ) );
+    }
+
+    GIVEN( "a colored light next to a solid wall" ) {
+        for( int y = 61; y <= 66; ++y ) {
+            here.ter_set( tripoint_bub_ms( 61, y, 0 ), ter_t_brick_wall.id() );
+        }
+        // Keep the player in the center submap so place_player does not shift the map.
+        g->place_player( tripoint_bub_ms( 61, 60, 0 ) );
+        REQUIRE( get_avatar().pos_bub() == tripoint_bub_ms( 61, 60, 0 ) );
+        settle_caches( 0 );
+        level_cache &cache = here.access_cache( 0 );
+        cache.light_color_cache[60][61] = { 100.0f, 0.0f, 0.0f };
+        settings.masks = true;
+        std::vector<smooth_lighting::lightmap_texel> layer;
+        REQUIRE( smooth_lighting::encode_lightmap_layer( here, 0, settings, layer ) );
+        REQUIRE( ( layer[smooth_lighting::light_index( point( 61, 61 ) )].a &
+                   smooth_lighting::texel_barrier ) != 0 );
+        REQUIRE( ( layer[smooth_lighting::light_index( point( 62, 61 ) )].a &
+                   smooth_lighting::texel_detail ) != 0 );
+        CHECK_FALSE( has_uniform( layer, point( 60, 61 ) ) );
+        CHECK_FALSE( has_uniform( layer, point( 59, 61 ) ) );
+        // Clear light across the wall is isolated from (60, 61) by reach_mask.
+        CHECK( has_uniform( layer, point( 62, 61 ) ) );
     }
 }

@@ -1,94 +1,11 @@
-// light for the smooth lighting shaders, from the map-space light map the CPU
-// fills each frame. smooth_lighting.h holds the C++ side of this contract, and
-// smooth_lighting::reference_sample is this file's sample_light in C++.
+// Filtered light sampling for the smooth_filtered lighting mode, using
+// register-only vec4/uvec4 math (no private stack arrays) and early exits for
+// unseen or uniform-neighborhood regions.
 //
-// include memory_presets.glsl before this file: lit_memory_rgb calls into it.
-//
-// vertex colors carry light map coordinates in texels, rows counted over the
-// whole stacked texture: xy is where the vertex falls on the ground plane, z
-// the column of the sprite's own cell plus the standing marker for a standing
-// sprite, w the row of its own cell.
-//
-// light texels, left of u_size.w: r light, 0 at the vision threshold to 1 at
-// full light; g and b red and green shares of the illumination color; a flag
-// bits, see u_flags. reach texels, from u_size.w on: the 25 bit mask of cells
-// within two of a cell its light may be filtered from, little endian.
+// include memory_presets.glsl before this file: lit_sample_common.glsl calls
+// into it.
 
-layout(set = 2, binding = 1) uniform sampler2D u_lightmap;
-
-layout(set = 3, binding = 0) uniform lit_params {
-    // x, y: light map size in texels; z: rows per z level; w: first reach column
-    ivec4 u_size;
-    // x: memory look, 0 to 3 the named presets, u_flags.z custom;
-    // y: 1 to take each tile's own light rather than filter;
-    // z: 1 to fade out of sight into the memory look, 0 into darkness;
-    // w: 1 for iso
-    ivec4 u_mode;
-    // x: flag of a tile seen in detail; y: flag of a light barrier;
-    // z: memory look id of the custom preset
-    ivec4 u_flags;
-    // x: brightness at the vision threshold; y: standing marker; z: light
-    // from which sprites keep their full color; w: share of night vision's
-    // look low light keeps
-    vec4 u_tone;
-    // custom memory look: rgb dark color, w gamma; rgb light color
-    vec4 u_custom_dark;
-    vec4 u_custom_light;
-    // x: light over which night vision hands over to the overexposed look;
-    // y: how far a fully colored light mixes a pixel toward its color
-    vec4 u_look;
-};
-
-// cells the cubic B-spline reads each side of the sample point, and the side
-// of the square the reach masks cover
-const int FILTER_REACH = 2;
-const int FILTER_WINDOW = 2 * FILTER_REACH + 1;
-// sight edge fades over this band of the in-sight fraction
-const float SIGHT_EDGE_START = 0.3;
-const float SIGHT_EDGE_END = 0.7;
-// filter weights below this count as nothing admitted
-const float MIN_WEIGHT = 1.0e-4;
-
-struct lit_sample {
-    // 0 at vision threshold to 1 at full light
-    float light;
-    // illumination as a channel multiplier, brightest channel 1
-    vec3 hue;
-    // how far in sight, 0 to 1
-    float visible;
-};
-
-struct lit_texel {
-    bool valid;
-    float light;
-    vec3 chroma;
-    bool detail;
-    bool barrier;
-};
-
-// light texel at `cell`, empty outside the light columns or the rows of
-// z level `level`: a sample never leaves its own level
-lit_texel fetch_light(ivec2 cell, int level)
-{
-    lit_texel o;
-    o.valid = false;
-    o.light = 0.0;
-    o.chroma = vec3(0.0);
-    o.detail = false;
-    o.barrier = false;
-    int top = level * u_size.z;
-    if (cell.x < 0 || cell.x >= u_size.w || cell.y < top || cell.y >= top + u_size.z) {
-        return o;
-    }
-    vec4 t = texelFetch(u_lightmap, cell, 0);
-    int flags = int(t.a * 255.0 + 0.5);
-    o.valid = true;
-    o.light = t.r;
-    o.chroma = vec3(t.g, t.b, max(1.0 - t.g - t.b, 0.0));
-    o.detail = (flags & u_flags.x) != 0;
-    o.barrier = (flags & u_flags.y) != 0;
-    return o;
-}
+#include "lit_sample_common.glsl"
 
 // reach mask of a cell fetch_light found valid
 uint fetch_reach(ivec2 cell)
@@ -97,53 +14,50 @@ uint fetch_reach(ivec2 cell)
     return b.r | (b.g << 8) | (b.b << 16) | (b.a << 24);
 }
 
-bool reaches(uint mask, ivec2 d)
+// cubic B-spline weights for fractional offset t in [0, 1] across taps -1..2
+vec4 bspline4(float t)
 {
-    return (mask & (1u << uint((d.y + FILTER_REACH) * FILTER_WINDOW + d.x + FILTER_REACH))) != 0u;
+    float g = 1.0 - t;
+    float t2 = t * t;
+    float g2 = g * g;
+    return vec4(
+        g2 * g,
+        4.0 - 6.0 * t2 + 3.0 * t2 * t,
+        4.0 - 6.0 * g2 + 3.0 * g2 * g,
+        t2 * t
+    ) * (1.0 / 6.0);
 }
 
-// cubic B-spline kernel, zero from two texels out
-float bspline(float x)
+float select4(vec4 v, int idx)
 {
-    x = abs(x);
-    if (x >= 2.0) {
-        return 0.0;
+    if (idx == 0) {
+        return v.x;
     }
-    if (x >= 1.0) {
-        float a = 2.0 - x;
-        return a * a * a / 6.0;
+    if (idx == 1) {
+        return v.y;
     }
-    return (4.0 - 6.0 * x * x + 3.0 * x * x * x) / 6.0;
+    if (idx == 2) {
+        return v.z;
+    }
+    return v.w;
 }
 
-vec3 chroma_hue(vec3 chroma)
+void accum_center_tap(lit_texel t, uint b00, float w_ij, uvec4 masks,
+                      inout vec4 w_sum, inout vec4 l_sum,
+                      inout vec4 chr_sum, inout vec4 chg_sum, inout vec4 chb_sum)
 {
-    return chroma / max(max(chroma.r, chroma.g), max(chroma.b, MIN_WEIGHT));
-}
-
-// `rgb` mixed toward the light's color at its own brightness, or as near it
-// as the screen shows; `hue` is 1 - w + w * color, w the light's colored share
-vec3 mix_in_hue(vec3 rgb, vec3 hue)
-{
-    float strength = 1.0 - min(min(hue.r, hue.g), hue.b);
-    if (strength <= 0.0) {
-        return rgb;
+    if (!t.detail) {
+        return;
     }
-    vec3 color = (hue - 1.0 + strength) / strength;
-    // the pixel's brightness in the light's color, as far as that fits on
-    // screen: color's brightest channel is 1, so a scale over 1 would clip
-    float scale = min((rgb.r + rgb.g + rgb.b) / max(color.r + color.g + color.b, 3.0 * MIN_WEIGHT),
-                      1.0);
-    return mix(rgb, color * scale, u_look.y * strength);
-}
-
-// memory overlay look out-of-sight light fades into
-vec3 lit_memory_rgb(vec3 rgb)
-{
-    if (u_mode.x == u_flags.z) {
-        return memory_mixer(rgb, u_custom_dark.rgb, u_custom_light.rgb, u_custom_dark.w);
-    }
-    return memory_preset(u_mode.x, rgb);
+    uvec4 hit = (masks >> uvec4(b00, b00 - 1u, b00 - 5u, b00 - 6u)) & uvec4(1u);
+    vec4 wt = vec4(hit) * w_ij;
+    w_sum += wt;
+    l_sum += wt * t.light;
+    // chroma by filter weight alone: weighting it by light would give a faint
+    // colored cell its full hue
+    chr_sum += wt * t.chroma.r;
+    chg_sum += wt * t.chroma.g;
+    chb_sum += wt * t.chroma.b;
 }
 
 lit_sample sample_light(vec4 coords)
@@ -164,87 +78,132 @@ lit_sample sample_light(vec4 coords)
         }
     }
     local = clamp(local, 0.0, 1.0);
-    lit_texel own = fetch_light(cell, level);
+
     lit_sample s;
-    if (u_mode.y != 0) {
-        s.light = own.light;
-        s.hue = chroma_hue(own.chroma);
-        s.visible = own.detail ? 1.0 : 0.0;
-        return s;
-    }
     // texel space: centers at whole numbers
     vec2 st = vec2(cell) + local - 0.5;
     ivec2 base = ivec2(floor(st));
-    vec2 f = st - vec2(base);
-    // kernel weights depend only on the point and the tap, so each axis takes
-    // four
-    float wx[4];
-    float wy[4];
-    for (int k = 0; k < 4; ++k) {
-        wx[k] = bspline(st.x - float(base.x + k - 1));
-        wy[k] = bspline(st.y - float(base.y + k - 1));
-    }
-    lit_texel taps[16];
-    for (int j = 0; j < 4; ++j) {
-        for (int i = 0; i < 4; ++i) {
-            taps[j * 4 + i] = fetch_light(base + ivec2(i - 1, j - 1), level);
-        }
-    }
-    float light_sum = 0.0;
-    vec3 chroma_sum = vec3(0.0);
-    float blend_weight = 0.0;
-    float sight_sum = 0.0;
-    float sight_weight = 0.0;
+    vec2 f = clamp(st - vec2(base), 0.0, 1.0);
+
+    lit_texel c00 = fetch_light(base + ivec2(0, 0), level);
+    lit_texel c10 = fetch_light(base + ivec2(1, 0), level);
+    lit_texel c01 = fetch_light(base + ivec2(0, 1), level);
+    lit_texel c11 = fetch_light(base + ivec2(1, 1), level);
+
     // 2x2 cells around the sample point that join the own cell through cells of
     // its class: a diagonal walled on both sides is not joined
-    bool joined[4];
-    for (int k = 0; k < 4; ++k) {
-        lit_texel ct = taps[(k / 2 + 1) * 4 + k % 2 + 1];
-        joined[k] = ct.valid && ct.barrier == own.barrier;
-    }
-    int own_k = (cell.y - base.y) * 2 + cell.x - base.x;
+    int own_k = (cell.y - base.y) * 2 + (cell.x - base.x);
+    bool own_barrier = (own_k == 0) ? c00.barrier
+                     : (own_k == 1) ? c10.barrier
+                     : (own_k == 2) ? c01.barrier : c11.barrier;
+
+    bvec4 joined = bvec4(
+        c00.valid && c00.barrier == own_barrier,
+        c10.valid && c10.barrier == own_barrier,
+        c01.valid && c01.barrier == own_barrier,
+        c11.valid && c11.barrier == own_barrier);
     // diagonal joins through either side cell
-    joined[3 - own_k] = joined[3 - own_k] && (joined[own_k ^ 1] || joined[own_k ^ 2]);
-    // each joined cell filters with its own mask and their results blend
-    // bilinearly, so neighbours of one class agree
-    for (int cj = 0; cj <= 1; ++cj) {
-        for (int ci = 0; ci <= 1; ++ci) {
-            if (!joined[cj * 2 + ci]) {
-                continue;
-            }
-            lit_texel ct = taps[(cj + 1) * 4 + ci + 1];
-            float bw = (ci == 1 ? f.x : 1.0 - f.x) * (cj == 1 ? f.y : 1.0 - f.y);
-            sight_weight += bw;
-            if (!ct.detail) {
-                continue;
-            }
-            sight_sum += bw;
-            ivec2 c = base + ivec2(ci, cj);
-            uint mask = fetch_reach(c);
-            float w_sum = 0.0;
-            float l_sum = 0.0;
-            vec3 ch_sum = vec3(0.0);
-            for (int j = -1; j <= 2; ++j) {
-                for (int i = -1; i <= 2; ++i) {
-                    lit_texel t = taps[(j + 1) * 4 + i + 1];
-                    ivec2 tap = base + ivec2(i, j);
-                    if (!t.detail || !reaches(mask, tap - c)) {
-                        continue;
+    if (own_k == 0) {
+        joined.w = joined.w && (joined.y || joined.z);
+    } else if (own_k == 1) {
+        joined.z = joined.z && (joined.x || joined.w);
+    } else if (own_k == 2) {
+        joined.y = joined.y && (joined.w || joined.x);
+    } else {
+        joined.x = joined.x && (joined.z || joined.y);
+    }
+
+    bvec4 live = bvec4(
+        joined.x && c00.detail,
+        joined.y && c10.detail,
+        joined.z && c01.detail,
+        joined.w && c11.detail);
+
+    if (!any(live)) {
+        s.light = 0.0;
+        s.hue = vec3(1.0);
+        s.visible = 0.0;
+        return s;
+    }
+
+    vec4 bw = vec4((1.0 - f.x) * (1.0 - f.y),
+                   f.x * (1.0 - f.y),
+                   (1.0 - f.x) * f.y,
+                   f.x * f.y);
+    vec4 jw = mix(vec4(0.0), bw, joined);
+    vec4 aw = mix(vec4(0.0), bw, live);
+    float sight_weight = dot(jw, vec4(1.0));
+    float sight_sum = dot(aw, vec4(1.0));
+
+    bvec4 need_filter = bvec4(
+        live.x && !c00.uniform_reach,
+        live.y && !c10.uniform_reach,
+        live.z && !c01.uniform_reach,
+        live.w && !c11.uniform_reach);
+
+    vec4 cell_light = vec4(c00.light, c10.light, c01.light, c11.light);
+    vec4 cell_chr = vec4(c00.chroma.r, c10.chroma.r, c01.chroma.r, c11.chroma.r);
+    vec4 cell_chg = vec4(c00.chroma.g, c10.chroma.g, c01.chroma.g, c11.chroma.g);
+    vec4 cell_chb = vec4(c00.chroma.b, c10.chroma.b, c01.chroma.b, c11.chroma.b);
+
+    if (any(need_filter)) {
+        uvec4 masks = uvec4(
+            need_filter.x ? fetch_reach(base + ivec2(0, 0)) : 0u,
+            need_filter.y ? fetch_reach(base + ivec2(1, 0)) : 0u,
+            need_filter.z ? fetch_reach(base + ivec2(0, 1)) : 0u,
+            need_filter.w ? fetch_reach(base + ivec2(1, 1)) : 0u);
+
+        vec4 wx = bspline4(f.x);
+        vec4 wy = bspline4(f.y);
+
+        vec4 w_sum = vec4(0.0);
+        vec4 l_sum = vec4(0.0);
+        vec4 chr_sum = vec4(0.0);
+        vec4 chg_sum = vec4(0.0);
+        vec4 chb_sum = vec4(0.0);
+
+        // Reuse the 4 center cells already fetched above.
+        accum_center_tap(c00, 12u, wx.y * wy.y, masks, w_sum, l_sum, chr_sum, chg_sum, chb_sum);
+        accum_center_tap(c10, 13u, wx.z * wy.y, masks, w_sum, l_sum, chr_sum, chg_sum, chb_sum);
+        accum_center_tap(c01, 17u, wx.y * wy.z, masks, w_sum, l_sum, chr_sum, chg_sum, chb_sum);
+        accum_center_tap(c11, 18u, wx.z * wy.z, masks, w_sum, l_sum, chr_sum, chg_sum, chb_sum);
+
+        // Outer 12 taps of the 4x4 B-spline footprint.
+        for (int j = -1; j <= 2; ++j) {
+            float wj = select4(wy, j + 1);
+            uint row_bit = uint(j + 2) * 5u;
+            for (int i = -1; i <= 2; ++i) {
+                if (i >= 0 && i <= 1 && j >= 0 && j <= 1) {
+                    continue;
+                }
+                uint b00 = row_bit + uint(i + 2);
+                uvec4 hit = (masks >> uvec4(b00, b00 - 1u, b00 - 5u, b00 - 6u)) & uvec4(1u);
+                if (any(notEqual(hit, uvec4(0u)))) {
+                    lit_texel t = fetch_light(base + ivec2(i, j), level);
+                    if (t.detail) {
+                        vec4 wt = vec4(hit) * (select4(wx, i + 1) * wj);
+                        w_sum += wt;
+                        l_sum += wt * t.light;
+                        chr_sum += wt * t.chroma.r;
+                        chg_sum += wt * t.chroma.g;
+                        chb_sum += wt * t.chroma.b;
                     }
-                    float w = wx[i + 1] * wy[j + 1];
-                    w_sum += w;
-                    l_sum += w * t.light;
-                    // chroma by filter weight alone: weighting it by light
-                    // would give a faint colored cell its full hue
-                    ch_sum += w * t.chroma;
                 }
             }
-            // a detail cell admits itself, at most one cell from the point
-            light_sum += bw * l_sum / w_sum;
-            chroma_sum += bw * ch_sum / w_sum;
-            blend_weight += bw;
         }
+
+        // a detail cell admits itself, at most one cell from the point
+        vec4 inv_w = 1.0 / max(w_sum, vec4(MIN_WEIGHT));
+        cell_light = mix(cell_light, l_sum * inv_w, need_filter);
+        cell_chr = mix(cell_chr, chr_sum * inv_w, need_filter);
+        cell_chg = mix(cell_chg, chg_sum * inv_w, need_filter);
+        cell_chb = mix(cell_chb, chb_sum * inv_w, need_filter);
     }
+
+    float blend_weight = sight_sum;
+    float light_sum = dot(aw, cell_light);
+    vec3 chroma_sum = vec3(dot(aw, cell_chr), dot(aw, cell_chg), dot(aw, cell_chb));
+
     s.light = blend_weight > MIN_WEIGHT ? light_sum / blend_weight : 0.0;
     s.hue = chroma_hue(blend_weight > MIN_WEIGHT ? chroma_sum / blend_weight : vec3(1.0 / 3.0));
     // sight is per tile, so its edge is a staircase; the half contour of its

@@ -329,6 +329,26 @@ uint32_t reach_mask( const barrier_grid &grid, const point &at )
     return mask;
 }
 
+static bool is_uniform_reach( const std::vector<lightmap_texel> &out, const point &at,
+                              const uint32_t mask )
+{
+    const lightmap_texel &own = out[light_index( at )];
+    for( int dy = -filter_reach; dy <= filter_reach; ++dy ) {
+        for( int dx = -filter_reach; dx <= filter_reach; ++dx ) {
+            const point d( dx, dy );
+            if( ( mask & reach_bit( d ) ) == 0 ) {
+                continue;
+            }
+            const lightmap_texel &tap = out[light_index( at + d )];
+            if( ( tap.a & texel_detail ) != 0 &&
+                ( tap.r != own.r || tap.g != own.g || tap.b != own.b ) ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool encode_lightmap_layer( const map &here, const int z, const lightmap_fill_settings &settings,
                             std::vector<lightmap_texel> &out )
 {
@@ -372,8 +392,14 @@ bool encode_lightmap_layer( const map &here, const int z, const lightmap_fill_se
     for( int y = area.p_min.y; y < area.p_max.y; ++y ) {
         for( int x = area.p_min.x; x < area.p_max.x; ++x ) {
             // the filter only reads a cell's mask when the cell is seen
-            if( ( out[light_index( point( x, y ) )].a & texel_detail ) != 0 ) {
-                out[reach_index( point( x, y ) )] = encode_reach_texel( reach_mask( grid, point( x, y ) ) );
+            const point p( x, y );
+            lightmap_texel &cell = out[light_index( p )];
+            if( ( cell.a & texel_detail ) != 0 ) {
+                const uint32_t mask = reach_mask( grid, p );
+                out[reach_index( p )] = encode_reach_texel( mask );
+                if( is_uniform_reach( out, p, mask ) ) {
+                    cell.a |= texel_uniform;
+                }
             }
         }
     }

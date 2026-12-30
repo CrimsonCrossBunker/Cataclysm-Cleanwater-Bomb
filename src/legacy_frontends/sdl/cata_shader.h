@@ -377,11 +377,13 @@ class variant_pass
 
         void select_memory_preset( std::optional<memory_preset> preset );
 
-        // smooth lighting. while active, NORMAL and SHADOW draws run lit.frag and
-        // NIGHT and OVEREXPOSED run nightvision_lit.frag, shading each pixel from
-        // `frame.lightmap` at the light map texel coordinates in the vertex colors
-        // (see lit_sample.glsl). with `frame.blend_memory`, MEMORY draws run lit.frag
-        // too and every lit draw fades out-of-sight light into `frame.memory`.
+        // smooth lighting. while active, NORMAL and SHADOW draws run lit.frag
+        // (or lit_tile.frag when `per_tile`) and NIGHT and OVEREXPOSED run
+        // nightvision_lit.frag (or nightvision_lit_tile.frag when `per_tile`),
+        // shading each pixel from `frame.lightmap` at the light map texel
+        // coordinates in the vertex colors (see lit_sample_common.glsl). with
+        // `frame.blend_memory`, MEMORY draws run the matching lit shader too
+        // and every lit draw fades out-of-sight light into `frame.memory`.
         // `per_tile` lights each tile from its own texel rather than filtering;
         // `iso` picks the base line standing sprites take their light from;
         // `night_vision` makes MEMORY draws blend toward the night vision look. the
@@ -445,18 +447,22 @@ class variant_pass
         std::optional<memory_preset> active_memory_preset_;
         shader lit_shader_;
         shader nv_lit_shader_;
+        shader lit_tile_shader_;
+        shader nv_lit_tile_shader_;
         render_state lit_state_;
         render_state nv_lit_state_;
+        render_state lit_tile_state_;
+        render_state nv_lit_tile_state_;
         SDL_GPUDevice *lit_device_ = nullptr;
         SDL_GPUSampler *lit_sampler_ = nullptr;
         SDL_Texture *lit_texture_ = nullptr;
-        // lit_params block of lit_sample.glsl, std140: seven vec4
+        // lit_params block of lit_sample_common.glsl, std140: seven vec4
         struct lit_params {
             // light map width, height, rows per z level, reach mask column
             std::array<int32_t, 4> size = {};
             // memory look, per tile, blend out of sight into memory, iso
             std::array<int32_t, 4> mode = { -1, 0, 0, 0 };
-            // detail flag bit, barrier flag bit, custom memory look id, unused
+            // detail flag bit, barrier flag bit, custom memory look id, uniform reach flag bit
             std::array<int32_t, 4> flags = {};
             // shadow shade, standing marker, full color light, night floor
             std::array<float, 4> tone = {};
@@ -487,6 +493,8 @@ class variant_pass
         bool lit_suspended_ = false;
         // memory blends toward the night vision look, not the lit look
         bool lit_night_vision_ = false;
+        // use per-tile lit shaders rather than the filtered ones
+        bool lit_per_tile_ = false;
         // lit shaders passed activation probe for these resources
         bool lit_probed_ = false;
         uint32_t resource_generation_ = 0;
