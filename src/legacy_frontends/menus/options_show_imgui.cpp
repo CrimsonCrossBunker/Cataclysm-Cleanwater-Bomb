@@ -107,9 +107,13 @@ struct option_diff_flags {
     bool used_tiles_changed = false;
     bool pixel_minimap_changed = false;
     bool terminal_size_changed = false;
+#if defined(__ANDROID__)
+    bool android_storage_location_changed = false;
+#endif
 };
 
-option_diff_flags detect_option_changes( const ccb::legacy_frontends::options_split::options_show_state &state )
+option_diff_flags detect_option_changes( const
+        ccb::legacy_frontends::options_split::options_show_state &state )
 {
     option_diff_flags flags;
     for( const auto &iter : state.options_old ) {
@@ -135,6 +139,10 @@ option_diff_flags detect_option_changes( const ccb::legacy_frontends::options_sp
                    iter.first == "ANDROID_SHORTCUT_OVERLAP" ||
                    iter.first == "ANDROID_SHORTCUT_HEIGHT" ) {
             flags.terminal_size_changed = true;
+#if defined(__ANDROID__)
+        } else if( iter.first == "ANDROID_STORAGE_LOCATION" ) {
+            flags.android_storage_location_changed = true;
+#endif
         }
     }
     for( const auto &iter : state.woptions_old ) {
@@ -145,6 +153,21 @@ option_diff_flags detect_option_changes( const ccb::legacy_frontends::options_sp
     }
     return flags;
 }
+
+#if defined(__ANDROID__)
+void notify_android_storage_location_change( const options_manager &mgr )
+{
+    const std::string storage_location =
+        mgr.get_option<std::string>( "ANDROID_STORAGE_LOCATION" );
+    if( storage_location == "documents" ) {
+        popup( _( "User data storage will switch to Documents/cataclysm-ccb after restarting the game.  "
+                  "Storage permission will be requested on next launch, and missing data will be copied from Android/data on first migration." ) );
+    } else {
+        popup( _( "User data storage will switch to app storage (Android/data) after restarting the game.  "
+                  "Existing files in Documents/cataclysm-ccb will remain untouched." ) );
+    }
+}
+#endif
 } // namespace
 
 std::string options_manager::PageItem::fmt_tooltip( const std::string &group_id,
@@ -188,6 +211,9 @@ std::string format_ui_item_tooltip( const ui_page_item &item,
 void finalize_options_changes( options_show_state &state )
 {
     option_diff_flags flags = detect_option_changes( state );
+#if defined(__ANDROID__)
+    bool android_storage_location_saved = false;
+#endif
     if( flags.options_changed ) {
         if( query_yn( _( "Save changes?" ) ) ) {
             static_popup popup;
@@ -202,6 +228,10 @@ void finalize_options_changes( options_show_state &state )
             }
 #if defined(__ANDROID__)
             android_apply_system_ui_mode();
+            if( flags.android_storage_location_changed ) {
+                android_apply_storage_location();
+                android_storage_location_saved = true;
+            }
 #endif
             g->on_options_changed();
         } else {
@@ -215,6 +245,11 @@ void finalize_options_changes( options_show_state &state )
             }
         }
     }
+#if defined(__ANDROID__)
+    if( android_storage_location_saved ) {
+        notify_android_storage_location_change( state.mgr );
+    }
+#endif
 
     if( flags.lang_changed ) {
         SystemLocale::apply_global_locale( state.mgr.get_option<std::string>( "USE_LANG" ) );
@@ -222,7 +257,8 @@ void finalize_options_changes( options_show_state &state )
     }
     calendar::set_eternal_season( state.mgr.get_option<bool>( "ETERNAL_SEASON" ) );
     calendar::set_season_length( state.mgr.get_option<int>( "SEASON_LENGTH" ) );
-    calendar::set_eternal_night( state.mgr.get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
+    calendar::set_eternal_night( state.mgr.get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) ==
+                                 "night" );
     calendar::set_eternal_day( state.mgr.get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
 
 #if !defined(EMSCRIPTEN) && !defined(TUI)
@@ -311,7 +347,7 @@ void options_imgui_page::draw_controls()
     const float detail_width_max = std::max(
                                        1.0F,
                                        std::min( profile.width_wide,
-                                                 content_width - profile.width_compact - profile.item_spacing_x ) );
+                                               content_width - profile.width_compact - profile.item_spacing_x ) );
     const float detail_width_min = std::min( profile.width_normal, detail_width_max );
     const float detail_width = std::clamp( window_size.x * 0.31F, detail_width_min, detail_width_max );
     const float list_width = std::max( 1.0F, content_width - detail_width - profile.item_spacing_x );
@@ -379,7 +415,8 @@ void options_imgui_page::draw_footer( const float window_width, const float edge
         }
         return;
     }
-    const float close_width = std::clamp( window_width * 0.20F, profile.width_normal, profile.width_wide );
+    const float close_width = std::clamp( window_width * 0.20F, profile.width_normal,
+                                          profile.width_wide );
     ImGui::SetCursorPosX( std::max( edge_padding, window_width - edge_padding - close_width ) );
     if( ImGui::Button( _( "Back" ), ImVec2( close_width, profile.row_normal ) ) ) {
         actions.push_back( { options_action_type::close, 0 } );
@@ -495,7 +532,7 @@ void options_imgui_page::draw_rows( std::string &focused_tooltip, const bool sup
         const float value_width_max = std::max(
                                           1.0F,
                                           std::min( profile.width_normal,
-                                                    available - arrow_width * 2.0F - profile.item_spacing_x * 3.0F ) );
+                                                  available - arrow_width * 2.0F - profile.item_spacing_x * 3.0F ) );
         const float value_width_min = std::min( profile.width_compact, value_width_max );
         const float value_width = std::clamp( available * 0.28F, value_width_min, value_width_max );
         const float name_width = std::max(

@@ -271,6 +271,31 @@ void android_apply_system_ui_mode()
     env->DeleteLocalRef( activity );
     env->DeleteLocalRef( clazz );
 }
+
+void android_apply_storage_location()
+{
+    JNIEnv *env = ( JNIEnv * )GetAndroidJNIEnv();
+    jobject activity = ( jobject )GetAndroidActivity();
+    jclass clazz( env->GetObjectClass( activity ) );
+    jmethodID method_id = env->GetMethodID( clazz, "setStorageLocation",
+                                            "(Ljava/lang/String;)V" );
+    jstring location_arg = env->NewStringUTF(
+                               ::get_option<std::string>( "ANDROID_STORAGE_LOCATION" ).c_str() );
+    env->CallVoidMethod( activity, method_id, location_arg );
+    env->DeleteLocalRef( location_arg );
+    env->DeleteLocalRef( activity );
+    env->DeleteLocalRef( clazz );
+}
+
+void android_sync_storage_location_from_prefs( options_manager &mgr )
+{
+    if( !mgr.has_option( "ANDROID_STORAGE_LOCATION" ) ) {
+        return;
+    }
+    const std::string active_location =
+        android_get_default_string_setting( "Android storage location", "app_data" );
+    mgr.get_option( "ANDROID_STORAGE_LOCATION" ).setValue( active_location );
+}
 #endif
 
 void options_manager::Page::removeRepeatedEmptyLines()
@@ -317,11 +342,13 @@ void post_load_legacy_options( options_manager &mgr )
 {
 #if defined(SDL_SOUND)
     sync_sound_enabled_state( mgr.get_option<bool>( "SOUND_ENABLED" ) );
-#else
-    ( void )mgr;
 #endif
 #if defined(__ANDROID__)
     android_apply_system_ui_mode();
+    android_sync_storage_location_from_prefs( mgr );
+#endif
+#if !defined(SDL_SOUND) && !defined(__ANDROID__)
+    ( void )mgr;
 #endif
 }
 

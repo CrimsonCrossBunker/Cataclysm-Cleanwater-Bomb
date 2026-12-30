@@ -21,6 +21,7 @@ import java.util.TreeSet;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -51,7 +52,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 public class SplashScreen extends Activity {
     private static final String TAG = "Splash";
@@ -61,6 +61,7 @@ public class SplashScreen extends Activity {
     private static final long PROGRESS_UPDATE_MIN_INTERVAL_MS = 80L;
 
     private boolean waitingForManageStorage = false;
+    private boolean showingStoragePermissionDialog = false;
     private boolean installInProgress = false;
 
     private LinearLayout progressContainer;
@@ -288,14 +289,12 @@ public class SplashScreen extends Activity {
             waitingForManageStorage = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 !Environment.isExternalStorageManager()) {
-                Toast.makeText(this, getString(R.string.storagePermissionRequired),
-                    Toast.LENGTH_LONG).show();
-                finish();
+                showStoragePermissionRequiredDialog();
                 return;
             }
         }
 
-        if (installInProgress) {
+        if (installInProgress || showingStoragePermissionDialog) {
             return;
         }
         installOrRun();
@@ -353,7 +352,16 @@ public class SplashScreen extends Activity {
                     Uri.parse("package:" + getPackageName())
                 );
                 waitingForManageStorage = true;
-                startActivity(permissionIntent);
+                try {
+                    startActivity(permissionIntent);
+                } catch (ActivityNotFoundException e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    } catch (ActivityNotFoundException fallbackError) {
+                        waitingForManageStorage = false;
+                        showStoragePermissionRequiredDialog();
+                    }
+                }
                 return;
             }
 
@@ -379,10 +387,43 @@ public class SplashScreen extends Activity {
         if (granted) {
             startGameActivity(false);
         } else {
-            Toast.makeText(this, getString(R.string.storagePermissionRequired),
-                Toast.LENGTH_LONG).show();
-            finish();
+            showStoragePermissionRequiredDialog();
         }
+    }
+
+    private void showStoragePermissionRequiredDialog() {
+        if (isFinishing() || isDestroyed() || showingStoragePermissionDialog) {
+            return;
+        }
+        showingStoragePermissionDialog = true;
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.storagePermissionTitle))
+            .setMessage(getString(R.string.storagePermissionRequired))
+            .setPositiveButton(getString(R.string.grantStoragePermission),
+                new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        showingStoragePermissionDialog = false;
+                        startGameActivity(false);
+                    }
+                })
+            .setNegativeButton(getString(R.string.fallbackToAppStorage),
+                new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        showingStoragePermissionDialog = false;
+                        StoragePaths.setUseLegacyStorage(getApplicationContext(), true);
+                        startGameActivity(false);
+                    }
+                })
+            .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                @Override
+                public void onCancel(DialogInterface dialog) {
+                    showingStoragePermissionDialog = false;
+                    finish();
+                }
+            })
+            .show();
     }
 
     private class InstallProgramTask extends AsyncTask<Void, Integer, Boolean> {
