@@ -45,6 +45,7 @@
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_search.h"
@@ -147,6 +148,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
     min_width( min_width )
 {
     touch_scrollable = true;
+    ccb::domains::items::refresh_visible_explored_items( you, m );
     item_data.init( you, m );
     monster_data.init( you );
     terfurn_data.init( you, m );
@@ -263,13 +265,18 @@ void surroundings_menu::draw_item_row( map_entity_stack<item> *it, int &entry_no
     ImGui::SameLine( 0, 0 );
     ImGui::PopID();
     const bool is_tracked = item_data.tracked_stacks.count( it ) > 0;
+    const bool is_remembered = item_data.remembered_stacks.count( it ) > 0;
     nc_color color = is_tracked ? c_cyan : prio_plus ? c_yellow : prio_minus ? c_red :
-                     it->get_selected_color( calendar::turn );
-    const std::string display_name =
-        is_tracked
-        ? string_format( "%s %s", pgettext( "surroundings menu", "[TRACKED]" ),
-                         it->get_selected_name() )
-        : it->get_selected_name();
+                     is_remembered ? c_light_gray : it->get_selected_color( calendar::turn );
+    std::string display_name = it->get_selected_name();
+    if( is_remembered ) {
+        display_name = string_format( "%s %s", pgettext( "surroundings menu", "[SEEN]" ),
+                                      display_name );
+    }
+    if( is_tracked ) {
+        display_name = string_format( "%s %s", pgettext( "surroundings menu", "[TRACKED]" ),
+                                      display_name );
+    }
     std::string newness_str;
     nc_color newness_color;
     if( highlight_new ) {

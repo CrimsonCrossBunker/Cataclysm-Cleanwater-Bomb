@@ -36,6 +36,7 @@
 #include "domains/systems/enums.h"
 #include "domains/crafting/recipe_tracking.h"
 #include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/items/flag.h"
 #include "game.h"
 #include "domains/systems/game_constants.h"
@@ -191,24 +192,70 @@ void item_tab_data::add_item_recursive( std::vector<std::string> &item_order, co
     }
 }
 
+const item *item_tab_data::get_or_create_remembered_prototype( const itype_id &tid )
+{
+    const auto found = remembered_proto_by_type_.find( tid );
+    if( found != remembered_proto_by_type_.end() ) {
+        return found->second;
+    }
+    remembered_prototypes_.emplace_back( tid, calendar::turn_zero );
+    const item *ptr = &remembered_prototypes_.back();
+    remembered_proto_by_type_.emplace( tid, ptr );
+    return ptr;
+}
+
 void item_tab_data::find_nearby_items( const Character &you, map &m )
 {
     std::vector<std::string> item_order;
+    std::unordered_set<std::string> remembered_keys;
+    std::unordered_set<tripoint_abs_ms> visible_item_tiles;
+    remembered_stacks.clear();
+    remembered_proto_by_type_.clear();
+    remembered_prototypes_.clear();
 
     if( you.is_blind() ) {
         return;
     }
 
-    tripoint_bub_ms pos = ccb::domains::maps::observer_position( m,  you );
+    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( m, you );
 
-    for( tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
+    for( const tripoint_bub_ms &points_p_it : closest_points_first( pos, radius ) ) {
         if( points_p_it.y() >= pos.y() - radius && points_p_it.y() <= pos.y() + radius &&
-            you.sees( get_map(), points_p_it ) &&
-            ccb::domains::maps::sees_some_items( m,  points_p_it, you ) ) {
-
+            you.sees( m, points_p_it ) &&
+            ccb::domains::maps::sees_some_items( m, points_p_it, you ) ) {
+            visible_item_tiles.insert( m.get_abs( points_p_it ) );
             for( item &elem : m.i_at( points_p_it ) ) {
                 const tripoint_rel_ms relative_pos = points_p_it - pos;
                 add_item_recursive( item_order, &elem, relative_pos );
+            }
+        }
+    }
+
+    if( ccb::domains::items::is_explored_item_search_enabled( you ) ) {
+        const std::vector<ccb::domains::items::remembered_tile_entry> explored =
+            ccb::domains::items::query_explored_items_in_radius( you, m.get_abs( pos ), radius );
+        for( const ccb::domains::items::remembered_tile_entry &tile_entry : explored ) {
+            if( visible_item_tiles.count( tile_entry.pos ) > 0 ) {
+                continue;
+            }
+            const tripoint_bub_ms bub_p = m.get_bub( tile_entry.pos );
+            if( !m.inbounds( bub_p ) || bub_p.y() < pos.y() - radius ||
+                bub_p.y() > pos.y() + radius ) {
+                continue;
+            }
+            if( you.sees( m, bub_p ) && ccb::domains::maps::could_see_items( m, bub_p, you ) ) {
+                continue;
+            }
+            const tripoint_rel_ms relative_pos = bub_p - pos;
+            for( const ccb::domains::items::remembered_item_count &rem : tile_entry.items ) {
+                const item *proto = get_or_create_remembered_prototype( rem.type );
+                const std::string key = "remembered:" + proto->tname();
+                if( remembered_keys.insert( key ).second ) {
+                    item_order.push_back( key );
+                    items[key] = map_entity_stack<item>( proto, relative_pos, rem.count );
+                } else {
+                    items[key].add_at_pos( proto, relative_pos, rem.count );
+                }
             }
         }
     }
@@ -219,7 +266,11 @@ void item_tab_data::find_nearby_items( const Character &you, map &m )
         []( const auto & lhs, const auto & rhs ) {
             return rl_dist( tripoint_rel_ms(), lhs.pos ) < rl_dist( tripoint_rel_ms(), rhs.pos );
         } );
-        item_list.push_back( &items[elem] );
+        map_entity_stack<item> *stack_ptr = &items[elem];
+        item_list.push_back( stack_ptr );
+        if( remembered_keys.count( elem ) > 0 ) {
+            remembered_stacks.insert( stack_ptr );
+        }
     }
 
     // todo: remove this extra sorting when closest_points_first supports circular distances
@@ -292,8 +343,12 @@ int item_tab_data::get_max_entity_width()
 {
     int max_width = 0;
     const int tracked_prefix_w = utf8_width( pgettext( "surroundings menu", "[TRACKED]" ) ) + 1;
+    const int seen_prefix_w = utf8_width( pgettext( "surroundings menu", "[SEEN]" ) ) + 1;
     for( auto &it : item_list ) {
-        const int extra = tracked_stacks.count( it ) > 0 ? tracked_prefix_w : 0;
+        int extra = tracked_stacks.count( it ) > 0 ? tracked_prefix_w : 0;
+        if( remembered_stacks.count( it ) > 0 ) {
+            extra += seen_prefix_w;
+        }
         max_width = std::max( max_width, utf8_width( it->get_selected_name(), true ) + extra );
     }
     return max_width;

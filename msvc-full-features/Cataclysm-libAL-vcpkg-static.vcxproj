@@ -481,6 +481,7 @@
     <ClInclude Include="..\src\domains\items\auto_pickup.h" />
     <ClInclude Include="..\src\domains\items\container_tidying.h" />
     <ClInclude Include="..\src\domains\items\contents_change_handler.h" />
+    <ClInclude Include="..\src\domains\items\explored_item_memory.h" />
     <ClInclude Include="..\src\domains\items\fault.h" />
     <ClInclude Include="..\src\domains\items\flag.h" />
     <ClInclude Include="..\src\domains\items\furniture_reload.h" />
@@ -1779,6 +1780,7 @@
     <ClCompile Include="..\src\domains\items\container_tidy_store.cpp" />
     <ClCompile Include="..\src\domains\items\container_tidying.cpp" />
     <ClCompile Include="..\src\domains\items\contents_change_handler.cpp" />
+    <ClCompile Include="..\src\domains\items\explored_item_memory.cpp" />
     <ClCompile Include="..\src\domains\items\fault.cpp" />
     <ClCompile Include="..\src\domains\items\flag.cpp" />
     <ClCompile Include="..\src\domains\items\flag_hot_bits.cpp" />

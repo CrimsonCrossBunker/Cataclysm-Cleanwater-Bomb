@@ -44,10 +44,13 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/items/item_contents.h"
+#include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_search.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map.h"
 #include "domains/map/map_entity_stack.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/memory_fast.h"
@@ -134,6 +137,35 @@ void surroundings_menu::draw_examine_info()
     }
 }
 
+bool surroundings_menu::try_travel_to_selected( const bool defer_action,
+        std::optional<view_action> &selection )
+{
+    you.mind().view_offset = stored_view_offset;
+    const bool currently_visible = you.sees( *map_context, *path_end );
+    const bool remembered_explored =
+        selected_tab == surroundings_menu_tab_enum::items &&
+        ccb::domains::items::has_explored_items_at( you, map_context->get_abs( *path_end ) );
+    if( !currently_visible && !remembered_explored ) {
+        add_msg( _( "You can't see that destination." ) );
+        return false;
+    }
+    if( defer_action ) {
+        selection = select_view_action( view_action::kind::travel, you, *map_context, *path_end );
+        selection->distance = 1;
+        return true;
+    }
+    // try finding route to the tile, or one tile away from it
+    const std::optional<std::vector<tripoint_bub_ms>> try_route =
+    g->safe_route_to( you, *path_end, 1, []( const std::string & msg ) {
+        popup( msg );
+    }, remembered_explored );
+    if( try_route.has_value() ) {
+        ccb::domains::character::set_destination( you, *try_route );
+        return true;
+    }
+    return false;
+}
+
 std::optional<view_action> surroundings_menu::execute( bool defer_action )
 {
     std::optional<view_action> selection;
@@ -192,23 +224,7 @@ std::optional<view_action> surroundings_menu::execute( bool defer_action )
             you.mind().view_offset = stored_view_offset;
             break;
         } else if( action == "TRAVEL_TO" && path_end ) {
-            you.mind().view_offset = stored_view_offset;
-            if( !you.sees( get_map(), *path_end ) ) {
-                add_msg( _( "You can't see that destination." ) );
-                continue;
-            }
-            if( defer_action ) {
-                selection = select_view_action( view_action::kind::travel, you, *map_context, *path_end );
-                selection->distance = 1;
-                break;
-            }
-            // try finding route to the tile, or one tile away from it
-            const std::optional<std::vector<tripoint_bub_ms>> try_route =
-            g->safe_route_to( you, *path_end, 1, []( const std::string & msg ) {
-                popup( msg );
-            } );
-            if( try_route.has_value() ) {
-                ccb::domains::character::set_destination( you,  *try_route );
+            if( try_travel_to_selected( defer_action, selection ) ) {
                 break;
             }
         } else if( action == "look" && defer_action ) {
