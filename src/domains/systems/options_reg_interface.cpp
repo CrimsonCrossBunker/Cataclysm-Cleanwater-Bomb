@@ -13,35 +13,35 @@ void add_interface_units( options_manager &mgr, const std::string &page_id )
 {
     const bool metric = SystemLocale::UseMetricSystem().value_or( true );
     mgr.add( "USE_CELSIUS", page_id, to_translation( "Temperature units" ),
-             to_translation( "Switch between Fahrenheit, Celsius, and Kelvin." ), {
+    to_translation( "Switch between Fahrenheit, Celsius, and Kelvin." ), {
         { "fahrenheit", to_translation( "Fahrenheit" ) },
         { "celsius", to_translation( "Celsius" ) },
         { "kelvin", to_translation( "Kelvin" ) }
     }, "celsius" );
     mgr.add( "USE_METRIC_SPEEDS", page_id, to_translation( "Speed units" ),
-             to_translation( "Switch between mph, km/h, and tiles/turn." ), {
+    to_translation( "Switch between mph, km/h, and tiles/turn." ), {
         { "mph", to_translation( "mph" ) },
         { "km/h", to_translation( "km/h" ) },
         { "t/t", to_translation( "tiles/turn" ) }
     }, metric ? "km/h" : "mph" );
     mgr.add( "USE_METRIC_WEIGHTS", page_id, to_translation( "Mass units" ),
-             to_translation( "Switch between lbs and kg." ), {
+    to_translation( "Switch between lbs and kg." ), {
         { "lbs", to_translation( "lbs" ) },
         { "kg", to_translation( "kg" ) }
     }, metric ? "kg" : "lbs" );
     mgr.add( "VOLUME_UNITS", page_id, to_translation( "Volume units" ),
-             to_translation( "Switch between the cups (c), liters (L), and quarts (qt)." ), {
+    to_translation( "Switch between the cups (c), liters (L), and quarts (qt)." ), {
         { "c", to_translation( "Cup" ) },
         { "l", to_translation( "Liter" ) },
         { "qt", to_translation( "Quart" ) }
     }, "l" );
     mgr.add( "DISTANCE_UNITS", page_id, to_translation( "Distance units" ),
-             to_translation( "Switch between metric and imperial distance units." ), {
+    to_translation( "Switch between metric and imperial distance units." ), {
         { "metric", to_translation( "Metric" ) },
         { "imperial", to_translation( "Imperial" ) }
     }, metric ? "metric" : "imperial" );
     mgr.add( "24_HOUR", page_id, to_translation( "Time format" ),
-             to_translation( "12h: AM/PM, e.g. 7:31:47 PM - 24h: Normal 24h, e.g. 21:31:47 - Military: 24h Military, e.g. 2131.47" ), {
+    to_translation( "12h: AM/PM, e.g. 7:31:47 PM - 24h: Normal 24h, e.g. 21:31:47 - Military: 24h Military, e.g. 2131.47" ), {
         { "12h", to_translation( "12h" ) },
         { "24h", to_translation( "24h" ) },
         { "military", to_translation( "Military" ) }
@@ -52,7 +52,7 @@ void add_interface_units( options_manager &mgr, const std::string &page_id )
              to_translation( "Display the masses of vitamins in addition to units/RDA values in item descriptions." ),
              true );
     mgr.add( "MEASURE_PREFIX", page_id, to_translation( "Item measure prefix" ),
-             to_translation( "The measure unit of item prefix.  Both - both measure unit and count, e.g. '1kg,4'.  Unit - measure unit first, e.g. '1kg'.  Count - count only, e.g. '4'." ), {
+    to_translation( "The measure unit of item prefix.  Both - both measure unit and count, e.g. '1kg,4'.  Unit - measure unit first, e.g. '1kg'.  Count - count only, e.g. '4'." ), {
         { "both", to_translation( "Both" ) },
         { "unit", to_translation( "Unit" ) },
         { "count", to_translation( "Count" ) }
@@ -92,7 +92,7 @@ void add_interface_naming( options_manager &mgr, const std::string &page_id )
              to_translation( "If true, the default ammo is added to weapon and magazine names.  For example \"Mosin-Nagant M44 (4/5)\" becomes \"Mosin-Nagant M44 (4/5 7.62x54mm)\"." ),
              true );
     mgr.add( "DETAILED_CONTAINERS", page_id, to_translation( "Detailed containers" ),
-             to_translation( "All: every container has detailed remaining volume info.  - Worn: only worn containers have detailed remaining volume info.  - None: no additional info is provided." ), {
+    to_translation( "All: every container has detailed remaining volume info.  - Worn: only worn containers have detailed remaining volume info.  - None: no additional info is provided." ), {
         { "ALL", to_translation( "All" ) },
         { "WORN", to_translation( "Worn" ) },
         { "NONE", to_translation( "None" ) }
@@ -105,7 +105,7 @@ void add_interface_accessibility_1( options_manager &mgr, const std::string &pag
              to_translation( "Use key code or symbol input on SDL.  "
                              "Symbol is recommended for non-qwerty layouts since currently "
                              "the default keybindings for key code mode only supports qwerty.  "
-                             "Key code is currently WIP and bypasses IMEs, caps lock, and num lock." ), {
+    "Key code is currently WIP and bypasses IMEs, caps lock, and num lock." ), {
         { "keychar", to_translation( "Symbol" ) },
         { "keycode", to_translation( "Key code" ) }
     }, "keychar", options_manager::COPT_CURSES_HIDE );
@@ -130,7 +130,8 @@ void add_interface_accessibility_1( options_manager &mgr, const std::string &pag
              true );
     mgr.add( "QUERY_DISASSEMBLE", page_id, to_translation( "Query on item disassembly" ),
              to_translation( "If true, will query before disassembling items." ), true );
-    mgr.add( "QUERY_DECONSTRUCT", page_id, to_translation( "Query on terrain/furniture deconstruction" ),
+    mgr.add( "QUERY_DECONSTRUCT", page_id,
+             to_translation( "Query on terrain/furniture deconstruction" ),
              to_translation( "If true, will query before deconstructing terrain/furniture." ), true );
     mgr.add( "QUERY_KEYBIND_REMOVAL", page_id, to_translation( "Query on keybinding removal" ),
              to_translation( "If true, will query before removing a keybinding from a hotkey." ),
@@ -147,14 +148,15 @@ void add_interface_accessibility_2( options_manager &mgr, const std::string &pag
              to_translation( "If true, open default advanced inventory layout instead of last opened layout" ),
              false );
     mgr.add( "INV_USE_ACTION_NAMES", page_id, to_translation( "Display actions in \"Use item\" menu" ),
-             to_translation( R"(If true, actions (like "Read", "Smoke", "Wrap tighter") will be displayed next to the corresponding items.)" ),
+             to_translation(
+                 R"(If true, actions (like "Read", "Smoke", "Wrap tighter") will be displayed next to the corresponding items.)" ),
              true );
     mgr.add( "AUTOSELECT_SINGLE_VALID_TARGET", page_id,
              to_translation( "Autoselect if exactly one valid target" ),
              to_translation( "If true, directional actions ( like \"Examine\", \"Open\", \"Pickup\" ) will autoselect an adjacent tile if there is exactly one valid target." ),
              true );
     mgr.add( "INVENTORY_HIGHLIGHT", page_id, to_translation( "Inventory highlight mode" ),
-             to_translation( "Highlight selected item's contents and parent container in inventory screen.  \"Symbol\" shows a highlighted caret and \"Highlight\" uses font highlighting." ), {
+    to_translation( "Highlight selected item's contents and parent container in inventory screen.  \"Symbol\" shows a highlighted caret and \"Highlight\" uses font highlighting." ), {
         { "symbol", to_translation( "Symbol" ) },
         { "highlight", to_translation( "Highlight" ) },
         { "disable", to_translation( "Disabled" ) }
@@ -191,14 +193,14 @@ void add_interface_vehicle( options_manager &mgr, const std::string &page_id )
 void add_interface_sidebar( options_manager &mgr, const std::string &page_id )
 {
     mgr.add( "SIDEBAR_POSITION", page_id, to_translation( "Sidebar position" ),
-             to_translation( "Switch between sidebar on the left or on the right side.  Requires restart." ), {
+    to_translation( "Switch between sidebar on the left or on the right side.  Requires restart." ), {
         { "left", to_translation( "Left" ) },
         { "right", to_translation( "Right" ) }
     }, "right" );
     mgr.add( "SIDEBAR_SPACERS", page_id, to_translation( "Draw sidebar spacers" ),
              to_translation( "If true, adds an extra space between sidebar panels." ), false );
     mgr.add( "LOG_FLOW", page_id, to_translation( "Message log flow" ),
-             to_translation( "Where new log messages should show." ), {
+    to_translation( "Where new log messages should show." ), {
         { "new_top", to_translation( "Top" ) },
         { "new_bottom", to_translation( "Bottom" ) }
     }, "new_bottom" );
@@ -219,23 +221,23 @@ void add_interface_sidebar( options_manager &mgr, const std::string &page_id )
              to_translation( "Popup window when achievement completed" ),
              to_translation( "Whether to trigger a popup window when completing an achievement.  "
                              "First: when completing an achievement that has not been completed in "
-                             "a previous game." ), {
+    "a previous game." ), {
         { "never", to_translation( "Never" ) },
         { "always", to_translation( "Always" ) },
         { "first", to_translation( "First" ) }
     }, "first" );
     mgr.add( "LOOKAROUND_POSITION", page_id, to_translation( "Look around position" ),
-             to_translation( "Switch between look around panel being left or right." ), {
+    to_translation( "Switch between look around panel being left or right." ), {
         { "left", to_translation( "Left" ) },
         { "right", to_translation( "Right" ) }
     }, "right" );
     mgr.add( "ACCURACY_DISPLAY", page_id, to_translation( "Aim window display style" ),
-             to_translation( "How should confidence and steadiness be communicated to the player." ), {
+    to_translation( "How should confidence and steadiness be communicated to the player." ), {
         { "numbers", to_translation( "Numbers" ) },
         { "bars", to_translation( "Bars" ) }
     }, "bars" );
     mgr.add( "MORALE_STYLE", page_id, to_translation( "Morale style" ),
-             to_translation( "Morale display style in sidebar." ), {
+    to_translation( "Morale display style in sidebar." ), {
         { "vertical", to_translation( "Vertical" ) },
         { "horizontal", to_translation( "Horizontal" ) }
     }, "Vertical" );
@@ -258,20 +260,24 @@ void add_interface_qol( options_manager &mgr, const std::string &page_id )
              to_translation( "If true, menus will start scrolling in the center of the list, and keep the list centered." ),
              true );
     mgr.add( "SHIFT_LIST_ITEM_VIEW", page_id, to_translation( "Shift list item view" ),
-             to_translation( "Centered or to edge, shift the view toward the selected item if it is outside of your current viewport." ), {
+    to_translation( "Centered or to edge, shift the view toward the selected item if it is outside of your current viewport." ), {
         { "false", to_translation( "False" ) },
         { "centered", to_translation( "Centered" ) },
         { "edge", to_translation( "To edge" ) }
     }, "centered" );
+    mgr.add( "EXPLORED_ITEM_SEARCH", page_id,
+             to_translation( "Explored area item search" ),
+             to_translation( "If true, items seen in explored areas are remembered so they can be found via overmap search and the surroundings item list (V) even when out of sight." ),
+             true );
     mgr.add( "AUTO_INV_ASSIGN", page_id, to_translation( "Auto inventory letters" ),
-             to_translation( "Enabled: automatically assign letters to any carried items that lack them.  Disabled: do not auto-assign letters.  Favorites: only auto-assign letters to favorited items." ), {
+    to_translation( "Enabled: automatically assign letters to any carried items that lack them.  Disabled: do not auto-assign letters.  Favorites: only auto-assign letters to favorited items." ), {
         { "disabled", to_translation( "options", "Disabled" ) },
         { "enabled", to_translation( "Enabled" ) },
         { "favorites", to_translation( "Favorites" ) }
     }, "favorites" );
     mgr.add( "ITEM_HEALTH", "interface", to_translation( "Show item health" ),
              // NOLINTNEXTLINE(cata-text-style): one space after "etc."
-             to_translation( "Show item health bars, descriptions like reinforced, scratched etc. or both." ), {
+    to_translation( "Show item health bars, descriptions like reinforced, scratched etc. or both." ), {
         { "bars", to_translation( "Bars" ) },
         { "descriptions", to_translation( "Descriptions" ) },
         { "both", to_translation( "Both" ) }
@@ -282,7 +288,7 @@ void add_interface_qol( options_manager &mgr, const std::string &page_id )
              to_translation( "If true, show a visual representation of armor coverage in the item info window." ),
              true );
     mgr.add( "ASTERISK_POSITION", page_id, to_translation( "Favorited item's mark position" ),
-             to_translation( "Where to place mark of the favorited item (asterisk): before item's name (prefix) or after item's name (suffix)." ), {
+    to_translation( "Where to place mark of the favorited item (asterisk): before item's name (prefix) or after item's name (suffix)." ), {
         { "prefix", to_translation( "Prefix" ) },
         { "suffix", to_translation( "Suffix" ) }
     }, "right" );
@@ -296,14 +302,14 @@ void add_interface_mouse_and_stats( options_manager &mgr, const std::string &pag
              to_translation( "If true, enable input from joystick." ), true,
              options_manager::COPT_CURSES_HIDE );
     mgr.add( "HIDE_CURSOR", page_id, to_translation( "Hide mouse cursor" ),
-             to_translation( "Show: cursor is always shown.  Hide: cursor is hidden.  HideKB: cursor is hidden on keyboard input and unhidden on mouse movement." ), {
+    to_translation( "Show: cursor is always shown.  Hide: cursor is hidden.  HideKB: cursor is hidden on keyboard input and unhidden on mouse movement." ), {
         { "show", to_translation( "Show" ) },
         { "hide", to_translation( "Hide" ) },
         { "hidekb", to_translation( "HideKB" ) }
     }, "show", options_manager::COPT_CURSES_HIDE );
     mgr.get_option( "HIDE_CURSOR" ).setPrerequisite( "ENABLE_MOUSE" );
     mgr.add( "EDGE_SCROLL", page_id, to_translation( "Edge scrolling" ),
-             to_translation( "Edge scrolling with the mouse." ), {
+    to_translation( "Edge scrolling with the mouse." ), {
         { -1, to_translation( "options", "Disabled" ) },
         { 100, to_translation( "Slow" ) },
         { 30, to_translation( "Normal" ) },
@@ -386,7 +392,7 @@ void options_manager::add_options_interface()
     add_empty_line( "interface" );
     add( "DIAG_MOVE_WITH_MODIFIERS_MODE", "interface",
          to_translation( "Diagonal movement with cursor keys and modifiers" ),
-         to_translation( "Allows diagonal movement with cursor keys using CTRL and SHIFT modifiers.  Diagonal movement action keys are taken from keybindings, so you need these to be configured." ), {
+    to_translation( "Allows diagonal movement with cursor keys using CTRL and SHIFT modifiers.  Diagonal movement action keys are taken from keybindings, so you need these to be configured." ), {
         { "none", to_translation( "None" ) },
         { "mode1", to_translation( "Mode 1: Numpad Emulation" ) },
         { "mode2", to_translation( "Mode 2: CW/CCW" ) },
@@ -394,7 +400,8 @@ void options_manager::add_options_interface()
         { "mode4", to_translation( "Mode 4: Diagonal Lock" ) }
     }, "none", COPT_CURSES_HIDE );
     add_empty_line( "interface" );
-    add_option_group( "interface", Group( "veh_intf_opts", to_translation( "Vehicle interface options" ),
+    add_option_group( "interface", Group( "veh_intf_opts",
+                                          to_translation( "Vehicle interface options" ),
                                           to_translation( "Options regarding vehicle interface." ) ),
     [this]( const std::string & page_id ) {
         add_interface_vehicle( *this, page_id );

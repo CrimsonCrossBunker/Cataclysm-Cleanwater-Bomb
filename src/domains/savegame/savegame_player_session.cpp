@@ -12,6 +12,7 @@
 #include "domains/character/character_components.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/player_session_state.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/items/inventory.h"
 #include "domains/npc/npc.h"
 #include "domains/character/player_identity.h"
@@ -133,6 +134,9 @@ void store_player_session_fields( const Character &who, JsonOut &json )
     }
     json.member( "may_activity_occupancy_after_end_items_loc",
                  inv.may_activity_occupancy_after_end_items_loc );
+    if( ps.explored_items && !ps.explored_items->empty() ) {
+        ps.explored_items->serialize( json );
+    }
 }
 
 player_id validate_restored_player_id( const JsonObject &data )
@@ -147,6 +151,57 @@ player_id validate_restored_player_id( const JsonObject &data )
     }
     return restored_player;
 }
+
+namespace
+{
+
+void load_player_session_poi(
+    ccb::domains::character::PlayerSessionState &ps, const JsonObject &data )
+{
+    ps.points_of_interest.clear();
+    for( JsonObject object : data.get_array( "points_of_interest" ) ) {
+        point_of_interest poi;
+        object.read( "pos", poi.pos );
+        object.read( "text", poi.text );
+        ps.points_of_interest.push_back( poi );
+    }
+
+    if( !data.read( "active_point_of_interest_pos", ps.active_point_of_interest.pos ) ) {
+        ps.active_point_of_interest.pos = tripoint_abs_omt::invalid;
+        ps.active_point_of_interest.text = "";
+    } else {
+        data.read( "active_point_of_interest_text", ps.active_point_of_interest.text );
+    }
+}
+
+void load_player_session_tracking_and_memories(
+    ccb::domains::character::PlayerSessionState &ps, const JsonObject &data )
+{
+    ps.tracked_recipes.clear();
+    if( data.has_member( "tracked_recipes" ) ) {
+        for( JsonObject object : data.get_array( "tracked_recipes" ) ) {
+            ccb::domains::crafting::tracked_recipe_entry entry;
+            object.read( "recipe", entry.recipe );
+            object.read( "batch_size", entry.batch_size );
+            if( !object.read( "auto_pickup", entry.auto_pickup ) ) {
+                entry.auto_pickup = true;
+            }
+            if( !entry.recipe.is_null() && entry.batch_size > 0 ) {
+                ps.tracked_recipes.push_back( entry );
+            }
+        }
+    }
+    if( data.has_member( "explored_item_types" ) ) {
+        if( !ps.explored_items ) {
+            ps.explored_items = std::make_unique<ccb::domains::items::ExploredItemMemory>();
+        }
+        ps.explored_items->deserialize( data );
+    } else if( ps.explored_items ) {
+        ps.explored_items->clear();
+    }
+}
+
+} // namespace
 
 void load_player_session_fields( Character &who, const player_id &restored_player,
                                  const JsonObject &data )
@@ -210,21 +265,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     who.progression().valid_autolearn_skills->clear(); // Invalidates the cache
 
     data.read( "translocators", ps.translocators );
-
-    ps.points_of_interest.clear();
-    for( JsonObject object : data.get_array( "points_of_interest" ) ) {
-        point_of_interest poi;
-        object.read( "pos", poi.pos );
-        object.read( "text", poi.text );
-        ps.points_of_interest.push_back( poi );
-    }
-
-    if( !data.read( "active_point_of_interest_pos", ps.active_point_of_interest.pos ) ) {
-        ps.active_point_of_interest.pos = tripoint_abs_omt::invalid;
-        ps.active_point_of_interest.text = "";
-    } else {
-        data.read( "active_point_of_interest_text", ps.active_point_of_interest.text );
-    }
+    load_player_session_poi( ps, data );
 
     inv.inv->assigned_invlet.clear();
     for( JsonArray pair : data.get_array( "assigned_invlet" ) ) {
@@ -250,20 +291,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     }
 
     data.read( "snippets_read", ps.snippets_read );
-    ps.tracked_recipes.clear();
-    if( data.has_member( "tracked_recipes" ) ) {
-        for( JsonObject object : data.get_array( "tracked_recipes" ) ) {
-            ccb::domains::crafting::tracked_recipe_entry entry;
-            object.read( "recipe", entry.recipe );
-            object.read( "batch_size", entry.batch_size );
-            if( !object.read( "auto_pickup", entry.auto_pickup ) ) {
-                entry.auto_pickup = true;
-            }
-            if( !entry.recipe.is_null() && entry.batch_size > 0 ) {
-                ps.tracked_recipes.push_back( entry );
-            }
-        }
-    }
+    load_player_session_tracking_and_memories( ps, data );
     data.read( "may_activity_occupancy_after_end_items_loc",
                inv.may_activity_occupancy_after_end_items_loc );
 }

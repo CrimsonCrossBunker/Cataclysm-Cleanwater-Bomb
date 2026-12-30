@@ -42,6 +42,11 @@ class npc;
 class talker;
 struct mtype;
 
+namespace ccb::domains::items
+{
+class ExploredItemMemory;
+} // namespace ccb::domains::items
+
 // Monster visible in different directions (safe mode & compass)
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp)
 struct monster_visible_info {
@@ -120,6 +125,7 @@ struct PlayerSessionState {
     player_id local_player_id;
 
     std::unique_ptr<map_memory> player_map_memory;
+    std::unique_ptr<ccb::domains::items::ExploredItemMemory> explored_items;
     std::vector<point_of_interest> points_of_interest;
     point_of_interest active_point_of_interest;
     std::unique_ptr<diary> a_diary;
