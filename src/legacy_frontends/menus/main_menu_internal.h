@@ -43,6 +43,7 @@ struct main_menu_detail {
     static bool handle_opening_confirm( main_menu &m, bool &start, bool &load_game );
     static bool new_template_character_tab( main_menu &m );
     static bool new_standard_character_tab( main_menu &m );
+    static std::string &queued_new_char_world();
     static void clear_world_saves( main_menu &m, const std::string &worldname, bool do_delete );
     static void handle_world_tab_action( main_menu &m, const std::string &worldname, int opt_val );
 };

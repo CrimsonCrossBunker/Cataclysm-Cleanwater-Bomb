@@ -23,6 +23,8 @@ class npc;
 
 namespace cata_mp
 {
+struct mp_roster_entry;
+
 // A client presentation replica has no player_control and cannot run gameplay.
 struct player_view {
     actor_binding actor;
@@ -42,7 +44,8 @@ struct radio_contact_view {
 
 character_id host_npc_identity( const npc &actor );
 void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
-                        const peer_observation &observation, std::string &appearance_baseline );
+                        const peer_observation &observation, std::string &appearance_baseline,
+                        const mp_roster_entry *roster_meta = nullptr );
 void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, player_view &view );
 void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view );
 void remove_player_view( player_view &view );

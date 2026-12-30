@@ -40,6 +40,7 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/coop_menu_flow.h"
 #include "legacy_frontends/menus/popup.h"
 #include "domains/systems/safemode_ui.h"
 #include "domains/systems/scenario.h"
@@ -59,7 +60,7 @@
 #endif
 
 #if defined(__ANDROID__)
-#include "legacy_frontends/menus/main_menu_android.h"
+    #include "legacy_frontends/menus/main_menu_android.h"
 #endif
 
 namespace
@@ -143,225 +144,53 @@ bool match_submenu_hotkey( const std::string &text,
     return false;
 }
 
-#ifdef MP_ENABLED
-int coop_pick_char_type()
+#if defined(__ANDROID__)
+void poll_android_opening_action(
+    main_menu_imgui &imgui_menu, input_context &ctxt,
+    int &sel1, int &sel2, size_t last_world_pos, int &sel_line,
+    const std::function<main_menu_snapshot()> &make_snapshot,
+    const std::function<void()> &on_move_cb,
+    std::string &action, input_event &sInput )
 {
-    constexpr int RET_CUSTOM = 10;
-    constexpr int RET_PRESET = 11;
-    constexpr int RET_RANDOM = 12;
-    constexpr int RET_CANCEL = 19;
-    uilist cpick;
-    cpick.title = _( "Co-op: choose character" );
-    cpick.entries.emplace_back( RET_CUSTOM, true, 'c', _( "Custom Character" ) );
-    cpick.entries.emplace_back( RET_PRESET, true, 'p', _( "Preset Character" ) );
-    cpick.entries.emplace_back( RET_RANDOM, true, 'r', _( "Random Character" ) );
-    cpick.entries.emplace_back( RET_CANCEL, true, 'q', _( "Cancel" ) );
-    cpick.query();
-    switch( cpick.ret ) {
-        case RET_CUSTOM:
-            return 0;
-        case RET_PRESET:
-            return 1;
-        case RET_RANDOM:
-            return 2;
-        default:
-            return -1;
-    }
-}
-
-std::string pick_coop_world( const std::string &title, const std::vector<std::string> &wnames )
-{
-    uilist wpick;
-    wpick.title = title;
-    int idx = 0;
-    for( const std::string &name : wnames ) {
-        const bool has_coop = cata_mp::mp_world_has_history( name );
-        const std::string display = name +
-                                    ( has_coop ? colorize( cata_mp::mp_world_marker_badge( name ), c_light_green ) :
-                                      "  " + colorize( "(solo)", c_dark_gray ) );
-        wpick.entries.emplace_back( idx++, true, MENU_AUTOASSIGN, display );
-    }
-    wpick.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
-    wpick.query();
-    if( wpick.ret < 0 || static_cast<size_t>( wpick.ret ) >= wnames.size() ) {
-        return std::string();
-    }
-    return wnames[wpick.ret];
-}
-
-bool check_coop_world_reasons( const std::string &chosen_w )
-{
-    std::vector<std::string> block_reasons;
-    std::vector<std::string> warn_reasons;
-    if( cata_mp::mp_world_coop_block( chosen_w, block_reasons, warn_reasons ) ) {
-        std::string msg = _( "This world can't be hosted in co-op:" );
-        for( const std::string &r : block_reasons ) {
-            msg += "\n  - " + r;
-        }
-        msg += _( "\n\nPick a different world or create a new one." );
-        popup( "%s", msg );
-        return false;
-    }
-    if( !warn_reasons.empty() ) {
-        std::string msg = _( "This world may not work fully in co-op:" );
-        for( const std::string &r : warn_reasons ) {
-            msg += "\n  - " + r;
-        }
-        msg += _( "\n\nHost it anyway?" );
-        if( !query_yn( "%s", msg ) ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-void handle_coop_host_flow( bool &start, bool &load_game, int &sel2,
-                            const std::function<bool()> &new_char_cb,
-                            const std::function<bool( const std::string & )> &load_char_cb )
-{
-    if( !cata_mp::mp_menu_start_host_session() ) {
+    imgui_menu.set_snapshot( make_snapshot() );
+    ui_manager::redraw();
+    const std::optional<main_menu_action> imgui_action = imgui_menu.take_action();
+    if( !imgui_action ) {
+        action = ctxt.handle_input();
+        sInput = ctxt.get_raw_input();
         return;
     }
-    const bool any_worlds = !world_generator->get_all_worlds().empty();
-    uilist hflow;
-    hflow.title = _( "Co-op: host a session" );
-    hflow.entries.emplace_back( 0, true, 'n', _( "New character" ) );
-    hflow.entries.emplace_back( 1, any_worlds, 'l', _( "Load saved world" ) );
-    hflow.entries.emplace_back( -1, true, 'q', _( "Cancel co-op" ) );
-    hflow.query();
-    if( hflow.ret == 0 ) {
-        uilist wflow;
-        wflow.title = _( "Co-op: world for new character" );
-        if( !any_worlds ) {
-            wflow.text = _( "No existing worlds yet — create a new one." );
-        }
-        wflow.entries.emplace_back( 0, any_worlds, 'e', _( "Use existing world" ) );
-        wflow.entries.emplace_back( 1, true, 'n', _( "Create new world" ) );
-        wflow.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
-        wflow.query();
-        if( wflow.ret < 0 ) {
-            cata_mp::mp_menu_cancel_host();
-            return;
-        }
-        if( wflow.ret == 1 ) {
-            WORLD *neww = world_generator->make_new_world();
-            if( neww == nullptr || !query_yn(
-                    _( "World '%s' created.\n\nContinue to character creation?" ),
-                    neww->world_name.c_str() ) ) {
-                cata_mp::mp_menu_cancel_host();
-                return;
-            }
-        }
-        const int ct = coop_pick_char_type();
-        if( ct < 0 ) {
-            cata_mp::mp_menu_cancel_host();
-            return;
-        }
-        sel2 = ct;
-        start = new_char_cb();
-        if( !start ) {
-            cata_mp::mp_menu_cancel_host();
-            sel2 = 0;
-        }
-    } else if( hflow.ret == 1 ) {
-        std::vector<std::string> coop_w;
-        std::vector<std::string> solo_w;
-        for( const auto &kv : world_generator->get_all_worlds() ) {
-            ( cata_mp::mp_world_has_history( kv.first ) ? coop_w : solo_w ).push_back( kv.first );
-        }
-        if( coop_w.empty() && solo_w.empty() ) {
-            popup( _( "No worlds to load.\n\nCreate one from Host > New character, or from the main menu under World." ) );
-            return;
-        }
-        std::vector<std::string> wnames;
-        wnames.reserve( coop_w.size() + solo_w.size() );
-        wnames.insert( wnames.end(), coop_w.begin(), coop_w.end() );
-        wnames.insert( wnames.end(), solo_w.begin(), solo_w.end() );
-        const std::string chosen_w = pick_coop_world( _( "Co-op: load saved world" ), wnames );
-        if( !chosen_w.empty() && check_coop_world_reasons( chosen_w ) ) {
-            start = load_char_cb( chosen_w );
-            if( start ) {
-                load_game = true;
-            }
-        }
-    } else {
-        cata_mp::mp_menu_cancel_host();
-    }
-}
-
-void announce_coop_host( const std::string &host_world, const std::string &host_player )
-{
-    if( host_world.empty() ) {
-        return;
-    }
-    static std::string s_announced_host;
-    const std::string host_key = host_player + '@' + host_world;
-    if( host_key == s_announced_host ) {
-        return;
-    }
-    s_announced_host = host_key;
-    if( host_player.empty() ) {
-        popup( _( "Joining world \"%s\"." ), host_world );
-    } else {
-        popup( _( "Joining %s's game.\nWorld: \"%s\"" ), host_player, host_world );
-    }
-}
-
-void handle_coop_join_flow( bool &start, bool &load_game, int &sel2,
-                            const std::function<bool()> &new_char_cb,
-                            const std::function<bool( const std::string & )> &load_char_cb )
-{
-    if( !cata_mp::mp_menu_join_session() ) {
-        return;
-    }
-    std::vector<std::string> wnames;
-    for( const auto &kv : world_generator->get_all_worlds() ) {
-        if( !kv.second->world_saves.empty() ) {
-            wnames.push_back( kv.first );
-        }
-    }
-    const std::string host_world = cata_mp::mp_client_host_world_name();
-    const std::string host_player = cata_mp::mp_client_host_player_name();
-    announce_coop_host( host_world, host_player );
-
-    std::string join_title = _( "Co-op: join a session" );
-    if( !host_world.empty() ) {
-        join_title = host_player.empty() ?
-                     string_format( _( "Joining \"%s\"" ), host_world ) :
-                     string_format( _( "Joining \"%s\" — %s's game" ), host_world, host_player );
-    }
-    uilist jflow;
-    jflow.title = join_title;
-    jflow.entries.emplace_back( 0, true, 'n', _( "New character" ) );
-    jflow.entries.emplace_back( 1, !wnames.empty(), 'l', _( "Load existing character" ) );
-    jflow.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
-    jflow.query();
-    if( jflow.ret < 0 ) {
-        return;
-    }
-    if( jflow.ret == 1 ) {
-        const std::string chosen_world = wnames.size() == 1 ? wnames[0] :
-                                         pick_coop_world( join_title, wnames );
-        if( !chosen_world.empty() ) {
-            start = load_char_cb( chosen_world );
-            if( start ) {
-                load_game = true;
-            }
+    if( imgui_action->type == main_menu_action_type::select_primary ) {
+        if( sel1 != imgui_action->index ) {
+            sel1 = imgui_action->index;
+            sel2 = sel1 == getopt( main_menu_opts::LOADCHAR ) ? last_world_pos : 0;
+            sel_line = 0;
+            on_move_cb();
         }
         return;
     }
-    const int ct = coop_pick_char_type();
-    if( ct < 0 ) {
-        return;
+    ( imgui_action->type == main_menu_action_type::activate_primary ? sel1 : sel2 ) =
+        imgui_action->index;
+    if( imgui_action->type == main_menu_action_type::activate_primary ) {
+        sel2 = 0;
     }
-    if( !cata_mp::mp_ensure_client_scratch_world() ) {
-        popup( _( "Couldn't prepare a client scratch world." ) );
-        return;
-    }
-    sel2 = ct;
-    start = new_char_cb();
+    sel_line = 0;
+    action = "CONFIRM";
 }
 #endif
+
+void announce_opening_start( bool start, bool load_game, const avatar &player_character )
+{
+    if( !start || load_game || !get_scenario() ) {
+        return;
+    }
+    add_msg( get_scenario()->description( player_character.get_gender() ) );
+    if( get_option<std::string>( "ETERNAL_WEATHER" ) != "normal" &&
+        player_character.posz() >= 0 ) {
+        add_msg( _( "You feel as if this %1$s will last forever…" ),
+                 get_options().get_option( "ETERNAL_WEATHER" ).getValueName() );
+    }
+}
 
 } // namespace
 
@@ -372,8 +201,9 @@ void main_menu_detail::handle_queued_world_load( main_menu &m, bool &start, bool
     }
     WORLD *world_to_load = nullptr;
     try {
-        const save_t &save_to_load = [&]() -> const save_t & {
-            if( main_menu::queued_save_id_to_load.empty() ) {
+        const save_t &save_to_load = [&]() -> const save_t& {
+            if( main_menu::queued_save_id_to_load.empty() )
+            {
                 world_to_load = world_generator->get_world( main_menu::queued_world_to_load );
                 const std::vector<save_t> &world_saves = world_to_load->world_saves;
                 if( world_saves.empty() ) {
@@ -576,6 +406,7 @@ bool main_menu_detail::handle_opening_confirm( main_menu &m, bool &start, bool &
             if( static_cast<std::size_t>( m.sel2 ) < world_generator->get_all_worlds().size() ) {
                 const std::string wn = world_generator->get_world_name( m.sel2 );
 #ifdef MP_ENABLED
+                const bool was_host = cata_mp::is_host_mode();
                 if( !cata_mp::mp_load_promote_prompt( wn ) ) {
                     break;
                 }
@@ -583,6 +414,10 @@ bool main_menu_detail::handle_opening_confirm( main_menu &m, bool &start, bool &
                 start = m.load_character_tab( wn );
                 if( start ) {
                     load_game = true;
+#ifdef MP_ENABLED
+                } else if( !was_host && cata_mp::is_host_mode() ) {
+                    cata_mp::mp_menu_cancel_host();
+#endif
                 }
             } else {
                 popup( _( "No world to load." ) );
@@ -607,9 +442,11 @@ bool main_menu_detail::handle_opening_confirm( main_menu &m, bool &start, bool &
                 return m.load_character_tab( w );
             };
             if( m.sel2 == 0 ) {
-                handle_coop_host_flow( start, load_game, m.sel2, new_cb, load_cb );
+                ccb::legacy_frontends::menus::handle_coop_host_flow(
+                    start, load_game, m.sel2, new_cb, load_cb );
             } else if( m.sel2 == 1 ) {
-                handle_coop_join_flow( start, load_game, m.sel2, new_cb, load_cb );
+                ccb::legacy_frontends::menus::handle_coop_join_flow(
+                    start, load_game, m.sel2, new_cb, load_cb );
             }
             break;
         }
@@ -715,6 +552,22 @@ bool main_menu::opening_screen()
 #endif
 
     main_menu_detail::handle_queued_world_load( *this, start, load_game );
+#ifdef MP_ENABLED
+    if( !start ) {
+        bool abort_menu_loop = false;
+        ccb::legacy_frontends::menus::handle_pending_cli_mp_launch(
+            start, load_game, sel2, abort_menu_loop,
+        [this]() {
+            return new_character_tab();
+        },
+        [this]( const std::string & w ) {
+            return load_character_tab( w );
+        } );
+        if( abort_menu_loop ) {
+            return false;
+        }
+    }
+#endif
 #if defined(EMSCRIPTEN)
     EM_ASM( window.dispatchEvent( new Event( 'menuready' ) ); );
 #endif
@@ -725,31 +578,19 @@ bool main_menu::opening_screen()
         input_event sInput;
 #if defined(__ANDROID__)
         if( imgui_menu ) {
-            imgui_menu->set_snapshot( make_main_menu_snapshot(
-                                          sel1, sel2, vMenuItems, vNewGameSubItems, vCoopSubItems,
-                                          vSettingsSubItems, vOtherSubItems ) );
-        }
-        ui_manager::redraw();
-        const std::optional<main_menu_action> imgui_action =
-            imgui_menu ? imgui_menu->take_action() : std::nullopt;
-        if( imgui_action ) {
-            if( imgui_action->type == main_menu_action_type::select_primary ) {
-                if( sel1 != imgui_action->index ) {
-                    sel1 = imgui_action->index;
-                    sel2 = sel1 == getopt( main_menu_opts::LOADCHAR ) ? last_world_pos : 0;
-                    sel_line = 0;
-                    on_move();
-                }
-            } else {
-                ( imgui_action->type == main_menu_action_type::activate_primary ? sel1 : sel2 ) =
-                    imgui_action->index;
-                if( imgui_action->type == main_menu_action_type::activate_primary ) {
-                    sel2 = 0;
-                }
-                sel_line = 0;
-                action = "CONFIRM";
-            }
+            poll_android_opening_action(
+                *imgui_menu, ctxt, sel1, sel2, last_world_pos, sel_line,
+            [&]() {
+                return make_main_menu_snapshot(
+                           sel1, sel2, vMenuItems, vNewGameSubItems, vCoopSubItems,
+                           vSettingsSubItems, vOtherSubItems );
+            },
+            [this]() {
+                on_move();
+            },
+            action, sInput );
         } else {
+            ui_manager::redraw();
             action = ctxt.handle_input();
             sInput = ctxt.get_raw_input();
         }
@@ -778,13 +619,7 @@ bool main_menu::opening_screen()
             return false;
         }
     }
-    if( start && !load_game && get_scenario() ) {
-        add_msg( get_scenario()->description( player_character.get_gender() ) );
-        if( get_option<std::string>( "ETERNAL_WEATHER" ) != "normal" &&
-            player_character.posz() >= 0 ) {
-            add_msg( _( "You feel as if this %1$s will last forever…" ),
-                     get_options().get_option( "ETERNAL_WEATHER" ).getValueName() );
-        }
-    }
+    announce_opening_start( start, load_game, player_character );
+    ccb::legacy_frontends::menus::bind_local_interactive_choices();
     return true;
 }

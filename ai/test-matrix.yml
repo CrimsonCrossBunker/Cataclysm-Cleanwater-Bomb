@@ -50,6 +50,11 @@ entries:
     command: cmake -S tests/standalone -B out/replay-protocol && cmake --build out/replay-protocol --target input_replay_test --parallel 2 && ctest --test-dir out/replay-protocol --output-on-failure
     workdir: .
     cost: fast
+  - id: dedicated-server-contracts
+    paths: [src/session/dedicated_server_config.h, src/session/dedicated_server_config.cpp, tests/standalone/CMakeLists.txt, tests/standalone/dedicated_server_contracts_test.cpp]
+    command: cmake -S tests/standalone -B out/standalone && cmake --build out/standalone --target dedicated_server_contracts_test --parallel 2 && ctest --test-dir out/standalone -R '^dedicated_server_contracts$' --output-on-failure
+    workdir: .
+    cost: fast
   - id: cpp-format
     paths: [src/, tests/, tools/]
     command: make astyle-check

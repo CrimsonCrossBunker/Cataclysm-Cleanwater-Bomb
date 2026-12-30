@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -21,6 +22,7 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/character/character.h"
+#include "domains/npc/npc.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/messages.h"
@@ -119,7 +121,7 @@ void parse_welcome_fields( world_session &session, ccb::sim::WorldRuntime *rt,
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         session.admission.client_host_north_america_world = jo.get_bool( "north_america_world",
-            false );
+                false );
         const std::string wn = jo.get_string( "world", "" );
         if( !wn.empty() && wn != "default" ) {
             session.admission.client_host_world_name = wn;
@@ -136,7 +138,7 @@ void parse_welcome_fields( world_session &session, ccb::sim::WorldRuntime *rt,
             JsonArray ho = jo.get_array( "host_omt" );
             if( ho.size() >= 3 ) {
                 session.admission.client_host_spawn_omt = tripoint_abs_omt(
-                        ho.get_int( 0 ), ho.get_int( 1 ), ho.get_int( 2 ) );
+                            ho.get_int( 0 ), ho.get_int( 1 ), ho.get_int( 2 ) );
                 mp_log( "[cdda-mp] welcome: host_omt=" + session.admission.client_host_spawn_omt.to_string() );
             }
         }
@@ -168,20 +170,35 @@ void mp_start_pending_host( ccb::sim::WorldRuntime &rt )
     }
     const cata_mp::world_session::host_start_request request = std::move( *pending );
     pending.reset();
+    std::vector<std::string> mods = request.mods;
+    std::string content_hash = request.content_hash;
     try {
         WORLD *cur = rt.current_world();
         if( cur == nullptr ) {
             throw std::runtime_error( "No active world" );
         }
         WORLD &world = *cur;
+        if( mods.empty() && rt.worlds() != nullptr ) {
+            mods = ordered_mod_tokens( rt.worlds()->get_mod_manager(), world.active_mod_order );
+        }
+        if( content_hash.empty() && rt.worlds() != nullptr ) {
+            content_hash = cata_mp::compute_content_hash(
+                               rt.worlds()->get_mod_manager(), world.active_mod_order );
+        } else if( content_hash.empty() ) {
+            content_hash = cata_mp::compute_content_hash( mods );
+        }
         const Character &u = rt.u();
         const tripoint_abs_omt location = u.pos_abs_omt();
         const auto *sim = rt.sim_ops();
         const auto *ops = rt.session_domain_ops();
         session.host_info = {
-            world.world_name, u.identity().name, sim != nullptr ? sim->seed() : 0,
-            std::array<int, 3>{ location.x(), location.y(), location.z() }, world.identity(),
-            ops != nullptr && ops->north_america_world( rt )
+            world.world_name,
+            request.host_has_avatar ? u.identity().name : std::string(),
+            sim != nullptr ? sim->seed() : 0,
+            std::array<int, 3>{ location.x(), location.y(), location.z() },
+            world.identity(),
+            ops != nullptr &&ops->north_america_world( rt ),
+            static_cast<int>( to_turn<int>( calendar::now( rt ) ) )
         };
     } catch( const std::exception &error ) {
         ccb::sim::messages::push( &rt, m_bad, _( "Unable to start multiplayer host: %s" ),
@@ -189,12 +206,18 @@ void mp_start_pending_host( ccb::sim::WorldRuntime &rt )
         set_host_mode( session, false );
         return;
     }
+    if( session.pending_wait_hooks.should_abort || session.pending_wait_hooks.on_wait_tick ) {
+        session.hosting.set_wait_hooks( session.pending_wait_hooks );
+    }
     if( !session.hosting.start( request.port, request.password, request.version,
-                                session.host_info, request.room_players ) ) {
+                                session.host_info, request.room_players, request.bind_ip,
+                                request.host_has_avatar, std::move( mods ),
+                                std::move( content_hash ) ) ) {
         mp_log( "[ccb-mp] HOST-START failed: " + session.hosting.error() );
         ccb::sim::messages::push( &rt, m_bad, _( "Unable to start multiplayer host: %s" ),
                                   session.hosting.error() );
         set_host_mode( session, false );
+        set_server_mode( session, false );
     }
 }
 
@@ -259,7 +282,8 @@ bool client_connect( world_session &session, const std::string &host, uint16_t p
                      const std::string &name, const std::string &password,
                      const std::string &version )
 {
-    if( get_active_server( session ) || !session.client.connect( host, port, name, password, version ) ) {
+    if( get_active_server( session ) ||
+        !session.client.connect( host, port, name, password, version ) ) {
         return false;
     }
     const std::string welcome = session.client.welcome();
@@ -294,29 +318,6 @@ void mp_client_prepare_spawn( ccb::sim::WorldRuntime &rt )
     if( const auto *ops = rt.session_domain_ops() ) {
         ops->set_north_america_world( rt, session.admission.client_host_north_america_world );
     }
-}
-
-bool mp_close_host_session( ccb::sim::WorldRuntime &rt )
-{
-    world_session &session = *rt.multiplayer_session();
-    WORLD *cur = rt.current_world();
-    const auto *ops = rt.session_domain_ops();
-    if( !is_host_mode( session ) || is_client_mode( session ) || is_server_mode( session ) ||
-        ops == nullptr || ops->is_quitting( rt ) || cur == nullptr || !ops->save_world( rt ) ) {
-        return false;
-    }
-
-    // Save with the actors still bound. If any save step fails, they retain
-    // control and the owner can retry without discarding unsaved progress.
-    mp_notify_session_ending( session );
-    for( auto it = session.remote_players.begin(); it != session.remote_players.end(); ) {
-        remote_player_session &guest = *it++->second;
-        release_remote_player( rt, guest );
-    }
-    mp_on_world_exit( rt );
-    ops->unload_creatures_outside_resident_maps( rt );
-    ccb::sim::session::invalidate_main_ui();
-    return true;
 }
 
 std::string mp_game_report_section( const world_session &session )
@@ -434,7 +435,8 @@ bool mp_world_coop_block( const worldfactory *wf, const std::string &worldname,
     // Mods: incompatible -> block, warn -> warn.  Mirrors the create-screen mod
     // list (worldfactory.cpp), which colors/blocks the same set — this catches
     // worlds built outside that screen via World > Create World.
-    const mod_manager *const mman = wf != nullptr ? &const_cast<worldfactory *>( wf )->get_mod_manager() : nullptr;
+    const mod_manager *const mman = wf != nullptr ? &const_cast<worldfactory *>
+                                    ( wf )->get_mod_manager() : nullptr;
     for( const mod_id &m : w->active_mod_order ) {
         const MOD_INFORMATION *const info = mman != nullptr ? mman->find_mod( m ) : nullptr;
         const std::string disp = info != nullptr ? info->name() : m.str();
@@ -495,7 +497,7 @@ using namespace ccb::internal::mp_split;
 void mp_world_marker_update( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
-    if( !is_host_mode( session ) && !is_client_mode( session ) ) {
+    if( !is_mp_mode( session ) && !is_client_mode( session ) ) {
         return;
     }
     WORLD *cur = rt.current_world();
@@ -526,7 +528,7 @@ void mp_world_marker_update( ccb::sim::WorldRuntime &rt )
         m.first_seen_iso = now_iso;
     }
     m.last_seen_iso = now_iso;
-    m.last_role = is_host_mode( session ) ? "host" : "client";
+    m.last_role = is_mp_mode( session ) ? "host" : "client";
     mp_world_marker_save( wf, worldname, m );
     mp_log( "[cdda-mp] world-marker: wrote " + worldname + " as " + m.last_role );
 }

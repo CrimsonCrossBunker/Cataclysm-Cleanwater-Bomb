@@ -1066,7 +1066,7 @@ ifeq ($(HEADERPOPULARITY), 1)
 else
   SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(MODULAR_CPP_SOURCES)
 endif
-SOURCES := $(filter-out $(SRC_DIR)/session/headless_main.cpp,$(SOURCES))
+SOURCES := $(filter-out $(SRC_DIR)/session/headless_main.cpp $(SRC_DIR)/session/server_main.cpp,$(SOURCES))
 C_SOURCES := $(SRC_DIR)/core/cata_allocator_c.c
 LUA_C_SOURCE_NAMES := \
   lapi.c \

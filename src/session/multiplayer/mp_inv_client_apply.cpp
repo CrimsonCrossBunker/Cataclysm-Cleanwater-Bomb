@@ -161,7 +161,7 @@ void send_inventory_activity( ccb::sim::WorldRuntime &rt, const std::string &ope
     }
     out.end_object();
     view.pending_request = view.next_request;
-    client_send( session, stream.str() );
+    client_send( session, stamp_client_action_seq( session, stream.str() ) );
     rt.u().set_moves( 0 );
     client_mark_action_sent( session );
 }

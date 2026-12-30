@@ -360,6 +360,241 @@ def main():
         assert time.monotonic() - begun < 8
         unused.close()
         results.append('bounded_udp_handshake')
+
+        # M1 extensions: protocol_version, mod_mismatch (order-preserving),
+        # dedicated host_has_avatar=false capacity, bind_ip, duplicate_session,
+        # keepalive ping/pong RTT, and server_shutdown.
+        ded_host = start(
+            'dedicated-host', 'host-opts', port, '127.0.0.1', 2, 0,
+            'dda@1.0,mod_b@2.0',
+        )
+        assert ded_host.read() == 'READY'
+
+        bad_proto = start('bad-proto', 'raw', port)
+        assert bad_proto.read() == 'READY'
+        bad_proto.command('send ' + json.dumps({
+            'type': 'version_probe',
+            'transport': 'ccb-renet-2',
+            'protocol_version': 99,
+            'password': '口令"\\',
+            'version': 'abc',
+            'name': 'p1'}))
+        proto_reply = bad_proto.message()
+        assert (
+            proto_reply['type'] == 'reject' and
+            proto_reply['code'] == 'protocol_mismatch'
+        ), proto_reply
+        bad_proto.close()
+        results.append('protocol_version_rejection')
+
+        for tag, mod_csv in [
+                ('missing_mods', '-'),
+                ('reordered_mods', 'mod_b@2.0,dda@1.0')]:
+            bad_mod = start(
+                tag, 'client', port, 'modder', '口令"\\', 'abc', mod_csv
+            )
+            resp = bad_mod.read()
+            assert 'CODE "mod_mismatch"' in resp, resp
+            bad_mod.close()
+        results.append('order_preserving_mod_and_content_hash_validation')
+
+        ded_c1 = start(
+            'ded-c1', 'client', port, 'd1', '口令"\\', 'abc',
+            'dda@1.0,mod_b@2.0',
+        )
+        assert ded_c1.read() == 'READY'
+        w1 = ded_c1.message()
+        assert w1['protocol_version'] == 2 and w1['host_has_avatar'] is False
+        assert w1['max_players'] == 2 and w1['content_hash']
+        assert ded_c1.command('join') == 'OK'
+        assert ded_host.command('next').startswith('EVENT 0 ')
+        assert ded_c1.message()['type'] == 'welcome'
+        assert ded_c1.message()['type'] == 'player_joined'
+
+        ded_raw = start('ded-raw', 'raw', port)
+        assert ded_raw.read() == 'READY'
+        dup_bad = {
+            'type': 'join',
+            'transport': 'ccb-renet-2',
+            'protocol_version': 2,
+            'password': '口令"\\',
+            'version': 'abc',
+            'name': 'dup',
+            'mods': ['dda@1.0', 'mod_b@2.0'],
+            'world_id': 'a' * 32,
+            'player_id': '1' * 32,
+            'resume_secret': 'f' * 64,
+        }
+        assert ded_raw.command('send ' + json.dumps(dup_bad)) == 'OK'
+        dup_reply = ded_raw.message()
+        assert (
+            dup_reply['type'] == 'reject' and
+            dup_reply['code'] == 'duplicate_session'
+        ), dup_reply
+        ded_raw.close()
+        results.append('duplicate_session_wrong_secret_rejected')
+
+        ded_c2_raw = start('ded-c2-raw', 'raw', port)
+        assert ded_c2_raw.read() == 'READY'
+        join2 = {
+            'type': 'join',
+            'transport': 'ccb-renet-2',
+            'protocol_version': 2,
+            'password': '口令"\\',
+            'version': 'abc',
+            'name': 'd2',
+            'mods': ['dda@1.0', 'mod_b@2.0'],
+            'world_id': 'a' * 32,
+            'player_id': '2' * 32,
+            'resume_secret': 'b' * 64,
+        }
+        assert ded_c2_raw.command('send ' + json.dumps(join2)) == 'OK'
+        assert ded_host.command('next').startswith('EVENT 0 ')
+        w2 = ded_c2_raw.message()
+        assert w2['type'] == 'welcome' and w2['resumed'] is False
+        assert ded_c2_raw.message()['type'] == 'player_joined'
+        assert ded_c1.message()['type'] == 'player_joined'
+
+        ded_full = start(
+            'ded-full', 'client', port, 'd3', '口令"\\', 'abc',
+            'dda@1.0,mod_b@2.0',
+        )
+        full_resp = ded_full.read()
+        assert 'CODE "server_full"' in full_resp, full_resp
+        ded_full.close()
+        results.append('dedicated_server_full_room_capacity')
+
+        # Valid-secret duplicate session cleanly resumes and retires stale.
+        ded_c2_resume = start('ded-c2-resume', 'raw', port)
+        assert ded_c2_resume.read() == 'READY'
+        assert ded_c2_resume.command('send ' + json.dumps(join2)) == 'OK'
+        # Stale disconnect first, resumed connect second.
+        assert ded_host.command('next').startswith('EVENT 1 ')
+        assert ded_host.command('next').startswith('EVENT 0 ')
+        w2_res = ded_c2_resume.message()
+        assert (
+            w2_res['type'] == 'welcome' and w2_res['resumed'] is True
+        ), w2_res
+        assert ded_c2_resume.message()['type'] == 'player_joined'
+        assert ded_c1.message()['type'] == 'player_left'
+        assert ded_c1.message()['type'] == 'player_joined'
+        ded_c2_raw.close()
+        results.append('duplicate_session_valid_secret_resumes')
+
+        # Keepalive ping/pong RTT check (2000ms interval on server).
+        time.sleep(2.2)
+        ping_msg = ded_c2_resume.message()
+        assert (
+            ping_msg['type'] == 'ping' and
+            'seq' in ping_msg and
+            'host_ms' in ping_msg
+        ), ping_msg
+        assert ded_c2_resume.command('send ' + json.dumps({
+            'type': 'pong',
+            'seq': ping_msg['seq'],
+            'host_ms': ping_msg['host_ms']})) == 'OK'
+        time.sleep(0.1)
+        pings_resp = ded_host.command('pings')
+        pings_parts = pings_resp.split()
+        assert (
+            pings_parts[0] == 'PINGS' and int(pings_parts[1]) >= 1
+        ), pings_resp
+        rtt_values = [int(item.split(':', 1)[1]) for item in pings_parts[2:]]
+        assert len(rtt_values) == int(pings_parts[1]), pings_resp
+        assert any(rtt >= 0 for rtt in rtt_values), pings_resp
+        results.append('keepalive_ping_pong_rtt')
+
+        assert ded_host.command('shutdown Maintenance') == 'STOPPED'
+        saw_shutdown = False
+        for _ in range(5):
+            m = ded_c1.message()
+            if m.get('type') == 'server_shutdown':
+                assert m['reason'] == 'Maintenance'
+                saw_shutdown = True
+                break
+        assert saw_shutdown, 'client did not observe server_shutdown'
+        ded_c1.close()
+        ded_c2_resume.close()
+        ded_host.close()
+        results.append('graceful_server_shutdown_notice')
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s32:
+            s32.bind(('127.0.0.1', 0))
+            full32_port = s32.getsockname()[1]
+        full32_host = start(
+            'full32-host', 'host-opts', full32_port, '127.0.0.1', 32, 0
+        )
+        assert full32_host.read() == 'READY'
+        full32_peers = []
+        for idx in range(1, 33):
+            rp = start(f'full32-p{idx}', 'raw', full32_port)
+            assert rp.read() == 'READY'
+            join_pkt = {
+                'type': 'join',
+                'transport': 'ccb-renet-2',
+                'protocol_version': 2,
+                'password': '口令"\\',
+                'version': 'abc',
+                'name': f'p{idx}',
+                'world_id': 'a' * 32,
+                'player_id': f'{idx:032x}',
+                'resume_secret': 'b' * 64,
+            }
+            assert rp.command('send ' + json.dumps(join_pkt)) == 'OK'
+            assert full32_host.command('next').startswith('EVENT 0 ')
+            w_msg = rp.message()
+            assert w_msg['type'] == 'welcome', w_msg
+            full32_peers.append(rp)
+        p33 = start(
+            'full32-p33', 'client', full32_port, 'p33', '口令"\\', 'abc'
+        )
+        p33_resp = p33.read()
+        assert 'CODE "server_full"' in p33_resp, p33_resp
+        p33.close()
+        for rp in full32_peers:
+            rp.close()
+        full32_host.close()
+        results.append('max_players_32_rejects_33rd_client_server_full')
+
+        if socket.has_ipv6:
+            v6_port = None
+            try:
+                with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s6:
+                    s6.bind(('::1', 0))
+                    v6_port = s6.getsockname()[1]
+            except OSError:
+                v6_port = None
+            if v6_port is not None:
+                v6_host = start('v6-host', 'host-opts', v6_port, '::1', 4, 0)
+                assert v6_host.read() == 'READY'
+                v6_c1 = start(
+                    'v6-c1', 'client', v6_port, 'v6p1',
+                    '口令"\\', 'abc', '-', '::1',
+                )
+                assert v6_c1.read() == 'READY'
+                v6_probe_welcome = v6_c1.message()
+                assert v6_probe_welcome['type'] == 'welcome'
+                assert v6_c1.command('join') == 'OK'
+                assert v6_host.command('next').startswith('EVENT 0 ')
+                v6_join_welcome = v6_c1.message()
+                assert (
+                    v6_join_welcome['type'] == 'welcome' and
+                    v6_join_welcome['resumed'] is False
+                )
+                assert v6_c1.message()['type'] == 'player_joined'
+                assert (
+                    v6_c1.command('send {"type":"action","move":"n"}') == 'OK'
+                )
+                assert v6_host.command('next').startswith('EVENT 2 ')
+                assert (
+                    v6_host.command('send {"type":"state","tick":1}') == 'OK'
+                )
+                v6_state = v6_c1.message()
+                assert v6_state == {'type': 'state', 'tick': 1}, v6_state
+                v6_c1.close()
+                v6_host.close()
+                results.append('ipv6_loopback_handshake_and_exchange')
+
         with tempfile.TemporaryDirectory(prefix='ccb-loader-') as temporary:
             temporary = Path(temporary)
             isolated = temporary / binary.name

@@ -166,7 +166,8 @@ void exercise_inbound_overload( uint16_t port )
     require( client.connect( "127.0.0.1", port, "budget player", "", "abc" ), "undersized host probe" );
     client.send_join( player );
     receive_exact( client,
-                   R"({"type":"error","message":"Host incoming queue cannot admit another connection; try again after it drains."})" );
+                   build_reject_json( reject_code::server_full,
+                                      "Host incoming queue cannot admit another connection; try again after it drains." ) );
     require( cannot_join.events().empty() &&
              cannot_join.events().current_usage().reserved_disconnects == 0,
              "rejected join creates neither actor event nor reservation" );
@@ -174,10 +175,10 @@ void exercise_inbound_overload( uint16_t port )
     cannot_join.stop();
 }
 
-void exercise_context_ownership( uint16_t first_port, uint16_t second_port )
+namespace
 {
-    // Equal entity/coordinate keys in two Rust worlds must have independent
-    // dirty baselines. Reset joins the worker and discards only its own state.
+void exercise_rust_replication_isolation()
+{
     renet_context first_state;
     renet_context second_state;
     const auto submit = []( renet_context & context ) {
@@ -200,6 +201,87 @@ void exercise_context_ownership( uint16_t first_port, uint16_t second_port )
     require( first_state.tile_count() == 0, "reset context recreates empty state" );
     first_state.reset();
     second_state.reset();
+}
+
+void exercise_wait_hooks_propagation( uint16_t port )
+{
+    const server_welcome info{ "hooked world", "host", 11, {}, world_id( std::string( 32, '1' ) ) };
+    int tick_count = 0;
+    bool aborted = false;
+    host_session hooked_host;
+    hooked_host.set_wait_hooks( server_wait_hooks {
+        [&aborted]()
+        {
+            return aborted;
+        },
+        [&tick_count]()
+        {
+            ++tick_count;
+        }
+    } );
+    require( hooked_host.start( port, "", "abc", info, 4, "127.0.0.1", false ),
+             "hooked dedicated host start" );
+    auto srv = hooked_host.active_server();
+    require( srv != nullptr && srv->bind_ip() == "127.0.0.1" && !srv->host_has_avatar() &&
+             srv->max_remote_players() == 4,
+             "dedicated host config propagated" );
+    const auto hooks = srv->wait_hooks();
+    require( hooks.should_abort && !hooks.should_abort(), "initial should_abort false" );
+    aborted = true;
+    require( hooks.should_abort(), "updated should_abort observed" );
+    if( hooks.on_wait_tick ) {
+        hooks.on_wait_tick();
+    }
+    require( tick_count == 1, "on_wait_tick callback invoked" );
+    hooked_host.stop();
+}
+
+void exercise_two_hosts_part2( host_session &second_host, client_connection &second_client,
+                               const mp_event &second_join, uint16_t second_port,
+                               server_welcome second_info, const player_credentials &second_player )
+{
+    const std::string second_action = "{\"type\":\"action\",\"action\":\"second\"}";
+    require( second_host.running() && second_client.connected(), "other world stays connected" );
+    second_client.send( second_action );
+    require( next_event( second_host ).data == second_action, "other world continues processing" );
+    second_host.active_server()->post_send( second_join.admission,
+                                            "{\"type\":\"state\",\"owner\":\"still second\"}" );
+    receive_exact( second_client, "{\"type\":\"state\",\"owner\":\"still second\"}" );
+
+    second_client.reset();
+    require( next_event( second_host ).evt_type == mp_event::type::disconnect, "second disconnect" );
+    second_info.world_name = "second moved";
+    second_host.update_welcome( second_info );
+    require( second_client.connect( "127.0.0.1", second_port, "same name", "second password", "abc" ),
+             "same owner reconnects after clearing its runtime" );
+    std::map<std::string, std::string> fields;
+    require( read_handshake( second_client.welcome(), fields ) && fields["world"] == "second moved",
+             "updated welcome published by the correct owner" );
+    require( fields["world_id"] == second_info.world.str(), "renaming preserves authority identity" );
+    second_info.world = world_id( std::string( 32, '3' ) );
+    second_host.update_welcome( second_info );
+    second_client.send_join( second_player );
+    receive_exact( second_client,
+                   build_reject_json( reject_code::world_mismatch,
+                                      "Host world changed; reconnect before joining" ) );
+    require( second_host.events().empty(), "stale-world join produced no owner event" );
+    second_client.reset();
+    require( second_client.connect( "127.0.0.1", second_port, "same name", "second password", "abc" ),
+             "new probe sees the replacement world" );
+    require( read_handshake( second_client.welcome(), fields ) &&
+             fields["world_id"] == second_info.world.str(),
+             "replacement world has its own identity" );
+    second_client.send_join( second_player );
+    require( next_event( second_host ).evt_type == mp_event::type::connect,
+             "fresh-world join positive control" );
+    second_client.reset();
+    second_host.stop();
+}
+} // namespace
+
+void exercise_context_ownership( uint16_t first_port, uint16_t second_port )
+{
+    exercise_rust_replication_isolation();
 
     host_session first_host;
     host_session second_host;
@@ -270,40 +352,8 @@ void exercise_context_ownership( uint16_t first_port, uint16_t second_port )
     }
     retained->post_broadcast( "{\"type\":\"state\",\"owner\":\"stale\"}" );
     retained.reset();
-    require( second_host.running() && second_client.connected(), "other world stays connected" );
-    second_client.send( second_action );
-    require( next_event( second_host ).data == second_action, "other world continues processing" );
-    second_host.active_server()->post_send( second_join.admission,
-                                            "{\"type\":\"state\",\"owner\":\"still second\"}" );
-    receive_exact( second_client, "{\"type\":\"state\",\"owner\":\"still second\"}" );
 
-    second_client.reset();
-    require( next_event( second_host ).evt_type == mp_event::type::disconnect, "second disconnect" );
-    // Late probes get one updated metadata snapshot, not process-global fields.
-    second_info.world_name = "second moved";
-    second_host.update_welcome( second_info );
-    require( second_client.connect( "127.0.0.1", second_port, "same name", "second password", "abc" ),
-             "same owner reconnects after clearing its runtime" );
-    require( read_handshake( second_client.welcome(), fields ) && fields["world"] == "second moved",
-             "updated welcome published by the correct owner" );
-    require( fields["world_id"] == second_info.world.str(), "renaming preserves authority identity" );
-    // Even with the same display name and UDP endpoint, a new world cannot
-    // accept a join constructed from the previous world's probe.
-    second_info.world = world_id( std::string( 32, '3' ) );
-    second_host.update_welcome( second_info );
-    second_client.send_join( second_player );
-    receive_exact( second_client,
-                   R"({"type":"error","message":"Host world changed; reconnect before joining"})" );
-    require( second_host.events().empty(), "stale-world join produced no owner event" );
-    second_client.reset();
-    require( second_client.connect( "127.0.0.1", second_port, "same name", "second password", "abc" ),
-             "new probe sees the replacement world" );
-    require( read_handshake( second_client.welcome(), fields ) &&
-             fields["world_id"] == second_info.world.str(),
-             "replacement world has its own identity" );
-    second_client.send_join( second_player );
-    require( next_event( second_host ).evt_type == mp_event::type::connect,
-             "fresh-world join positive control" );
-    second_client.reset();
-    second_host.stop();
+    exercise_two_hosts_part2( second_host, second_client, second_join, second_port, second_info,
+                              second_player );
+    exercise_wait_hooks_propagation( first_port );
 }

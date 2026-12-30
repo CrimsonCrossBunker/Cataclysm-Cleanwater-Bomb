@@ -314,6 +314,47 @@ void relocate_stuck_monster( ccb::sim::WorldRuntime &wr, map &m, monster &critte
     critter.die( &m, nullptr );
 }
 
+static void execute_monster_move_loop( ccb::sim::WorldRuntime &wr, map &m,
+                                       monster &critter, monster_motion_metrics &metrics )
+{
+    const auto measure = []( double & total, auto &&operation ) {
+        const auto start = std::chrono::steady_clock::now();
+        operation();
+        total += elapsed_ms_since( start );
+    };
+    creature_tracker &creatures = *( critter.world() != nullptr ? critter.world() :
+                                     &wr )->creatures();
+    while( critter.get_moves() > 0 && !critter.is_dead() &&
+           creatures.is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
+        critter.made_footstep = false;
+        if( !critter.has_effect( effect_controlled ) ) {
+            ++metrics.plan_calls;
+            measure( metrics.plan_ms, [&]() {
+                critter.plan();
+            } );
+        } else {
+            critter.set_moves( 0 );
+            break;
+        }
+        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
+            break;
+        }
+        ++metrics.move_calls;
+        measure( metrics.move_ms, [&]() {
+            critter.move();
+        } );
+        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
+            break;
+        }
+        measure( metrics.triggers_ms, [&]() {
+            critter.process_triggers();
+        } );
+        measure( metrics.field_ms, [&]() {
+            ccb::domains::maps::creature_in_field( m, critter );
+        } );
+    }
+}
+
 void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map &m,
                                   monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
                                   std::string &mon_slow_log, monster_motion_metrics &metrics )
@@ -325,7 +366,6 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
     };
     const std::chrono::steady_clock::time_point mon_t0 = std::chrono::steady_clock::now();
 
-    // Critters in impassable tiles get pushed away, unless it's not impassable for them
     relocate_stuck_monster( wr, m, critter );
 
     if( !critter.is_dead() ) {
@@ -340,13 +380,11 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
                 }
             };
             if( has_creature_do_turn ) {
-                script_port.dispatch_native_hook(
-                    "on_creature_do_turn", payload );
+                script_port.dispatch_native_hook( "on_creature_do_turn", payload );
             }
             if( has_monster_do_turn ) {
                 payload.front().name = "monster";
-                script_port.dispatch_native_hook(
-                    "on_monster_do_turn", payload );
+                script_port.dispatch_native_hook( "on_monster_do_turn", payload );
             }
             metrics.hooks_ms += elapsed_ms_since( hooks_started );
         }
@@ -373,48 +411,19 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
         critter.try_reproduce();
         metrics.daily_ms += elapsed_ms_since( daily_started );
     }
-    creature_tracker &creatures = *( critter.world() != nullptr ? critter.world() :
-                                     &wr )->creatures();
-    while( critter.get_moves() > 0 && !critter.is_dead() &&
-           creatures.is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
-        critter.made_footstep = false;
-        // Controlled critters don't make their own plans
-        if( !critter.has_effect( effect_controlled ) ) {
-            // Formulate a path to follow
-            ++metrics.plan_calls;
-            measure( metrics.plan_ms, [&]() {
-                critter.plan();
-            } );
-        } else {
-            critter.set_moves( 0 );
-            break;
-        }
-        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
-            break;
-        }
-        ++metrics.move_calls;
-        measure( metrics.move_ms, [&]() {
-            critter.move();
-        } ); // Includes attacks and pathfinding.
-        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
-            break;
-        }
-        measure( metrics.triggers_ms, [&]() {
-            critter.process_triggers();
-        } );
-        measure( metrics.field_ms, [&]() {
-            ccb::domains::maps::creature_in_field( m, critter );
-        } );
-    }
+    execute_monster_move_loop( wr, m, critter, metrics );
 
-    check_monster_motion_alarm( wr, u, critter );
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
+    if( !server_mode ) {
+        check_monster_motion_alarm( wr, u, critter );
+    }
 
     const double monster_ms = elapsed_ms_since( mon_t0 );
     if( monster_ms > metrics.slowest_monster_ms ) {
         metrics.slowest_monster_ms = monster_ms;
         metrics.slowest_monster = critter.type->id.str();
     }
-    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     if( hooks != nullptr && hooks->is_hosting( wr ) ) {
         const int mon_ms = static_cast<int>( monster_ms );
         if( mon_ms >= 10 ) {
@@ -456,6 +465,43 @@ bool defer_or_wake_monster_tier(
 
 namespace do_turn_detail
 {
+static void run_active_npc_turns( ccb::sim::WorldRuntime &wr, map &primary,
+                                  const ccb::sim::session::IMpSessionHooks *hooks, bool regional,
+                                  bool has_creature_do_turn, bool has_npc_do_turn )
+{
+    ccb::domains::npcs::NpcTurnPerceptionScope perception_scope( wr, primary );
+    ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( &wr );
+    for( npc &guy : ccb::domains::game::all_npcs( wr ) ) {
+        if( perception_cache != nullptr ) {
+            perception_cache->refresh_if_needed( wr, primary );
+        }
+        const tripoint_abs_sm guy_sm = guy.pos_abs_sm();
+        map *const owner = regional
+                           ? hooks->loaded_map_at_sm(
+                               wr, primary,
+                               ccb::protocol::world_coord{ guy_sm.x(), guy_sm.y(), guy_sm.z() } )
+                           : &primary;
+        if( !owner ) {
+            continue;
+        }
+        map &m = *owner;
+        std::optional<swap_map> context;
+        if( &m != &primary ) {
+            context.emplace( m );
+        }
+        const std::uint64_t val_rev_before = guy.values_revision();
+        const std::uint64_t script_rev_before = guy.identity().lua_character_state.revision();
+        process_single_npc_turn( wr, m, guy, regional, has_creature_do_turn, has_npc_do_turn );
+        const bool world_mut_possible =
+            has_creature_do_turn || has_npc_do_turn ||
+            guy.values_revision() != val_rev_before ||
+            guy.identity().lua_character_state.revision() != script_rev_before;
+        perception_scope.sync_after_npc_turn( wr, m, guy, world_mut_possible );
+    }
+    ccb::domains::game::cleanup_dead( wr );
+}
+
 void monmove( ccb::sim::WorldRuntime &wr, Character &u )
 {
     CATA_PROFILE_SCOPE();
@@ -464,23 +510,21 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
                    u.world()->current_map() : wr.current_map();
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool regional = hooks != nullptr && hooks->has_regions( wr );
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
     ccb::sim::scripting::IDomainScriptPort &script_port =
         ccb::sim::scripting::active_domain_script_port( &wr );
 
     int mon_count = 0;
     std::string mon_slow_log;
-    const bool has_creature_do_turn =
-        script_port.has_native_hook( "on_creature_do_turn" );
-    const bool has_monster_do_turn =
-        script_port.has_native_hook( "on_monster_do_turn" );
-    const bool has_npc_do_turn =
-        script_port.has_native_hook( "on_npc_do_turn" );
+    const bool has_creature_do_turn = script_port.has_native_hook( "on_creature_do_turn" );
+    const bool has_monster_do_turn = script_port.has_native_hook( "on_monster_do_turn" );
+    const bool has_npc_do_turn = script_port.has_native_hook( "on_npc_do_turn" );
     monster_motion_profile::frame detail( wr.monster_motion_profile_slot() );
     const auto motion_started = std::chrono::steady_clock::now();
     monster_motion_metrics metrics;
     const std::size_t worker_count = monster_path_batch::worker_count();
     std::optional<ccb::domains::creatures::MonsterTierTurnContext> tier_ctx;
-    if( !regional && !has_creature_do_turn && !has_monster_do_turn ) {
+    if( !regional && !server_mode && !has_creature_do_turn && !has_monster_do_turn ) {
         tier_ctx.emplace( ccb::domains::creatures::build_monster_tier_context( wr, u, primary ) );
     }
     std::list<monster_path_batch> path_batches;
@@ -522,43 +566,7 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
     }
 
     ccb::domains::game::cleanup_dead( wr );
-
-    // The remaining monsters are all alive, but may be outside of the reality bubble.
-    // If so, despawn them. This is not the same as dying, they will be stored for later and the
-    // monster::die function is not called.
     ccb::domains::game::despawn_nonlocal_monsters( wr );
-
-    // Now, do active NPCs.
-    ccb::domains::npcs::NpcTurnPerceptionScope perception_scope( wr, primary );
-    ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
-        ccb::domains::npcs::get_active_npc_perception_cache( &wr );
-    for( npc &guy : ccb::domains::game::all_npcs( wr ) ) {
-        if( perception_cache != nullptr ) {
-            perception_cache->refresh_if_needed( wr, primary );
-        }
-        const tripoint_abs_sm guy_sm = guy.pos_abs_sm();
-        map *const owner = regional
-                           ? hooks->loaded_map_at_sm(
-                               wr, primary,
-                               ccb::protocol::world_coord{ guy_sm.x(), guy_sm.y(), guy_sm.z() } )
-                           : &primary;
-        if( !owner ) {
-            continue;
-        }
-        map &m = *owner;
-        std::optional<swap_map> context;
-        if( &m != &primary ) {
-            context.emplace( m );
-        }
-        const std::uint64_t val_rev_before = guy.values_revision();
-        const std::uint64_t script_rev_before = guy.identity().lua_character_state.revision();
-        process_single_npc_turn( wr, m, guy, regional, has_creature_do_turn, has_npc_do_turn );
-        const bool world_mut_possible =
-            has_creature_do_turn || has_npc_do_turn ||
-            guy.values_revision() != val_rev_before ||
-            guy.identity().lua_character_state.revision() != script_rev_before;
-        perception_scope.sync_after_npc_turn( wr, m, guy, world_mut_possible );
-    }
-    ccb::domains::game::cleanup_dead( wr );
+    run_active_npc_turns( wr, primary, hooks, regional, has_creature_do_turn, has_npc_do_turn );
 }
 } // namespace do_turn_detail

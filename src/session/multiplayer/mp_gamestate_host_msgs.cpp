@@ -65,6 +65,36 @@ void send_post_action_state( ccb::sim::WorldRuntime &rt, server &host,
     host.post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
 }
 
+void send_remote_state_with_free_flag( const ccb::sim::WorldRuntime &rt,
+                                       remote_player_session &recipient )
+{
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+        std::string state = serialize_remote_player_state( rt, recipient );
+        if( recipient.turn.granted_this_turn && !recipient.turn.client_acted_this_turn &&
+            !state.empty() && state.back() == '}' ) {
+            state.insert( state.size() - 1, ",\"free\":true" );
+        }
+        server->post_send( recipient.admission, state + "\n" );
+    }
+}
+
+void finish_remote_world_command_sync( ccb::sim::WorldRuntime &rt,
+                                       remote_player_session &recipient )
+{
+    if( recipient.turn.client_acted_this_turn ) {
+        host_broadcast_post_action( rt );
+        return;
+    }
+    if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
+        for( const auto &entry : rt.multiplayer_session()->remote_players ) {
+            if( entry.second && entry.second.get() != &recipient ) {
+                send_post_action_state( rt, *srv, *entry.second );
+            }
+        }
+    }
+    send_remote_state_with_free_flag( rt, recipient );
+}
+
 void send_inventory_activity_observers( const ccb::sim::WorldRuntime &rt,
                                         const remote_player_session &initiator )
 {
@@ -123,11 +153,14 @@ Character *resolve_partner_target( const ccb::sim::WorldRuntime &rt,
     }
     Character *target = nullptr;
     Character &u = rt.u();
-    if( rt.session_domain_ops() != nullptr &&
+    const world_session &session = *rt.multiplayer_session();
+    const auto srv = get_active_server( session );
+    const bool host_has_avatar = !is_server_mode( session ) && ( !srv || srv->host_has_avatar() );
+    if( host_has_avatar && rt.session_domain_ops() != nullptr &&
         requested.str() == rt.session_domain_ops()->get_player_id_str( u ) ) {
         target = &u;
     } else {
-        for( const auto &entry : rt.multiplayer_session()->remote_players ) {
+        for( const auto &entry : session.remote_players ) {
             cata_mp::remote_player_session &other = *entry.second;
             if( other.connected && !other.detach_pending && requested == other.credentials.id ) {
                 target = mp_remote_actor( rt, other );
@@ -218,6 +251,50 @@ void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
     host_broadcast_vehicle_step( rt );
 }
 
+namespace
+{
+void process_single_mp_event( ccb::sim::WorldRuntime &rt, cata_mp::world_session &session,
+                              const mp_event &event, std::set<uint64_t> &acted_peers,
+                              bool state_sync )
+{
+    remote_player_session *recipient = session.find_remote( event.admission );
+    if( event.evt_type != mp_event::type::connect && !recipient ) {
+        return;
+    }
+    if( event.evt_type == mp_event::type::action ) {
+        mp_log( "[cdda-mp] process_mp_events: " + event.data.substr( 0, 60 ) );
+    }
+    switch( event.evt_type ) {
+        case mp_event::type::connect:
+            if( event.admission.active() ) {
+                try {
+                    spawn_remote_player( rt, event.display_name, event.admission, event.player );
+                } catch( const std::exception & ) {
+                    if( const auto server = get_active_server( session ) ) {
+                        server->post_reject_code(
+                            event.admission, reject_code::invalid_credentials,
+                            "Could not restore player identity; host must check the saved character" );
+                    }
+                    ccb::sim::messages::push(
+                        &rt, m_bad,
+                        _( "Multiplayer join rejected: identity, saved character, or legacy association failed.  No saved character was replaced." ) );
+                }
+            }
+            break;
+        case mp_event::type::disconnect:
+            remove_remote_player( rt, *recipient );
+            break;
+        case mp_event::type::action:
+            handle_remote_action( rt, *recipient, event.display_name, event.data );
+            if( !state_sync ) {
+                acted_peers.insert( event.admission.peer_id() );
+            }
+            break;
+    }
+    refresh_resident_regions( rt );
+}
+} // namespace
+
 void host_broadcast_post_action( ccb::sim::WorldRuntime &rt )
 {
     cata_mp::world_session &session = *rt.multiplayer_session();
@@ -236,27 +313,11 @@ void process_mp_events( ccb::sim::WorldRuntime &rt )
         ( is_hosting( session ) && here.world() != nullptr && !here.is_reality_bubble() ) ) {
         return;
     }
-    // Menu and CLI hosting both start on the first world turn, after the
-    // avatar exists and an incoming client can be spawned into the world.
     mp_start_pending_host( rt );
-
-    // Client: drain a budget of queued overmap-sync cells this turn (no-op when
-    // nothing is pending). Keeps the ~32k-cell apply off the single-frame hot path.
     mp_drain_pending_omsync( rt );
-
-    // Stamp this world as MP-touched so the world pickers can badge it.
     mp_world_marker_update( rt );
     refresh_resident_regions( rt );
 
-    // Queue depth is intentionally capped at 1 game-turn action per call.
-    // Draining the whole queue in a loop caused unexpected back-to-back move
-    // execution when network timing let two packets arrive before
-    // process_mp_events() ran.
-    // Bookkeeping can drain after an action, but cannot overtake the next
-    // queued action. Attached tile deltas never exempt a gameplay action from
-    // this budget. Keep a deferred action queued instead of dropping it.
-    // TODO(roadmap): real multi-depth queue for lockstep relaxation / input
-    // buffering — see ROADMAP.md "Action queue depth"
     mp_event event;
     std::set<uint64_t> acted_peers;
     bool state_sync = false;
@@ -265,8 +326,6 @@ void process_mp_events( ccb::sim::WorldRuntime &rt )
     constexpr size_t max_drain_events = 64;
     constexpr size_t max_drain_bytes = 1024 * 1024;
     const auto can_drain = [&]( const mp_event & queued ) {
-        // Let one large packet make progress, then yield. Count stale and
-        // bookkeeping events too; neither may monopolize the owner thread.
         if( drained_events >= max_drain_events ||
             ( drained_events > 0 &&
               queued.data.size() > max_drain_bytes - std::min( drained_bytes, max_drain_bytes ) ) ) {
@@ -283,44 +342,7 @@ void process_mp_events( ccb::sim::WorldRuntime &rt )
     while( get_mp_queue( session ).pop_if( event, can_drain ) ) {
         ++drained_events;
         drained_bytes += event.data.size();
-        // A late disconnect/action from a former transport peer must not act on
-        // the currently bound character. Display names are not connection IDs.
-        remote_player_session *recipient = session.find_remote( event.admission );
-        if( event.evt_type != mp_event::type::connect && !recipient ) {
-            continue;
-        }
-        if( event.evt_type == mp_event::type::action ) {
-            // Already admitted actions precede the disconnect in this queue.
-            // Preserve that order even after transport retirement; exact
-            // admission matching rejects them after detach or replacement.
-            mp_log( "[cdda-mp] process_mp_events: " + event.data.substr( 0, 60 ) );
-        }
-        switch( event.evt_type ) {
-            case mp_event::type::connect:
-                if( event.admission.active() ) {
-                    try {
-                        spawn_remote_player( rt, event.display_name, event.admission, event.player );
-                    } catch( const std::exception & ) {
-                        if( const auto server = get_active_server( session ) ) {
-                            server->post_reject( event.admission,
-                                                 "Could not restore player identity; host must check the saved character" );
-                        }
-                        ccb::sim::messages::push( &rt, m_bad,
-                                                  _( "Multiplayer join rejected: identity, saved character, or legacy association failed.  No saved character was replaced." ) );
-                    }
-                }
-                break;
-            case mp_event::type::disconnect:
-                remove_remote_player( rt, *recipient );
-                break;
-            case mp_event::type::action:
-                handle_remote_action( rt, *recipient, event.display_name, event.data );
-                if( !state_sync ) {
-                    acted_peers.insert( event.admission.peer_id() );
-                }
-                break;
-        }
-        refresh_resident_regions( rt );
+        process_single_mp_event( rt, session, event, acted_peers, state_sync );
     }
 }
 
@@ -337,7 +359,7 @@ void process_session_turn( ccb::sim::WorldRuntime &rt )
         grant_client_turn( rt );
     }
 
-    if( is_client_mode( session ) || is_host_mode( session ) ) {
+    if( !is_server_mode( session ) && ( is_client_mode( session ) || is_host_mode( session ) ) ) {
         ccb::sim::session::ensure_mp_hud();
     }
 }

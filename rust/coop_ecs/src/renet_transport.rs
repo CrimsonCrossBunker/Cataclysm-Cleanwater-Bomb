@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::str;
 use std::sync::{
     mpsc::{self, Receiver, Sender},
@@ -38,7 +38,7 @@ use crate::vehicle_state::{
 };
 
 pub const COOP_RENET_PROTOCOL_ID: u64 = 0x4343_4243_4f4f_5031;
-const MAX_CLIENTS: usize = 32;
+const MAX_CLIENTS: usize = 36;
 const AVAILABLE_BYTES_PER_TICK: u64 = 256 * 1024;
 const CHANNEL_MEMORY_BYTES: usize = 16 * 1024 * 1024;
 const RELIABLE_RESEND_MS: u64 = 100;
@@ -1718,7 +1718,12 @@ impl CoopTransportCore {
     pub fn start_client(&mut self, server_addr: SocketAddr, client_id: u64) -> Result<(), String> {
         self.stop();
 
-        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        let client_bind: SocketAddr = if server_addr.is_ipv6() {
+            SocketAddr::from((Ipv6Addr::UNSPECIFIED, 0))
+        } else {
+            SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0))
+        };
+        let socket = UdpSocket::bind(client_bind)
             .map_err(|err| format!("renet client socket failed: {err}"))?;
         socket
             .set_nonblocking(true)
@@ -2720,6 +2725,10 @@ fn classify_label(label: &str) -> CoopMessageKind {
         | "type=join"
         | "type=welcome"
         | "type=error"
+        | "type=reject"
+        | "type=ping"
+        | "type=pong"
+        | "type=server_shutdown"
         | "type=goodbye"
         | "type=quit"
         | "type=player_joined"
@@ -2731,6 +2740,9 @@ fn classify_label(label: &str) -> CoopMessageKind {
         | "type=host_died"
         | "action=session_ending" => CoopMessageKind::Control,
         "type=action"
+        | "type=action_ack"
+        | "type=choice_request"
+        | "type=choice_response"
         | "action=move"
         | "action=wait"
         | "action=pickup"

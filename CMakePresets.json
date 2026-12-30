@@ -125,6 +125,17 @@
       }
     },
     {
+      "name": "dev-server",
+      "inherits": "dev-headless",
+      "binaryDir": "${sourceDir}/out/build/dev-server",
+      "displayName": "Linux Dev Server (Ninja + ccb_server + Coop Runtime + PCH + Fast Linker)",
+      "description": "Fast zero-UI Linux dedicated server preset producing ccb_server and ccb_headless with the Rust co-op runtime.",
+      "cacheVariables": {
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/dev-server",
+        "CATA_BUILD_COOP_RUNTIME": "ON"
+      }
+    },
+    {
       "name": "dev-tests",
       "binaryDir": "${sourceDir}/out/build/dev-tests",
       "displayName": "Linux Dev Tests (Ninja + TILES + cata_test-tiles + PCH + Fast Linker)",
@@ -422,6 +433,24 @@
         "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
         "CATA_CCACHE": "OFF"
       }
+    },
+    {
+      "name": "windows-release-headless",
+      "inherits": "windows-x64-msvc",
+      "binaryDir": "${sourceDir}/out/build/windows-release-headless",
+      "displayName": "Windows x64 MSVC Release Headless (ccb_server + Coop Runtime)",
+      "description": "Release Windows (64-bit) zero-UI CMake preset for ccb_server and ccb_headless with Rust co-op runtime.",
+      "cacheVariables": {
+        "TILES": "OFF",
+        "SOUND": "OFF",
+        "TESTS": "OFF",
+        "USE_HOME_DIR": "OFF",
+        "USE_XDG_DIR": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_CCACHE": "OFF",
+        "WARN_STALE_DATA": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -432,6 +461,10 @@
     {
       "name": "dev-headless",
       "configurePreset": "dev-headless"
+    },
+    {
+      "name": "dev-server",
+      "configurePreset": "dev-server"
     },
     {
       "name": "dev-tests",
@@ -535,6 +568,11 @@
     {
       "name": "windows-release-pgo",
       "configurePreset": "windows-release-pgo",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-release-headless",
+      "configurePreset": "windows-release-headless",
       "configuration": "Release"
     }
   ],

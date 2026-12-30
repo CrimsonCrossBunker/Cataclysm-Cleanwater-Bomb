@@ -835,3 +835,151 @@ jobs:
         if: matrix.sounds_artifact != ''
         run: |
           gh release upload '${{ needs.release.outputs.tag_name }}' ccb-${{ matrix.sounds_artifact }}-${{ needs.release.outputs.timestamp }}.${{ matrix.ext }}
+
+  server-builds:
+    needs:
+      - release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux Dedicated Server x64
+            os: ubuntu-24.04
+            artifact: server-linux-x64
+            preset: release-headless
+            ext: tar.gz
+          - name: Windows Dedicated Server x64 MSVC
+            os: windows-2022
+            artifact: server-win64
+            preset: windows-release-headless
+            ext: zip
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: read
+      contents: write
+    env:
+      CATA_ENABLE_LUA_PLATFORM: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-tags: true
+          persist-credentials: false
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
+                       -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" update --error-on=any
+          sudo apt-get "${apt_options[@]}" install -y clang-18 lld-18 llvm-18 ninja-build zlib1g-dev
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11.7
+        with:
+          vcpkgDirectory: '${{ github.workspace }}/../b/vcpkg'
+          vcpkgGitCommitId: 'f6672d8e480ccdecddfad3fd1b838ba369ffe6cd'
+      - name: Install zlib for headless Windows server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Push-Location "${{ github.workspace }}\.."
+          try {
+            & "${{ github.workspace }}\..\b\vcpkg\vcpkg.exe" install zlib --triplet x64-windows-static --host-triplet x64-windows-static --clean-after-build
+          } finally {
+            Pop-Location
+          }
+      - name: Create VERSION.txt
+        shell: bash
+        env:
+          NEEDS_RELEASE_OUTPUTS_TIMESTAMP: ${{ needs.release.outputs.timestamp }}
+        run: |
+          cat >VERSION.txt <<EOL
+          build type: ${{ matrix.artifact }}
+          build number: ${NEEDS_RELEASE_OUTPUTS_TIMESTAMP}
+          release channel: ${{ needs.release.outputs.channel }}
+          release tag: ${{ needs.release.outputs.tag_name }}
+          lua api: 1
+          commit sha: ${{ github.sha }}
+          commit url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          EOL
+      - name: Build and package dedicated server (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NEEDS_RELEASE_OUTPUTS_TIMESTAMP: ${{ needs.release.outputs.timestamp }}
+        run: |
+          set -euo pipefail
+          cmake --preset "${{ matrix.preset }}" \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCATA_BUILD_COOP_RUNTIME=ON \
+            -DCATA_BUILD_SERVER=ON \
+            -DCATA_BINDIST_RPATH=ON \
+            -DWARN_STALE_DATA=ON \
+            -DLOCALIZE=OFF
+          cmake --build --preset "${{ matrix.preset }}" --target ccb_server -j "$(nproc)"
+          stage="ccb-${{ matrix.artifact }}"
+          rm -rf "$stage"
+          cmake --install "out/build/${{ matrix.preset }}" --prefix "$stage"
+          cp -f VERSION.txt "$stage/"
+          cp -f LICENSE* "$stage/"
+          strip -S "$stage/ccb_server" || true
+          rm -rf "$stage/gfx" "$stage/doc" "$stage/lang" \
+            "$stage/data/shaders" "$stage/data/cache" "$stage/data/mods/TEST_DATA" \
+            "$stage/data/lua/reference" "$stage/data/lua/types" "$stage/data/reference" \
+            "$stage/data/screenshots"
+          test -x "$stage/ccb_server"
+          test -f "$stage/libccb_bevy_ecs_coop.so"
+          test -d "$stage/data"
+          if ldd "$stage/ccb_server" | grep -qiE 'SDL3|imgui|libX11|wayland'; then
+            echo "::error::ccb_server unexpectedly linked UI/display libraries"
+            exit 1
+          fi
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            -czf "ccb-${{ matrix.artifact }}-${NEEDS_RELEASE_OUTPUTS_TIMESTAMP}.tar.gz" "$stage"
+      - name: Build and package dedicated server (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          NEEDS_RELEASE_OUTPUTS_TIMESTAMP: ${{ needs.release.outputs.timestamp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vcpkgInstalled = "${{ github.workspace }}\..\b\vcpkg\installed\x64-windows-static"
+          cmake --preset "${{ matrix.preset }}" `
+            -DLOCALIZE=OFF `
+            -DVCPKG_MANIFEST_MODE=OFF `
+            -DCATA_BUILD_SERVER=ON `
+            "-DZLIB_ROOT=$vcpkgInstalled"
+          cmake --build --preset "${{ matrix.preset }}" --config Release --target ccb_server
+          $stage = "ccb-${{ matrix.artifact }}"
+          if (Test-Path -LiteralPath $stage) {
+            Remove-Item -LiteralPath $stage -Recurse -Force
+          }
+          cmake --install "out/build/${{ matrix.preset }}" --config Release --prefix $stage
+          Copy-Item -LiteralPath 'VERSION.txt' -Destination $stage
+          Copy-Item -Path 'LICENSE*' -Destination $stage
+          foreach ($prune in @(
+            "$stage/gfx", "$stage/doc", "$stage/lang",
+            "$stage/data/shaders", "$stage/data/cache", "$stage/data/mods/TEST_DATA",
+            "$stage/data/lua/reference", "$stage/data/lua/types",
+            "$stage/data/reference", "$stage/data/screenshots"
+          )) {
+            if (Test-Path -LiteralPath $prune) {
+              Remove-Item -LiteralPath $prune -Recurse -Force
+            }
+          }
+          if (-not (Test-Path -LiteralPath "$stage/ccb_server.exe" -PathType Leaf)) {
+            throw "Missing ccb_server.exe in $stage"
+          }
+          if (-not (Test-Path -LiteralPath "$stage/ccb_bevy_ecs_coop.dll" -PathType Leaf)) {
+            throw "Missing ccb_bevy_ecs_coop.dll in $stage"
+          }
+          if (-not (Test-Path -LiteralPath "$stage/data" -PathType Container)) {
+            throw "Missing data/ directory in $stage"
+          }
+          Compress-Archive -Force -Path "$stage/*" -DestinationPath "ccb-${{ matrix.artifact }}-$env:NEEDS_RELEASE_OUTPUTS_TIMESTAMP.zip"
+      - name: Upload server release asset
+        run: |
+          gh release upload '${{ needs.release.outputs.tag_name }}' ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.${{ matrix.ext }}

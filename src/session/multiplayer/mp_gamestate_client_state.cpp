@@ -361,15 +361,11 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void client_process_incoming( ccb::sim::WorldRuntime &rt )
+namespace
 {
-    const auto *ops = rt.session_domain_ops();
-    if( ops != nullptr && ops->is_quitting( rt ) ) {
-        return;
-    }
-    world_session &session = *rt.multiplayer_session();
 
-    // Send the join message on the first tick — the save is loaded by now.
+bool ensure_client_joined_on_tick( ccb::sim::WorldRuntime &rt, world_session &session )
+{
     const bool was_joined = client_join_is_sent( session );
     if( !was_joined ) {
         try {
@@ -388,12 +384,10 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
         } catch( const std::exception & ) {
             leave_client_replica( rt,
                                   _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
-            return;
+            return false;
         }
     }
     if( !was_joined && client_join_is_sent( session ) ) {
-        // A loaded character can still have local AP. Wait for the first
-        // authoritative grant before allowing an action in the new session.
         rt.u().set_moves( 0 );
         session.client_turn.client_waiting_for_ack = false;
         session.client_turn.client_last_grant_seq = 0;
@@ -401,14 +395,46 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
         session.client_turn.observed_host_turn = calendar::before_time_starts;
         session.client_turn.processed_host_turn = calendar::before_time_starts;
         session.client_pickup = {};
-        // Templates wire-sync: send local template list so the host can request
-        // anything it's missing.  Host sends its own list independently.
         mp_templates_sync_on_join( session );
     }
-    // A successful host snapshot creates its proxy. Before that admission,
-    // retain local NPCs: a missing profile or rejected join must not erase them.
-    if( session.client_host_spawned ) {
-        mp_cull_local_npcs( rt );
+    return true;
+}
+
+void render_client_incoming_frame( int recv_count )
+{
+    if( recv_count <= 0 ) {
+        return;
+    }
+    const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
+    ccb::sim::session::invalidate_main_ui();
+    const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
+    ccb::sim::session::redraw_viewport();
+    const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
+    ccb::sim::session::refresh_display();
+    const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();
+    auto ms = []( auto a, auto b ) {
+        return static_cast<long>(
+                   std::chrono::duration_cast<std::chrono::milliseconds>( b - a ).count() );
+    };
+    const long rdur = ms( r0, r3 );
+    if( rdur > 25 ) {
+        mp_log( "[cdda-mp] CLI-RENDER: " + std::to_string( rdur ) + "ms (inval=" +
+                std::to_string( ms( r0, r1 ) ) + " redraw=" + std::to_string( ms( r1, r2 ) ) +
+                " present=" + std::to_string( ms( r2, r3 ) ) + ")" );
+    }
+}
+
+} // namespace
+
+void client_process_incoming( ccb::sim::WorldRuntime &rt )
+{
+    const auto *ops = rt.session_domain_ops();
+    if( ops != nullptr && ops->is_quitting( rt ) ) {
+        return;
+    }
+    world_session &session = *rt.multiplayer_session();
+    if( !ensure_client_joined_on_tick( rt, session ) ) {
+        return;
     }
     std::string msg;
     int recv_count = 0;
@@ -431,40 +457,39 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
                     std::to_string( post_apply_moves ) );
         }
     }
-    // Snapshot drain-end state. Deduped so idle/locked do_turn (~60Hz) doesn't flood log.
-    {
-        const std::string drain_msg = "[cdda-mp] CLI-DRAIN-END: moves=" +
-                                      std::to_string( rt.u().get_moves() ) +
-                                      " ack=" + std::to_string( session.client_turn.client_waiting_for_ack ) +
-                                      " last_seq=" + std::to_string( session.client_turn.client_last_grant_seq );
-        if( drain_msg != session.presentation.client_drain_last ) {
-            mp_log( drain_msg );
-            session.presentation.client_drain_last = drain_msg;
-        }
+    if( session.client_host_spawned || session.initial_state_culled ) {
+        mp_cull_local_npcs( rt );
     }
-    // Repaint when we processed incoming messages so calendar/time/messages/
-    // tiles reach the screen during long activities (the client stays in tight
-    // do_turn iterations otherwise).
-    if( recv_count > 0 ) {
-        const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
-        ccb::sim::session::invalidate_main_ui();
-        const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
-        ccb::sim::session::redraw_viewport();
-        const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
-        ccb::sim::session::refresh_display();
-        const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();
-        auto ms = []( auto a, auto b ) {
-            return static_cast<long>(
-                       std::chrono::duration_cast<std::chrono::milliseconds>( b - a ).count() );
-        };
-        const long rdur = ms( r0, r3 );
-        if( rdur > 25 ) {
-            mp_log( "[cdda-mp] CLI-RENDER: " + std::to_string( rdur ) + "ms (inval=" +
-                    std::to_string( ms( r0, r1 ) ) + " redraw=" + std::to_string( ms( r1, r2 ) ) +
-                    " present=" + std::to_string( ms( r2, r3 ) ) + ")" );
-        }
+    const std::string drain_msg = "[cdda-mp] CLI-DRAIN-END: moves=" +
+                                  std::to_string( rt.u().get_moves() ) +
+                                  " ack=" + std::to_string( session.client_turn.client_waiting_for_ack ) +
+                                  " last_seq=" + std::to_string( session.client_turn.client_last_grant_seq );
+    if( drain_msg != session.presentation.client_drain_last ) {
+        mp_log( drain_msg );
+        session.presentation.client_drain_last = drain_msg;
     }
+    render_client_incoming_frame( recv_count );
 }
+} // namespace cata_mp
+
+namespace ccb::internal::mp_split
+{
+std::string stamp_client_action_seq( cata_mp::world_session &session, const std::string &json )
+{
+    if( json.empty() || json.back() != '}' ||
+        json.find( "\"action_seq\"" ) != std::string::npos ) {
+        return json;
+    }
+    std::string out = json;
+    out.pop_back();
+    out += ",\"action_seq\":" + std::to_string( ++session.next_action_seq ) + "}";
+    return out;
+}
+} // namespace ccb::internal::mp_split
+
+namespace cata_mp
+{
+using namespace ccb::internal::mp_split;
 
 std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::string &json )
 {
@@ -518,7 +543,7 @@ std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::s
         }
         enriched += '}';
     }
-    return enriched;
+    return stamp_client_action_seq( session, enriched );
 }
 
 void client_wait_for_initial_position( ccb::sim::WorldRuntime &rt )

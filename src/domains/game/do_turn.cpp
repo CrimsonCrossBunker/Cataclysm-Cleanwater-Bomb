@@ -184,6 +184,41 @@ void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const Character &
     }
 }
 
+void cleanup_death_session( ccb::sim::WorldRuntime &wr, Character &u, ccb::sim::SimWorld &sw,
+                            const ccb::sim::session::IMpSessionHooks *hooks )
+{
+    for( monster &critter : wr.creatures()->all_monsters() ) {
+        ccb::domains::game::despawn_monster( wr, critter );
+    }
+    if( u.has_trait( trait_HAS_NEMESIS ) ) {
+        overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                             *wr.overmaps();
+        omb.remove_nemesis( u.getID() );
+    }
+    ccb::domains::game::reset_npc_dispositions( wr );
+    ccb::domains::game::save_factions_missions_npcs( wr );
+    ccb::domains::game::save_maps( wr );
+    ccb::domains::game::save_achievements( wr );
+    if( hooks != nullptr && hooks->is_hosting( wr ) ) {
+        hooks->notify_client_host_died( wr );
+    }
+    ccb::domains::game::death_screen( wr );
+    const std::chrono::seconds time_since_load =
+        replay_mode == replay_mode_t::replay
+        ? std::chrono::seconds( 0 )
+        : std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::steady_clock::now() - sw.time_of_last_load );
+    wr.events()->send<event_type::game_over>( sw.time_played_at_last_load + time_since_load );
+    ccb::domains::game::move_save_to_graveyard( wr );
+    ccb::domains::game::write_memorial_file(
+        wr, wr.stats()->value_of( event_statistic_last_words ).get<cata_variant_type::string>() );
+    wr.memorial()->clear();
+    handle_world_end_after_death( wr, u );
+    if( sw.gamemode ) {
+        sw.gamemode = get_special_game( special_game_type::NONE, &wr );
+    }
+}
+
 } // namespace
 
 bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
@@ -195,7 +230,6 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
     if( mapbuffer *const mb = wr.submaps() ) {
         mb->drain_retired_submaps( 0 );
     }
-    // The game instance survives returning to the main menu.
     ccb::domains::game::wait_popup_reset( wr );
     ccb::domains::game::set_first_redraw_since_waiting_started( wr, true );
 
@@ -208,54 +242,13 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
         }
     }
     ccb::sim::SimWorld &sw = *wr.sim_world();
-    if( sw.uquit == QUIT_DIED || sw.uquit == QUIT_SUICIDE ) {
-        // Put (non-hallucinations) into the overmap so they are not lost.
-        for( monster &critter : wr.creatures()->all_monsters() ) {
-            ccb::domains::game::despawn_monster( wr, critter );
-        }
-        // if player has "hunted" trait, remove their nemesis monster on death
-        if( u.has_trait( trait_HAS_NEMESIS ) ) {
-            overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
-                                 *wr.overmaps();
-            omb.remove_nemesis( u.getID() );
-        }
-        // Reset NPC factions and disposition
-        ccb::domains::game::reset_npc_dispositions( wr );
-        // Save the factions', missions and set the NPC's overmap coordinates
-        // Npcs are saved in the overmap.
-        ccb::domains::game::save_factions_missions_npcs(
-            wr ); //missions need to be saved as they are global for all saves.
-
-        // and the overmap, and the local map.
-        ccb::domains::game::save_maps( wr ); //Omap also contains the npcs who need to be saved.
-
-        //save achievements entry
-        ccb::domains::game::save_achievements( wr );
-
-        // Notify connected clients before the death screen takes focus so they
-        // see "partner died" instead of a raw socket-drop spam.
-        if( hooks != nullptr && hooks->is_hosting( wr ) ) {
-            hooks->notify_client_host_died( wr );
-        }
-        ccb::domains::game::death_screen( wr );
-        // See game::save(): freeze the wall-clock delta under replay so playtime
-        // (and anything derived from the game_over event) is reproducible.
-        std::chrono::seconds time_since_load =
-            replay_mode == replay_mode_t::replay
-            ? std::chrono::seconds( 0 )
-            : std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::steady_clock::now() - sw.time_of_last_load );
-        std::chrono::seconds total_time_played = sw.time_played_at_last_load + time_since_load;
-        wr.events()->send<event_type::game_over>( total_time_played );
-        // Struck the save_player_data here to forestall Weirdness
-        ccb::domains::game::move_save_to_graveyard( wr );
-        ccb::domains::game::write_memorial_file(
-            wr, wr.stats()->value_of( event_statistic_last_words ).get<cata_variant_type::string>() );
-        wr.memorial()->clear();
-        handle_world_end_after_death( wr, u );
-        if( sw.gamemode ) {
-            sw.gamemode = get_special_game( special_game_type::NONE, &wr ); // null gamemode or something..
-        }
+    const bool server_mode = hooks != nullptr && hooks->is_server_mode( wr );
+    if( server_mode && ( sw.uquit == QUIT_DIED || sw.uquit == QUIT_SUICIDE ) ) {
+        sw.uquit = QUIT_NO;
+        u.healall( 100 );
+    }
+    if( !server_mode && ( sw.uquit == QUIT_DIED || sw.uquit == QUIT_SUICIDE ) ) {
+        cleanup_death_session( wr, u, sw, hooks );
     }
 
     //Reset any offset due to driving
