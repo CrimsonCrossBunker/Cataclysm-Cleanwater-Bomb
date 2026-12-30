@@ -151,38 +151,6 @@ class map_notes_callback : public uilist_callback
         }
 };
 
-std::vector<point_abs_omt> collect_overmap_search_locations(
-    const tripoint_abs_omt &curs, const std::string &term, int radius )
-{
-    std::vector<point_abs_omt> locations;
-    std::vector<point_abs_om> overmap_checked;
-    for( const tripoint_abs_omt &p : points_in_radius( curs, radius ) ) {
-        overmap_with_local_coords om_loc = overmap_buffer.get_existing_om_global( p );
-        if( !om_loc ) {
-            continue;
-        }
-        const tripoint_om_omt om_relative = om_loc.local;
-        const point_abs_om om_cache = project_to<coords::om>( p.xy() );
-        if( std::find( overmap_checked.begin(), overmap_checked.end(),
-                       om_cache ) == overmap_checked.end() ) {
-            overmap_checked.push_back( om_cache );
-            std::vector<point_abs_omt> notes = om_loc.om->find_notes( curs.z(), term );
-            locations.insert( locations.end(), notes.begin(), notes.end() );
-        }
-        const om_vision_level vision = om_loc.om->seen( om_relative );
-        if( vision != om_vision_level::unseen &&
-            match_include_exclude( om_loc.om->ter( om_relative )->get_name( vision ), term ) ) {
-            locations.push_back( project_combine( om_loc.om->pos(), om_relative.xy() ) );
-        }
-    }
-    std::sort( locations.begin(), locations.end(),
-    [&]( const point_abs_omt & lhs, const point_abs_omt & rhs ) {
-        return trig_dist( curs, tripoint_abs_omt( lhs, curs.z() ) ) <
-               trig_dist( curs, tripoint_abs_omt( rhs, curs.z() ) );
-    } );
-    return locations;
-}
-
 int prompt_overmap_placement_selection( bool terrain, std::vector<const overmap_special *> &oslist )
 {
     uilist pmenu;
@@ -506,95 +474,6 @@ bool toggle_point_of_interest( const tripoint_abs_omt &curs )
         return true;
     }
     return false;
-}
-
-bool search( const ui_adaptor &om_ui, overmap_sidebar &sidebar, tripoint_abs_omt &curs,
-             const tripoint_abs_omt &orig )
-{
-    input_context ctxt( "STRING_INPUT" );
-    std::vector<std::string> act_descs;
-    const auto add_action_desc = [&]( const std::string & act, const std::string & txt ) {
-        act_descs.emplace_back( ctxt.get_desc( act, txt, input_context::allow_all_keys ) );
-    };
-    add_action_desc( "HISTORY_UP", pgettext( "string input", "History" ) );
-    add_action_desc( "TEXT.CLEAR", pgettext( "string input", "Clear text" ) );
-    add_action_desc( "TEXT.QUIT", pgettext( "string input", "Abort" ) );
-    add_action_desc( "TEXT.CONFIRM", pgettext( "string input", "Save" ) );
-    const std::string term = string_input_popup()
-                             .title( _( "Search term:" ) )
-                             .description( string_format( "%s\n%s",
-                                           _( "Multiple entries separated with comma (,). Excludes starting with hyphen (-)." ),
-                                           colorize( enumerate_as_string( act_descs, enumeration_conjunction::none ), c_green ) ) )
-                             .desc_color( c_white ).identifier( "overmap_search" ).query_string();
-    if( term.empty() ) {
-        return false;
-    }
-
-    const int radius = OMAPX * 5;
-    const std::vector<point_abs_omt> locations = collect_overmap_search_locations( curs, term, radius );
-    if( locations.empty() ) {
-        sfx::play_variant_sound( "menu_error", "default", 100 );
-        popup( _( "No results found within %d tiles." ), radius );
-        return false;
-    }
-
-    int i = 0;
-    const tripoint_abs_omt prev_curs = curs;
-    ctxt.register_action( "NEXT_TAB", to_translation( "Next result" ) );
-    ctxt.register_action( "PREV_TAB", to_translation( "Previous result" ) );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    ctxt.register_action( "ANY_INPUT" );
-
-    restore_on_out_of_scope restore_sidebar( sidebar.draw_search_controls );
-    std::string button_action;
-    sidebar.draw_search_controls = [&]() {
-        cataimgui::TextColoredParagraph( c_light_blue, string_format( "%s %s", _( "Search:" ), term ) );
-        cataimgui::TextColoredParagraph( c_light_red, string_format( "%s %d/%d",
-                                         locations.size() == 1 ? _( "Result:" ) : _( "Results:" ), i + 1, locations.size() ) );
-        const tripoint_abs_omt result( locations[i], orig.z() );
-        cataimgui::TextColoredParagraph( c_white, string_format( "%s %d %s", _( "Direction:" ),
-                                         static_cast<int>( trig_dist( orig, result ) ),
-                                         direction_name_short( direction_from( orig, result ) ) ) );
-        ImGui::Separator();
-        const auto action_button = [&]( const std::string & action, const std::string & label ) {
-            const std::string text = string_format( "%s [%s]", label, ctxt.get_desc( action ) );
-            if( ImGui::Button( text.c_str() ) ) {
-                button_action = action;
-            }
-        };
-        if( locations.size() > 1 ) {
-            action_button( "NEXT_TAB", _( "Next result" ) );
-            action_button( "PREV_TAB", _( "Previous result" ) );
-        }
-        action_button( "CONFIRM", _( "Confirm" ) );
-        action_button( "QUIT", _( "Quit" ) );
-    };
-
-    std::string action;
-    do {
-        curs.x() = locations[i].x();
-        curs.y() = locations[i].y();
-        om_ui.invalidate_ui();
-        ui_manager::redraw();
-        action = ctxt.handle_input( get_option<int>( "BLINK_SPEED" ) );
-        if( !button_action.empty() ) {
-            action = std::exchange( button_action, {} );
-        }
-        if( uistate.overmap_blinking ) {
-            uistate.overmap_show_overlays = !uistate.overmap_show_overlays;
-        }
-        if( action == "NEXT_TAB" ) {
-            i = ( i + 1 ) % locations.size();
-        } else if( action == "PREV_TAB" ) {
-            i = ( i + locations.size() - 1 ) % locations.size();
-        } else if( action == "QUIT" ) {
-            curs = prev_curs;
-            om_ui.invalidate_ui();
-        }
-    } while( action != "CONFIRM" && action != "QUIT" );
-    return true;
 }
 
 void place_ter_or_special( const ui_adaptor &om_ui, tripoint_abs_omt &curs,
