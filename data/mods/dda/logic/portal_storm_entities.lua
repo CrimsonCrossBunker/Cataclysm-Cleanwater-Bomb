@@ -307,7 +307,7 @@ hooks.define {
         end
         local home = helpers.find_location(actor, {
             om_sel = "inner_cabins_cabin",
-            om_opts = { special = helpers.safe_id("overmap_special", "inner_cabins_cabin") },
+            om_opts = { special = helpers.safe_id("overmap_special", "inner_cabins_cabin"), create_special = true, z = 0 },
             wsel = { kind = "furniture", id = helpers.safe_id("furniture", "f_bed") },
             wopts = { target_max_radius = 20 },
         })

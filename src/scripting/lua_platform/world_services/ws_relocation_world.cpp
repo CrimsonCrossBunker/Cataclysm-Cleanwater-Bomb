@@ -230,6 +230,7 @@ static sol::table clear_saved_dimension(
     }
     std::uintmax_t removed = 0;
     if( existed ) {
+        world->sim_ops()->ensure_dimension_rollback_snapshot();
         removed = std::filesystem::remove_all( native, error );
         if( error ) {
             return make_game_error_result( state, {

@@ -214,22 +214,19 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
         }
         return;
     }
-    const bool finishing_dimension_rollback = !automatic &&
-            save_snapshot::dimension_transition_pending( cur->folder_path() );
     ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::domains::savegame::save_generation_state &gen_state =
         ccb::domains::savegame::get_save_generation_state( &wr );
     // Don't autosave if the player hasn't done anything since the last autosave/quicksave;
     // manual quicksaves always persist 0-move changes (notes, zones, autopickup, diary, Lua state).
     if( automatic && !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
-        !cur->world_saves.empty() && !finishing_dimension_rollback ) {
+        !cur->world_saves.empty() ) {
         return;
     }
     // Avoid re-serializing identical state when an autosave for the same turn is already queued.
     if( automatic && gen_state.pending_async_gen != 0 &&
         sw.moves_since_last_save <= gen_state.pending_moves_snapshot &&
-        !sw.dimension_checkpoint_pending &&
-        !finishing_dimension_rollback ) {
+        !sw.dimension_checkpoint_pending ) {
         ccb::internal::game_io_split::poll_async_save_completion( wr );
         return;
     }
@@ -379,6 +376,7 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
                         _( "Background save failed while flushing before deleting snapshot." ) );
                     continue;
                 }
+                ccb::internal::game_io_split::poll_async_save_completion( wr );
                 save_snapshot::delete_snapshot( world_dir, sel.chosen.dir_name );
             }
             continue;
@@ -395,6 +393,7 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
             debugmsg( "Failed to flush pending async saves before restoring snapshot." );
         }
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
         // Drop in-memory map/overmap buffers BEFORE touching the files on disk.
         // On Windows the prefetcher can hold mmap handles on maps/*.zzip, which
         // would make the restore's deletes fail; clearing here releases them.
@@ -459,6 +458,7 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
     if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         debugmsg( "Failed to flush pending async saves before quitting to snapshot." );
     }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     // Drop in-memory buffers and the live map BEFORE touching files: it releases
     // any mmap handles (so the restore's deletes succeed on Windows) and avoids
     // leaving the map holding freed submap pointers.
@@ -507,6 +507,7 @@ void ensure_dimension_rollback_snapshot( ccb::sim::WorldRuntime &wr )
             _( "Background save failed before creating the dimension rollback snapshot." ) );
         return;
     }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     if( cur == nullptr || cur->world_saves.empty() ) {

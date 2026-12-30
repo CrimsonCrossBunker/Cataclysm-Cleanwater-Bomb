@@ -67,8 +67,16 @@ std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const 
     }
     auto where = ledge;
     auto below = where + tripoint::below;
-    while( here.inbounds( below ) &&
-           ccb::domains::maps::valid_move( here,  where, below, false, true ) ) {
+    while( here.inbounds( below ) ) {
+        if( &here == &here.bubble_map() ) {
+            if( const submap *const probe_sm = here.unsafe_get_submap_at( below );
+                probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+                ccb::domains::maps::materialize_deferred_at_bub( here.bubble_map(), below );
+            }
+        }
+        if( !ccb::domains::maps::valid_move( here,  where, below, false, true ) ) {
+            break;
+        }
         where = below;
         below += tripoint::below;
     }
@@ -212,6 +220,7 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     }
     const auto below = ledge + tripoint::below;
     if( here.inbounds( below ) ) {
+        ccb::domains::maps::materialize_deferred_at_bub( here, below );
         const deployed_furniture_selection furniture{ who.pos_abs(), here.get_abs( below ), here.furn( below ).id() };
         if( can_take_down_deployed_furniture( who, here, furniture ) ) {
             vertical_move_option reach;

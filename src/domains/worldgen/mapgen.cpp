@@ -462,22 +462,27 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                             saved_overlay, deferred_z_levels, soil_col, probe );
     }
     if( save_results && lazy_focus_z.has_value() && allow_defer && !deferred_z_levels.empty() ) {
-        for( const int upper_z : {
-                 *lazy_focus_z, *lazy_focus_z + 1
-             } ) {
-            const int below_z = upper_z - 1;
-            if( std::find( deferred_z_levels.begin(), deferred_z_levels.end(), below_z ) !=
-                deferred_z_levels.end() &&
-                ccb::domains::maps::omt_level_has_open_floor( *this, upper_z ) ) {
-                for( int gx = 0; gx <= 1; ++gx ) {
-                    for( int gy = 0; gy <= 1; ++gy ) {
-                        getsubmap( get_nonant( tripoint_rel_sm{ gx, gy, below_z } ) )->clear_deferred_mapgen();
-                    }
-                }
-                generate_omt_level( *this, wr, p, { p_sm_base.xy(), below_z }, when, save_results,
-                                    run_post_process, lazy_focus_z, false, generated,
-                                    saved_overlay, deferred_z_levels, soil_col, probe );
+        const int start_z = std::min( OVERMAP_HEIGHT, *lazy_focus_z + 1 );
+        for( int upper_z = start_z; upper_z > -OVERMAP_DEPTH; --upper_z ) {
+            if( std::find( deferred_z_levels.begin(), deferred_z_levels.end(), upper_z ) !=
+                deferred_z_levels.end() ) {
+                continue;
             }
+            const int below_z = upper_z - 1;
+            const auto below_it = std::find( deferred_z_levels.begin(), deferred_z_levels.end(), below_z );
+            if( below_it == deferred_z_levels.end() ||
+                !ccb::domains::maps::omt_level_has_open_floor( *this, upper_z ) ) {
+                continue;
+            }
+            deferred_z_levels.erase( below_it );
+            for( int gx = 0; gx <= 1; ++gx ) {
+                for( int gy = 0; gy <= 1; ++gy ) {
+                    getsubmap( get_nonant( tripoint_rel_sm{ gx, gy, below_z } ) )->clear_deferred_mapgen();
+                }
+            }
+            generate_omt_level( *this, wr, p, { p_sm_base.xy(), below_z }, when, save_results,
+                                run_post_process, lazy_focus_z, false, generated,
+                                saved_overlay, deferred_z_levels, soil_col, probe );
         }
     }
 

@@ -195,12 +195,14 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
                 return pf::node_score::rejected;
             }
         }
-        if( subtype->is_perpendicular_crossing() && id->is_rotatable() &&
-            om_direction::are_parallel( cur.dir, id->get_dir() ) ) {
+        if( subtype->is_perpendicular_crossing() &&
+            !ccb::internal::overmap_connections::allows_perpendicular_crossing(
+                id, cur.dir, existing_connection ) ) {
             return pf::node_score::rejected;
         }
         if( existing_connection && id->is_rotatable() && cur.dir != om_direction::type::invalid &&
-            !om_direction::are_parallel( id->get_dir(), cur.dir ) ) {
+            !ccb::internal::overmap_connections::rotatable_connection_dir_matches(
+                connection, id, cur.dir ) ) {
             return pf::node_score::rejected;
         }
         if( prev && prev->dir != om_direction::type::invalid && prev->dir != cur.dir ) {
@@ -398,9 +400,9 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
     }
     for( const city &elem : cities ) {
         // place railroads in random point around the center of the city
-        railroad_points.emplace_back( random_entry( world(),
-                                      points_in_radius( tripoint_om_omt( elem.pos, 0 ), elem.size * 4 ) ).xy()
-                                    );
+        railroad_points.emplace_back(
+            ccb::internal::overmap_connections::pick_city_railroad_point(
+                world(), *this, elem, cities ) );
     }
 
     // City buildings are placed before the regional network.  Include one
@@ -555,7 +557,9 @@ bool apply_linear_connection_tile( overmap &om, const overmap_connection &connec
                     new_line = om_lines::set_segment( new_line, dir );
                 }
             }
-        } else if( near_id->is_rotatable() && om_direction::are_parallel( dir, near_id->get_dir() ) ) {
+        } else if( near_id->is_rotatable() &&
+                   ccb::internal::overmap_connections::rotatable_connection_dir_matches(
+                       connection, near_id, dir ) ) {
             new_line = om_lines::set_segment( new_line, dir );
         }
     }
@@ -601,6 +605,13 @@ void overmap::build_connection(
                                                end.pos, z, *subtype,
                                                connections_out[connection.id] ) ) {
                 return;
+            }
+        } else if( ccb::internal::overmap_connections::is_road_rail_crossing_subtype(
+                       connection, *subtype ) ) {
+            const om_direction::type cross_dir =
+                new_dir != om_direction::type::invalid ? new_dir : prev_dir;
+            if( !ter_id->type_is( subtype->terrain ) && cross_dir != om_direction::type::invalid ) {
+                ter_set( pos, subtype->terrain->get_rotated( om_direction::turn_right( cross_dir ) ) );
             }
         } else if( new_dir != om_direction::type::invalid ) {
             ter_set( pos, subtype->terrain->get_rotated( new_dir ) );

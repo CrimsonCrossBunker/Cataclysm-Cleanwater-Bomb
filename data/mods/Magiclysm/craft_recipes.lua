@@ -4053,7 +4053,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("fern_flower", 2)
     :component_any({
@@ -4084,7 +4084,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("fern_flower", 2)
     :component("olieribos", 4)
@@ -4112,7 +4112,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("fern_flower", 2)
     :component("dragon_nail", 4)
@@ -4140,7 +4140,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("fern_flower", 2)
     :component("golden_reed_stalk", 4)
@@ -4168,7 +4168,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 4)
     :component("wood_barnacle", 2)
     :component("olieribos", 2)
@@ -4196,7 +4196,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("golden_reed_stalk", 2)
     :component("funnelcap_chunk", 6)
@@ -4223,7 +4223,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("dragon_nail", 2)
     :component("glowing_mushroom", 4)
@@ -4253,7 +4253,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("funnelcap_chunk", 6)
     :component("glowing_mushroom", 2)
@@ -4280,7 +4280,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("dragon_nail", 3)
     :component("funnelcap_chunk", 5)
@@ -4308,7 +4308,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("glowing_mushroom", 3)
     :component("moly_tuber", 2)
@@ -4336,7 +4336,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 2)
     :component("kampuch", 2)
     :component("golden_reed_stalk", 1)
@@ -4364,7 +4364,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 3)
     :quality("CONTAIN", 1, 1)
     :quality("MANA_INFUSE", 2, 1)
@@ -4390,7 +4390,7 @@ content.add(content.Recipe {
     difficulty = 3,
 }
     :tool_charges("surface_heat", 20, true)
-    :tool("mortar_pestle", 2)
+    :tool("mortar_pestle", 1)
     :component("potion_starter", 1)
     :quality("CONTAIN", 1, 1)
     :quality("MANA_INFUSE", 2, 1)
@@ -4449,7 +4449,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("horn_moss_capsule", 3)
     :component("funnelcap_chunk", 8)
@@ -4477,7 +4477,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("glowing_mushroom", 2)
     :component("kampuch", 1)
@@ -4509,7 +4509,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("wood_barnacle", 2)
     :component("olieribos", 2)
@@ -4538,7 +4538,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 3)
     :component_any({
             { id = "wood_barnacle", count = 4 },
@@ -4569,7 +4569,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("wood_barnacle", 4)
     :component("golden_reed_stalk", 2)
@@ -4597,7 +4597,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("whiskflower", 4)
     :component("wood_barnacle", 3)
@@ -4625,7 +4625,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("moonflowers", 2)
     :component("moly_tuber", 4)
@@ -4652,7 +4652,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("moonflowers", 2)
     :component("wood_barnacle", 2)
@@ -4685,7 +4685,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("kampuch", 3)
     :component("moonflowers", 2)
@@ -4715,7 +4715,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 30, true)
-    :tool("mortar_pestle", 3)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 1)
     :component("kampuch", 2)
     :component("moonflowers", 2)
@@ -4804,7 +4804,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 3)
     :component("moonflowers", 2)
     :component("glowing_mushroom", 4)
@@ -4834,7 +4834,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 3)
     :component("sojourners_flower", 2)
     :component("dragon_nail", 4)
@@ -4863,7 +4863,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("sojourners_flower", 3)
     :component("dragon_nail", 2)
@@ -4893,7 +4893,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 3)
     :component("sojourners_flower", 2)
     :component("dragon_nail", 2)
@@ -4926,7 +4926,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 3)
     :component("glowing_mushroom", 2)
     :component("moonflowers", 2)
@@ -4959,7 +4959,7 @@ content.add(content.Recipe {
     difficulty = 5,
 }
     :tool_charges("surface_heat", 40, true)
-    :tool("mortar_pestle", 4)
+    :tool("mortar_pestle", 1)
     :component("potion_starter_superior", 2)
     :component("glowing_mushroom", 8)
     :component("moonflowers", 2)

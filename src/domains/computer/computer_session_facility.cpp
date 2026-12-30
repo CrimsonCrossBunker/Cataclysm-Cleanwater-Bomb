@@ -22,6 +22,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/map_iterator.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
@@ -122,6 +123,17 @@ void computer_session::action_srcf_elevator( map &here, Character &you )
             surface_elevator = p;
             is_surface_elevator_on = t == ter_t_elevator_control;
             is_surface_elevator_exist = true;
+        }
+    }
+    const tripoint_abs_sm abs_sub = here.get_abs_sub();
+    for( int sx = 0; sx < here.getmapsize(); ++sx ) {
+        for( int sy = 0; sy < here.getmapsize(); ++sy ) {
+            const submap *const sm = here.get_submap_at_grid( tripoint_rel_sm{ sx, sy, -2 } );
+            if( sm != nullptr && sm->is_deferred_mapgen() ) {
+                const tripoint_abs_sm sm_pos( abs_sub.xy() + point( sx, sy ), -2 );
+                ccb::domains::maps::materialize_deferred_omt_z(
+                    here, project_to<coords::omt>( sm_pos ) );
+            }
         }
     }
     for( const tripoint_bub_ms &p : here.points_on_zlevel( -2 ) ) {
