@@ -27,6 +27,7 @@
 #include "domains/combat/explosion.h"
 #include "domains/map/clzones.h"
 #include "domains/map/map.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/power_network.h"
 #include "domains/systems/messages.h"
@@ -434,6 +435,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         }
     };
 
+    ccb::domains::maps::materialize_deferred_at_bub( *dest, dest_target );
     if( !resolve_solid_teleport_target( critter, p, here, dest, dest_target, c_is_u, safe,
                                         display_message, force, force_safe ) ) {
         restore_map_on_failure();

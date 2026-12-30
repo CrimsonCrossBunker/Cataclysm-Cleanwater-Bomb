@@ -6,6 +6,7 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "domains/combat/explosion.h"
+#include "domains/combat/teleport.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
@@ -27,6 +28,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/type_id.h"
+#include "domains/worldgen/mapgen_internal.h"
 #include "domains/worldgen/weather.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -393,4 +395,106 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_on_bash_explosion_falling_and_save
                               point_sm_ms( edit_abs.x() - edit_sm.x() * SEEX,
                                            edit_abs.y() - edit_sm.y() * SEEY ) :
                               point_sm_ms::zero ) == ter_id( "t_concrete_wall" ) );
+}
+
+TEST_CASE( "town_phase_t2_lazy_z_transparent_shaft_cascades_and_teleport_materializes",
+           "[town][t2][lazyz]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        ccb::internal::mapgen_split::queued_points.clear();
+        MAPBUFFER.clear();
+        clear_overmaps();
+        get_map().load( tripoint_abs_sm::zero, false, false );
+        setup_clean_test_world();
+    } );
+
+    setup_clean_test_world();
+    MAPBUFFER.clear();
+    clear_overmaps();
+
+    map &here = get_map();
+    const tripoint_abs_omt shaft_omt( 270, 270, 0 );
+    prefill_field_ring( shaft_omt );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        overmap_buffer.ter_set( { shaft_omt.xy(), z },
+                                oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+    }
+    overmap_buffer.ter_set( { shaft_omt.xy(), 0 }, oter_id( "LIXA_surface_2a_north" ) );
+    overmap_buffer.ter_set( { shaft_omt.xy(), -1 }, oter_id( "LIXA_stairshaft_1c_north" ) );
+    overmap_buffer.ter_set( { shaft_omt.xy(), -2 }, oter_id( "LIXA_stairshaft_2c_north" ) );
+    overmap_buffer.ter_set( { shaft_omt.xy(), -3 }, oter_id( "LIXA_workfloor_2a_north" ) );
+
+    const tripoint_abs_sm load_origin =
+        project_to<coords::sm>( shaft_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    here.load( load_origin, true, false );
+
+    // Transparent shaft floor must cascade downward across deferred underground levels.
+    CHECK( omt_z_has_non_deferred( { shaft_omt.xy(), 0 } ) );
+    CHECK( omt_z_has_non_deferred( { shaft_omt.xy(), -1 } ) );
+    CHECK( omt_z_has_non_deferred( { shaft_omt.xy(), -2 } ) );
+    CHECK( omt_z_has_non_deferred( { shaft_omt.xy(), -3 } ) );
+
+    // Reloading with only z=0 resident (transparent shaft floor) must cascade missing levels.
+    const tripoint_abs_omt saved_shaft_omt( 274, 270, 0 );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        overmap_buffer.ter_set( { saved_shaft_omt.xy(), z },
+                                oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+    }
+    overmap_buffer.ter_set( { saved_shaft_omt.xy(), 0 }, oter_id( "LIXA_surface_2a_north" ) );
+    overmap_buffer.ter_set( { saved_shaft_omt.xy(), -1 }, oter_id( "LIXA_stairshaft_1c_north" ) );
+    overmap_buffer.ter_set( { saved_shaft_omt.xy(), -2 }, oter_id( "LIXA_stairshaft_2c_north" ) );
+    overmap_buffer.ter_set( { saved_shaft_omt.xy(), -3 }, oter_id( "LIXA_workfloor_2a_north" ) );
+    const tripoint_abs_sm saved_shaft_sm = project_to<coords::sm>( saved_shaft_omt );
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            MAPBUFFER.generate_uniform( saved_shaft_sm + point_rel_sm{ gx, gy },
+                                        ter_str_id( "t_infinite_shaft_rooved" ) );
+        }
+    }
+    REQUIRE( ccb::domains::maps::restore_saved_omt_missing_levels_without_mapgen(
+                 here, MAPBUFFER, saved_shaft_omt, 0 ) );
+    CHECK( omt_z_has_non_deferred( { saved_shaft_omt.xy(), -1 } ) );
+    CHECK( omt_z_has_non_deferred( { saved_shaft_omt.xy(), -2 } ) );
+    CHECK( omt_z_has_non_deferred( { saved_shaft_omt.xy(), -3 } ) );
+
+    // map::rotate must rotate queued_points once and preserve unrelated OMTs and Z-levels.
+    tinymap rot_map( &g->runtime() );
+    rot_map.load( shaft_omt, false, false );
+    const tripoint_abs_ms local_pt = rot_map.get_abs( tripoint_omt_ms( 6, 1, 0 ) );
+    const tripoint_abs_ms other_z_pt = rot_map.get_abs( tripoint_omt_ms( 6, 1, -3 ) );
+    const tripoint_abs_ms other_pt =
+        project_to<coords::ms>( tripoint_abs_omt( shaft_omt.xy() + point( 5, 5 ), 0 ) );
+    ccb::internal::mapgen_split::queued_points.clear();
+    ccb::internal::mapgen_split::queued_points["target"] = local_pt;
+    ccb::internal::mapgen_split::queued_points["other_z"] = other_z_pt;
+    ccb::internal::mapgen_split::queued_points["other"] = other_pt;
+    ccb::domains::maps::rotate( *rot_map.cast_to_map(), 1 );
+    const tripoint_abs_ms expected_pt =
+        rot_map.get_abs( tripoint_omt_ms( point_omt_ms( 6, 1 ).rotate( 1, { SEEX * 2, SEEY * 2 } ), 0 ) );
+    CHECK( ccb::internal::mapgen_split::queued_points.count( "other" ) == 1 );
+    CHECK( ccb::internal::mapgen_split::queued_points["other"] == other_pt );
+    CHECK( ccb::internal::mapgen_split::queued_points.count( "other_z" ) == 1 );
+    CHECK( ccb::internal::mapgen_split::queued_points["other_z"] == other_z_pt );
+    CHECK( ccb::internal::mapgen_split::queued_points["target"] == expected_pt );
+
+    // teleport_to_point must materialize a deferred lazy-Z destination before collision check.
+    const tripoint_abs_omt tower_omt( 290, 290, 0 );
+    prefill_field_ring( tower_omt );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        overmap_buffer.ter_set( { tower_omt.xy(), z },
+                                oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+    }
+    overmap_buffer.ter_set( { tower_omt.xy(), 0 }, oter_id( "apartments_con_tower_110_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 1 }, oter_id( "apartments_con_tower_111_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 2 }, oter_id( "apartments_con_tower_113_south" ) );
+    const tripoint_abs_sm tower_load =
+        project_to<coords::sm>( tower_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    here.load( tower_load, true, false );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 2 } ) );
+    const tripoint_bub_ms dest_bub( HALF_MAPSIZE_X + 6, HALF_MAPSIZE_Y + 6, 2 );
+    CHECK( teleport::teleport_to_point(
+               get_player_character(), dest_bub, false, false, false, true, false ) );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 2 } ) );
 }

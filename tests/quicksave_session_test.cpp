@@ -195,4 +195,14 @@ TEST_CASE( "dimension_rollback_restores_the_last_complete_world_save", "[save][d
     CHECK( read_state( character_file ) == "new" );
     CHECK( read_state( map_file ) == "new" );
     CHECK_FALSE( save_snapshot::dimension_rollback_exists( world_dir ) );
+
+    // Transient *.tmp files must be skipped by dimension rollback snapshots.
+    const std::filesystem::path tmp_file = world_root / std::filesystem::u8path( "pending.tmp" );
+    std::ofstream( tmp_file ) << "partial";
+    REQUIRE( save_snapshot::make_dimension_rollback( world_dir, "survivor", 3 ) );
+    std::filesystem::remove( tmp_file );
+    write_state( "after_clear" );
+    REQUIRE( save_snapshot::restore_dimension_rollback( world_dir ) );
+    CHECK( read_state( character_file ) == "new" );
+    CHECK_FALSE( std::filesystem::exists( tmp_file ) );
 }

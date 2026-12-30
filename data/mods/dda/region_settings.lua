@@ -11,7 +11,7 @@ content.add(content.RegionSettings {
     forest_trails = "default",
     highways = "default",
     place_railroads = true,
-    place_railroads_before_roads = true,
+    place_railroads_before_roads = false,
     cities = "default",
     map_extras = "default",
     terrain_furniture = "default",

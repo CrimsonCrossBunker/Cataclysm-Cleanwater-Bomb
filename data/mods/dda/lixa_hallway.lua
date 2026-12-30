@@ -18,18 +18,103 @@ local function set_number(actor, key, value)
     checked(variables.set(actor, key, value, { include_before = false }))
 end
 
-local function point(key)
-    return checked(variables.get_global_tripoint(key)).value or services.coords.tripoint_abs_ms(0, 0, 0)
+local function rotate_omt_offset(x, y, rotation)
+    local r = (rotation or 0) % 4
+    if r == 1 then
+        return 23 - y, x
+    elseif r == 2 then
+        return 23 - x, 23 - y
+    elseif r == 3 then
+        return y, 23 - x
+    end
+    return x, y
+end
+
+local function locate_lixa_omt(origin_omt, terrain_type, z)
+    local match_type = services.enums.value("OtMatchType", "type")
+    local target = services.overmap.find_target(
+        origin_omt,
+        { terrain = terrain_type, match = match_type },
+        { z = z, min_distance = 0, fallback_to_origin = false }
+    )
+    if not target then
+        return nil, 0
+    end
+    local token = services.overmap.tile_token(target)
+    local rotation = 0
+    if token and token.ok and token.value then
+        local snap = services.overmap.tile_snapshot(token.value)
+        if snap and snap.ok and snap.value and snap.value.rotation then
+            rotation = snap.value.rotation
+        end
+    end
+    return target, rotation
+end
+
+local function set_lixa_global(key, pos)
+    checked(variables.set_global(key, pos, { include_before = false }))
+end
+
+local function compute_lixa_tp_points(origin_omt)
+    local coords = services.coords
+    local a_omt, a_rot = locate_lixa_omt(origin_omt, "LIXA_device_unfolded_A", -8)
+    if a_omt then
+        local base = a_omt:project_to("ms")
+        set_lixa_global("LIXA_unfold_A", coords.tripoint_abs_ms(base.x, base.y, -8))
+        for k = 1, 16 do
+            local ox, oy = rotate_omt_offset(5 + k, 1, a_rot)
+            set_lixa_global("LIXA_forward_tp_" .. k, coords.tripoint_abs_ms(base.x + ox, base.y + oy, -8))
+        end
+    end
+
+    local b_omt, b_rot = locate_lixa_omt(origin_omt, "LIXA_device_unfolded_B", -8)
+    if b_omt then
+        local base = b_omt:project_to("ms")
+        set_lixa_global("LIXA_unfold_B", coords.tripoint_abs_ms(base.x, base.y, -8))
+        for k = 1, 16 do
+            local ox, oy = rotate_omt_offset(5 + k, 22, b_rot)
+            set_lixa_global("LIXA_back_tp_" .. k, coords.tripoint_abs_ms(base.x + ox, base.y + oy, -8))
+        end
+    end
+
+    local c3_omt, c3_rot = locate_lixa_omt(origin_omt, "LIXA_device_3", -4)
+    if c3_omt then
+        local base = c3_omt:project_to("ms")
+        set_lixa_global("LIXA_chamber_3", coords.tripoint_abs_ms(base.x, base.y, -4))
+        local ox, oy = rotate_omt_offset(9, 13, c3_rot)
+        set_lixa_global("LIXA_return_tp", coords.tripoint_abs_ms(base.x + ox, base.y + oy, -4))
+    end
+end
+
+local function point(key, actor)
+    local res = checked(variables.get_global_tripoint(key))
+    if res.value ~= nil then
+        return res.value
+    end
+    if actor ~= nil then
+        local snap = checked(services.creatures.snapshot(actor))
+        compute_lixa_tp_points(snap.position:project_to("omt"))
+        return checked(variables.get_global_tripoint(key)).value
+    end
+    return nil
 end
 
 local function update_map(key, update_id)
-    local target = checked(services.overmap.tile_token(point(key):project_to("omt")))
+    local pos = point(key)
+    if pos == nil then
+        return
+    end
+    local target = checked(services.overmap.tile_token(pos:project_to("omt")))
     local update = checked(services.mapgen.update_token(services.types.id("update_mapgen", update_id)))
     checked(services.mapgen.run_update(target, update))
 end
 
 local function teleport(actor, key)
-    return checked(services.relocation.teleport_creature(actor, point(key), { force = true }))
+    local dest = point(key, actor)
+    if dest == nil then
+        return { accepted = false, handle = actor }
+    end
+    return checked(services.relocation.teleport_creature(actor, dest, { force = true }))
 end
 
 hooks.define {
@@ -177,7 +262,7 @@ local corridor_locations = {
     { "LIXA_chamber_1", "LIXA_device_1", -4 },
     { "LIXA_chamber_2", "LIXA_device_2", -4 },
     { "LIXA_chamber_3", "LIXA_device_3", -4 },
-    { "LIXA_workfloor_NW", "LIXA_workfloor_1a", -4 },
+    { "LIXA_workfloor_NW", "LIXA_workfloor_1a", -3 },
     { "LIXA_workfloor_NE", "LIXA_workfloor_2a", -3 },
     { "LIXA_workfloor_SW", "LIXA_workfloor_1b", -3 },
     { "LIXA_workfloor_SE", "LIXA_workfloor_2b", -3 },
@@ -189,11 +274,14 @@ local corridor_locations = {
 
 local function remember_corridor_locations(actor)
     local origin = checked(services.creatures.snapshot(actor)).position:project_to("omt")
+    compute_lixa_tp_points(origin)
     for _, location in ipairs(corridor_locations) do
-        local target = services.overmap.find_target(origin, location[2], { z = 0, min_distance = 0 })
-        local found = services.world.find_location(target:project_to("ms")).position
-        local position = coordinates.tripoint_abs_ms(found.x, found.y, location[3])
-        checked(variables.set_global(location[1], position, { include_before = false }))
+        local target = locate_lixa_omt(origin, location[2], location[3])
+        if target then
+            local base = target:project_to("ms")
+            local position = coordinates.tripoint_abs_ms(base.x, base.y, location[3])
+            set_lixa_global(location[1], position)
+        end
     end
 end
 
@@ -210,7 +298,6 @@ hooks.define {
     run = function(p)
         local actor = p.actor
         local index = p.index
-        local trap_tile = services.world.to_bubble(p.position)
         set_number(actor, "LIXA_entry", index)
         local place = checked(variables.get_global_string("place_name"))
         local name = place.exists and place.value or ccb.services.translate("Infinite Corridor")
@@ -219,17 +306,17 @@ hooks.define {
             permanent = true, intensity = 1,
         })
         if not applied.ok and applied.error.code ~= "rejected" then error(applied.error.message) end
+        remember_corridor_locations(actor)
         actor = teleport(actor, "LIXA_forward_tp_" .. index).handle
         if actor.subtype == "avatar" then
             show_notice(ccb.services.translate("You step into a space that unfolds around you, becoming endless and completely flat.  Every side of every surface is on display.  You look down at your hands; you can see the front, the back, the insides and outsides of every vein and bone, all in the same place on one surface.  You can't imagine what has happened to your eyes to let you understand what you are seeing.  Or your brain."))
         end
         set_number(actor, "LIXA_unfold_level", 0)
         set_number(actor, "LIXA_hallway_direction", 2)
-        remember_corridor_locations(actor)
         if is_character(actor) then recorder.capture(actor) end
 
-        -- The native trap action consumes its original bubble tile after running the trigger.
-        services.world.remove_trap(services.world.to_absolute(trap_tile))
+        -- The native trap action consumes its original tile after running the trigger.
+        services.world.remove_trap(p.position)
         return false
     end,
 }
@@ -277,8 +364,8 @@ hooks.define {
 
 local shutdown_locations = {
     "LIXA_chamber_1", "LIXA_chamber_2", "LIXA_chamber_3",
-    "LIXA_workfloor_1a", "LIXA_workfloor_1b", "LIXA_workfloor_2a", "LIXA_workfloor_2b",
-    "LIXA_surface_1a", "LIXA_surface_1b", "LIXA_surface_2a", "LIXA_surface_2b",
+    "LIXA_workfloor_NW", "LIXA_workfloor_NE", "LIXA_workfloor_SW", "LIXA_workfloor_SE",
+    "LIXA_surface_NW", "LIXA_surface_NE", "LIXA_surface_SW", "LIXA_surface_SE",
 }
 
 hooks.define {

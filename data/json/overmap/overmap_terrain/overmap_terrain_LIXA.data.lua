@@ -7,7 +7,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -17,7 +16,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -27,7 +25,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -37,7 +34,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "none",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -47,7 +43,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -60,7 +55,6 @@ ccb.content.define_overmap_terrain {
     symbol = "l",
     color = "light_gray",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -70,7 +64,6 @@ ccb.content.define_overmap_terrain {
     symbol = "L",
     color = "light_blue",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -80,7 +73,6 @@ ccb.content.define_overmap_terrain {
     symbol = "L",
     color = "light_blue",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }
 
 ccb.content.define_overmap_terrain {
@@ -90,5 +82,4 @@ ccb.content.define_overmap_terrain {
     symbol = "!",
     color = "white",
     see_cost = "full_high",
-    flags = { "NO_ROTATE" },
 }

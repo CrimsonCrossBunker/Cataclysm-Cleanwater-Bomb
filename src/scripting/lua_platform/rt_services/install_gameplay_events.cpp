@@ -51,8 +51,8 @@ void require_option_id( std::string_view id )
         !std::all_of(
             id.begin(), id.end(),
     []( const unsigned char ch ) {
-        return ch >= 0x20U && ch != 0x7fU;
-    } ) ) {
+    return ch >= 0x20U && ch != 0x7fU;
+} ) ) {
         throw std::invalid_argument(
             "services.gameplay.options requires a 1..256 byte "
             "non-control option id" );
@@ -60,7 +60,7 @@ void require_option_id( std::string_view id )
 }
 
 sol::table option_snapshot( sol::state_view state, const std::string &id,
-                          options_manager *opts )
+                            options_manager *opts )
 {
     if( opts == nullptr ) {
         throw std::runtime_error( "services.gameplay.options requires an active game" );
@@ -153,10 +153,12 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
     const auto resolve_current_world = [weak]() -> const WORLD * {
         const std::shared_ptr<runtime> owner = weak.lock();
         ccb::sim::WorldRuntime *rt = owner ? owner->world_runtime : nullptr;
-        if( rt == nullptr ) {
+        if( rt == nullptr )
+        {
             return nullptr;
         }
-        if( rt->current_world() != nullptr ) {
+        if( rt->current_world() != nullptr )
+        {
             return rt->current_world();
         }
         return rt->worlds() != nullptr ? rt->worlds()->current_world : nullptr;
@@ -179,7 +181,8 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
         const std::vector<mod_id> &order = cur_world->active_mod_order;
         return std::find( order.begin(), order.end(), requested ) != order.end();
     } );
-    mods.set_function( "is_active_in_world", [require_read, resolve_current_world]( const std::string & id ) {
+    mods.set_function( "is_active_in_world", [require_read,
+    resolve_current_world]( const std::string & id ) {
         require_read();
         if( id.empty() || id.size() > 256 || id.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
@@ -221,7 +224,7 @@ void install_gameplay_options( sol::state &lua, sol::table &gameplay,
     const auto runtime_options = [weak]() -> options_manager * {
         const std::shared_ptr<runtime> owner = weak.lock();
         return ( owner && owner->world_runtime != nullptr ) ?
-               owner->world_runtime->options() : nullptr;
+        owner->world_runtime->options() : nullptr;
     };
     sol::table gameplay_options = lua.create_table();
     gameplay_options.set_function(
@@ -309,7 +312,7 @@ void install_environment_dimensions( sol::table &environment,
             !std::all_of(
                 dimension.begin(), dimension.end(),
         []( const unsigned char ch ) {
-            return std::isalnum( ch ) || ch == '_' || ch == '-';
+        return std::isalnum( ch ) || ch == '_' || ch == '-';
         } ) ) {
             throw std::invalid_argument(
                 "services.gameplay.environment.clear_saved_dimension requires a safe 1..128 byte dimension id" );
@@ -326,6 +329,7 @@ void install_environment_dimensions( sol::table &environment,
             std::filesystem::is_directory( native_target );
         std::uintmax_t removed = 0;
         if( existed ) {
+            rt->sim_ops()->ensure_dimension_rollback_snapshot();
             removed = std::filesystem::remove_all(
                           native_target );
         }
@@ -399,9 +403,9 @@ void install_environment_spatial( sol::table &environment,
         }
         map &here = resolve_environment_map( weak );
         const tripoint_bub_ms first = here.get_bub( require_environment_absolute_position(
-                from, "services.gameplay.environment.line_of_sight" ) );
+                                          from, "services.gameplay.environment.line_of_sight" ) );
         const tripoint_bub_ms second = here.get_bub( require_environment_absolute_position(
-                to, "services.gameplay.environment.line_of_sight" ) );
+                                           to, "services.gameplay.environment.line_of_sight" ) );
         return here.sees( first, second, static_cast<int>( native_range ),
                           with_fields.value_or( true ) );
     } );

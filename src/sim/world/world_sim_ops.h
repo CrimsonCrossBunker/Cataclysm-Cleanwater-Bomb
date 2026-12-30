@@ -115,6 +115,7 @@ class IWorldSimOps
             const item_location *items, std::size_t item_count,
             const std::optional<protocol::world_coord> &item_travellers_location,
             vehicle *veh ) = 0;
+        virtual void ensure_dimension_rollback_snapshot() = 0;
         virtual void knockback( const protocol::world_coord &src,
                                 const protocol::world_coord &dst,
                                 int force, int stun, int dam_mult ) = 0;

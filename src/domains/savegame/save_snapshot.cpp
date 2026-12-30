@@ -95,9 +95,11 @@ bool copy_tree( const std::filesystem::path &src_dir,
                 return false;
             }
         } else if( iter->is_regular_file() ) {
-            // Atomic save writes use short-lived *.temp files which can be renamed between
+            // Atomic save writes use short-lived *.temp / *.tmp files which can be renamed between
             // directory traversal and copy.  They are never part of a completed save.
-            if( entry.extension() == std::filesystem::u8path( ".temp" ) ) {
+            const std::filesystem::path ext = entry.extension();
+            if( ext == std::filesystem::u8path( ".temp" ) ||
+                ext == std::filesystem::u8path( ".tmp" ) ) {
                 continue;
             }
             if( !assure_dir_exist( dst.parent_path() ) ) {

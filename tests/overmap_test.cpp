@@ -414,6 +414,58 @@ TEST_CASE( "build_connection_start_tile_with_invalid_prev_dir_does_not_rotate_in
     CHECK( om_lines::has_segment( start_ter->get_line(), om_direction::type::east ) );
 }
 
+TEST_CASE( "local_road_crosses_railroad_and_preserves_existing_crossing",
+           "[overmap][overmap_connection][railroad]" )
+{
+    std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
+    for( int x = 10; x <= 30; ++x ) {
+        for( int y = 10; y <= 30; ++y ) {
+            om->ter_set( tripoint_om_omt( x, y, 0 ), oter_id( "field" ) );
+        }
+    }
+    const overmap_connection &road = *overmap_connection_id( "local_road" );
+    const overmap_connection &rail = *overmap_connection_id( "local_railroad" );
+
+    // Straight N-S railroad at x=20.
+    for( int y = 12; y <= 28; ++y ) {
+        om->ter_set( tripoint_om_omt( 20, y, 0 ), oter_id( "railroad_ns" ) );
+    }
+    const pf::directed_path<point_om_omt> road_path =
+        om->lay_out_connection( road, point_om_omt( 16, 20 ), point_om_omt( 24, 20 ), 0, false );
+    REQUIRE_FALSE( road_path.nodes.empty() );
+    om->build_connection( road, road_path, 0 );
+    const oter_id crossed = om->ter( tripoint_om_omt( 20, 20, 0 ) );
+    CHECK( crossed->type_is( oter_type_str_id( "railroad_level_crossing" ) ) );
+    CHECK( om_direction::are_parallel( crossed->get_dir(), om_direction::type::north ) );
+    CHECK( om_lines::has_segment( om->ter( tripoint_om_omt( 19, 20, 0 ) )->get_line(),
+                                  om_direction::type::east ) );
+    CHECK( om_lines::has_segment( om->ter( tripoint_om_omt( 21, 20, 0 ) )->get_line(),
+                                  om_direction::type::west ) );
+
+    // Existing railroad_level_crossing_north must be traversed E-W without overwriting,
+    // and rejected when traversed N-S.
+    om->ter_set( tripoint_om_omt( 20, 25, 0 ), oter_id( "railroad_level_crossing_north" ) );
+    om->ter_set( tripoint_om_omt( 19, 25, 0 ), oter_id( "field" ) );
+    om->ter_set( tripoint_om_omt( 21, 25, 0 ), oter_id( "field" ) );
+    const pf::directed_path<point_om_omt> ew_path =
+        om->lay_out_connection( road, point_om_omt( 19, 25 ), point_om_omt( 21, 25 ), 0, false );
+    REQUIRE_FALSE( ew_path.nodes.empty() );
+    om->build_connection( road, ew_path, 0 );
+    CHECK( om->ter( tripoint_om_omt( 20, 25, 0 ) ) == oter_id( "railroad_level_crossing_north" ) );
+
+    // Railroad must not overwrite a 4-way road intersection.
+    for( int x = 12; x <= 28; ++x ) {
+        om->ter_set( tripoint_om_omt( x, 15, 0 ), oter_id( "field" ) );
+    }
+    om->ter_set( tripoint_om_omt( 20, 15, 0 ), oter_id( "road_nesw" ) );
+    const pf::directed_path<point_om_omt> rail_path =
+        om->lay_out_connection( rail, point_om_omt( 17, 15 ), point_om_omt( 23, 15 ), 0, false );
+    for( const auto &node : rail_path.nodes ) {
+        CHECK( node.pos != point_om_omt( 20, 15 ) );
+    }
+    CHECK( om->ter( tripoint_om_omt( 20, 15, 0 ) ) == oter_id( "road_nesw" ) );
+}
+
 TEST_CASE( "enumerate_items", "[.]" )
 {
     for( const itype *id : Item_factory::find(

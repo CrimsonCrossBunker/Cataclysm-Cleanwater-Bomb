@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
 #include "domains/map/map_lazy_z.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/game/world_ops.h"
@@ -232,6 +233,7 @@ bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_des
                                   _( "Could not flush pending saves before dimension travel." ) );
         return false;
     }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return false;

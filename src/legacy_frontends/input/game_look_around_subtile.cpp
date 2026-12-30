@@ -20,6 +20,7 @@
 #include "domains/game/view_action.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
 #include "domains/creatures/monster.h"
@@ -308,6 +309,8 @@ void handle_look_around_level( look_around_state &st, int dz )
     if( !st.here.ensure_z_in_window( tripoint_bub_ms( st.center.xy(), next_z ) ) ) {
         return;
     }
+    ccb::domains::maps::materialize_deferred_around_focus(
+        st.here, tripoint_bub_ms( st.center.xy(), next_z ), 2, true );
     st.lp.z() = clamp( st.lp.z() + dz, st.min_levz, st.max_levz );
     st.center.z() = next_z;
 

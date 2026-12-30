@@ -11,6 +11,7 @@ extern "C" {
 }
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
@@ -171,6 +172,70 @@ TEST_CASE( "lua_platform_overmap_target_search_retries_with_generation_and_retur
     CHECK( missing_diagnostic.find( "Unable to find and assign mission target __missing_platform_test_terrain__" )
            != std::string::npos );
     CHECK( native_target == platform_target );
+}
+
+TEST_CASE( "lixa_rotation_enabled_and_find_target_creates_inner_cabins_at_surface",
+           "[lua][platform][overmap][lixa]" )
+{
+    const overmap_special_id lixa_id( "physics_lab_LIXA" );
+    REQUIRE( lixa_id.is_valid() );
+    CHECK( lixa_id.obj().is_rotatable() );
+    CHECK( oter_id( "LIXA_surface_1a_north" )->is_rotatable() );
+    CHECK( oter_id( "LIXA_device_unfolded_A_north" )->is_rotatable() );
+    CHECK( oter_id( "LIXA_device_3_north" )->is_rotatable() );
+
+    const overmap_special_id cabin_id( "inner_cabins_cabin" );
+    REQUIRE( cabin_id.is_valid() );
+    // Verify finding with create_special = true and z = 0 creates inner_cabins_cabin
+    // at z = 0 even when initiated from underground (z = -1).
+    platform_overmap_travel_fixture fixture( 840, 80 );
+    REQUIRE( fixture.edit_ready );
+    const oter_id inner_cabins_ter( "inner_cabins" );
+    REQUIRE( inner_cabins_ter.is_valid() );
+    struct ter_backup {
+        tripoint_om_omt local;
+        oter_id terrain;
+    };
+    std::vector<ter_backup> backups;
+    // Paint an ungenerated patch away from the avatar bubble so place_special can run.
+    const int base_x = fixture.source_local.x() < OMAPX / 2 ?
+                       fixture.source_local.x() + 15 : fixture.source_local.x() - 45;
+    const int base_y = fixture.source_local.y() < OMAPY / 2 ?
+                       fixture.source_local.y() + 15 : fixture.source_local.y() - 45;
+    for( int dx = 0; dx < 30; ++dx ) {
+        for( int dy = 0; dy < 30; ++dy ) {
+            const tripoint_om_omt loc( base_x + dx, base_y + dy, 0 );
+            if( !overmap::inbounds( loc ) || fixture.source_overmap->is_omt_generated( loc ) ) {
+                continue;
+            }
+            backups.push_back( { loc, fixture.source_overmap->ter( loc ) } );
+            fixture.source_overmap->ter_set( loc, inner_cabins_ter );
+        }
+    }
+    const on_out_of_scope restore_backups( [&]() {
+        for( const ter_backup &b : backups ) {
+            fixture.source_overmap->ter_set( b.local, b.terrain );
+        }
+    } );
+    const tripoint_abs_omt underground_origin( fixture.source_omt.xy(), -1 );
+    const sol::protected_function find_target = fixture.overmap_api()["find_target"];
+    sol::table options = fixture.lua.create_table();
+    options["special"] = cata::lua_platform::script_game_id(
+                             "overmap_special", "inner_cabins_cabin" );
+    options["create_special"] = true;
+    options["fallback_to_origin"] = false;
+    options["z"] = 0;
+    const sol::protected_function_result result =
+        find_target( cata::lua_platform::script_tripoint_coord::from_native(
+                         coords::origin::abs, coords::scale::overmap_terrain,
+                         underground_origin.raw() ),
+                     "inner_cabins_cabin", options );
+    REQUIRE( result.valid() );
+    REQUIRE( result.get_type() == sol::type::userdata );
+    const tripoint_abs_omt found(
+        result.get<cata::lua_platform::script_tripoint_coord>().to_native() );
+    CHECK( found.z() == 0 );
+    CHECK( overmap_buffer.ter( found )->type_is( oter_type_str_id( "inner_cabins_cabin" ) ) );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM

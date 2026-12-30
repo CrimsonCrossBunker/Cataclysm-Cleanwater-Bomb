@@ -3,6 +3,7 @@
 #include "domains/systems/rng.h"
 #include "domains/npc/npc.h"
 #include "domains/map/map.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -349,6 +350,35 @@ static std::optional<tripoint_abs_ms> select_random_location_around(
     return std::nullopt;
 }
 
+static void materialize_search_area(
+    map &here, const tripoint_abs_ms &origin,
+    const location_search_options &options )
+{
+    if( !here.inbounds_z( origin.z() ) ) {
+        return;
+    }
+    const int search_ms = std::max( options.max_radius, options.target_max_radius );
+    const int omt_radius = std::max( 0, ( search_ms + SEEX * 2 - 1 ) / ( SEEX * 2 ) );
+    const tripoint_abs_omt origin_omt = project_to<coords::omt>( origin );
+    const tripoint_abs_sm abs_sub = here.get_abs_sub();
+    const int max_grid = here.getmapsize() - 1;
+    const point_abs_omt min_omt =
+        project_to<coords::omt>( tripoint_abs_sm( abs_sub.xy(), origin.z() ) ).xy();
+    const point_abs_omt max_omt =
+        project_to<coords::omt>(
+            tripoint_abs_sm( abs_sub.xy() + point( max_grid, max_grid ), origin.z() ) ).xy();
+    const int x0 = std::max( min_omt.x(), origin_omt.x() - omt_radius );
+    const int x1 = std::min( max_omt.x(), origin_omt.x() + omt_radius );
+    const int y0 = std::max( min_omt.y(), origin_omt.y() - omt_radius );
+    const int y1 = std::min( max_omt.y(), origin_omt.y() + omt_radius );
+    for( int ox = x0; ox <= x1; ++ox ) {
+        for( int oy = y0; oy <= y1; ++oy ) {
+            ccb::domains::maps::materialize_deferred_omt_z(
+                here, tripoint_abs_omt( ox, oy, origin.z() ) );
+        }
+    }
+}
+
 sol::table find_world_location(
     sol::this_state lua,
     ccb::sim::WorldRuntime *world,
@@ -393,6 +423,7 @@ sol::table find_world_location(
         selected_map = distant_map.get();
     }
     map &here = *selected_map;
+    materialize_search_area( here, origin, options );
     const bool spawned_nonlocal_monsters =
         distant &&
         ( selector.kind == location_selector_kind::monster ||

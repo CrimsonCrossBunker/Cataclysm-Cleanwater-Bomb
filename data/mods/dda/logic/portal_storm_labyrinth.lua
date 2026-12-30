@@ -29,7 +29,7 @@ local function ensure_safehouse_enclosure(actor)
     if not helpers.var_exists(actor, "safehouse_floor_portal_enclosure") then
         local pos = helpers.find_location(actor, {
             om_sel = "labyrinth_safehouse",
-            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_safehouse") },
+            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_safehouse"), create_special = true, z = 0 },
             wsel = { kind = "furniture", id = helpers.safe_id("furniture", "f_exodii_floor_portal_enclosure") },
             wopts = { target_max_radius = 250 },
         })
@@ -151,7 +151,7 @@ hooks.define {
         if helpers.prob(1, 5) and helpers.var_str(actor, "ls_used_holographic_shard") ~= "yes" then
             local loc = helpers.find_location(actor, {
                 om_sel = "labyrinth_hall",
-                om_opts = { special = helpers.safe_id("overmap_special", "labyrinthine_structure"), search_range = 20, min_distance = 5, random = true },
+                om_opts = { special = helpers.safe_id("overmap_special", "labyrinthine_structure"), create_special = true, search_range = 20, min_distance = 5, random = true },
             })
             if loc then
                 helpers.set_global("LS_STRING_DIMENSION_ENCOUNTER_LOC", loc)
@@ -241,7 +241,7 @@ hooks.define {
         travel_dimension("netherum_labyrinth", actor, "Zwoink.", "Nope!")
         local dst = helpers.find_location(actor, {
             om_sel = "labyrinth_string_dimension_tunnel_start",
-            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_string_dimension_tunnel") },
+            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_string_dimension_tunnel"), create_special = true, z = 0 },
             wsel = { kind = "furniture", id = helpers.safe_id("furniture", "f_exodii_lamp_string_warped") },
             wopts = { target_max_radius = 24 },
         })
@@ -254,7 +254,7 @@ local function enter_labyrinth_hall(actor)
     travel_dimension("netherum_labyrinth", actor, "Zwoink.", "Nope!")
     local portal = helpers.find_location(actor, {
         om_sel = "labyrinth_entrance",
-        om_opts = { special = helpers.safe_id("overmap_special", "labyrinthine_structure") },
+        om_opts = { special = helpers.safe_id("overmap_special", "labyrinthine_structure"), create_special = true, z = 0 },
         wsel = { kind = "furniture", id = helpers.safe_id("furniture", "f_scrap_antenna") },
         wopts = { target_max_radius = 24 },
         adj = { dx = 1 },
@@ -281,7 +281,7 @@ hooks.define {
         services.relocation.travel_to_dimension("netherum_labyrinth_safehouse", { npc_travel_radius = 0, npc_travel_filter = "none" })
         local dst = helpers.find_location(actor, {
             om_sel = "labyrinth_safehouse",
-            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_safehouse") },
+            om_opts = { special = helpers.safe_id("overmap_special", "labyrinth_safehouse"), create_special = true, z = 0 },
             wsel = { kind = "furniture", id = helpers.safe_id("furniture", "f_exodii_floor_portal_enclosure") },
             wopts = { target_max_radius = 100 },
         })

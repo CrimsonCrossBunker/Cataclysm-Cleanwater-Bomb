@@ -33,6 +33,7 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/map/deployed_furniture.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
@@ -362,6 +363,7 @@ int _choose_elevator_destz( map &here, tripoint_bub_ms const &examp,
         return 0;
     }
     overmapbuffer &omb = *here.world()->overmaps();
+    ccb::domains::maps::materialize_deferred_omt_all_z( here, this_omt );
     struct floor_entry {
         int retval = 0;
         bool enabled = true;

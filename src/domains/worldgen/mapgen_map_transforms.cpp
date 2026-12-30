@@ -44,6 +44,52 @@ static const trap_str_id tr_hum( "tr_hum" );
 static const trap_str_id tr_shadow( "tr_shadow" );
 static const trap_str_id tr_snake( "tr_snake" );
 
+namespace
+{
+void rotate_queued_points( map &map_self, const tripoint_abs_omt &abs_omt,
+                           const tripoint_abs_sm &abs_sub, int turns )
+{
+    std::unordered_map<std::string, tripoint_abs_ms> temp_points =
+        ccb::internal::mapgen_split::queued_points;
+    ccb::internal::mapgen_split::queued_points.clear();
+    for( const std::pair<const std::string, tripoint_abs_ms> &queued_point : temp_points ) {
+        const point_abs_omt queued_point_omt( project_to<coords::omt>( queued_point.second.xy() ) );
+
+        if( queued_point_omt != abs_omt.xy() || ( queued_point.second.z() != abs_sub.z() &&
+                !map_self.supports_zlevels() ) ) {
+            ccb::internal::mapgen_split::queued_points.emplace( queued_point );
+            continue;
+        }
+        const point_abs_sm queued_point_sm( project_to<coords::sm>( queued_point.second.xy() ) );
+        const point_bub_ms queued_point_bub( map_self.get_bub( queued_point.second.xy() ) );
+        point_bub_ms old( queued_point_bub.x() % SEEX, queued_point_bub.y() % SEEY );
+
+        if( queued_point_sm.x() % 2 != 0 ) {
+            old.x() += SEEX;
+        }
+        if( queued_point_sm.y() % 2 != 0 ) {
+            old.y() += SEEY;
+        }
+        const point_bub_ms new_pos( old.rotate( turns, { SEEX * 2, SEEY * 2 } ) );
+        ccb::internal::mapgen_split::queued_points[queued_point.first] =
+            map_self.get_abs( tripoint_bub_ms( new_pos, queued_point.second.z() ) );
+    }
+}
+
+template<typename Fn>
+void for_each_rubble_in_radius( map &map_self, const point_bub_ms &c, int radius, const Fn &fn )
+{
+    for( int i = c.x() - radius; i <= c.x() + radius; i++ ) {
+        for( int j = c.y() - radius; j <= c.y() + radius; j++ ) {
+            const point_bub_ms pt( i, j );
+            if( map_self.furn( pt ) == ccb::internal::mapgen_split::furn_f_rubble ) {
+                fn( pt );
+            }
+        }
+    }
+}
+} // namespace
+
 void ccb::domains::maps::rotate( map &map_self,  int turns )
 {
     if( map_self.getmapsize() != 2 ) {
@@ -141,32 +187,8 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
             }
         }
         ccb::domains::maps::rebuild_vehicle_level_caches( map_self );
-
-        std::unordered_map<std::string, tripoint_abs_ms> temp_points =
-            ccb::internal::mapgen_split::queued_points;
-        ccb::internal::mapgen_split::queued_points.clear();
-        for( std::pair<const std::string, tripoint_abs_ms> &queued_point : temp_points ) {
-            const point_abs_omt queued_point_omt( project_to<coords::omt>( queued_point.second.xy() ) );
-
-            if( queued_point_omt != abs_omt.xy() || ( queued_point.second.z() != abs_sub.z() &&
-                    !map_self.supports_zlevels() ) ) {
-                continue;
-            }
-            const point_abs_sm queued_point_sm( project_to<coords::sm>( queued_point.second.xy() ) );
-            const point_bub_ms queued_point_bub( map_self.get_bub( queued_point.second.xy() ) );
-            point_bub_ms old( queued_point_bub.x() % SEEX, queued_point_bub.y() % SEEY );
-
-            if( queued_point_sm.x() % 2 != 0 ) {
-                old.x() += SEEX;
-            }
-            if( queued_point_sm.y() % 2 != 0 ) {
-                old.y() += SEEY;
-            }
-            const point_bub_ms new_pos( old.rotate( turns, {SEEX * 2, SEEY * 2} ) );
-            ccb::internal::mapgen_split::queued_points[queued_point.first] =
-                map_self.get_abs( tripoint_bub_ms( new_pos, queued_point.second.z() ) );
-        }
     }
+    rotate_queued_points( map_self, abs_omt, abs_sub, turns );
 }
 
 void ccb::domains::maps::mirror( map &map_self,  bool mirror_horizontal, bool mirror_vertical )
@@ -270,86 +292,62 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
     switch( prop ) {
         case ARTPROP_WRIGGLING:
         case ARTPROP_MOVING:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        map_self.add_field( tripoint_bub_ms{ i, j, z }, fd_push_items, 1 );
-                        if( ccb::sim::random::chance( map_self.world(),  3 ) ) {
-                            map_self.spawn_item( point_bub_ms( i, j ), itype_rock );
-                        }
-                    }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                map_self.add_field( tripoint_bub_ms{ pt, z }, fd_push_items, 1 );
+                if( ccb::sim::random::chance( map_self.world(), 3 ) ) {
+                    map_self.spawn_item( pt, itype_rock );
                 }
-            }
+            } );
             break;
 
         case ARTPROP_GLOWING:
         case ARTPROP_GLITTERING:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        ccb::sim::random::chance( map_self.world(),  2 ) ) {
-                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_glow );
-                    }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                if( ccb::sim::random::chance( map_self.world(), 2 ) ) {
+                    mtrap_set( &map_self, tripoint_bub_ms( pt, z ), tr_glow );
                 }
-            }
+            } );
             break;
 
         case ARTPROP_HUMMING:
         case ARTPROP_RATTLING:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        ccb::sim::random::chance( map_self.world(),  2 ) ) {
-                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_hum );
-                    }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                if( ccb::sim::random::chance( map_self.world(), 2 ) ) {
+                    mtrap_set( &map_self, tripoint_bub_ms( pt, z ), tr_hum );
                 }
-            }
+            } );
             break;
 
         case ARTPROP_WHISPERING:
         case ARTPROP_ENGRAVED:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        ccb::sim::random::chance( map_self.world(),  3 ) ) {
-                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_shadow );
-                    }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                if( ccb::sim::random::chance( map_self.world(), 3 ) ) {
+                    mtrap_set( &map_self, tripoint_bub_ms( pt, z ), tr_shadow );
                 }
-            }
+            } );
             break;
 
         case ARTPROP_BREATHING:
             for( int i = c.x() - 1; i <= c.x() + 1; i++ ) {
                 for( int j = c.y() - 1; j <= c.y() + 1; j++ ) {
-                    if( i == c.x() && j == c.y() ) {
-                        map_self.place_spawns( GROUP_BREATHER_HUB, 1, point_bub_ms( i, j ), point_bub_ms( i, j ), z, 1,
-                                               true );
-                    } else {
-                        map_self.place_spawns( GROUP_BREATHER, 1, point_bub_ms( i, j ), point_bub_ms( i, j ), z, 1, true );
-                    }
+                    const mongroup_id grp =
+                        ( i == c.x() && j == c.y() ) ? GROUP_BREATHER_HUB : GROUP_BREATHER;
+                    map_self.place_spawns( grp, 1, point_bub_ms( i, j ), point_bub_ms( i, j ), z, 1, true );
                 }
             }
             break;
 
         case ARTPROP_DEAD:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_drain );
-                    }
-                }
-            }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                mtrap_set( &map_self, tripoint_bub_ms( pt, z ), tr_drain );
+            } );
             break;
 
         case ARTPROP_ITCHY:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        ccb::domains::maps::set_radiation( map_self,  point_bub_ms( i, j ),
-                                                           ccb::sim::random::range( map_self.world(),  0, 10 ) );
-                    }
-                }
-            }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                ccb::domains::maps::set_radiation(
+                    map_self, pt, ccb::sim::random::range( map_self.world(), 0, 10 ) );
+            } );
             break;
 
         case ARTPROP_ELECTRIC:
@@ -362,24 +360,16 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             break;
 
         case ARTPROP_WARM:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        map_self.add_field( tripoint_bub_ms{ i, j, map_self.abs_sub.z() }, fd_fire_vent,
-                                            1 + ( rl_dist( c, point_bub_ms( i, j ) ) % 3 ) );
-                    }
-                }
-            }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                map_self.add_field( tripoint_bub_ms{ pt, map_self.abs_sub.z() }, fd_fire_vent,
+                                    1 + ( rl_dist( c, pt ) % 3 ) );
+            } );
             break;
 
         case ARTPROP_SCALED:
-            for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
-                for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
-                    if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_snake );
-                    }
-                }
-            }
+            for_each_rubble_in_radius( map_self, c, 5, [&]( const point_bub_ms & pt ) {
+                mtrap_set( &map_self, tripoint_bub_ms( pt, z ), tr_snake );
+            } );
             break;
 
         case ARTPROP_FRACTAL: {

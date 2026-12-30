@@ -9,13 +9,16 @@
 
 #include "domains/map/cube_direction.h"
 #include "domains/map/line.h"
+#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
 #include "domains/map/simple_pathfinding.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/rng.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
+#include "domains/worldgen/omdata_oter.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_connection.h"
 
@@ -118,6 +121,81 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
 bool connect_atlas_urban_special(
     overmap &om, const tripoint_om_omt &entrance, const overmap_connection &connection,
     bool must_be_unexplored, cube_direction initial_dir );
+
+inline bool is_road_rail_crossing_subtype(
+    const overmap_connection &connection, const overmap_connection::subtype &subtype )
+{
+    static const overmap_connection_id local_railroad( "local_railroad" );
+    static const oter_type_str_id level_crossing( "railroad_level_crossing" );
+    return connection.id != local_railroad && subtype.terrain == level_crossing;
+}
+
+inline bool is_road_rail_crossing_tile(
+    const overmap_connection &connection, const oter_id &id )
+{
+    static const overmap_connection_id local_railroad( "local_railroad" );
+    static const oter_type_str_id level_crossing( "railroad_level_crossing" );
+    return connection.id != local_railroad && id->type_is( level_crossing );
+}
+
+inline bool allows_perpendicular_crossing(
+    const oter_id &id, const om_direction::type cur_dir, const bool existing_connection )
+{
+    if( existing_connection ) {
+        return true;
+    }
+    if( id->is_rotatable() ) {
+        return !om_direction::are_parallel( cur_dir, id->get_dir() );
+    }
+    if( id->is_linear() ) {
+        const std::size_t line = id->get_line();
+        return cur_dir != om_direction::type::invalid && om_lines::is_straight( line ) &&
+               !om_lines::has_segment( line, cur_dir );
+    }
+    return true;
+}
+
+inline bool rotatable_connection_dir_matches(
+    const overmap_connection &connection, const oter_id &id, const om_direction::type dir )
+{
+    const bool need_perp = is_road_rail_crossing_tile( connection, id );
+    const bool parallel = om_direction::are_parallel( dir, id->get_dir() );
+    return need_perp ? !parallel : parallel;
+}
+
+inline point_om_omt pick_city_railroad_point(
+    ccb::sim::WorldRuntime *wr, const overmap &om, const city &elem,
+    const std::vector<city> &cities )
+{
+    const auto candidates =
+        points_in_radius( tripoint_om_omt( elem.pos, 0 ), elem.size * 4 );
+    std::vector<point_om_omt> filtered;
+    for( const tripoint_om_omt &pt : candidates ) {
+        const point_om_omt xy = pt.xy();
+        if( !overmap::inbounds( xy ) ) {
+            continue;
+        }
+        bool is_center = false;
+        for( const city &cit : cities ) {
+            if( cit.pos == xy ) {
+                is_center = true;
+                break;
+            }
+        }
+        if( is_center ) {
+            continue;
+        }
+        const oter_id tid = om.ter( pt );
+        if( tid->is_linear() && !om_lines::is_straight( tid->get_line() ) ) {
+            continue;
+        }
+        filtered.push_back( xy );
+    }
+    if( !filtered.empty() ) {
+        return random_entry( wr, filtered );
+    }
+    return random_entry( wr, candidates ).xy();
+}
 
 } // namespace ccb::internal::overmap_connections
 

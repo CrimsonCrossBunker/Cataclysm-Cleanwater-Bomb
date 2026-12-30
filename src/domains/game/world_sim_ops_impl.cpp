@@ -410,6 +410,10 @@ class DomainWorldSimOps final : public ccb::sim::IWorldSimOps
                 to_abs_omt( src ), to_abs_omt( dst ) );
         }
 
+        void ensure_dimension_rollback_snapshot() override {
+            ccb::domains::game::ensure_dimension_rollback_snapshot( wr_ );
+        }
+
     private:
         ccb::sim::WorldRuntime &wr_;
 };

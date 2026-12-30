@@ -511,7 +511,7 @@ hooks.define {
         enter_labyrinth_from_safehouse(actor, { msg = "Zwoink." })
         local hall = H.find_location(actor, {
             om_sel = { terrain = "labyrinth_hall" },
-            om_opts = { special_id = "labyrinthine_structure_boiler" },
+            om_opts = { special_id = "labyrinthine_structure_boiler", create_special = true, z = 0 },
         })
         if hall then
             H.set_global("labyrinth_nl_boiler_loc", hall)
@@ -519,7 +519,7 @@ hooks.define {
         end
         local dest = H.find_location(actor, {
             om_sel = { terrain = "labyrinth_hall" },
-            om_opts = { special_id = "labyrinthine_structure_boiler" },
+            om_opts = { special_id = "labyrinthine_structure_boiler", create_special = true, z = 0 },
             wsel = { kind = "terrain", id = H.safe_id("terrain", "t_nl_obelisk_mission_boiler") },
             wopts = { target_max_radius = 500 },
             adj = { dx = 1, dy = 0, dz = 0 },
@@ -580,7 +580,7 @@ hooks.define {
         enter_labyrinth_from_safehouse(actor, "Zwoink.  You find yourself in a standard entry room, but instead of a terminal, this one houses an obelisk.")
         local entry_loc = H.find_location(actor, {
             om_sel = { terrain = "labyrinth_flooded_entrance" },
-            om_opts = { special_id = "labyrinthine_structure_flooded" },
+            om_opts = { special_id = "labyrinthine_structure_flooded", create_special = true, z = 0 },
             wsel = { kind = "furniture", id = H.safe_id("furniture", "f_scrap_antenna") },
             wopts = { target_max_radius = 24 },
             adj = { dx = 1, dy = 0, dz = 0 },
@@ -591,7 +591,7 @@ hooks.define {
         end
         local wc_loc = H.find_location(actor, {
             om_sel = { terrain = "labyrinth_flooded_hall" },
-            om_opts = { special_id = "labyrinthine_structure_flooded", search_range = 20, min_distance = 5, random = true },
+            om_opts = { special_id = "labyrinthine_structure_flooded", create_special = true, z = 0, search_range = 20, min_distance = 5, random = true },
         })
         if wc_loc then
             H.set_global("LS_WATER_COOLER_LOC", wc_loc)

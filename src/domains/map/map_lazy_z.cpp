@@ -36,6 +36,41 @@ namespace
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock( "t_rock" );
 
+bool ter_opens_below( const ter_t &ter )
+{
+    return ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+           ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ||
+           ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT_FLOOR );
+}
+
+bool omt_level_has_open_floor_in_buffer( mapbuffer &mb, const point_abs_sm &sm_base,
+        const int zlev )
+{
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            const submap *const sm =
+                mb.get_submap_if_loaded( tripoint_abs_sm( sm_base + point( gx, gy ), zlev ) );
+            if( sm == nullptr || sm->is_deferred_mapgen() ) {
+                continue;
+            }
+            if( sm->is_uniform() ) {
+                if( ter_opens_below( sm->get_ter( point_sm_ms::zero ).obj() ) ) {
+                    return true;
+                }
+                continue;
+            }
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    if( ter_opens_below( sm->get_ter( point_sm_ms( sx, sy ) ).obj() ) ) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool is_water_column_type( const oter_type_str_id &type )
 {
     static const oter_type_str_id oter_type_lake_water_cube( "lake_water_cube" );
@@ -274,8 +309,7 @@ bool materialize_deferred_impl( map &here, const tripoint_abs_omt &omt_pos,
                     for( int sx = 0; sx < SEEX && !needs_below; ++sx ) {
                         for( int sy = 0; sy < SEEY; ++sy ) {
                             const ter_t &ter = sm->get_ter( point_sm_ms( sx, sy ) ).obj();
-                            if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                                ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ) {
+                            if( ter_opens_below( ter ) ) {
                                 needs_below = true;
                                 break;
                             }
@@ -395,6 +429,16 @@ bool restore_saved_omt_missing_levels_without_mapgen(
             }
         }
     }
+    if( lazy_focus_z.has_value() && !cls.missing_deferrable_zs.empty() ) {
+        const int start_z = std::min( OVERMAP_HEIGHT, *lazy_focus_z + 1 );
+        for( int z = start_z; z > -OVERMAP_DEPTH; --z ) {
+            const tripoint_abs_omt below_omt( grid_abs_omt.xy(), z - 1 );
+            if( has_any_deferred_in_omt_z( mb, below_omt ) &&
+                omt_level_has_open_floor_in_buffer( mb, grid_sm_base.xy(), z ) ) {
+                materialize_deferred_omt_z( here, below_omt );
+            }
+        }
+    }
     return true;
 }
 
@@ -415,18 +459,14 @@ bool omt_level_has_open_floor( const map &m, const int zlev )
                 continue;
             }
             if( sm->is_uniform() ) {
-                const ter_t &ter = sm->get_ter( point_sm_ms::zero ).obj();
-                if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                    ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ) {
+                if( ter_opens_below( sm->get_ter( point_sm_ms::zero ).obj() ) ) {
                     return true;
                 }
                 continue;
             }
             for( int x = 0; x < SEEX; ++x ) {
                 for( int y = 0; y < SEEY; ++y ) {
-                    const ter_t &ter = sm->get_ter( point_sm_ms( x, y ) ).obj();
-                    if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                        ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ) {
+                    if( ter_opens_below( sm->get_ter( point_sm_ms( x, y ) ).obj() ) ) {
                         return true;
                     }
                 }
@@ -604,7 +644,8 @@ void materialize_deferred_around_focus( map &here, const tripoint_bub_ms &center
     for( const tripoint_bub_ms &pt : here.points_in_radius( center, 4 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pt ) ||
             here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, pt ) ||
-            here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, pt ) ) {
+            here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, pt ) ||
+            here.has_flag( ter_furn_flag::TFLAG_TRANSPARENT_FLOOR, pt ) ) {
             const int tz = pt.z() - 1;
             if( tz >= -OVERMAP_DEPTH ) {
                 materialize_deferred_omt_z(
