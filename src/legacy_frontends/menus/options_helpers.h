@@ -137,6 +137,8 @@ void finalize_options_changes( options_show_state &state );
 std::string android_get_default_string_setting( const char *settings_name,
         const char *default_value );
 void android_apply_system_ui_mode();
+void android_apply_storage_location();
+void android_sync_storage_location_from_prefs( options_manager &mgr );
 #endif
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_OPTIONS_HELPERS_H

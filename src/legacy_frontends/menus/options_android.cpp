@@ -14,6 +14,13 @@ void add_android_display_and_keyboard_options( options_manager &mgr )
     mgr.add( "ANDROID_QUICKSAVE", "android", to_translation( "Quicksave on app lose focus" ),
              to_translation( "If true, quicksave whenever the app loses focus (screen locked, app moved into background etc.)  WARNING: Experimental.  This may result in corrupt save games." ),
              false );
+    mgr.add( "ANDROID_STORAGE_LOCATION", "android",
+             to_translation( "User data storage location" ),
+             to_translation( "Choose where user data (saves, config, mods, soundpacks) is stored.  App storage uses Android/data without extra permissions.  Public Documents uses Documents/cataclysm-ccb, requests storage permission on next launch, and copies missing data from app storage on first migration without overwriting existing Documents files.  Requires restart." ),
+    {
+        { "app_data", to_translation( "App storage" ) },
+        { "documents", to_translation( "Public Documents" ) }
+    }, android_get_default_string_setting( "Android storage location", "app_data" ) );
     mgr.add_empty_line( "android" );
 
     mgr.add_option_group( "android", options_manager::Group( "android_display_opts",

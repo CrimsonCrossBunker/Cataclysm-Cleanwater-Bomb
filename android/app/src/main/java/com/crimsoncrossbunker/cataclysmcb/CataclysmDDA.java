@@ -580,6 +580,10 @@ public class CataclysmDDA extends SDLActivity {
         }
     }
 
+    public void setStorageLocation(final String location) {
+        StoragePaths.setStorageLocation(getApplicationContext(), location);
+    }
+
     public void vibrate(int duration) {
         try {
             Vibrator v = (Vibrator)getSystemService(Context.VIBRATOR_SERVICE);
@@ -639,6 +643,9 @@ public class CataclysmDDA extends SDLActivity {
     public String getDefaultStringSetting(final String settingsName, String defaultValue) {
         if (PREF_SYSTEM_UI_MODE.equals(settingsName)) {
             return getStoredSystemUiMode();
+        }
+        if (StoragePaths.PREF_STORAGE_LOCATION.equals(settingsName)) {
+            return StoragePaths.getStorageLocation(getApplicationContext());
         }
         String setting = PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
             .getString(settingsName, defaultValue);
