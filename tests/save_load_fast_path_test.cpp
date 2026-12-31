@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -28,6 +29,7 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/npc/faction.h"
+#include "domains/npc/npc.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
 #include "domains/savegame/savegame_stream_internal.h"
@@ -83,7 +85,8 @@ struct archive_bloom_probe {
 struct isolated_fast_load_world {
     std::filesystem::path root;
     std::string old_savedir;
-    WORLD *old_world = nullptr;
+    std::string old_world_name;
+    std::vector<mod_id> old_world_mods;
     std::string old_last_world;
     std::string old_last_character;
     std::string world_name;
@@ -98,10 +101,13 @@ struct isolated_fast_load_world {
 
     explicit isolated_fast_load_world( const std::string &prefix )
         : old_savedir( PATH_INFO::savedir() )
-        , old_world( world_generator->current_world )
         , old_last_world( world_generator->last_world_name )
         , old_last_character( world_generator->last_character_name )
         , world_name( prefix ) {
+        REQUIRE( world_generator != nullptr );
+        REQUIRE( world_generator->current_world != nullptr );
+        old_world_name = world_generator->current_world->world_name;
+        old_world_mods = world_generator->current_world->active_mod_order;
         const std::filesystem::path temp_base = std::filesystem::temp_directory_path();
         std::error_code ec;
         for( int i = 0; i < 100; ++i ) {
@@ -116,7 +122,7 @@ struct isolated_fast_load_world {
         REQUIRE_FALSE( root.empty() );
         cata_mp::mp_on_world_exit();
         PATH_INFO::set_savedir( root.generic_u8string() + "/" );
-        world = world_generator->make_new_world( world_name, old_world->active_mod_order );
+        world = world_generator->make_new_world( world_name, old_world_mods );
         REQUIRE( world != nullptr );
         world->invalidate_compression_cache();
         world_generator->set_active_world( world );
@@ -138,11 +144,15 @@ struct isolated_fast_load_world {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         cata::lua_platform::restore_baseline_session_for_tests();
 #endif
-        world_generator->set_active_world( old_world );
         if( !world_name.empty() && world_generator->has_world( world_name ) ) {
             world_generator->remove_world( world_name );
         }
         PATH_INFO::set_savedir( old_savedir );
+        WORLD *restored_world =
+            world_generator->has_world( old_world_name )
+            ? world_generator->get_world( old_world_name )
+            : world_generator->make_new_world( old_world_name, old_world_mods );
+        world_generator->set_active_world( restored_world );
         world_generator->last_world_name = old_last_world;
         world_generator->last_character_name = old_last_character;
         calendar::turn = old_turn;
@@ -274,11 +284,13 @@ TEST_CASE( "fast_flexbuffer_parser_matches_flatbuffers_and_rejects_invalid_json"
     CHECK( probe.label == "ok" );
     CHECK( probe.flag );
 
-    // Verify malformed inputs and duplicate keys fall back cleanly and throw JsonError.
+    // Verify malformed inputs, invalid UTF-8, and duplicate keys fall back cleanly and throw JsonError.
     CHECK_THROWS_AS( json_loader::from_string( R"({"a":1,})" ), JsonError );
     CHECK_THROWS_AS( json_loader::from_string( R"([1 2])" ), JsonError );
     CHECK_THROWS_AS( json_loader::from_string( R"({"a":"unterminated)" ), JsonError );
     CHECK_THROWS_AS( json_loader::from_string( R"({"a":"\uD800"})" ), JsonError );
+    CHECK_THROWS_AS( json_loader::from_string( "\"\x80\"" ), JsonError );
+    CHECK_THROWS_AS( json_loader::from_string( "\"\xFC\x80\"" ), JsonError );
     CHECK_THROWS_AS( json_loader::from_string( R"({"dup":1,"dup":2})" ), JsonError );
 }
 
@@ -305,6 +317,18 @@ TEST_CASE( "parallel_save_load_and_same_modset_setup_roundtrip",
     overmap &om = overmap_buffer.get( point_abs_om( 0, 0 ) );
     om.set_seen( tripoint_om_omt( 25, 25, 0 ), om_vision_level::full );
     om.add_note( tripoint_om_omt( 25, 25, 0 ), "FastPath Marker" );
+    const oter_id expected_om00_ter = om.ter( tripoint_om_omt( 25, 25, 0 ) );
+
+    // Populate two neighboring overmaps + an overmap NPC so get_overmaps_near exercises
+    // parallel batch pre-decompression + streaming 21-layer RLE decoding on reload.
+    overmap &om_east = overmap_buffer.get( point_abs_om( 1, 0 ) );
+    om_east.set_seen( tripoint_om_omt( 10, 12, 0 ), om_vision_level::full );
+    om_east.add_note( tripoint_om_omt( 10, 12, 0 ), "East Neighbor Marker" );
+    const oter_id expected_east_ter = om_east.ter( tripoint_om_omt( 10, 12, 0 ) );
+
+    overmap &om_south = overmap_buffer.get( point_abs_om( 0, 1 ) );
+    om_south.set_seen( tripoint_om_omt( 14, 15, -1 ), om_vision_level::details );
+    const oter_id expected_south_ter = om_south.ter( tripoint_om_omt( 14, 15, -1 ) );
 
     map &here = get_map();
     // Straddle the 64-submap segment boundary (60..70) so preload_quads_batch opens
@@ -317,6 +341,14 @@ TEST_CASE( "parallel_save_load_and_same_modset_setup_roundtrip",
     you.identity().name = "FastPath Survivor";
     const tripoint_bub_ms ppos( 60, 60, 0 );
     you.setpos( here, ppos );
+
+    shared_ptr_fast<npc> east_npc = make_shared_fast<npc>();
+    east_npc->bind_world( &g->runtime() );
+    east_npc->normalize();
+    east_npc->randomize();
+    east_npc->spawn_at_omt( tripoint_abs_omt( OMAPX + 5, 20, 0 ) );
+    const character_id east_npc_id = east_npc->getID();
+    overmap_buffer.insert_npc( east_npc );
 
     // Create partial-uniform quads across all 4 .zzip segments.
     const tripoint_bub_ms item_spot( 6, 6, 0 );
@@ -376,6 +408,100 @@ TEST_CASE( "parallel_save_load_and_same_modset_setup_roundtrip",
     }
     CHECK( found_wrench );
     overmap &reloaded_om = overmap_buffer.get( point_abs_om( 0, 0 ) );
+    CHECK( reloaded_om.ter( tripoint_om_omt( 25, 25, 0 ) ) == expected_om00_ter );
     CHECK( reloaded_om.seen( tripoint_om_omt( 25, 25, 0 ) ) == om_vision_level::full );
     CHECK( reloaded_om.note( tripoint_om_omt( 25, 25, 0 ) ) == "FastPath Marker" );
+
+    overmap *reloaded_east = overmap_buffer.get_existing( point_abs_om( 1, 0 ) );
+    REQUIRE( reloaded_east != nullptr );
+    CHECK( reloaded_east->ter( tripoint_om_omt( 10, 12, 0 ) ) == expected_east_ter );
+    CHECK( reloaded_east->seen( tripoint_om_omt( 10, 12, 0 ) ) == om_vision_level::full );
+    CHECK( reloaded_east->note( tripoint_om_omt( 10, 12, 0 ) ) == "East Neighbor Marker" );
+    CHECK( overmap_buffer.find_npc( east_npc_id ) != nullptr );
+
+    overmap *reloaded_south = overmap_buffer.get_existing( point_abs_om( 0, 1 ) );
+    REQUIRE( reloaded_south != nullptr );
+    CHECK( reloaded_south->ter( tripoint_om_omt( 14, 15, -1 ) ) == expected_south_ter );
+    CHECK( reloaded_south->seen( tripoint_om_omt( 14, 15, -1 ) ) == om_vision_level::details );
+
+    // Re-running worldfactory::init() while an active world is bound must detach
+    // options_manager::world_options before destroying all_worlds (no dangling UAF).
+    world_generator->init();
+    CHECK( world_generator->current_world == nullptr );
+    env.world = world_generator->get_world( env.world_name );
+    REQUIRE( env.world != nullptr );
+    world_generator->set_active_world( env.world );
+}
+
+TEST_CASE( "json_array_zero_wrapper_tuples_and_parallel_json_batch_preload",
+           "[fast_flexbuffer]" )
+{
+    JsonValue tuple_jv = json_loader::from_string(
+                             R"({"rle":["t_floor",["t_wall",12],["bad",1,2]],"xy":[[3,7,"f_rack"],[1,2,99]]})" );
+    JsonObject tuple_jo = tuple_jv.get_object();
+    JsonArray rle_ja = tuple_jo.get_array( "rle" );
+    std::string_view sv;
+    int cnt = 0;
+    REQUIRE( rle_ja.next_terrain_rle( sv, cnt ) );
+    CHECK( sv == "t_floor" );
+    CHECK( cnt == 1 );
+    REQUIRE( rle_ja.next_terrain_rle( sv, cnt ) );
+    CHECK( sv == "t_wall" );
+    CHECK( cnt == 12 );
+    CHECK_FALSE( rle_ja.next_terrain_rle( sv, cnt ) );
+    JsonArray bad_rle = rle_ja.next_array();
+    CHECK( bad_rle.size() == 3 );
+    bad_rle.next_string_view();
+    bad_rle.next_int();
+    bad_rle.next_int();
+
+    JsonArray xy_ja = tuple_jo.get_array( "xy" );
+    int x = -1;
+    int y = -1;
+    REQUIRE( xy_ja.next_xy_string( x, y, sv ) );
+    CHECK( x == 3 );
+    CHECK( y == 7 );
+    CHECK( sv == "f_rack" );
+    CHECK_FALSE( xy_ja.next_xy_string( x, y, sv ) );
+    JsonArray bad_xy = xy_ja.next_array();
+    bad_xy.next_int();
+    bad_xy.next_int();
+    bad_xy.next_int();
+
+    const std::filesystem::path tmp_dir =
+        std::filesystem::temp_directory_path() /
+        std::filesystem::u8path( "ccb-batch-preload-test" );
+    std::error_code ec;
+    std::filesystem::remove_all( tmp_dir, ec );
+    REQUIRE( std::filesystem::create_directories( tmp_dir, ec ) );
+    on_out_of_scope cleanup_tmp( [&tmp_dir]() {
+        std::error_code rm_ec;
+        std::filesystem::remove_all( tmp_dir, rm_ec );
+    } );
+
+    std::vector<cata_path> batch_paths;
+    for( int i = 0; i < 6; ++i ) {
+        const std::filesystem::path p =
+            tmp_dir / std::filesystem::u8path( "f" + std::to_string( i ) + ".json" );
+        std::ofstream out( p, std::ios::binary );
+        out << "{\"idx\":" << i << ",\"tag\":\"ok_" << i << "\"}";
+        out.close();
+        batch_paths.emplace_back( cata_path::root_path::unknown, p );
+    }
+    batch_paths.emplace_back( cata_path::root_path::unknown,
+                              tmp_dir / std::filesystem::u8path( "missing.json" ) );
+
+    std::vector<json_loader::preloaded_json_file> results;
+    json_loader::preload_paths_batch( batch_paths, 0, batch_paths.size(), results );
+    REQUIRE( results.size() == 7 );
+    for( int i = 0; i < 6; ++i ) {
+        CHECK( results[i].stat_ok );
+        CHECK_FALSE( static_cast<bool>( results[i].error ) );
+        REQUIRE( results[i].value.has_value() );
+        JsonObject jo = results[i].value->get_object();
+        CHECK( jo.get_int( "idx" ) == i );
+        CHECK( jo.get_string_view( "tag" ) == "ok_" + std::to_string( i ) );
+    }
+    CHECK_FALSE( results[6].stat_ok );
+    CHECK( static_cast<bool>( results[6].error ) );
 }
