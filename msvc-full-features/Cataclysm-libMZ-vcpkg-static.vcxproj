@@ -862,6 +862,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_water_raster.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_atlas_connections.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_atlas_railroads.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_atlas_roads.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_biomes.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_city.cpp" />

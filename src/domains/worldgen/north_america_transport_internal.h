@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <memory>
@@ -143,6 +144,7 @@ struct transport_atlas {
     void add_segment( const road_segment &segment );
     void join_highway_gaps();
     transport_atlas();
+    transport_atlas( std::initializer_list<const char *> filenames, bool join_gaps );
 };
 
 struct wide_bridge_span {
@@ -344,6 +346,7 @@ struct TransportWorldCache {
 TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *world );
 std::uint32_t street_hash( std::uint32_t value );
 const transport_atlas &get_transport_atlas();
+const transport_atlas &get_rail_atlas();
 bool has_any_road( point from, point to, unsigned minimum_lanes = 0 );
 bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas );
 int highway_half_width( unsigned lanes );
@@ -363,6 +366,8 @@ void visit_roads( point from, point to,
                   const std::function<void( const road_segment & )> &visit,
                   unsigned minimum_lanes = 0 );
 void visit_all_roads( const std::function<void( const road_segment & )> &visit );
+void visit_rails( point from, point to,
+                  const std::function<void( const road_segment & )> &visit );
 wide_route mapped_route_from_segment( const road_segment &road );
 double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile );
 const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction );
