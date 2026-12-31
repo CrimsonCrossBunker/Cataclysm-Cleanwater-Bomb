@@ -47,6 +47,7 @@ class study_zone_window : public cataimgui::window
     public:
         explicit study_zone_window( const study_zone_options &options ) :
             cataimgui::window( _( "Study Zone Skill Preferences" ), ImGuiWindowFlags_NoNavInputs ) {
+            touch_scrollable = true;
             ctxt = input_context( "STUDY_ZONE_UI" );
             ctxt.register_action( "CONFIRM" );
             ctxt.register_action( "FILTER" );

@@ -441,6 +441,7 @@ void android_cancel_imgui_touch()
     android_imgui_touch_state.frame_pending = pointer_is_down;
     android_imgui_touch_state.wake_owner_after_frame = false;
     android_imgui_touch_state.completed_tap_after_frame = false;
+    android_imgui_touch_state.tap_hit_interactive_item = false;
 }
 
 void android_service_imgui_touch( const std::uint32_t now )
@@ -454,6 +455,7 @@ void android_service_imgui_touch( const std::uint32_t now )
         android_imgui_touch_state.frame_pending = false;
         android_imgui_touch_state.wake_owner_after_frame = false;
         android_imgui_touch_state.completed_tap_after_frame = false;
+        android_imgui_touch_state.tap_hit_interactive_item = false;
         return;
     }
 
@@ -507,27 +509,42 @@ void android_service_imgui_touch( const std::uint32_t now )
     }
 
     ui_manager::redraw_invalidated();
+    if( tap_phase == android_imgui_tap_phase::press ) {
+        android_imgui_touch_state.tap_hit_interactive_item =
+            cataimgui::client::any_item_hovered_or_active();
+    } else if( tap_phase == android_imgui_tap_phase::release ) {
+        android_imgui_touch_state.tap_hit_interactive_item |=
+            cataimgui::client::any_item_hovered_or_active();
+    }
     needupdate = true;
     android_imgui_touch_state.frame_pending |= keep_animating;
 
     if( android_imgui_touch_state.wake_owner_after_frame &&
         last_input.type == input_event_t::error ) {
         android_imgui_touch_state.wake_owner_after_frame = false;
-        if( android_imgui_touch_state.completed_tap_after_frame &&
-            last_tap_time > 0 &&
-            android_imgui_touch_state.tap_time - last_tap_time <
-            static_cast<std::uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) {
+        const std::uint32_t initial_delay =
+            static_cast<std::uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
+        if( android_imgui_touch::should_emit_double_tap_escape(
+                android_imgui_touch_state.completed_tap_after_frame,
+                android_imgui_touch_state.tap_hit_interactive_item,
+                last_tap_time, android_imgui_touch_state.tap_time, initial_delay ) ) {
             last_input = input_event( KEY_ESCAPE, input_event_t::keyboard_char );
             last_tap_time = 0;
             android_imgui_touch_state.last_tap_was_imgui = false;
         } else {
             last_input.type = input_event_t::timeout;
             if( android_imgui_touch_state.completed_tap_after_frame ) {
-                last_tap_time = android_imgui_touch_state.tap_time;
-                android_imgui_touch_state.last_tap_was_imgui = true;
+                if( android_imgui_touch_state.tap_hit_interactive_item ) {
+                    last_tap_time = 0;
+                    android_imgui_touch_state.last_tap_was_imgui = false;
+                } else {
+                    last_tap_time = android_imgui_touch_state.tap_time;
+                    android_imgui_touch_state.last_tap_was_imgui = true;
+                }
             }
         }
         android_imgui_touch_state.completed_tap_after_frame = false;
+        android_imgui_touch_state.tap_hit_interactive_item = false;
     }
 }
 

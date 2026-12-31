@@ -152,3 +152,13 @@ TEST_CASE( "android_imgui_touch_can_change_from_control_drag_to_scroll",
     CHECK( vertical.begin_vertical_scroll );
     CHECK( input.mode() == gesture_mode::vertical_scroll );
 }
+
+TEST_CASE( "android_imgui_touch_double_tap_escape_skips_interactive_widgets",
+           "[android][imgui][touch]" )
+{
+    CHECK( android_imgui_touch::should_emit_double_tap_escape( true, false, 100, 320, 500 ) );
+    CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( true, true, 100, 320, 500 ) );
+    CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( true, false, 0, 320, 500 ) );
+    CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( true, false, 100, 650, 500 ) );
+    CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( false, false, 100, 320, 500 ) );
+}

@@ -24,6 +24,14 @@ bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_t
     return !quick_shortcut_touch && touch_scrollable_window;
 }
 
+bool should_emit_double_tap_escape( const bool completed_tap, const bool hit_interactive_item,
+                                    const std::uint32_t last_tap_ms, const std::uint32_t tap_ms,
+                                    const std::uint32_t initial_delay_ms )
+{
+    return completed_tap && !hit_interactive_item && last_tap_ms > 0 &&
+           tap_ms - last_tap_ms < initial_delay_ms;
+}
+
 namespace
 {
 

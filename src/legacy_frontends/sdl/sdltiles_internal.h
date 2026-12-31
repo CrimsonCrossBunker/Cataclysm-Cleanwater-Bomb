@@ -133,6 +133,7 @@ struct android_imgui_touch_runtime {
     bool frame_pending = false;
     bool wake_owner_after_frame = false;
     bool completed_tap_after_frame = false;
+    bool tap_hit_interactive_item = false;
     bool last_tap_was_imgui = false;
 };
 

@@ -205,6 +205,7 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
 
 void handle_finger_swipe( const float delta_x, const float delta_y, const bool handle_diagonals )
 {
+    last_tap_time = 0;
     if( !handle_diagonals ) {
         if( delta_x >= 0 && delta_y >= 0 ) {
             last_input = input_event( delta_x > delta_y ? KEY_RIGHT : KEY_DOWN, input_event_t::keyboard_char );
