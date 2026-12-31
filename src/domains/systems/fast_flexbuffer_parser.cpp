@@ -182,6 +182,70 @@ bool decode_unicode_escape( const char *&cur, const char *end, std::string &dst 
     return true;
 }
 
+bool advance_valid_utf8_multibyte( const char *&cur, const char *end ) noexcept
+{
+    const unsigned char b0 = static_cast<unsigned char>( *cur );
+    if( b0 >= 0xC2U && b0 <= 0xDFU ) {
+        if( end - cur < 2 ) {
+            return false;
+        }
+        const unsigned char b1 = static_cast<unsigned char>( cur[1] );
+        if( ( b1 & 0xC0U ) != 0x80U ) {
+            return false;
+        }
+        cur += 2;
+        return true;
+    }
+    if( b0 >= 0xE0U && b0 <= 0xEFU ) {
+        if( end - cur < 3 ) {
+            return false;
+        }
+        const unsigned char b1 = static_cast<unsigned char>( cur[1] );
+        const unsigned char b2 = static_cast<unsigned char>( cur[2] );
+        if( ( b1 & 0xC0U ) != 0x80U || ( b2 & 0xC0U ) != 0x80U ||
+            ( b0 == 0xE0U && b1 < 0xA0U ) || ( b0 == 0xEDU && b1 >= 0xA0U ) ) {
+            return false;
+        }
+        cur += 3;
+        return true;
+    }
+    if( b0 >= 0xF0U && b0 <= 0xF4U ) {
+        if( end - cur < 4 ) {
+            return false;
+        }
+        const unsigned char b1 = static_cast<unsigned char>( cur[1] );
+        const unsigned char b2 = static_cast<unsigned char>( cur[2] );
+        const unsigned char b3 = static_cast<unsigned char>( cur[3] );
+        if( ( b1 & 0xC0U ) != 0x80U || ( b2 & 0xC0U ) != 0x80U ||
+            ( b3 & 0xC0U ) != 0x80U ||
+            ( b0 == 0xF0U && b1 < 0x90U ) || ( b0 == 0xF4U && b1 >= 0x90U ) ) {
+            return false;
+        }
+        cur += 4;
+        return true;
+    }
+    return false;
+}
+
+bool append_unescaped_utf8_chunk( const char *&cur, const char *end, std::string &dst )
+{
+    const char *const chunk_start = cur;
+    while( cur < end ) {
+        const unsigned char c2 = static_cast<unsigned char>( *cur );
+        if( c2 == '"' || c2 == '\\' || c2 < 0x20U ) {
+            break;
+        }
+        if( c2 >= 0x80U && !advance_valid_utf8_multibyte( cur, end ) ) {
+            return false;
+        }
+        if( c2 < 0x80U ) {
+            ++cur;
+        }
+    }
+    dst.append( chunk_start, static_cast<std::size_t>( cur - chunk_start ) );
+    return true;
+}
+
 bool decode_escaped_string_tail( const char *&cur, const char *end, std::string &dst )
 {
     while( cur < end ) {
@@ -194,15 +258,9 @@ bool decode_escaped_string_tail( const char *&cur, const char *end, std::string 
             return false;
         }
         if( ch != '\\' ) {
-            const char *chunk_start = cur++;
-            while( cur < end ) {
-                const unsigned char c2 = static_cast<unsigned char>( *cur );
-                if( c2 == '"' || c2 == '\\' || c2 < 0x20U ) {
-                    break;
-                }
-                ++cur;
+            if( !append_unescaped_utf8_chunk( cur, end, dst ) ) {
+                return false;
             }
-            dst.append( chunk_start, static_cast<std::size_t>( cur - chunk_start ) );
             continue;
         }
         ++cur;
@@ -383,6 +441,12 @@ class FastJsonFlexParser
                 }
                 if( ch < 0x20U ) {
                     return false;
+                }
+                if( ch >= 0x80U ) {
+                    if( !advance_valid_utf8_multibyte( cur_, end_ ) ) {
+                        return false;
+                    }
+                    continue;
                 }
                 ++cur_;
             }
