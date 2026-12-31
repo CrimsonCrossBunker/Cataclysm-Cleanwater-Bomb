@@ -323,7 +323,9 @@ bool apply_setmap_point_op( const jmapgen_setmap &self, const mapgendata &dat, m
             apply_setmap_burn( m, target_pos );
             return true;
         case JMAPGEN_SETMAP_VARIABLE:
-            ccb::internal::mapgen_split::queued_points[self.string_val] = m.get_abs( target_pos );
+            if( m.world() != nullptr ) {
+                ccb::internal::mapgen_split::queued_points[self.string_val] = m.get_abs( target_pos );
+            }
             return true;
         default:
             return false;
