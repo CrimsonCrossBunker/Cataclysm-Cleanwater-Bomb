@@ -441,6 +441,8 @@ struct MapCacheState {
     // This is set for maps loaded in bounds of the main map.
     bool _main_requires_cleanup = false;
     std::optional<bool> _main_cleanup_override;
+    std::unordered_set<point_abs_omt> *active_load_restored_omts = nullptr; // NOLINT(cata-serialize)
+    bool active_load_caches_dirtied = false; // NOLINT(cata-serialize)
 };
 
 } // namespace ccb::domains::maps
