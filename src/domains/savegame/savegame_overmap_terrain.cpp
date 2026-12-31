@@ -32,6 +32,367 @@ namespace ccb::internal::overmap_save_split
 namespace
 {
 
+struct oter_stream_cache_slot {
+    std::string_view key;
+    oter_id otid;
+    bool has_camp = false;
+    std::shared_ptr<map_data_summary> passable;
+    bool occupied = false;
+};
+
+inline std::size_t hash_oter_sv( const std::string_view sv ) noexcept
+{
+    std::size_t h = 2166136261U;
+    for( const unsigned char ch : sv ) {
+        h = ( h ^ ch ) * 16777619U;
+    }
+    return h & 31U;
+}
+
+inline void skip_json_ws( const char *&p, const char *const end ) noexcept
+{
+    while( p < end ) {
+        const unsigned char c = static_cast<unsigned char>( *p );
+        if( c == ' ' || c == '\n' || c == '\r' || c == '\t' ) {
+            ++p;
+        } else {
+            break;
+        }
+    }
+}
+
+bool scan_raw_json_string( const char *&p, const char *const end,
+                           std::string_view &out_sv, bool &out_had_escape ) noexcept
+{
+    if( p >= end || *p != '"' ) {
+        return false;
+    }
+    ++p;
+    const char *const start = p;
+    out_had_escape = false;
+    while( p < end ) {
+        const unsigned char c = static_cast<unsigned char>( *p );
+        if( c == '"' ) {
+            out_sv = std::string_view( start, static_cast<std::size_t>( p - start ) );
+            ++p;
+            return true;
+        }
+        if( c == '\\' ) {
+            out_had_escape = true;
+            ++p;
+            if( p >= end ) {
+                return false;
+            }
+            ++p;
+            continue;
+        }
+        if( c < 0x20U ) {
+            return false;
+        }
+        ++p;
+    }
+    return false;
+}
+
+bool skip_one_json_value( const char *&p, const char *const end ) noexcept
+{
+    skip_json_ws( p, end );
+    if( p >= end || *p == '/' ) {
+        return false;
+    }
+    if( *p == '"' ) {
+        std::string_view dummy;
+        bool esc = false;
+        return scan_raw_json_string( p, end, dummy, esc );
+    }
+    if( *p != '{' && *p != '[' ) {
+        const char *const start = p;
+        while( p < end ) {
+            const char c = *p;
+            if( c == ',' || c == '}' || c == ']' || c == ' ' ||
+                c == '\n' || c == '\r' || c == '\t' ) {
+                break;
+            }
+            if( c == '/' || c == '"' ) {
+                return false;
+            }
+            ++p;
+        }
+        return p > start;
+    }
+    int depth = 0;
+    while( p < end ) {
+        const char c = *p;
+        if( c == '"' ) {
+            std::string_view dummy;
+            bool esc = false;
+            if( !scan_raw_json_string( p, end, dummy, esc ) ) {
+                return false;
+            }
+            continue;
+        }
+        if( c == '/' ) {
+            return false;
+        }
+        if( c == '{' || c == '[' ) {
+            ++depth;
+            ++p;
+        } else if( c == '}' || c == ']' ) {
+            --depth;
+            ++p;
+            if( depth == 0 ) {
+                return true;
+            }
+            if( depth < 0 ) {
+                return false;
+            }
+        } else {
+            ++p;
+        }
+    }
+    return false;
+}
+
+bool locate_top_level_layers_array( const std::string_view json_body,
+                                    std::size_t &out_layers_val_begin ) noexcept
+{
+    const char *p = json_body.data();
+    const char *const end = p + json_body.size();
+    skip_json_ws( p, end );
+    if( p >= end || *p != '{' ) {
+        return false;
+    }
+    ++p;
+    skip_json_ws( p, end );
+    if( p < end && *p == '}' ) {
+        return false;
+    }
+    while( p < end ) {
+        std::string_view key_sv;
+        bool had_esc = false;
+        if( !scan_raw_json_string( p, end, key_sv, had_esc ) ) {
+            return false;
+        }
+        skip_json_ws( p, end );
+        if( p >= end || *p != ':' ) {
+            return false;
+        }
+        ++p;
+        skip_json_ws( p, end );
+        if( !had_esc && key_sv == "layers" ) {
+            if( p >= end || *p != '[' ) {
+                return false;
+            }
+            out_layers_val_begin = static_cast<std::size_t>( p - json_body.data() );
+            return true;
+        }
+        if( !skip_one_json_value( p, end ) ) {
+            return false;
+        }
+        skip_json_ws( p, end );
+        if( p < end && *p == ',' ) {
+            ++p;
+            skip_json_ws( p, end );
+            continue;
+        }
+        return false;
+    }
+    return false;
+}
+
+void fill_overmap_layer_run(
+    map_layer &ter_layer, map_layer *const passable_layer,
+    int &i, int &j, const int count, const oter_id &tmp_otid,
+    const std::shared_ptr<map_data_summary> &run_passable )
+{
+    if( i == 0 && j == 0 && count == OMAPX * OMAPY ) {
+        ter_layer.terrain.fill( tmp_otid );
+        if( passable_layer != nullptr ) {
+            passable_layer->map_cache.fill( run_passable );
+        }
+        j = OMAPY;
+        return;
+    }
+    const int row_rem = std::min( count, OMAPX - i );
+    for( int x = i; x < i + row_rem; ++x ) {
+        ter_layer.terrain[x][j] = tmp_otid;
+    }
+    if( passable_layer != nullptr ) {
+        for( int x = i; x < i + row_rem; ++x ) {
+            passable_layer->map_cache[x][j] = run_passable;
+        }
+    }
+    i += row_rem;
+    if( i == OMAPX ) {
+        i = 0;
+        ++j;
+    }
+    int rem = count - row_rem;
+    if( rem >= OMAPX ) {
+        const int full_rows = rem / OMAPX;
+        for( int x = 0; x < OMAPX; ++x ) {
+            std::fill_n( &ter_layer.terrain[x][j], full_rows, tmp_otid );
+        }
+        if( passable_layer != nullptr ) {
+            for( int x = 0; x < OMAPX; ++x ) {
+                std::fill_n( &passable_layer->map_cache[x][j], full_rows, run_passable );
+            }
+        }
+        j += full_rows;
+        rem -= full_rows * OMAPX;
+    }
+    if( rem > 0 ) {
+        for( int x = 0; x < rem; ++x ) {
+            ter_layer.terrain[x][j] = tmp_otid;
+        }
+        if( passable_layer != nullptr ) {
+            for( int x = 0; x < rem; ++x ) {
+                passable_layer->map_cache[x][j] = run_passable;
+            }
+        }
+        i = rem;
+    }
+}
+
+void record_run_coord_entries(
+    const point_abs_om &om_pos, const int start_cell, const int count, const int z_rel,
+    const std::string *const obsolete_id,
+    std::unordered_map<tripoint_om_omt, std::string> &oter_id_migrations,
+    const bool has_camp, std::vector<tripoint_abs_omt> &camps_to_place )
+{
+    for( int offset = 0; offset < count; ++offset ) {
+        const int cell = start_cell + offset;
+        const tripoint_om_omt local_pt( cell % OMAPX, cell / OMAPX, z_rel );
+        if( obsolete_id != nullptr ) {
+            oter_id_migrations.emplace( local_pt, *obsolete_id );
+        }
+        if( has_camp ) {
+            camps_to_place.emplace_back( project_combine( om_pos, local_pt ) );
+        }
+    }
+}
+
+bool parse_positive_run_count( const char *&p, const char *const end,
+                               const int max_allowed, int &out_count ) noexcept
+{
+    if( p >= end || *p < '1' || *p > '9' ) {
+        return false;
+    }
+    int acc = 0;
+    while( p < end && *p >= '0' && *p <= '9' ) {
+        acc = acc * 10 + ( *p - '0' );
+        if( acc > max_allowed ) {
+            return false;
+        }
+        ++p;
+    }
+    out_count = acc;
+    return acc >= 1;
+}
+
+bool decode_one_overmap_layer_stream(
+    const char *&p, const char *const end,
+    const int z, const point_abs_om &om_pos,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::array<oter_stream_cache_slot, 32> &oter_cache,
+    std::unordered_map<tripoint_om_omt, std::string> &oter_id_migrations,
+    std::vector<tripoint_abs_omt> &local_camps,
+    std::vector<std::string> &invalid_oters,
+    bool &had_layer_migrations )
+{
+    const int passable_z = ( z - OVERMAP_HEIGHT ) + OVERMAP_DEPTH;
+    map_layer *const passable_layer =
+        ( passable_z >= 0 && passable_z < OVERMAP_LAYERS ) ? &layer[passable_z] : nullptr;
+    int i = 0;
+    int j = 0;
+    bool first_run = true;
+    while( j < OMAPY ) {
+        skip_json_ws( p, end );
+        if( !first_run ) {
+            if( p >= end || *p != ',' ) {
+                return false;
+            }
+            ++p;
+            skip_json_ws( p, end );
+        }
+        first_run = false;
+        if( p >= end || *p != '[' ) {
+            return false;
+        }
+        ++p;
+        skip_json_ws( p, end );
+        std::string_view ter_sv;
+        bool had_esc = false;
+        if( !scan_raw_json_string( p, end, ter_sv, had_esc ) || had_esc ) {
+            return false;
+        }
+        skip_json_ws( p, end );
+        if( p >= end || *p != ',' ) {
+            return false;
+        }
+        ++p;
+        skip_json_ws( p, end );
+        const int start_cell = j * OMAPX + i;
+        int count = 0;
+        if( !parse_positive_run_count( p, end, OMAPX * OMAPY - start_cell, count ) ) {
+            return false;
+        }
+        skip_json_ws( p, end );
+        if( p >= end || *p != ']' ) {
+            return false;
+        }
+        ++p;
+
+        oter_id tmp_otid( 0 );
+        bool has_camp = false;
+        std::shared_ptr<map_data_summary> run_passable;
+        oter_stream_cache_slot &slot = oter_cache[hash_oter_sv( ter_sv )];
+        if( slot.occupied && slot.key == ter_sv ) {
+            tmp_otid = slot.otid;
+            has_camp = slot.has_camp;
+            run_passable = slot.passable;
+        } else {
+            const oter_str_id ter_sid( ter_sv );
+            if( overmap::is_oter_id_obsolete( ter_sid.str() ) ) {
+                had_layer_migrations = true;
+                record_run_coord_entries( om_pos, start_cell, count, z - OVERMAP_DEPTH,
+                                          &ter_sid.str(), oter_id_migrations, false, local_camps );
+            } else if( ter_sid.is_valid() ) {
+                tmp_otid = ter_sid.id();
+                has_camp = overmap::oter_id_should_have_camp( tmp_otid->get_type_id() );
+                run_passable = std::const_pointer_cast<map_data_summary>(
+                                   map_data_placeholders::get_ptr(
+                                       tmp_otid->get_type_id()->default_map_data ) );
+                slot.key = ter_sv;
+                slot.otid = tmp_otid;
+                slot.has_camp = has_camp;
+                slot.passable = run_passable;
+                slot.occupied = true;
+            } else {
+                invalid_oters.push_back( ter_sid.str() );
+                tmp_otid = oter_omt_obsolete;
+                had_layer_migrations = true;
+            }
+        }
+        if( !run_passable && passable_layer != nullptr ) {
+            run_passable = std::const_pointer_cast<map_data_summary>(
+                               map_data_placeholders::get_ptr(
+                                   tmp_otid->get_type_id()->default_map_data ) );
+        }
+        if( has_camp ) {
+            record_run_coord_entries( om_pos, start_cell, count, z - OVERMAP_DEPTH,
+                                      nullptr, oter_id_migrations, true, local_camps );
+        }
+        fill_overmap_layer_run( layer[z], passable_layer, i, j, count, tmp_otid, run_passable );
+    }
+    skip_json_ws( p, end );
+    if( i != 0 || j != OMAPY || p >= end || *p != ']' ) {
+        return false;
+    }
+    ++p;
+    return true;
+}
+
 void record_special_placement_points(
     const JsonArray &points_json, const overmap_special_id &s, const bool is_safe_zone,
     std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
@@ -55,6 +416,67 @@ void record_special_placement_points(
 }
 
 } // namespace
+
+bool try_stream_unserialize_overmap_layers(
+    overmap &om, const std::string_view json_body,
+    std::size_t &out_layers_val_begin, std::size_t &out_layers_val_end,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::vector<tripoint_abs_omt> &camps_to_place,
+    bool &out_had_layer_migrations )
+{
+    std::size_t layers_begin = 0;
+    if( !locate_top_level_layers_array( json_body, layers_begin ) ) {
+        return false;
+    }
+    const char *p = json_body.data() + layers_begin;
+    const char *const end = json_body.data() + json_body.size();
+    ++p; // consume outer '['
+
+    std::array<oter_stream_cache_slot, 32> oter_cache{};
+    std::unordered_map<tripoint_om_omt, std::string> oter_id_migrations;
+    std::vector<tripoint_abs_omt> local_camps;
+    std::vector<std::string> invalid_oters;
+    bool had_layer_migrations = false;
+    const point_abs_om om_pos = om.pos();
+
+    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+        skip_json_ws( p, end );
+        if( z > 0 ) {
+            if( p >= end || *p != ',' ) {
+                return false;
+            }
+            ++p;
+            skip_json_ws( p, end );
+        }
+        if( p >= end || *p != '[' ) {
+            return false;
+        }
+        ++p;
+        if( !decode_one_overmap_layer_stream(
+                p, end, z, om_pos, layer, oter_cache, oter_id_migrations,
+                local_camps, invalid_oters, had_layer_migrations ) ) {
+            return false;
+        }
+    }
+
+    skip_json_ws( p, end );
+    if( p >= end || *p != ']' ) {
+        return false;
+    }
+    ++p;
+
+    for( const std::string &bad_id : invalid_oters ) {
+        debugmsg( "Loaded invalid oter_id '%s'", bad_id.c_str() );
+    }
+    om.migrate_oter_ids( oter_id_migrations );
+    if( !local_camps.empty() ) {
+        camps_to_place.insert( camps_to_place.end(), local_camps.begin(), local_camps.end() );
+    }
+    out_layers_val_begin = layers_begin;
+    out_layers_val_end = static_cast<std::size_t>( p - json_body.data() );
+    out_had_layer_migrations = had_layer_migrations || !oter_id_migrations.empty();
+    return true;
+}
 
 bool unserialize_overmap_layers(
     overmap &om, const JsonObject &jsobj,

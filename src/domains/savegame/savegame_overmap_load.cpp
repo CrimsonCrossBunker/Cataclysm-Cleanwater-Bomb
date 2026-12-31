@@ -27,6 +27,7 @@
 #include "domains/creatures/horde_entity.h"
 #include "domains/items/item_wakeup.h"
 #include "domains/systems/json_loader.h"
+#include "domains/systems/mmap_file.h"
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
@@ -128,19 +129,85 @@ void overmap::load_legacy_monstergroups( const JsonArray &jsin )
 void overmap::unserialize( const cata_path &file_name, std::istream &fin )
 {
     const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
-    size_t json_offset = savegame_detail::chkversion( fin );
-    JsonValue jsin = json_loader::from_path_uncached( file_name.get_unrelative_path(), json_offset );
+    const size_t json_offset = savegame_detail::chkversion( fin );
+    const std::filesystem::path disk_path = file_name.get_unrelative_path();
+    if( const std::shared_ptr<const mmap_file> mapped = mmap_file::map_file( disk_path ) ) {
+        if( json_offset < mapped->len() ) {
+            const std::string_view json_body(
+                reinterpret_cast<const char *>( mapped->base() ) + json_offset,
+                mapped->len() - json_offset );
+            std::size_t layers_begin = 0;
+            std::size_t layers_end = 0;
+            std::vector<tripoint_abs_omt> preloaded_camps;
+            bool preloaded_migrations = false;
+            if( ccb::internal::overmap_save_split::try_stream_unserialize_overmap_layers(
+                    *this, json_body, layers_begin, layers_end, layer,
+                    preloaded_camps, preloaded_migrations ) ) {
+                std::string stripped;
+                stripped.reserve( layers_begin + 4U + ( json_body.size() - layers_end ) );
+                stripped.append( json_body.data(), layers_begin );
+                stripped.append( "null", 4 );
+                stripped.append( json_body.data() + layers_end, json_body.size() - layers_end );
+                JsonValue jsin = json_loader::from_string( std::move( stripped ) );
+                jsin.bind_world( world() );
+                unserialize( jsin.get_object() );
+                if( !preloaded_camps.empty() ) {
+                    migrate_camps( preloaded_camps );
+                    invalidate_save_caches();
+                    save_cache_.last_loaded_save_version = savegame_loading_version;
+                    save_cache_.loaded_had_migrations = true;
+                }
+                if( preloaded_migrations ) {
+                    save_cache_.loaded_had_migrations = true;
+                }
+                return;
+            }
+        }
+    }
+    JsonValue jsin = json_loader::from_path_uncached( disk_path, json_offset );
     jsin.bind_world( world() );
     unserialize( jsin.get_object() );
 }
 
 void overmap::unserialize( std::istream &fin )
 {
+    std::string s{ std::istreambuf_iterator<char>( fin ),
+                   std::istreambuf_iterator<char>() };
+    unserialize_from_string( std::move( s ) );
+}
+
+void overmap::unserialize_from_string( std::string payload )
+{
     const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
-    savegame_detail::chkversion( fin );
-    std::string s = std::string( std::istreambuf_iterator<char>( fin ),
-                                 std::istreambuf_iterator<char>() );
-    JsonValue jsin = json_loader::from_string( std::move( s ) );
+    const size_t json_offset = savegame_detail::chkversion_buffer( payload );
+    if( json_offset < payload.size() ) {
+        const std::string_view json_body( payload.data() + json_offset,
+                                          payload.size() - json_offset );
+        std::size_t layers_begin = 0;
+        std::size_t layers_end = 0;
+        std::vector<tripoint_abs_omt> preloaded_camps;
+        bool preloaded_migrations = false;
+        if( ccb::internal::overmap_save_split::try_stream_unserialize_overmap_layers(
+                *this, json_body, layers_begin, layers_end, layer,
+                preloaded_camps, preloaded_migrations ) ) {
+            payload.replace( json_offset + layers_begin, layers_end - layers_begin, "null", 4 );
+            JsonValue jsin = json_loader::from_string_at_offset( std::move( payload ),
+                             json_offset );
+            jsin.bind_world( world() );
+            unserialize( jsin.get_object() );
+            if( !preloaded_camps.empty() ) {
+                migrate_camps( preloaded_camps );
+                invalidate_save_caches();
+                save_cache_.last_loaded_save_version = savegame_loading_version;
+                save_cache_.loaded_had_migrations = true;
+            }
+            if( preloaded_migrations ) {
+                save_cache_.loaded_had_migrations = true;
+            }
+            return;
+        }
+    }
+    JsonValue jsin = json_loader::from_string_at_offset( std::move( payload ), json_offset );
     jsin.bind_world( world() );
     unserialize( jsin.get_object() );
 }
@@ -148,11 +215,7 @@ void overmap::unserialize( std::istream &fin )
 void ccb::internal::overmap_save_split::unserialize_overmap_from_string(
     overmap &om, std::string payload )
 {
-    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
-    const size_t json_offset = savegame_detail::chkversion_buffer( payload );
-    JsonValue jsin = json_loader::from_string_at_offset( std::move( payload ), json_offset );
-    jsin.bind_world( om.world() );
-    om.unserialize( jsin.get_object() );
+    om.unserialize_from_string( std::move( payload ) );
 }
 
 namespace
@@ -307,11 +370,13 @@ void overmap::unserialize( const JsonObject &jsobj )
     riot_damage.clear();
     std::vector<tripoint_abs_omt> camps_to_place;
     // Extract layers first so predecessor deduplication can happen.
-    if( jsobj.has_member( "layers" ) ) {
+    if( jsobj.has_array( "layers" ) ) {
         if( ccb::internal::overmap_save_split::unserialize_overmap_layers(
                 *this, jsobj, layer, camps_to_place ) ) {
             had_migrations = true;
         }
+    } else if( jsobj.has_null( "layers" ) ) {
+        // Pre-decoded directly from raw JSON before metadata parsing.
     }
     for( JsonMember om_member : jsobj ) {
         const std::string_view name = om_member.name_view();

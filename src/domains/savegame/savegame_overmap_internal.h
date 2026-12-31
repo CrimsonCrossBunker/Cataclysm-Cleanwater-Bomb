@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -109,6 +110,12 @@ void serialize_overmap_mapgen_metadata(
 void unserialize_overmap_from_string( overmap &om, std::string payload );
 void unserialize_overmap_view_from_string( overmap &om, std::string payload );
 
+bool try_stream_unserialize_overmap_layers(
+    overmap &om, std::string_view json_body,
+    std::size_t &out_layers_val_begin, std::size_t &out_layers_val_end,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::vector<tripoint_abs_omt> &camps_to_place,
+    bool &out_had_layer_migrations );
 bool unserialize_overmap_layers(
     overmap &om, const JsonObject &jsobj,
     std::array<map_layer, OVERMAP_LAYERS> &layer,

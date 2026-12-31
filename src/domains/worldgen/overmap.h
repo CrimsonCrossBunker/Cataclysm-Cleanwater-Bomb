@@ -290,7 +290,7 @@ class overmap
         // Overmap-scale monster entries, stored per submap.
         horde_map hordes;
 
-        // parse data in an opened overmap file
+        void unserialize_from_string( std::string payload );
         void unserialize( const cata_path &file_name, std::istream &fin );
         void unserialize( std::istream &fin );
         void unserialize( const JsonObject &jsobj );
