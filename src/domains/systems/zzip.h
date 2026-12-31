@@ -272,6 +272,47 @@ class zzip
                                        std::filesystem::path const &dictionary = {} );
         bool extract_to_folder( std::filesystem::path const &folder );
 
+        struct entry_range {
+            size_t offset = 0;
+            size_t len = 0;
+        };
+
+        class pooled_dctx
+        {
+            public:
+                pooled_dctx() noexcept = default;
+                pooled_dctx( void *dctx, std::shared_ptr<void> lease ) noexcept
+                    : dctx_( dctx ), lease_( std::move( lease ) ) {}
+                void *get() const noexcept {
+                    return dctx_;
+                }
+                explicit operator bool() const noexcept {
+                    return dctx_ != nullptr;
+                }
+
+            private:
+                void *dctx_ = nullptr;
+                std::shared_ptr<void> lease_;
+        };
+
+        static pooled_dctx checkout_dctx( std::filesystem::path const &dictionary = {} );
+
+        /**
+         * Allocation-free footer lookup returning {offset, len} for `entry_name`,
+         * or std::nullopt if absent. Safe for concurrent read-only calls.
+         */
+        std::optional<entry_range> find_entry_range( std::string_view entry_name ) const noexcept;
+
+        /**
+         * Decompresses an entry directly into `out` in a single allocation without
+         * intermediate std::vector<std::byte> copies or footer JsonObject bitsets.
+         */
+        bool extract_entry_range_to_string_with_dctx( entry_range range, std::string &out,
+                void *dctx ) const;
+        bool get_file_string_with_dctx( std::string_view entry_name, std::string &out,
+                                        void *dctx ) const;
+        bool get_file_string( std::string_view entry_name, std::string &out ) const;
+
         struct compressed_entry;
         struct context_cache;
 

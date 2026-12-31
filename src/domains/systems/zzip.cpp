@@ -169,7 +169,7 @@ std::tuple<ZSTD_CCtx *, ZSTD_DCtx *, std::shared_ptr<void>> checkout_pooled_zstd
         try {
             ccb::sim::OpaqueUniqueLock lock( pool->mutex );
             auto &bucket = pool->idle[key];
-            if( bucket.size() < 8 ) {
+            if( bucket.size() < 64 ) {
                 bucket.push_back( std::move( returned ) );
             }
         } catch( ... ) {
@@ -509,6 +509,17 @@ void budget_zstd_free( void *opaque, void *allocation ) noexcept
     }
 }
 } // namespace
+
+zzip::pooled_dctx zzip::checkout_dctx( std::filesystem::path const &dictionary )
+{
+    bool dict_failed = false;
+    auto [cctx, dctx, lease] = checkout_pooled_zstd_context( dictionary, dict_failed );
+    ( void )cctx;
+    if( dict_failed || dctx == nullptr ) {
+        return {};
+    }
+    return pooled_dctx( dctx, std::move( lease ) );
+}
 
 void *zzip::create_private_dctx( std::filesystem::path const &dictionary, byte_budget *budget )
 {
