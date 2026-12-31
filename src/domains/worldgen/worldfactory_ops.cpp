@@ -88,7 +88,7 @@ void make_world_tree_writable( const std::filesystem::path &worldpath )
         const std::filesystem::file_status status = iter->symlink_status( status_ec );
         if( !status_ec && !std::filesystem::is_symlink( status ) ) {
             const std::filesystem::perms permissions = std::filesystem::is_directory( status ) ?
-                std::filesystem::perms::owner_all : std::filesystem::perms::owner_write;
+                    std::filesystem::perms::owner_all : std::filesystem::perms::owner_write;
             std::error_code permissions_ec;
             std::filesystem::permissions( entry_path, permissions,
                                           std::filesystem::perm_options::add, permissions_ec );
@@ -186,7 +186,18 @@ worldfactory::worldfactory()
 {
 }
 
-worldfactory::~worldfactory() = default;
+worldfactory::~worldfactory()
+{
+    if( current_world != nullptr ) {
+        if( options_manager *const opts = resolve_world_options( options_, world() ) ) {
+            opts->set_world_options( nullptr );
+        }
+        current_world = nullptr;
+        if( ccb::sim::WorldRuntime *const rt = world() ) {
+            rt->set_current_world( nullptr );
+        }
+    }
+}
 
 WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
 {
@@ -208,6 +219,10 @@ WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
             !copy_file( overmaps_dict, retworld->folder_path() / "overmaps.dict" ) ) {
             return nullptr;
         }
+    }
+    if( const auto existing = all_worlds.find( retworld->world_name );
+        existing != all_worlds.end() && current_world == existing->second.get() ) {
+        set_active_world( nullptr );
     }
     return ( all_worlds[ retworld->world_name ] = std::move( retworld ) ).get();
 }
@@ -339,7 +354,7 @@ bool WORLD::save( mod_manager *mman ) const
     if( !assure_dir_exist( folder_path() ) ) {
         debugmsg( "Unable to create or open world[%s] directory for saving", world_name );
         DebugLog( D_ERROR, DC_ALL ) << "Unable to create or open world[" << world_name <<
-                                       "] directory for saving";
+                                    "] directory for saving";
         return false;
     }
 
@@ -394,6 +409,11 @@ void worldfactory::init()
 {
     load_last_world_info();
 
+    if( current_world != nullptr ) {
+        set_active_world( nullptr );
+    } else if( options_manager *const opts = resolve_world_options( options_, world() ) ) {
+        opts->set_world_options( nullptr );
+    }
     all_worlds.clear();
 
     static const auto is_save_dir = []( const std::string & maybe_save_dir ) {
