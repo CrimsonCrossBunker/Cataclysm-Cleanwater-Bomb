@@ -13,6 +13,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_enums.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_structures.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include <limits>
@@ -28,10 +29,15 @@ extern "C" {
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
+#include "domains/character/effect.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/trap.h"
 #include "domains/missions/mission.h"
 #include "domains/npc/npc.h"
+#include "domains/systems/global_vars.h"
 #include "domains/systems/overmapbuffer.h"
+#include "player_helpers.h"
 
 TEST_CASE( "lua_platform_overmap_target_search_matches_native_mission_target",
            "[lua][platform][overmap][semantic]" )
@@ -236,6 +242,120 @@ TEST_CASE( "lixa_rotation_enabled_and_find_target_creates_inner_cabins_at_surfac
         result.get<cata::lua_platform::script_tripoint_coord>().to_native() );
     CHECK( found.z() == 0 );
     CHECK( overmap_buffer.ter( found )->type_is( oter_type_str_id( "inner_cabins_cabin" ) ) );
+}
+
+TEST_CASE( "lixa_corridor_entry_and_hallway_teleport_work_on_rotated_special",
+           "[lua][platform][overmap][lixa]" )
+{
+    const point_abs_om test_om_pos( 9, 9 );
+    overmap_special_batch empty_batch( test_om_pos );
+    overmap_buffer.create_custom_overmap( test_om_pos, empty_batch );
+    overmap &om = overmap_buffer.get( test_om_pos );
+
+    const tripoint_om_omt anchor_local( 40, 40, 0 );
+    struct lixa_tile_spec {
+        tripoint_rel_omt rel;
+        const char *oter_east;
+    };
+    const std::vector<lixa_tile_spec> tiles = {
+        { tripoint_rel_omt( 0, 0, 0 ), "LIXA_surface_1a_east" },
+        { tripoint_rel_omt( 1, 0, 0 ), "LIXA_surface_1b_east" },
+        { tripoint_rel_omt( 0, 1, 0 ), "LIXA_surface_2a_east" },
+        { tripoint_rel_omt( 1, 1, 0 ), "LIXA_surface_2b_east" },
+        { tripoint_rel_omt( 0, 0, -3 ), "LIXA_workfloor_1a_east" },
+        { tripoint_rel_omt( 1, 0, -3 ), "LIXA_workfloor_1b_east" },
+        { tripoint_rel_omt( 0, 1, -3 ), "LIXA_workfloor_2a_east" },
+        { tripoint_rel_omt( 1, 1, -3 ), "LIXA_workfloor_2b_east" },
+        { tripoint_rel_omt( 1, 1, -4 ), "LIXA_device_1_east" },
+        { tripoint_rel_omt( 1, 2, -4 ), "LIXA_device_2_east" },
+        { tripoint_rel_omt( 1, 3, -4 ), "LIXA_device_3_east" },
+        { tripoint_rel_omt( 1, 3, -8 ), "LIXA_device_unfolded_A_east" },
+        { tripoint_rel_omt( 1, 4, -8 ), "LIXA_device_unfolded_B_east" },
+    };
+    for( const lixa_tile_spec &spec : tiles ) {
+        const tripoint_om_omt loc = anchor_local +
+                                    om_direction::rotate( spec.rel, om_direction::type::east );
+        REQUIRE( overmap::inbounds( loc ) );
+        const oter_id ter( spec.oter_east );
+        REQUIRE( ter.is_valid() );
+        om.ter_set( loc, ter );
+    }
+
+    const auto abs_omt_for = [&]( const tripoint_rel_omt & rel ) {
+        const tripoint_om_omt loc = anchor_local +
+                                    om_direction::rotate( rel, om_direction::type::east );
+        return project_combine( test_om_pos, loc );
+    };
+    const tripoint_abs_omt device_1_omt = abs_omt_for( tripoint_rel_omt( 1, 1, -4 ) );
+    const tripoint_abs_omt device_3_omt = abs_omt_for( tripoint_rel_omt( 1, 3, -4 ) );
+    const tripoint_abs_omt unfolded_a_omt = abs_omt_for( tripoint_rel_omt( 1, 3, -8 ) );
+    const tripoint_abs_omt unfolded_b_omt = abs_omt_for( tripoint_rel_omt( 1, 4, -8 ) );
+
+    avatar &player = get_avatar();
+    const tripoint_abs_omt orig_omt = player.pos_abs_omt();
+    global_variables &globvars = *g->runtime().global_vars();
+    const global_variables::impl_t orig_globals = globvars.get_global_values();
+    on_out_of_scope cleanup( [&]() {
+        globvars.set_global_values( orig_globals );
+        ccb::domains::game::place_player_overmap( g->runtime(), orig_omt, true );
+        clear_avatar();
+    } );
+
+    clear_avatar();
+    globvars.clear_global_values();
+    // Simulate a save polluted by the pre-fix (0,0,0) fallback while z=-8 is still ungenerated.
+    globvars.set_global_value( "LIXA_forward_tp_3", tripoint_abs_ms::zero );
+
+    ccb::domains::game::place_player_overmap( g->runtime(), device_1_omt, true );
+    map &here = get_map();
+
+    // Unrotated tr_LIXA_unfold_entry_3 is at (8, 9) in LIXA_device_1; rotated east (turns=1) -> (14, 8).
+    const tripoint_abs_ms entry_abs =
+        project_to<coords::ms>( device_1_omt ) + tripoint( 14, 8, 0 );
+    const tripoint_bub_ms entry_bub = here.get_bub( entry_abs );
+    player.setpos( here, entry_bub );
+    REQUIRE( here.tr_at( entry_bub ).id == trap_str_id( "tr_LIXA_unfold_entry_3" ) );
+
+    CHECK( capture_debugmsg_during( [&]() {
+        here.tr_at( entry_bub ).trigger( here, entry_bub, player );
+    } ).empty() );
+
+    // Unrotated LIXA_forward_tp_3 is (8, 1) in unfolded_A; rotated east -> (22, 8).
+    const tripoint_abs_ms expected_forward_3 =
+        project_to<coords::ms>( unfolded_a_omt ) + tripoint( 22, 8, 0 );
+    CHECK( player.pos_abs() == expected_forward_3 );
+    CHECK( player.has_effect( efftype_id( "LIXA_unfolded_eff" ) ) );
+    CHECK( here.tr_at( here.get_bub( entry_abs ) ).is_null() );
+
+    // Unrotated LIXA_return_tp is (9, 13) in LIXA_device_3; rotated east -> (10, 9).
+    const tripoint_abs_ms expected_return_tp =
+        project_to<coords::ms>( device_3_omt ) + tripoint( 10, 9, 0 );
+    const diag_value *return_tp_val = globvars.maybe_get_global_value( "LIXA_return_tp" );
+    REQUIRE( return_tp_val != nullptr );
+    REQUIRE( return_tp_val->is_tripoint() );
+    CHECK( return_tp_val->tripoint() == expected_return_tp );
+
+    // Stepping backward onto tr_LIXA_back_3 at rotated (23, 8) teleports to LIXA_back_tp_3 at rotated (1, 8).
+    const tripoint_abs_ms back_trap_abs =
+        project_to<coords::ms>( unfolded_a_omt ) + tripoint( 23, 8, 0 );
+    const tripoint_bub_ms back_trap_bub = here.get_bub( back_trap_abs );
+    REQUIRE( here.tr_at( back_trap_bub ).id == trap_str_id( "tr_LIXA_back_3" ) );
+    CHECK( capture_debugmsg_during( [&]() {
+        here.tr_at( back_trap_bub ).trigger( here, back_trap_bub, player );
+    } ).empty() );
+    const tripoint_abs_ms expected_back_3 =
+        project_to<coords::ms>( unfolded_b_omt ) + tripoint( 1, 8, 0 );
+    CHECK( player.pos_abs() == expected_back_3 );
+
+    // Stepping forward onto tr_LIXA_forward_3 at rotated (0, 8) teleports back to LIXA_forward_tp_3.
+    const tripoint_abs_ms fwd_trap_abs =
+        project_to<coords::ms>( unfolded_b_omt ) + tripoint( 0, 8, 0 );
+    const tripoint_bub_ms fwd_trap_bub = here.get_bub( fwd_trap_abs );
+    REQUIRE( here.tr_at( fwd_trap_bub ).id == trap_str_id( "tr_LIXA_forward_3" ) );
+    CHECK( capture_debugmsg_during( [&]() {
+        here.tr_at( fwd_trap_bub ).trigger( here, fwd_trap_bub, player );
+    } ).empty() );
+    CHECK( player.pos_abs() == expected_forward_3 );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM

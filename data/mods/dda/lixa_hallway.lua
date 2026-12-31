@@ -40,15 +40,9 @@ local function locate_lixa_omt(origin_omt, terrain_type, z)
     if not target then
         return nil, 0
     end
-    local token = services.overmap.tile_token(target)
-    local rotation = 0
-    if token and token.ok and token.value then
-        local snap = services.overmap.tile_snapshot(token.value)
-        if snap and snap.ok and snap.value and snap.value.rotation then
-            rotation = snap.value.rotation
-        end
-    end
-    return target, rotation
+    local token = checked(services.overmap.tile_token(target))
+    local snap = checked(services.overmap.snapshot(token))
+    return target, snap.rotation or 0
 end
 
 local function set_lixa_global(key, pos)
@@ -86,17 +80,21 @@ local function compute_lixa_tp_points(origin_omt)
     end
 end
 
+local function is_valid_lixa_point(pos)
+    return pos ~= nil and not (pos.x == 0 and pos.y == 0 and pos.z == 0)
+end
+
 local function point(key, actor)
     local res = checked(variables.get_global_tripoint(key))
-    if res.value ~= nil then
+    if is_valid_lixa_point(res.value) then
         return res.value
     end
     if actor ~= nil then
         local snap = checked(services.creatures.snapshot(actor))
         compute_lixa_tp_points(snap.position:project_to("omt"))
-        return checked(variables.get_global_tripoint(key)).value
+        res = checked(variables.get_global_tripoint(key))
     end
-    return nil
+    return is_valid_lixa_point(res.value) and res.value or nil
 end
 
 local function update_map(key, update_id)
@@ -272,8 +270,9 @@ local corridor_locations = {
     { "LIXA_surface_SE", "LIXA_surface_2b", 0 },
 }
 
-local function remember_corridor_locations(actor)
-    local origin = checked(services.creatures.snapshot(actor)).position:project_to("omt")
+local function remember_corridor_locations(actor, trap_pos)
+    local origin = trap_pos and trap_pos:project_to("omt")
+        or checked(services.creatures.snapshot(actor)).position:project_to("omt")
     compute_lixa_tp_points(origin)
     for _, location in ipairs(corridor_locations) do
         local target = locate_lixa_omt(origin, location[2], location[3])
@@ -298,6 +297,12 @@ hooks.define {
     run = function(p)
         local actor = p.actor
         local index = p.index
+        remember_corridor_locations(actor, p.position)
+        local moved = teleport(actor, "LIXA_forward_tp_" .. index)
+        if not moved.accepted then
+            return true
+        end
+        actor = moved.handle
         set_number(actor, "LIXA_entry", index)
         local place = checked(variables.get_global_string("place_name"))
         local name = place.exists and place.value or ccb.services.translate("Infinite Corridor")
@@ -306,8 +311,6 @@ hooks.define {
             permanent = true, intensity = 1,
         })
         if not applied.ok and applied.error.code ~= "rejected" then error(applied.error.message) end
-        remember_corridor_locations(actor)
-        actor = teleport(actor, "LIXA_forward_tp_" .. index).handle
         if actor.subtype == "avatar" then
             show_notice(ccb.services.translate("You step into a space that unfolds around you, becoming endless and completely flat.  Every side of every surface is on display.  You look down at your hands; you can see the front, the back, the insides and outsides of every vein and bone, all in the same place on one surface.  You can't imagine what has happened to your eyes to let you understand what you are seeing.  Or your brain."))
         end
