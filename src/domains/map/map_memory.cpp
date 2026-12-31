@@ -41,8 +41,6 @@
 
 const memorized_tile mm_submap::default_tile = {};
 
-static constexpr int MM_SIZE = ccb::internal::map_memory_split::kMmSize;
-
 #define dbg(x) DebugLog((x),D_MMAP) << __FILE__ << ":" << __LINE__ << ": "
 
 using ccb::internal::map_memory_split::find_mm_dir;
