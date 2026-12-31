@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -16,10 +17,22 @@
 class json_loader
 {
     public:
+        struct preloaded_json_file {
+            std::filesystem::path disk_path;
+            std::uint64_t file_size = 0;
+            std::int64_t file_mtime_ms = 0;
+            bool stat_ok = false;
+            std::optional<JsonValue> value;
+            std::exception_ptr error;
+        };
+
         // Create a JsonValue from the given json source file, optionally starting parsing
         // at the given offset in the file (eg. because it starts with some non-json
         // content like a version header). Throws if the file cannot be found or fails to parse.
         static JsonValue from_path( const cata_path &source_file ) noexcept( false );
+        static void preload_paths_batch( const std::vector<cata_path> &source_files,
+                                         std::size_t begin_idx, std::size_t end_idx,
+                                         std::vector<preloaded_json_file> &out );
         static JsonValue from_path_at_offset( const cata_path &source_file,
                                               size_t offset = 0 ) noexcept( false );
         // Thread-safe stateless file parse bypassing the mutable per-world disk cache map.

@@ -416,28 +416,77 @@ void DynamicDataLoader::load_data_files( const cata_path &path, const std::strin
         files.emplace_back( path );
     }
 
-    // iterate over each file
-    for( const cata_path &file : files ) {
-        scoped_debug_error_source error_source(
-            get_mod_error_source( src, resolve_mod_manager() ) );
-        try {
-            if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
-                load_ordered_lua( src, file );
-            } else {
-                const std::filesystem::path disk_path = native_file_path( file.get_unrelative_path() );
-                std::uint64_t file_size = 0;
-                std::int64_t file_mtime_ms = 0;
-                if( stat_content_file( disk_path, file_size, file_mtime_ms ) ) {
-                    record_loaded_content_file( src, disk_path, file_size, file_mtime_ms );
-                }
-                JsonValue jsin = json_loader::from_path( file );
-                load_all_from_json( jsin, src, path, file );
+    const std::string err_source_label = get_mod_error_source( src, resolve_mod_manager() );
+    std::vector<json_loader::preloaded_json_file> preloaded_batch;
+    std::size_t idx = 0;
+    while( idx < files.size() ) {
+        if( load_ordered_lua && files[idx].get_relative_path().extension() == ".lua" ) {
+            scoped_debug_error_source error_source( err_source_label );
+            try {
+                load_ordered_lua( src, files[idx] );
+            } catch( const JsonError &err ) {
+                throw std::runtime_error( add_debug_error_source( err.what() ) );
+            } catch( const std::exception &err ) {
+                throw std::runtime_error( add_debug_error_source( err.what() ) );
             }
-        } catch( const JsonError &err ) {
-            throw std::runtime_error( add_debug_error_source( err.what() ) );
-        } catch( const std::exception &err ) {
-            throw std::runtime_error( add_debug_error_source( err.what() ) );
+            ++idx;
+            continue;
         }
+        std::size_t run_end = idx + 1;
+        while( run_end < files.size() &&
+               !( load_ordered_lua &&
+                  files[run_end].get_relative_path().extension() == ".lua" ) ) {
+            ++run_end;
+        }
+        if( run_end - idx < 4U ) {
+            for( ; idx < run_end; ++idx ) {
+                const cata_path &file = files[idx];
+                scoped_debug_error_source error_source( err_source_label );
+                try {
+                    const std::filesystem::path disk_path =
+                        native_file_path( file.get_unrelative_path() );
+                    std::uint64_t file_size = 0;
+                    std::int64_t file_mtime_ms = 0;
+                    if( stat_content_file( disk_path, file_size, file_mtime_ms ) ) {
+                        record_loaded_content_file( src, disk_path, file_size, file_mtime_ms );
+                    }
+                    JsonValue jsin = json_loader::from_path( file );
+                    load_all_from_json( jsin, src, path, file );
+                } catch( const JsonError &err ) {
+                    throw std::runtime_error( add_debug_error_source( err.what() ) );
+                } catch( const std::exception &err ) {
+                    throw std::runtime_error( add_debug_error_source( err.what() ) );
+                }
+            }
+            continue;
+        }
+
+        json_loader::preload_paths_batch( files, idx, run_end, preloaded_batch );
+        for( std::size_t k = 0; k < preloaded_batch.size(); ++k ) {
+            const cata_path &file = files[idx + k];
+            json_loader::preloaded_json_file &slot = preloaded_batch[k];
+            scoped_debug_error_source error_source( err_source_label );
+            try {
+                if( slot.stat_ok ) {
+                    record_loaded_content_file(
+                        src, slot.disk_path, slot.file_size, slot.file_mtime_ms );
+                }
+                if( slot.error ) {
+                    std::rethrow_exception( slot.error );
+                }
+                if( !slot.value.has_value() ) {
+                    throw JsonError( "Json file " +
+                                     file.get_unrelative_path().generic_u8string() +
+                                     " did not contain valid json" );
+                }
+                load_all_from_json( *slot.value, src, path, file );
+            } catch( const JsonError &err ) {
+                throw std::runtime_error( add_debug_error_source( err.what() ) );
+            } catch( const std::exception &err ) {
+                throw std::runtime_error( add_debug_error_source( err.what() ) );
+            }
+        }
+        idx = run_end;
     }
 }
 
