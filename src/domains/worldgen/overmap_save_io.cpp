@@ -16,6 +16,7 @@
 
 #include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
+#include "domains/savegame/savegame_overmap_internal.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/json.h"
 #include "sim/world/opaque_sync.h"
@@ -133,28 +134,26 @@ enum class overmap_load_source {
     from_pending,
 };
 
-template<typename Callback>
+template<typename PendingCallback, typename DiskCallback>
 overmap_load_source load_pending_or_read_file(
     ccb::domains::savegame::async_save_writer *const writer,
-    const cata_path &file_path, Callback &&cb )
+    const cata_path &file_path,
+    PendingCallback &&pending_cb,
+    DiskCallback &&disk_cb )
 {
     if( writer != nullptr ) {
         std::shared_ptr<const std::string> pending;
         const ccb::domains::savegame::pending_lookup_status pstatus =
             writer->lookup_pending( file_path.get_unrelative_path(), {}, pending );
-        if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-            std::istringstream is{ *pending };
-            cb( is, /*from_pending=*/true );
+        if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready && pending ) {
+            pending_cb( *pending );
             return overmap_load_source::from_pending;
         }
         if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
             return overmap_load_source::missing;
         }
     }
-    const bool read_ok = read_from_file_optional(
-    file_path, [&]( std::istream & is ) {
-        cb( is, /*from_pending=*/false );
-    } );
+    const bool read_ok = read_from_file_optional( file_path, disk_cb );
     return read_ok ? overmap_load_source::from_disk : overmap_load_source::missing;
 }
 
@@ -478,6 +477,36 @@ void execute_overmap_assemble_phase(
     }
 }
 
+bool try_unserialize_compressed_overmap(
+    overmap &om, const cata_path &zzip_path, const std::string &terfilename,
+    ccb::domains::savegame::async_save_writer *const writer )
+{
+    if( !file_exist( zzip_path ) ) {
+        return false;
+    }
+    std::optional<zzip> z = zzip::load(
+                                zzip_path.get_unrelative_path(),
+                                ( PATH_INFO::world_base_save_path( om.world() ) / "overmaps.dict" )
+                                .get_unrelative_path() );
+    if( !z ) {
+        return false;
+    }
+    std::string payload;
+    if( !z->get_file_string( terfilename, payload ) ) {
+        return false;
+    }
+    try {
+        ccb::internal::overmap_save_split::unserialize_overmap_from_string(
+            om, std::move( payload ) );
+        mark_loaded_overmap_clean_state( om, writer, zzip_path );
+        return true;
+    } catch( const std::exception &err ) {
+        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
+                  terfilename.c_str(), err.what() );
+        return false;
+    }
+}
+
 } // namespace
 
 void overmap::open( overmap_special_batch &enabled_specials )
@@ -488,12 +517,12 @@ void overmap::open( overmap_special_batch &enabled_specials )
     auto load_view = [this, writer, &plrfilename]() {
         const overmap_load_source src = load_pending_or_read_file(
                                             writer, plrfilename,
-        [this, &plrfilename]( std::istream & is, const bool from_pending ) {
-            if( from_pending ) {
-                unserialize_view( is );
-            } else {
-                unserialize_view( plrfilename, is );
-            }
+        [this]( const std::string & pending_payload ) {
+            ccb::internal::overmap_save_split::unserialize_overmap_view_from_string(
+                *this, pending_payload );
+        },
+        [this, &plrfilename]( std::istream & is ) {
+            unserialize_view( plrfilename, is );
         } );
         if( src == overmap_load_source::from_disk ) {
             mark_loaded_view_clean_state( *this, writer, plrfilename );
@@ -516,9 +545,10 @@ void overmap::open( overmap_special_batch &enabled_specials )
             std::shared_ptr<const std::string> pending_ter;
             const ccb::domains::savegame::pending_lookup_status pstatus =
                 writer->lookup_pending( zzip_path.get_unrelative_path(), terfilename_path, pending_ter );
-            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-                std::istringstream is{ *pending_ter };
-                unserialize( is );
+            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready &&
+                pending_ter ) {
+                ccb::internal::overmap_save_split::unserialize_overmap_from_string(
+                    *this, *pending_ter );
                 loaded_from_pending = true;
             } else if( pstatus != ccb::domains::savegame::pending_lookup_status::pending_delete &&
                        writer->has_pending_path( zzip_path.get_unrelative_path() ) ) {
@@ -533,19 +563,9 @@ void overmap::open( overmap_special_batch &enabled_specials )
             load_view();
             return;
         }
-        if( file_exist( zzip_path ) ) {
-            std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                                ( PATH_INFO::world_base_save_path( world() ) / "overmaps.dict" ).get_unrelative_path()
-                                              );
-
-            if( z && read_from_zzip_optional( *z, terfilename_path, [this]( std::string_view sv ) {
-            std::istringstream is{ std::string( sv ) };
-            unserialize( is );
-            } ) ) {
-                mark_loaded_overmap_clean_state( *this, writer, zzip_path );
-                load_view();
-                return;
-            }
+        if( try_unserialize_compressed_overmap( *this, zzip_path, terfilename, writer ) ) {
+            load_view();
+            return;
         }
     } else {
         const cata_path terfilename = PATH_INFO::current_dimension_save_path( world() ) /
@@ -553,12 +573,12 @@ void overmap::open( overmap_special_batch &enabled_specials )
 
         const overmap_load_source src = load_pending_or_read_file(
                                             writer, terfilename,
-        [this, &terfilename]( std::istream & is, const bool from_pending ) {
-            if( from_pending ) {
-                unserialize( is );
-            } else {
-                unserialize( terfilename, is );
-            }
+        [this]( const std::string & pending_payload ) {
+            ccb::internal::overmap_save_split::unserialize_overmap_from_string(
+                *this, pending_payload );
+        },
+        [this, &terfilename]( std::istream & is ) {
+            unserialize( terfilename, is );
         } );
         if( src != overmap_load_source::missing ) {
             if( src == overmap_load_source::from_disk ) {
