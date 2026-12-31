@@ -180,9 +180,28 @@ JsonValue json_loader::from_path( const cata_path &source_file ) noexcept( false
     return from_path_at_offset( source_file, 0 );
 }
 
+JsonValue json_loader::from_path_uncached( const std::filesystem::path &source_file,
+        const size_t offset ) noexcept( false )
+{
+    std::shared_ptr<parsed_flexbuffer> buffer = flexbuffer_cache::parse( source_file, offset );
+    if( !buffer ) {
+        throw JsonError( "Json file " + source_file.generic_u8string() +
+                         " did not contain valid json" );
+    }
+    flexbuffers::Reference buffer_root = flexbuffer_root_from_storage( buffer->get_storage() );
+    return JsonValue( std::move( buffer ), buffer_root, nullptr, 0 );
+}
+
 JsonValue json_loader::from_string( std::string data ) noexcept( false )
 {
-    std::shared_ptr<parsed_flexbuffer> buffer = flexbuffer_cache::parse_buffer( std::move( data ) );
+    return from_string_at_offset( std::move( data ), 0 );
+}
+
+JsonValue json_loader::from_string_at_offset( std::string data,
+        const size_t offset ) noexcept( false )
+{
+    std::shared_ptr<parsed_flexbuffer> buffer =
+        flexbuffer_cache::parse_buffer_at_offset( std::move( data ), offset );
     if( !buffer ) {
         throw JsonError( "Failed to parse string into json" );
     }

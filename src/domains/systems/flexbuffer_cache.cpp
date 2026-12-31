@@ -22,6 +22,7 @@
 #include <flatbuffers/idl.h>
 
 #include "domains/systems/cata_utility.h"
+#include "domains/systems/fast_flexbuffer_parser.h"
 #include "domains/systems/filesystem.h"
 #include "domains/game/init.h"
 #include "domains/systems/json.h"
@@ -61,7 +62,7 @@ std::filesystem::file_time_type get_file_mtime_millis( const std::filesystem::pa
     return ret;
 }
 
-std::vector<uint8_t> parse_json_to_flexbuffer_(
+std::vector<uint8_t> parse_json_to_flexbuffer_slow_(
     const char *buffer,
     const char *source_filename_opt ) noexcept( false )
 {
@@ -131,6 +132,23 @@ std::vector<uint8_t> parse_json_to_flexbuffer_(
     }
 
     return std::move( fbb ).GetBuffer();
+}
+
+std::vector<uint8_t> parse_json_slice_to_flexbuffer_(
+    const char *buffer,
+    const size_t len,
+    const char *null_terminated_opt,
+    const char *source_filename_opt ) noexcept( false )
+{
+    std::vector<uint8_t> fast_fb;
+    if( ccb::systems::try_parse_json_to_flexbuffer_fast( buffer, len, fast_fb ) ) {
+        return fast_fb;
+    }
+    if( null_terminated_opt != nullptr ) {
+        return parse_json_to_flexbuffer_slow_( null_terminated_opt, source_filename_opt );
+    }
+    std::string owned_copy( buffer, len );
+    return parse_json_to_flexbuffer_slow_( owned_copy.c_str(), source_filename_opt );
 }
 
 } // namespace
@@ -237,9 +255,11 @@ struct file_flexbuffer : parsed_flexbuffer {
 namespace
 {
 struct string_flexbuffer : parsed_flexbuffer {
-        string_flexbuffer( std::shared_ptr<flexbuffer_storage> &&storage, std::string &&source )
+        string_flexbuffer( std::shared_ptr<flexbuffer_storage> &&storage, std::string &&source,
+                           size_t offset = 0 )
             : parsed_flexbuffer{ std::move( storage ) },
-              source_{ std::move( source ) } {}
+              source_{ std::move( source ) },
+              offset_{ offset } {}
 
         ~string_flexbuffer() override = default;
 
@@ -250,7 +270,11 @@ struct string_flexbuffer : parsed_flexbuffer {
         std::unique_ptr<std::istream> get_source_stream() const override {
             // This makes a copy but it should only be called in error conditions, and
             // strings parsed to json at runtime tend to be short anyway.
-            return std::make_unique<std::istringstream>( source_ );
+            auto stream = std::make_unique<std::istringstream>( source_ );
+            if( offset_ > 0 ) {
+                stream->seekg( static_cast<std::streamoff>( offset_ ) );
+            }
+            return stream;
         }
 
         std::filesystem::path get_source_path() const noexcept override {
@@ -259,6 +283,7 @@ struct string_flexbuffer : parsed_flexbuffer {
 
     private:
         std::string source_;
+        size_t offset_ = 0;
 };
 
 struct owned_buffer_flexbuffer : parsed_flexbuffer {
@@ -510,16 +535,9 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse( std::filesystem::pat
         throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
     }
     const char *json_text = reinterpret_cast<const char *>( json_source->base() ) + offset;
-
-    // ParseFlexBuffer() takes a C string with no length parameter and relies on a '\0'
-    // terminator, which a read-only mmap view does not provide. The OS only zero-fills the
-    // unused tail of the last mapped page, so a file whose size is an exact multiple of the
-    // page size (4096 on Windows/x86) has no readable terminator and the parser runs off the
-    // end of the mapping, crashing in flatbuffers::Parser::Next. Copying into a std::string
-    // guarantees the terminator; the copy happens once per parsed file, not per read.
-    std::string json_source_copy( json_text, json_source->len() - offset );
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_source_copy.c_str(),
-                              json_source_path_string.c_str() );
+    const size_t json_len = json_source->len() - offset;
+    std::vector<uint8_t> fb = parse_json_slice_to_flexbuffer_(
+                                  json_text, json_len, nullptr, json_source_path_string.c_str() );
 
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
 
@@ -555,18 +573,30 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_and_cache(
     }
 
     std::string json_source_path_string = lexically_normal_json_source_path.generic_u8string();
-    std::optional<std::string> json_file_contents = read_whole_file(
-                lexically_normal_json_source_path );
-    if( !json_file_contents.has_value() || json_file_contents->empty() ) {
-        throw std::runtime_error( "Failed to read " + json_source_path_string );
+    std::vector<uint8_t> fb;
+    if( std::shared_ptr<const mmap_file> mapped = mmap_file::map_file(
+                lexically_normal_json_source_path ) ) {
+        if( offset >= mapped->len() ) {
+            throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
+        }
+        const char *json_text = reinterpret_cast<const char *>( mapped->base() ) + offset;
+        fb = parse_json_slice_to_flexbuffer_(
+                 json_text, mapped->len() - offset, nullptr, json_source_path_string.c_str() );
+    } else {
+        std::optional<std::string> json_file_contents = read_whole_file(
+                    lexically_normal_json_source_path );
+        if( !json_file_contents.has_value() || json_file_contents->empty() ) {
+            throw std::runtime_error( "Failed to read " + json_source_path_string );
+        }
+        std::string &json_source = *json_file_contents;
+        if( offset >= json_source.size() ) {
+            throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
+        }
+        const char *json_text = json_source.c_str() + offset;
+        fb = parse_json_slice_to_flexbuffer_(
+                 json_text, json_source.size() - offset, json_text,
+                 json_source_path_string.c_str() );
     }
-    std::string &json_source = *json_file_contents;
-
-    if( offset >= json_source.size() ) {
-        throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
-    }
-    const char *json_text = reinterpret_cast<const char *>( json_source.c_str() ) + offset;
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_text, json_source_path_string.c_str() );
 
     if( disk_cache_ && offset == 0 ) {
         disk_cache_->save_to_disk( lexically_normal_json_source_path, fb );
@@ -588,9 +618,21 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_and_cache(
 
 std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_buffer( std::string buffer )
 {
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( buffer.c_str(), nullptr );
+    return parse_buffer_at_offset( std::move( buffer ), 0 );
+}
+
+std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_buffer_at_offset(
+    std::string buffer, const size_t offset )
+{
+    if( offset > buffer.size() ) {
+        throw std::runtime_error( "JSON offset is outside in-memory buffer" );
+    }
+    const char *json_text = buffer.c_str() + offset;
+    std::vector<uint8_t> fb = parse_json_slice_to_flexbuffer_(
+                                  json_text, buffer.size() - offset, json_text, nullptr );
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
-    return std::make_shared<string_flexbuffer>( std::move( storage ), std::move( buffer ) );
+    return std::make_shared<string_flexbuffer>( std::move( storage ), std::move( buffer ),
+            offset );
 }
 
 std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::wrap_flexbuffer( std::vector<uint8_t> buffer )
@@ -615,7 +657,9 @@ JsonValue json_from_owned_buffer( std::shared_ptr<const char[]> buffer )
     if( !buffer ) {
         throw JsonError( "Cannot parse a null source buffer" );
     }
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( buffer.get(), nullptr );
+    const char *raw = buffer.get();
+    std::vector<uint8_t> fb = parse_json_slice_to_flexbuffer_(
+                                  raw, std::strlen( raw ), raw, nullptr );
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
     auto parsed = std::make_shared<owned_buffer_flexbuffer>( std::move( storage ),
                   std::move( buffer ) );

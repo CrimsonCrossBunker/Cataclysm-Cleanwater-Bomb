@@ -64,6 +64,8 @@ class flexbuffer_cache
                                            size_t offset = 0 ) noexcept( false ) ;
 
         static shared_flexbuffer parse_buffer( std::string buffer ) noexcept( false );
+        static shared_flexbuffer parse_buffer_at_offset( std::string buffer,
+                size_t offset ) noexcept( false );
         static shared_flexbuffer wrap_flexbuffer( std::vector<uint8_t> buffer ) noexcept;
         static shared_flexbuffer wrap_flexbuffer_slice( std::shared_ptr<const std::string> owner,
                 size_t offset, size_t size ) noexcept;
