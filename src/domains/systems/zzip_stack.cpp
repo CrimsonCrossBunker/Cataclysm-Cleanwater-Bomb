@@ -99,6 +99,67 @@ std::vector<std::filesystem::path> zzip_stack::get_entries() const
     return entries;
 }
 
+void zzip_stack::preload_for_batch_read() const
+{
+    // Load only tiers that exist on disk so read-only batch queries do not
+    // create empty .hot/.warm/.cold files unless already opened.
+    const auto load_existing_tier = [this]( const file_temp temp, std::optional<zzip> &slot ) {
+        if( slot ) {
+            return;
+        }
+        const std::filesystem::path full = path_ / filename_of_temp( path_, temp );
+        if( !file_exist( full ) ) {
+            return;
+        }
+        slot = load_temp( temp );
+    };
+    load_existing_tier( file_temp::hot, hot_ );
+    load_existing_tier( file_temp::warm, warm_ );
+    load_existing_tier( file_temp::cold, cold_ );
+}
+
+std::optional<zzip_stack::resolved_entry> zzip_stack::find_entry_for_batch_read(
+    std::filesystem::path const &zzip_relative_path ) const
+{
+    const auto it = path_temp_map_.find( zzip_relative_path );
+    if( it == path_temp_map_.end() || it->second == file_temp::unknown ) {
+        return std::nullopt;
+    }
+    const zzip *archive = nullptr;
+    switch( it->second ) {
+        case file_temp::cold:
+            archive = cold_ ? &*cold_ : nullptr;
+            break;
+        case file_temp::warm:
+            archive = warm_ ? &*warm_ : nullptr;
+            break;
+        case file_temp::hot:
+            archive = hot_ ? &*hot_ : nullptr;
+            break;
+        case file_temp::unknown:
+            break;
+    }
+    if( archive == nullptr ) {
+        return std::nullopt;
+    }
+    const std::optional<zzip::entry_range> range =
+        archive->find_entry_range( zzip_relative_path.generic_u8string() );
+    if( !range ) {
+        return std::nullopt;
+    }
+    return resolved_entry{ archive, *range };
+}
+
+bool zzip_stack::get_file_string( std::filesystem::path const &zzip_relative_path,
+                                  std::string &out ) const
+{
+    const file_temp temp = temp_of_file( zzip_relative_path );
+    if( temp == file_temp::unknown ) {
+        return false;
+    }
+    return zzip_of_temp( temp ).get_file_string( zzip_relative_path.generic_u8string(), out );
+}
+
 std::vector<std::byte> zzip_stack::get_file( std::filesystem::path const &zzip_relative_path ) const
 {
     file_temp temp = temp_of_file( zzip_relative_path );

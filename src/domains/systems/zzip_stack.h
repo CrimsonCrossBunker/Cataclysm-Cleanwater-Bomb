@@ -75,6 +75,21 @@ class zzip_stack
          */
         std::vector<std::filesystem::path> get_entries() const;
 
+        struct resolved_entry {
+            const zzip *archive = nullptr;
+            zzip::entry_range range{};
+        };
+
+        /**
+         * Preloads existing hot/warm/cold tier archives for concurrent read-only
+         * batch extraction (via resolved_entry + extract_entry_range_to_string_with_dctx).
+         */
+        void preload_for_batch_read() const;
+        std::optional<resolved_entry> find_entry_for_batch_read(
+            std::filesystem::path const &zzip_relative_path ) const;
+        bool get_file_string( std::filesystem::path const &zzip_relative_path,
+                              std::string &out ) const;
+
         /**
          * Extracts the given file and returns it in a fresh std::vector<std::byte>.
          * Returns an empty vector if it does not exist.
