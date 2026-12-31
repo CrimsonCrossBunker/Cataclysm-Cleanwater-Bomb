@@ -3,6 +3,7 @@
 #include "domains/crafting/recipe.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <memory>
@@ -12,6 +13,8 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/crafting/build_reqs.h"
+#include "domains/crafting/construction.h"
+#include "domains/crafting/construction_category.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_algo.h"
 #include "domains/systems/cata_utility.h"
@@ -260,32 +263,65 @@ bool recipe_dictionary::is_item_on_loop( const itype_id &i ) const
 
 void recipe_dictionary::finalize_internal( std::map<recipe_id, recipe> &obj )
 {
+    static const construction_category_id construction_category_REPAIR( "REPAIR" );
+    static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
+
     std::vector<recipe *> parallel_recipes;
     std::vector<recipe *> serial_recipes;
     parallel_recipes.reserve( obj.size() );
+    bool any_blueprints = false;
 
     for( auto &elem : obj ) {
         erase_if( elem.second.nested_category_data, [&]( const recipe_id & nest ) {
             return !nest.is_valid() || !nest.obj() || nest->will_be_blacklisted();
         } );
         recipe &r = elem.second;
-        if( !r.bp_autocalc && r.blueprint.is_empty() && !r.is_nested() && r.name_.empty() &&
-            !( test_mode && r.check_blueprint_needs ) ) {
+        const bool is_blueprint =
+            r.bp_autocalc || !r.blueprint.is_empty() ||
+            ( test_mode && r.check_blueprint_needs );
+        if( is_blueprint ) {
+            any_blueprints = true;
+        }
+        if( !is_blueprint && !r.is_nested() && r.name_.empty() ) {
             parallel_recipes.push_back( &r );
         } else {
             serial_recipes.push_back( &r );
         }
     }
 
+    build_reqs_lookup_cache base_bp_cache;
+    if( any_blueprints ) {
+        for( const construction &cons : get_constructions() ) {
+            if( cons.post_terrain.empty() || cons.pre_terrain.size() > 1 ||
+                cons.category == construction_category_REPAIR ||
+                cons.category == construction_category_DECONSTRUCT ||
+                cons.is_blacklisted() ) {
+                continue;
+            }
+            base_bp_cache.construction_map.insert( { cons.post_terrain, &cons } );
+        }
+        base_bp_cache.initialized = true;
+    }
+
     ccb::sim::session::pump_input_events();
-    ccb::sim::parallel_for_compute_indices( static_cast<int>( parallel_recipes.size() ), [&]( int i ) {
-        parallel_recipes[i]->finalize();
-    } );
+    if( !parallel_recipes.empty() ) {
+        const int total_parallel = static_cast<int>( parallel_recipes.size() );
+        const int worker_tasks = std::min( total_parallel, 64 );
+        std::atomic<int> next_recipe_idx{ 0 };
+        ccb::sim::parallel_for_compute_indices( worker_tasks, [&]( int ) {
+            for( ;; ) {
+                const int idx = next_recipe_idx.fetch_add( 1, std::memory_order_relaxed );
+                if( idx >= total_parallel ) {
+                    break;
+                }
+                parallel_recipes[static_cast<std::size_t>( idx )]->finalize( nullptr );
+            }
+        } );
+    }
     flush_worker_debugmsgs();
 
-    build_reqs_lookup_cache bp_cache;
     for( recipe *r : serial_recipes ) {
-        r->finalize( &bp_cache );
+        r->finalize( &base_bp_cache );
         ccb::sim::session::pump_input_events();
     }
     // remove any blacklisted or invalid recipes...

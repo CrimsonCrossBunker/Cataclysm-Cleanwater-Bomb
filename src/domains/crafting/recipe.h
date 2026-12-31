@@ -488,7 +488,7 @@ class recipe
          * specified in JSON.  If there's any inconsistency, it issues a debug message.
          * This is only used in unit tests so as to speed up data loading in gameplay.
          */
-        void check_blueprint_requirements();
+        void check_blueprint_requirements( build_reqs_lookup_cache *bp_cache = nullptr );
 
         bool hot_result() const;
 
