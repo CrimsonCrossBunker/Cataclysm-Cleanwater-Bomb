@@ -35,6 +35,7 @@
 #include "domains/combat/melee.h"
 #include "domains/systems/messages.h"
 #include "domains/character/mutation.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
@@ -337,15 +338,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
         return std::nullopt;
     }
     if( quantity == 0 && is_wearable_empty_stackable_container_stack( item_wear ) ) {
-        if( theft_consent ) {
-            quantity = 1;
-        } else {
-            item_location split = item_wear.split_stack( 1 );
-            if( !split ) {
-                return std::nullopt;
-            }
-            item_wear = split;
-        }
+        quantity = 1;
     }
 
     item &to_wear = *item_wear;
@@ -361,8 +354,9 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     inventory_.worn.check_rigid_sidedness( to_wear_copy );
     inventory_.worn.one_per_layer_sidedness( to_wear_copy );
 
-    // A rejected server request must leave the original item in its pocket or on its tile.
-    if( theft_consent && !was_weapon ) {
+    // Pre-validate before removing from pocket/map/vehicle so a rejected wear
+    // leaves the item at its source instead of rolling back through i_add/wield.
+    if( !was_weapon ) {
         const auto can_wear_item = can_wear( to_wear_copy );
         if( !can_wear_item.success() ) {
             if( interactive ) {
@@ -371,11 +365,16 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
             return std::nullopt;
         }
     }
+    const bool external_source = !was_weapon && !has_item( to_wear );
+    const int obtain_mv = ( interactive && !was_weapon &&
+                            item_wear.where() != item_location::type::character )
+                          ? item_wear.obtain_cost( *this, partial ? quantity : -1 )
+                          : 0;
     if( partial ) {
         to_wear.charges -= quantity;
     } else if( was_weapon ) {
         inventory_.weapon = item();
-    } else if( has_item( to_wear ) ) {
+    } else if( !external_source ) {
         remove_item( to_wear );
     } else {
         item_wear.remove_item();
@@ -385,6 +384,17 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     auto result = wear_item( to_wear_copy, interactive );
     if( !lifetime ) {
         return std::nullopt;
+    }
+    if( result ) {
+        if( obtain_mv > 0 ) {
+            mod_moves( -obtain_mv );
+        }
+        if( external_source && world() != nullptr && world()->overmaps() != nullptr ) {
+            overmapbuffer &omb = *world()->overmaps();
+            if( omb.note( pos_abs_omt() ) == to_wear_copy.display_name() ) {
+                omb.delete_note( pos_abs_omt() );
+            }
+        }
     }
     if( partial ) {
         if( item_wear ) {
@@ -401,7 +411,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
         if( was_weapon ) {
             inventory_.weapon = to_wear_copy;
         } else {
-            i_add( to_wear_copy );
+            i_add( to_wear_copy, true, nullptr, nullptr, true, !has_weapon() );
         }
         return std::nullopt;
     }
@@ -502,6 +512,10 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         guy.inventory_state().inv->update_invlet( *new_item_it );
         guy.inventory_state().inv->update_cache_with_item( *new_item_it );
     }
+
+    ccb::domains::character::clear_inventory_search_cache( guy );
+    guy.invalidate_crafting_inventory();
+    guy.invalidate_weight_carried_cache();
 
     if( do_calc_encumbrance ) {
         ccb::domains::character::recalc_sight_limits( guy );
