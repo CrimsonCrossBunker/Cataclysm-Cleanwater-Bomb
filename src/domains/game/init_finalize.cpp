@@ -667,3 +667,68 @@ void DynamicDataLoader::check_consistency()
     run_consistency_batch_1( bound_runtime_ );
     run_consistency_batch_2();
 }
+
+std::string DynamicDataLoader::compute_setup_options_signature(
+    const options_manager *const opts, const WORLD *const cur )
+{
+    std::uint64_t h1 = 0xcbf29ce484222325ULL;
+    std::uint64_t h2 = 0x100000001b3f5a79ULL;
+    const options_manager::options_container *world_opts =
+        cur != nullptr ? &cur->WORLD_OPTIONS :
+        ( opts != nullptr ? opts->get_world_options() : nullptr );
+    if( world_opts != nullptr ) {
+        std::vector<std::string> opt_keys;
+        opt_keys.reserve( world_opts->size() );
+        for( const auto &[opt_name, opt_val] : *world_opts ) {
+            ( void )opt_val;
+            opt_keys.push_back( opt_name );
+        }
+        std::sort( opt_keys.begin(), opt_keys.end() );
+        for( const std::string &opt_name : opt_keys ) {
+            ccb::internal::init_split::mix_fingerprint_str( h1, h2, "wopt_key", opt_name );
+            const auto it = world_opts->find( opt_name );
+            if( it != world_opts->end() ) {
+                ccb::internal::init_split::mix_fingerprint_str(
+                    h1, h2, "wopt_val", it->second.getValue( true ) );
+            }
+        }
+    }
+    if( opts != nullptr && opts->has_option( "USE_TILES" ) ) {
+        ccb::internal::init_split::mix_fingerprint_str(
+            h1, h2, "use_tiles", opts->get_option( "USE_TILES" ).getValue( true ) );
+    }
+    if( opts != nullptr && opts->has_option( "TILES" ) ) {
+        ccb::internal::init_split::mix_fingerprint_str(
+            h1, h2, "tileset", opts->get_option( "TILES" ).getValue( true ) );
+    }
+    return format_fingerprint_hex( h1, h2 );
+}
+
+void DynamicDataLoader::record_reusable_setup_stamp(
+    std::vector<mod_id> canonical_mods, const bool has_custom_world_mods,
+    std::string language, std::string options_signature )
+{
+    reusable_setup_stamp_.valid = finalized;
+    reusable_setup_stamp_.has_custom_world_mods = has_custom_world_mods;
+    reusable_setup_stamp_.canonical_mods = std::move( canonical_mods );
+    reusable_setup_stamp_.language = std::move( language );
+    reusable_setup_stamp_.options_signature = std::move( options_signature );
+}
+
+bool DynamicDataLoader::can_reuse_finalized_setup(
+    const std::vector<mod_id> &canonical_mods, const bool has_custom_world_mods,
+    const std::string_view language, const std::string_view options_signature ) const noexcept
+{
+    return finalized &&
+           reusable_setup_stamp_.valid &&
+           !has_custom_world_mods &&
+           !reusable_setup_stamp_.has_custom_world_mods &&
+           reusable_setup_stamp_.canonical_mods == canonical_mods &&
+           reusable_setup_stamp_.language == language &&
+           reusable_setup_stamp_.options_signature == options_signature;
+}
+
+void DynamicDataLoader::invalidate_reusable_setup_stamp() noexcept
+{
+    reusable_setup_stamp_ = reusable_setup_stamp{};
+}

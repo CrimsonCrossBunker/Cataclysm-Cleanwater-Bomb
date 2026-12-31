@@ -170,7 +170,7 @@ bool stat_content_file( const std::filesystem::path &disk_path, std::uint64_t &s
     }
     const std::uintmax_t raw_size = std::filesystem::file_size( disk_path, ec );
     const std::filesystem::file_time_type raw_mtime = ec ? std::filesystem::file_time_type{} :
-        std::filesystem::last_write_time( disk_path, ec );
+            std::filesystem::last_write_time( disk_path, ec );
     if( ec ) {
         return false;
     }
@@ -356,6 +356,7 @@ void DynamicDataLoader::unload_gameplay_and_creature_data()
 
 void DynamicDataLoader::unload_data()
 {
+    invalidate_reusable_setup_stamp();
     mod_load_order.clear();
     finalized = false;
     fingerprint_h1 = 0xcbf29ce484222325ULL;
@@ -378,7 +379,7 @@ void DynamicDataLoader::unload_data()
     unload_world_and_map_data();
     unload_items_vehicles_and_misc_data( runtime() );
     staged_mission_actions_.reset();
-    std::apply( []( auto &... ptrs ) {
+    std::apply( []( auto & ... ptrs ) {
         ( ptrs.reset(), ... );
     }, domain_catalog_states_ );
 }
@@ -457,7 +458,7 @@ void DynamicDataLoader::load_mod_interaction_files_from_path(
         bool ordered;
     };
     std::multimap<mod_id, std::variant<cata_path, const mod_world_options *, interaction_lua_entry>>
-    entries;
+            entries;
 
     if( dir_exist( path.get_unrelative_path() ) ) {
 
@@ -466,7 +467,7 @@ void DynamicDataLoader::load_mod_interaction_files_from_path(
 
         for( const cata_path &f : interaction_folders ) {
             const mod_id associated_mod = canonical_mod_id( mod_id(
-                    f.get_unrelative_path().filename().string() ) );
+                                              f.get_unrelative_path().filename().string() ) );
             bool is_mod_loaded = std::find( loaded_mods.begin(), loaded_mods.end(),
                                             associated_mod ) != loaded_mods.end();
 
@@ -474,8 +475,8 @@ void DynamicDataLoader::load_mod_interaction_files_from_path(
                 continue;
             }
             const std::vector<cata_path> interaction_files = load_ordered_lua
-                ? get_ordered_mod_data_files( f, false )
-                : get_files_from_path( ".json", f, true, true );
+                    ? get_ordered_mod_data_files( f, false )
+                    : get_files_from_path( ".json", f, true, true );
             for( const cata_path &file : interaction_files ) {
                 if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
                     entries.emplace( associated_mod, interaction_lua_entry{ file, true } );
@@ -549,7 +550,8 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
                        ( bound_runtime_ != nullptr ? bound_runtime_->current_world() : nullptr );
     static const std::vector<mod_id> empty_mods;
     const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
-    options_manager *const opts = options_ != nullptr ? options_ : ( bound_runtime_ != nullptr ? bound_runtime_->options() : nullptr );
+    options_manager *const opts = options_ != nullptr ? options_ : ( bound_runtime_ != nullptr ?
+                                  bound_runtime_->options() : nullptr );
     const mod_manager *const resolved_mman = resolve_mod_manager();
     load_mod_interaction_files_from_path( loaded_mods, opts, resolved_mman, path, src,
                                           options, load_lua, load_ordered_lua );

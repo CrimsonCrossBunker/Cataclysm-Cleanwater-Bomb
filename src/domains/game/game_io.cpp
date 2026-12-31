@@ -582,6 +582,11 @@ void load_world_modfiles( ccb::sim::WorldRuntime &wr )
 {
     WORLD *cur = wr.current_world();
     auto &mods = cur->active_mod_order;
+    if( options_manager *const opts = wr.options() ) {
+        opts->restore_mod_world_options();
+    }
+    const std::string base_options_sig =
+        DynamicDataLoader::compute_setup_options_signature( wr.options(), cur );
     on_out_of_scope restore_options( [&wr]() {
         if( options_manager *const opts = wr.options() ) {
             opts->restore_mod_world_options();
@@ -634,6 +639,17 @@ void load_world_modfiles( ccb::sim::WorldRuntime &wr )
     }
     script_port.commit_prepared_mods( &wr );
     restore_options.cancel();
+    const std::filesystem::path custom_mods =
+        ( ( cur != nullptr ? cur->folder_path() : world_base_save_path( &wr ) ) / "mods" )
+        .get_unrelative_path();
+    const bool has_custom_mods = dir_exist( custom_mods ) || file_exist( custom_mods );
+#if defined(LOCALIZE)
+    const std::string lang = TranslationManager::GetInstance().GetCurrentLanguage();
+#else
+    const std::string lang = "en";
+#endif
+    DynamicDataLoader::get_instance().record_reusable_setup_stamp(
+        mods, has_custom_mods, lang, base_options_sig );
 }
 
 void load_packs( ccb::sim::WorldRuntime &wr, const std::string &msg,
