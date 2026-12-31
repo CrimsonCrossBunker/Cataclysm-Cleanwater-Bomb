@@ -12,6 +12,7 @@
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/crafting.h"
 #include "domains/map/current_map.h"
+#include "domains/items/contents_change_handler.h"
 #include "domains/items/inventory_system.h"
 #include "domains/items/item_combat_ops.h"
 #include "item.h"
@@ -292,9 +293,16 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
             return protocol::CommandResult::rejected(
                        "item_not_found", "Item not found at source: " + eq.item_id );
         }
+        contents_change_handler handler;
+        if( eq.wear ) {
+            handler.unseal_pocket_containing( loc );
+        }
         const bool ok = eq.wear
                         ? who->wear( loc ).has_value()
                         : who->takeoff( loc.obtain( *who ) );
+        if( eq.wear ) {
+            handler.handle_by( *who );
+        }
         if( !ok ) {
             return protocol::CommandResult::rejected(
                        "equip_failed",

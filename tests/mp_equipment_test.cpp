@@ -11,6 +11,8 @@
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/event.h"
@@ -58,9 +60,11 @@ static const faction_id faction_hells_raiders( "hells_raiders" );
 static const faction_id faction_your_followers( "your_followers" );
 
 static const itype_id itype_backpack( "backpack" );
+static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_bat( "bat" );
 static const itype_id itype_bucket( "bucket" );
 static const itype_id itype_glock_19( "glock_19" );
+static const itype_id itype_jeans( "jeans" );
 static const itype_id itype_nail( "nail" );
 static const itype_id itype_tshirt( "tshirt" );
 static const itype_id itype_water( "water" );
@@ -332,7 +336,7 @@ TEST_CASE( "owned_equipment_does_not_implicitly_spill_or_remove_integrated_armor
         intent.disposition = item_disposition{ "inventory", 0, 0 };
         CHECK_FALSE( cata_mp::execute_equipment_intent( who, get_map(), intent ) );
         REQUIRE( bucket );
-        CHECK_FALSE( ccb::domains::items::is_container_empty( *(bucket) ) );
+        CHECK_FALSE( ccb::domains::items::is_container_empty( *( bucket ) ) );
         CHECK( source );
         CHECK( who.get_moves() == 1000 );
     }
@@ -465,4 +469,57 @@ TEST_CASE( "equipment_wear_uses_explicit_theft_consent_without_host_prompt",
     REQUIRE( cata_mp::execute_equipment_intent( who, get_map(), intent ) );
     CHECK_FALSE( source );
     CHECK( who.amount_worn( itype_tshirt ) == 1 );
+}
+
+TEST_CASE( "wearing_filled_bulky_backpack_from_ground_keeps_wielded_weapon",
+           "[equipment][wear]" )
+{
+    equipment_fixture fixture;
+    avatar &you = get_avatar();
+    clear_character( you, true );
+    you.set_moves( 1000 );
+    REQUIRE( you.wear_item( item( itype_jeans ), false ).has_value() );
+    you.set_wielded_item( item( itype_bat ) );
+    REQUIRE( you.get_wielded_item() );
+    REQUIRE( you.get_wielded_item()->typeId() == itype_bat );
+
+    item full_pack( itype_backpack );
+    for( int i = 0; i < 4; ++i ) {
+        REQUIRE( full_pack.put_in( item( itype_2x4 ), pocket_type::CONTAINER ).success() );
+    }
+    REQUIRE_FALSE( ccb::domains::character::can_stash( you, full_pack ) );
+
+    item &placed = get_map().add_item_or_charges( you.pos_bub(), full_pack );
+    item_location ground_pack( map_cursor( get_map(), you.pos_bub() ), &placed );
+    const int expected_obtain = ground_pack.obtain_cost( you );
+    const int expected_wear = ccb::domains::character::item_wear_cost( you, *ground_pack );
+    REQUIRE( expected_obtain > 0 );
+    REQUIRE( expected_wear > 0 );
+
+    const units::mass weight_before_wear = you.weight_carried();
+    equipment_events events;
+    REQUIRE( you.wear( ground_pack ).has_value() );
+    CHECK_FALSE( ground_pack );
+    REQUIRE( you.get_wielded_item() );
+    CHECK( you.get_wielded_item()->typeId() == itype_bat );
+    CHECK( events.wield == 0 );
+    CHECK( events.wear == 1 );
+    CHECK( you.amount_worn( itype_backpack ) == 1 );
+    CHECK( you.charges_of( itype_2x4 ) == 4 );
+    CHECK( you.weight_carried() > weight_before_wear );
+    CHECK( you.get_moves() == 1000 - expected_obtain - expected_wear );
+
+    // A conflicting bulky ground armor must stay on the ground without unwielding weapon.
+    item blocked_armor( itype_backpack );
+    blocked_armor.set_flag( flag_RESTRICT_HANDS );
+    you.get_wielded_item()->set_flag( flag_ALWAYS_TWOHAND );
+    item &placed_blocked = get_map().add_item_or_charges( you.pos_bub(), blocked_armor );
+    item_location ground_blocked( map_cursor( get_map(), you.pos_bub() ), &placed_blocked );
+    const int moves_before_reject = you.get_moves();
+    CHECK_FALSE( you.wear( ground_blocked ).has_value() );
+    REQUIRE( ground_blocked );
+    CHECK( ground_blocked.where() == item_location::type::map );
+    REQUIRE( you.get_wielded_item() );
+    CHECK( you.get_wielded_item()->typeId() == itype_bat );
+    CHECK( you.get_moves() == moves_before_reject );
 }
