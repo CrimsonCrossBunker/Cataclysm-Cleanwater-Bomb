@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -386,12 +387,11 @@ class submap
         bool contains_vehicle( vehicle * );
 
         bool is_open_air( const point_sm_ms & ) const;
-
         void rotate( int turns );
         void mirror( bool horizontally );
 
         void store( JsonOut &jsout ) const;
-        void load( const JsonValue &jv, const std::string &member_name, int version );
+        void load( const JsonValue &jv, std::string_view member_name, int version );
         void store_surface_grades( JsonOut &jsout ) const;
         void load_surface_grades( const JsonValue &jv );
 

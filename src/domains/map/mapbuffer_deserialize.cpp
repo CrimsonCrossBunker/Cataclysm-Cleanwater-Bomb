@@ -28,10 +28,13 @@ void mapbuffer::deserialize( const JsonArray &ja )
         if( submap_json.has_int( "version" ) ) {
             version = submap_json.get_int( "version" );
         }
+        sm->mark_dirty();
+        sm->invalidate_actualize_feature_mask();
+        sm->ensure_nonuniform();
         for( JsonMember submap_member : submap_json ) {
             const std::string_view submap_member_name = submap_member.name_view();
             if( submap_member_name != "coordinates" && submap_member_name != "version" ) {
-                sm->load( submap_member, std::string( submap_member_name ), version );
+                sm->load( submap_member, submap_member_name, version );
             }
         }
 
