@@ -24,6 +24,15 @@ namespace ccb::systems
 bool try_parse_json_to_flexbuffer_fast( const char *data, std::size_t len,
                                         std::vector<std::uint8_t> &out_buffer );
 
+/**
+ * Parse `[buffer, buffer + len)` to binary FlexBuffer via the fast streaming parser,
+ * falling back to `flatbuffers::Parser` + `TextJsonIn` error reporting when needed.
+ */
+std::vector<std::uint8_t> parse_json_slice_to_flexbuffer(
+    const char *buffer, std::size_t len,
+    const char *null_terminated_opt,
+    const char *source_filename_opt );
+
 } // namespace ccb::systems
 
 #endif // CATA_SRC_DOMAINS_SYSTEMS_FAST_FLEXBUFFER_PARSER_H
