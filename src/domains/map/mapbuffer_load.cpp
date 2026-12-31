@@ -1,6 +1,7 @@
 #include "domains/map/mapbuffer.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -46,9 +47,28 @@
 namespace
 {
 
+std::string format_tripoint_coords( const int x, const int y, const int z,
+                                    const std::string_view suffix )
+{
+    char buf[64];
+    char *p = std::to_chars( buf, buf + 16, x ).ptr;
+    *p++ = '.';
+    p = std::to_chars( p, buf + 32, y ).ptr;
+    *p++ = '.';
+    p = std::to_chars( p, buf + 48, z ).ptr;
+    std::string out;
+    const std::size_t prefix_len = static_cast<std::size_t>( p - buf );
+    out.reserve( prefix_len + suffix.size() );
+    out.append( buf, prefix_len );
+    if( !suffix.empty() ) {
+        out.append( suffix.data(), suffix.size() );
+    }
+    return out;
+}
+
 std::string quad_file_name( const tripoint_abs_omt &om_addr )
 {
-    return string_format( "%d.%d.%d.map", om_addr.x(), om_addr.y(), om_addr.z() );
+    return format_tripoint_coords( om_addr.x(), om_addr.y(), om_addr.z(), ".map" );
 }
 
 struct quad_preload_task {
@@ -129,14 +149,29 @@ void execute_pending_quad_preload_tasks( std::vector<quad_preload_task> &tasks,
     }
 }
 
+std::optional<zzip> open_readonly_or_flushed_quad_zzip(
+    const cata_path &zzip_name, const cata_path &dict_path,
+    ccb::domains::savegame::async_save_writer *const writer )
+{
+    const std::filesystem::path zpath = zzip_name.get_unrelative_path();
+    const std::filesystem::path dpath = dict_path.get_unrelative_path();
+    std::optional<zzip> z = zzip::load_readonly( zpath, dpath );
+    if( !z ) {
+        if( writer != nullptr ) {
+            ( void )writer->flush_path( zpath );
+        }
+        z = zzip::load( zpath, dpath );
+    }
+    return z;
+}
+
 } // namespace
 
 cata_path mapbuffer::find_dirname( const tripoint_abs_omt &om_addr )
 {
     const tripoint_abs_seg segment_addr = project_to<coords::seg>( om_addr );
-    std::string segment = string_format( "%d.%d.%d",
-                                         segment_addr.x(),
-                                         segment_addr.y(), segment_addr.z() );
+    std::string segment = format_tripoint_coords(
+                              segment_addr.x(), segment_addr.y(), segment_addr.z(), {} );
     return storage().directory() / "maps" / segment;
 }
 
@@ -252,7 +287,8 @@ void mapbuffer::preload_quads_batch( const tripoint_abs_sm &origin_sm, const int
     preparsed_quads_.reserve( preparsed_quads_.size() + tasks.size() );
     for( quad_preload_task &task : tasks ) {
         if( task.parsed ) {
-            preparsed_quads_.insert_or_assign( task.om_addr, std::move( task.parsed ) );
+            preparsed_quads_.insert_or_assign(
+                task.om_addr, preparsed_quad_entry{ std::move( task.parsed ), false } );
         }
     }
 }
@@ -466,19 +502,26 @@ const std::unordered_set<std::string> *mapbuffer::zzip_listing( const cata_path 
 bool mapbuffer::try_read_submap_quad( const tripoint_abs_omt &om_addr )
 {
     if( const auto prep_it = preparsed_quads_.find( om_addr );
-        prep_it != preparsed_quads_.end() && prep_it->second ) {
-        try {
-            const flexbuffers::Reference root =
-                flexbuffer_root_from_storage( prep_it->second->get_storage() );
-            JsonValue jsin( prep_it->second, root, nullptr, 0 );
-            deserialize( jsin );
+        prep_it != preparsed_quads_.end() ) {
+        if( prep_it->second.deserialized ) {
             return true;
-        } catch( std::exception &err ) {
-            preparsed_quads_.erase( prep_it );
-            debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
-                      ( find_dirname( om_addr ) / quad_file_name( om_addr ) ).generic_u8string(),
-                      err.what() );
-            return false;
+        }
+        if( prep_it->second.parsed ) {
+            std::shared_ptr<const parsed_flexbuffer> parsed = std::move( prep_it->second.parsed );
+            try {
+                const flexbuffers::Reference root =
+                    flexbuffer_root_from_storage( parsed->get_storage() );
+                JsonValue jsin( parsed, root, nullptr, 0 );
+                deserialize( jsin );
+                prep_it->second.deserialized = true;
+                return true;
+            } catch( std::exception &err ) {
+                preparsed_quads_.erase( prep_it );
+                debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
+                          ( find_dirname( om_addr ) / quad_file_name( om_addr ) ).generic_u8string(),
+                          err.what() );
+                return false;
+            }
         }
     }
 
@@ -556,15 +599,8 @@ bool mapbuffer::try_read_submap_quad( const tripoint_abs_omt &om_addr )
         }
     }
 
-    std::optional<zzip> z = zzip::load_readonly( zzip_name.get_unrelative_path(),
-                            storage().dictionary().get_unrelative_path() );
-    if( !z ) {
-        if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
-            ( void )writer->flush_path( zzip_name.get_unrelative_path() );
-        }
-        z = zzip::load( zzip_name.get_unrelative_path(),
-                        storage().dictionary().get_unrelative_path() );
-    }
+    std::optional<zzip> z = open_readonly_or_flushed_quad_zzip(
+                                zzip_name, storage().dictionary(), find_async_writer() );
     if( !z ) {
         debugmsg( _fmt( "Failed to load submaps from {0}, could not open zzip.", zzip_name ) );
         return false;
@@ -629,6 +665,15 @@ bool mapbuffer::generate_uniform( const tripoint_abs_sm &p, const ter_str_id &te
         return false;
     }
 
+    return add_uniform_submap( p, ter );
+}
+
+bool mapbuffer::generate_uniform_known_missing( const tripoint_abs_sm &p, const ter_str_id &ter )
+{
+    storage();
+    if( submaps.find( p ) != submaps.end() ) {
+        return false;
+    }
     return add_uniform_submap( p, ter );
 }
 

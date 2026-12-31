@@ -166,6 +166,7 @@ class mapbuffer
 
         // Uniform generation must insert into the buffer whose file was read.
         bool generate_uniform( const tripoint_abs_sm &p, const ter_str_id &terrain );
+        bool generate_uniform_known_missing( const tripoint_abs_sm &p, const ter_str_id &terrain );
         bool generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &terrain );
 
     private:
@@ -260,9 +261,13 @@ class mapbuffer
         // NOT keep the zzip handle (mmap) open, so a save that rewrites the archive
         // (compact_to + rename) is never blocked on Windows. Invalidated wholesale
         // around save() and on clear(), the only places that mutate these archives.
+        struct preparsed_quad_entry {
+            std::shared_ptr<const parsed_flexbuffer> parsed;
+            bool deserialized = false;
+        };
         std::unordered_map<std::string, std::unordered_set<std::string>> zzip_listing_cache;
-        std::unordered_map<tripoint_abs_omt, std::shared_ptr<const parsed_flexbuffer>>
-                preparsed_quads_; // NOLINT(cata-serialize)
+        std::unordered_map<tripoint_abs_omt, preparsed_quad_entry>
+        preparsed_quads_; // NOLINT(cata-serialize)
         // Return the entry-name set for the archive at zzip_path, loading it once and
         // caching it. An absent archive has an empty listing; nullptr means it failed to open.
         const std::unordered_set<std::string> *zzip_listing( const cata_path &zzip_path );
