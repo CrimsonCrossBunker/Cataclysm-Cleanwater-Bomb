@@ -647,6 +647,7 @@ void prewarm_static_atlases()
     ( void )jurisdiction_at( point_abs_ms::zero );
     ( void )cities();
     ( void )transport_detail::get_transport_atlas();
+    ( void )transport_detail::get_rail_atlas();
     ( void )transport_detail::get_urban_viaduct_registry();
     ( void )land_elevation( nullptr, point_abs_ms::zero );
     ( void )water_surface_elevation( nullptr, point_abs_ms::zero );
@@ -668,6 +669,7 @@ void prewarm_static_atlases_async()
         ( void )detail::atlas_loaded();
         ( void )cities();
         ( void )transport_detail::get_transport_atlas();
+        ( void )transport_detail::get_rail_atlas();
         ( void )transport_detail::get_urban_viaduct_registry();
         ( void )jurisdiction_at( point_abs_ms::zero );
     } );

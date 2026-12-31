@@ -29,6 +29,7 @@
 #include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/omdata.h"
 
 namespace north_america
 {
@@ -36,10 +37,9 @@ namespace transport_detail
 {
 namespace
 {
-void visit_road_indices( point search_from, point search_to,
-                         const std::function<void( std::size_t )> &visit )
+void visit_atlas_indices( const transport_atlas &atlas, point search_from, point search_to,
+                          const std::function<void( std::size_t )> &visit )
 {
-    const transport_atlas &atlas = get_transport_atlas();
     const point lo = divide_xy_round_to_minus_infinity( search_from, bucket_width );
     const point hi = divide_xy_round_to_minus_infinity( search_to, bucket_width );
     if( ( hi.x - lo.x + 1 ) * ( hi.y - lo.y + 1 ) > 256 ) {
@@ -61,6 +61,40 @@ void visit_road_indices( point search_from, point search_to,
     relevant.erase( std::unique( relevant.begin(), relevant.end() ), relevant.end() );
     for( std::size_t index : relevant ) {
         visit( index );
+    }
+}
+
+void visit_road_indices( point search_from, point search_to,
+                         const std::function<void( std::size_t )> &visit )
+{
+    visit_atlas_indices( get_transport_atlas(), search_from, search_to, visit );
+}
+
+void link_cardinal_edge( std::vector<std::size_t> &grid, point first, int width, int height,
+                         point u, point v )
+{
+    const point d = v - u;
+    om_direction::type dir = om_direction::type::invalid;
+    if( d.x == 0 && d.y == -1 ) {
+        dir = om_direction::type::north;
+    } else if( d.x == 1 && d.y == 0 ) {
+        dir = om_direction::type::east;
+    } else if( d.x == 0 && d.y == 1 ) {
+        dir = om_direction::type::south;
+    } else if( d.x == -1 && d.y == 0 ) {
+        dir = om_direction::type::west;
+    } else {
+        return;
+    }
+    const point lu = u - first;
+    const point lv = v - first;
+    if( lu.x >= 0 && lu.y >= 0 && lu.x < width && lu.y < height ) {
+        std::size_t &cell = grid[static_cast<std::size_t>( lu.y ) * width + lu.x];
+        cell = om_lines::set_segment( cell, dir );
+    }
+    if( lv.x >= 0 && lv.y >= 0 && lv.x < width && lv.y < height ) {
+        std::size_t &cell = grid[static_cast<std::size_t>( lv.y ) * width + lv.x];
+        cell = om_lines::set_segment( cell, om_direction::opposite( dir ) );
     }
 }
 } // namespace
@@ -433,15 +467,12 @@ bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas
     return true;
 }
 
-transport_atlas::transport_atlas()
+transport_atlas::transport_atlas( std::initializer_list<const char *> filenames, bool join_gaps )
 {
     const cata_path raw = PATH_INFO::datadir_path() / "raw";
-    constexpr std::array<const char *, 2> kTransportFiles = {
-        "north_america.transport", "north_america_nyc.transport"
-    };
     constexpr std::size_t kAvgBytesPerSegment = 36U;
     std::uintmax_t total_bytes = 0;
-    for( const char *filename : kTransportFiles ) {
+    for( const char *filename : filenames ) {
         std::error_code ec;
         const std::uintmax_t sz = std::filesystem::file_size( ( raw / filename ).get_unrelative_path(),
                                   ec );
@@ -466,18 +497,31 @@ transport_atlas::transport_atlas()
             add_segment( segment );
         }
     };
-    for( const char *filename : kTransportFiles ) {
+    for( const char *filename : filenames ) {
         const cata_path file_path = raw / filename;
         if( !load_transport_segments_fast( file_path, *this ) ) {
             read_from_file_json( file_path, load_segments );
         }
     }
-    join_highway_gaps();
+    if( join_gaps ) {
+        join_highway_gaps();
+    }
+}
+
+transport_atlas::transport_atlas()
+    : transport_atlas( { "north_america.transport", "north_america_nyc.transport" }, true )
+{
 }
 
 const transport_atlas &get_transport_atlas()
 {
     static const transport_atlas atlas;
+    return atlas;
+}
+
+const transport_atlas &get_rail_atlas()
+{
+    static const transport_atlas atlas( { "north_america_rail.transport" }, false );
     return atlas;
 }
 
@@ -532,5 +576,80 @@ void visit_all_roads( const std::function<void( const road_segment & )> &visit )
     }
 }
 
+void visit_rails( point from, point to,
+                  const std::function<void( const road_segment & )> &visit )
+{
+    const transport_atlas &atlas = get_rail_atlas();
+    visit_atlas_indices( atlas, from, to, [&]( std::size_t id ) {
+        const road_segment &segment = atlas.segments[id];
+        const point low = segment.min();
+        const point high = segment.max();
+        if( low.x <= to.x && low.y <= to.y && high.x >= from.x && high.y >= from.y ) {
+            visit( segment );
+        }
+    } );
+}
+
 } // namespace transport_detail
+
+std::vector<std::size_t> rail_network( point_abs_omt origin, int width, int height )
+{
+    if( width <= 0 || height <= 0 ) {
+        return {};
+    }
+    std::vector<std::size_t> grid( static_cast<std::size_t>( width ) * height, 0 );
+    const point first = origin.raw();
+    const point halo_from = first - point::south_east;
+    const point halo_to = first + point( width, height );
+    transport_detail::visit_rails( halo_from, halo_to,
+    [&]( const transport_detail::road_segment & segment ) {
+        const bool swap = segment.end.x < segment.begin.x ||
+                          ( segment.end.x == segment.begin.x && segment.end.y < segment.begin.y );
+        const point a = swap ? segment.end : segment.begin;
+        const point b = swap ? segment.begin : segment.end;
+        point prev = a;
+        for( const point &next : line_to( a, b ) ) {
+            if( next == prev ) {
+                continue;
+            }
+            if( next.x != prev.x && next.y != prev.y ) {
+                // Canonical horizontal-then-vertical corner keeps adjacent overmaps in sync.
+                const point corner( next.x, prev.y );
+                transport_detail::link_cardinal_edge( grid, first, width, height, prev, corner );
+                transport_detail::link_cardinal_edge( grid, first, width, height, corner, next );
+            } else {
+                transport_detail::link_cardinal_edge( grid, first, width, height, prev, next );
+            }
+            prev = next;
+        }
+    } );
+    return grid;
+}
+
+std::vector<unsigned char> chart_railroads( point_abs_omt origin, int width, int height,
+        int stride )
+{
+    if( width <= 0 || height <= 0 || stride <= 0 ) {
+        return {};
+    }
+    std::vector<unsigned char> screen( static_cast<std::size_t>( width ) * height, 0 );
+    const point first = origin.raw();
+    const auto stamp = [&screen, width, height]( point p ) {
+        if( p.x >= 0 && p.y >= 0 && p.x < width && p.y < height ) {
+            screen[static_cast<std::size_t>( p.y ) * width + p.x] = 1;
+        }
+    };
+    transport_detail::visit_rails( first,
+                                   first + point( width * stride - 1, height * stride - 1 ),
+    [&]( const transport_detail::road_segment & segment ) {
+        const point a = divide_xy_round_to_minus_infinity( segment.begin - first, stride );
+        const point b = divide_xy_round_to_minus_infinity( segment.end - first, stride );
+        stamp( a );
+        for( const point &p : line_to( a, b ) ) {
+            stamp( p );
+        }
+    } );
+    return screen;
+}
+
 } // namespace north_america

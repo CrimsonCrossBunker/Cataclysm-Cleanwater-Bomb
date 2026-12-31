@@ -199,6 +199,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
                 north_america::road_network( world(), global_base_point(), OMAPX, OMAPY, false ),
                 atlas_water );
         }
+        place_atlas_railroads( atlas_water );
         return;
     }
     std::vector<Highway_path> highway_paths;
@@ -248,6 +249,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         }
         place_atlas_roads( atlas_streets, atlas_water );
     }
+    place_atlas_railroads( atlas_water );
     if( settings->city_spec ) {
         place_cities();
     }

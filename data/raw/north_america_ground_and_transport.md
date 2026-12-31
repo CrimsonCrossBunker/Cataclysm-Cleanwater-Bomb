@@ -76,6 +76,28 @@ base rule, and generic road-map stock. Previously generated sections retain
 their terrain. Physical roads and frozen ground appear on newly generated map
 tiles.
 
+## Railroads
+
+North America atlas worlds load mapped continental rail corridors from
+`north_america_rail.transport` when `place_railroads` is enabled. Procedural
+railroads and rail-connected station specials remain disabled in atlas mode.
+Mapped lines use the same spherical azimuthal equidistant projection and 24 m
+overmap tile grid as `north_america.transport`, with canonical 4-connected
+links across overmap boundaries. Tracks place `railroad_bridge` spans over
+water (allowing z=1 overpasses and bridgeheads) and `railroad_level_crossing`
+where straight tracks cross ordinary straight two-lane roads perpendicularly,
+while leaving controlled-access freeways, wide avenues, existing road bridges,
+and placed special sites intact. The **Shift+Y** continent chart renders mapped
+rail lines with `#` alongside highways, roads, rivers, and cities inside
+revealed jurisdictions.
+
+Source data: Natural Earth 1:10m North America Railroads (`ne_10m_railroads_north_america.zip`,
+version 4.1.0, Public Domain), filtered to `USA`, `CAN`, and `MEX` with
+`featurecla = "Railroad"`, simplified at 45 m, and subdivided into segments at
+most 3 km long (72,622 segments / ~149,769 km).
+[Natural Earth 1:10m cultural vectors](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/)
+([archive](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_railroads_north_america.zip)).
+
 ## Regenerating data
 
 Use the same GIS dependencies as the original atlas. Download the Natural Earth
@@ -90,9 +112,10 @@ the export.
 ```sh
 python tools/generate_north_america_ground.py --permafrost /path/permaice.shp
 python tools/generate_north_america_transport.py /path/ne_10m_roads.zip /path/ne_10m_admin_1_states_provinces.zip /path/ontario-401.geojson
+python tools/generate_north_america_railroads.py /path/ne_10m_railroads_north_america.zip
 ```
 
-Both commands accept `--check`.
+All commands accept `--check`.
 
 
 ## Rural ramp outlets and elevated crossings

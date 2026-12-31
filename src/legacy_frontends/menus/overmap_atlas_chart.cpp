@@ -66,7 +66,7 @@ class atlas_utm
             }
             const atlas_projected_point correction = series( alpha, xi, eta );
             return atlas_projected_point{
-                false_easting + scale * correction.east, scale * correction.north
+                false_easting + scale * correction.east, scale *correction.north
             };
         }
 
@@ -115,9 +115,9 @@ class atlas_utm
         };
         static constexpr std::array<double, 4> beta = {
             -( n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360 ),
-            -( n2 / 48 + n3 / 15 - 437 * n4 / 1440 ),
-            -( 17 * n3 / 480 - 37 * n4 / 840 ), -4397 * n4 / 161280
-        };
+                -( n2 / 48 + n3 / 15 - 437 * n4 / 1440 ),
+                -( 17 * n3 / 480 - 37 * n4 / 840 ), -4397 * n4 / 161280
+            };
         double meridian;
 
         static atlas_projected_point series( const std::array<double, 4> &coeffs, double xi,
@@ -138,6 +138,7 @@ struct atlas_chart_cell {
     bool known = false;
     north_america::terrain surface = north_america::terrain::ocean;
     unsigned lanes = 0;
+    bool railroad = false;
     std::optional<double> metres;
     char glyph = ' ';
     nc_color color = c_dark_gray;
@@ -204,9 +205,15 @@ void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
             cell.glyph = 'A';
             cell.color = c_white;
         }
+    } else if( cell.lanes >= 4 ) {
+        cell.glyph = '=';
+        cell.color = c_yellow;
+    } else if( cell.railroad ) {
+        cell.glyph = '#';
+        cell.color = c_light_red;
     } else if( cell.lanes > 0 ) {
-        cell.glyph = cell.lanes >= 4 ? '=' : '-';
-        cell.color = cell.lanes >= 4 ? c_yellow : c_light_gray;
+        cell.glyph = '-';
+        cell.color = c_light_gray;
     }
 }
 
@@ -313,12 +320,13 @@ void project_atlas_lines( std::vector<atlas_chart_cell> &cells, int width, int h
                           const point_abs_omt &origin, int source_width, int source_height,
                           int source_stride, int omt_metres,
                           const std::vector<north_america::terrain> &water,
-                          const std::vector<unsigned> &roads )
+                          const std::vector<unsigned> &roads,
+                          const std::vector<unsigned char> &rails )
 {
     for( int y = 0; y < source_height; ++y ) {
         for( int x = 0; x < source_width; ++x ) {
             const int index = y * source_width + x;
-            if( !roads[index] && water[index] != north_america::terrain::river ) {
+            if( !roads[index] && !rails[index] && water[index] != north_america::terrain::river ) {
                 continue;
             }
             const point_abs_omt pos = origin + point( x, y ) * source_stride;
@@ -335,6 +343,7 @@ void project_atlas_lines( std::vector<atlas_chart_cell> &cells, int width, int h
                 continue;
             }
             cell.lanes = std::max( cell.lanes, roads[index] );
+            cell.railroad = cell.railroad || rails[index] != 0;
             if( water[index] == north_america::terrain::river ) {
                 cell.surface = north_america::terrain::river;
             }
@@ -424,6 +433,8 @@ void refresh_atlas_cells( atlas_chart_view &view, const point &cursor, int width
                 origin, source_width, source_height, source_stride, true );
     const std::vector<unsigned> roads = view.elevation ? std::vector<unsigned>() :
                                         north_america::chart_roads( &g->runtime(), origin, source_width, source_height, source_stride );
+    const std::vector<unsigned char> rails = view.elevation ? std::vector<unsigned char>() :
+            north_america::chart_railroads( origin, source_width, source_height, source_stride );
     for( atlas_chart_cell &cell : view.cells ) {
         if( !cell.position ) {
             continue;
@@ -440,7 +451,7 @@ void refresh_atlas_cells( atlas_chart_view &view, const point &cursor, int width
     if( !view.elevation ) {
         project_atlas_lines( view.cells, width, height, projection, *midpoint, cursor,
                              view.cell_width, view.cell_height, origin, source_width,
-                             source_height, source_stride, omt_metres, water, roads );
+                             source_height, source_stride, omt_metres, water, roads, rails );
     }
     for( atlas_chart_cell &cell : view.cells ) {
         color_atlas_cell( cell, view.elevation );
@@ -492,7 +503,7 @@ void draw_atlas_chart_screen( const catacurses::window &chart, const atlas_chart
     }
     mvwprintz( chart, point( 0, height + 2 ), c_light_gray,
                view.elevation ? _( ": <0  . 0+  ; 250+  ^ 1000+  A 2500+ m  [%s] Overmap" ) :
-               _( "= Highway  - Road  ~ Water  o City  [%s] Elevation" ),
+               _( "= Highway  # Rail  - Road  ~ Water  o City  [%s] Elevation" ),
                controls.get_desc( "NORTH_AMERICA_ATLAS" ) );
 }
 
@@ -570,7 +581,8 @@ void show_north_america_chart( point_abs_omt initial_center, bool reveal_all )
         }
         if( action == "NORTH_AMERICA_ATLAS" ) {
             view.elevation = true;
-        } else if( const std::optional<tripoint_rel_omt> direction = controls.get_direction_rel_omt( action ) ) {
+        } else if( const std::optional<tripoint_rel_omt> direction = controls.get_direction_rel_omt(
+                       action ) ) {
             pan_atlas_chart( view, *direction );
         } else if( action == "zoom_in" ) {
             view.stride = std::max( 8, view.stride / 2 );

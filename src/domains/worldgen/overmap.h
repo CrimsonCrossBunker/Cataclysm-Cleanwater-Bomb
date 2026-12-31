@@ -573,6 +573,7 @@ class overmap
                                    const std::vector<north_america::terrain> &coast );
         void place_atlas_roads( const std::vector<north_america::road_cell> &network,
                                 const std::vector<north_america::terrain> &coast );
+        void place_atlas_railroads( const std::vector<north_america::terrain> &coast );
         void place_atlas_intercity_roads( const std::vector<north_america::road_cell> &atlas_streets );
         bool build_atlas_rural_special_connection( const tripoint_om_omt &entrance,
                 const overmap_connection &connection, bool must_be_unexplored,

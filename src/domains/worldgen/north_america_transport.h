@@ -77,6 +77,9 @@ std::vector<unsigned> chart_roads( const ccb::sim::WorldRuntime *world, point_ab
                                    int width, int height, int stride );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, int stride );
+std::vector<std::size_t> rail_network( point_abs_omt origin, int width, int height );
+std::vector<unsigned char> chart_railroads( point_abs_omt origin, int width, int height,
+        int stride );
 oter_id avenue_flank( bool north_south );
 bool is_avenue_flank( const oter_id &terrain );
 bool draw_mapped_road( mapgendata &dat );
