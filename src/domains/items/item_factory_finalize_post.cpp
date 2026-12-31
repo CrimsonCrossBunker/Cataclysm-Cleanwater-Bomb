@@ -6,6 +6,8 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <unordered_map>
+#include <vector>
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
@@ -32,6 +34,7 @@
 #include "domains/character/vitamin.h"
 #include "domains/systems/weighted_list.h"
 #include "item_core_internal.h"
+#include "sim/world/opaque_sync.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
@@ -59,6 +62,57 @@ static const material_id material_wheat( "wheat" );
 static const material_id material_wool( "wool" );
 static const quality_id qual_GUN( "GUN" );
 
+namespace
+{
+
+using repair_tools_by_material_map = std::unordered_map<material_id, std::vector<itype_id>>;
+
+repair_tools_by_material_map build_repair_tools_by_material(
+    const std::set<itype_id> &repair_tools,
+    const std::set<std::string> &repair_actions )
+{
+    repair_tools_by_material_map by_mat;
+    for( const itype_id &tool : repair_tools ) {
+        const auto tmpl_opt = ccb::internal::item_core_split::find_template_list_const( tool );
+        if( !tmpl_opt.has_value() ) {
+            continue;
+        }
+        const itype &tool_type = tmpl_opt->get();
+        for( const std::string &act : repair_actions ) {
+            const use_function *const func = tool_type.get_use( act );
+            const std::set<material_id> *const opts =
+                ( func != nullptr && func->get_actor_ptr() != nullptr )
+                ? func->get_actor_ptr()->repairable_materials()
+                : nullptr;
+            if( opts == nullptr ) {
+                continue;
+            }
+            for( const material_id &mat : *opts ) {
+                std::vector<itype_id> &vec = by_mat[mat];
+                if( vec.empty() || vec.back() != tool ) {
+                    vec.push_back( tool );
+                }
+            }
+        }
+    }
+    return by_mat;
+}
+
+void populate_itype_repair_tools(
+    itype &obj, const repair_tools_by_material_map &repair_by_mat )
+{
+    if( obj.gun && !obj.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ) {
+        return;
+    }
+    for( const material_id &mat : obj.repairs_with ) {
+        if( const auto it = repair_by_mat.find( mat ); it != repair_by_mat.end() ) {
+            obj.repair.insert( it->second.begin(), it->second.end() );
+        }
+    }
+}
+
+} // namespace
+
 void Item_factory::finalize_post( itype &obj )
 {
     erase_if( obj.item_tags, [&]( const flag_id & f ) {
@@ -77,16 +131,16 @@ void Item_factory::finalize_post( itype &obj )
 
     if( obj.gun && !obj.gunmod && !obj.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ) {
         const quality_id qual_gun_skill( to_upper_case( obj.gun->skill_used.str() ) );
-
         obj.qualities[qual_GUN].level = std::max( obj.qualities[qual_GUN].level, 1 );
         if( qual_gun_skill.is_valid() ) {
-            obj.qualities[qual_gun_skill].level = std::max( obj.qualities[qual_gun_skill].level, 1 );
+            obj.qualities[qual_gun_skill].level =
+                std::max( obj.qualities[qual_gun_skill].level, 1 );
         }
     }
 
-    // handle complex firearms as a special case
     if( obj.gun && !obj.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ) {
-        std::copy( gun_tools.begin(), gun_tools.end(), std::inserter( obj.repair, obj.repair.begin() ) );
+        std::copy( gun_tools.begin(), gun_tools.end(),
+                   std::inserter( obj.repair, obj.repair.begin() ) );
         return;
     }
 
@@ -94,34 +148,16 @@ void Item_factory::finalize_post( itype &obj )
         finalize_post_armor( obj );
     }
 
-    // if we haven't set what the item can be repaired with calculate it now
     if( obj.repairs_with.empty() ) {
         for( const auto &mats : obj.materials ) {
             obj.repairs_with.insert( mats.first );
         }
     }
 
-    // for each item iterate through potential repair tools
-    for( const auto &tool : repair_tools ) {
-
-        // check if item can be repaired with any of the actions?
-        for( const auto &act : repair_actions ) {
-            const use_function *func = ccb::internal::item_core_split::find_template_list_const(
-                                           tool )->get().get_use( act );
-            if( func == nullptr ) {
-                continue;
-            }
-
-            // tool has a possible repair action, check if the materials are compatible
-            const std::set<material_id> *opts = func->get_actor_ptr() ?
-                                                func->get_actor_ptr()->repairable_materials() : nullptr;
-            if( opts != nullptr && std::any_of( obj.repairs_with.begin(),
-            obj.repairs_with.end(), [opts]( const material_id & m ) {
-            return opts->count( m ) > 0;
-            } ) ) {
-                obj.repair.insert( tool );
-            }
-        }
+    if( !repair_tools.empty() ) {
+        const repair_tools_by_material_map repair_by_mat =
+            build_repair_tools_by_material( repair_tools, repair_actions );
+        populate_itype_repair_tools( obj, repair_by_mat );
     }
 
     if( obj.has_flag( json_flag_NO_UNLOAD ) ) {
@@ -136,7 +172,6 @@ void Item_factory::finalize_post( itype &obj )
         }
     }
 
-    // go through each pocket and assign the name as a fallback definition
     for( pocket_data &pocket : obj.pockets ) {
         pocket.name = obj.name;
     }
@@ -151,12 +186,10 @@ void Item_factory::finalize_post( itype &obj )
         }
     }
 
-    // weight_override, weight_add, weight_mult, group_id
     for( const std::tuple<int, int, float, std::string> &fault_groups : obj.fault_groups ) {
         const int weight_override = std::get<0>( fault_groups );
-        fault_group_id fault_g = fault_group_id( std::get<3>( fault_groups ) );
+        const fault_group_id fault_g( std::get<3>( fault_groups ) );
         if( weight_override == -1 ) {
-            // just add and multiply existing weight
             const int weight_add = std::get<1>( fault_groups );
             const float weight_mult = std::get<2>( fault_groups );
             for( const auto &id_and_weight : fault_g.obj().get_weighted_list() ) {
@@ -164,9 +197,8 @@ void Item_factory::finalize_post( itype &obj )
                                            ( id_and_weight.second + weight_add ) * weight_mult );
             }
         } else {
-            // weight_override is not -1, override the weight
             for( const std::pair<fault_id, int> &id_and_weight : fault_g.obj().get_weighted_list() ) {
-                obj.faults.add( id_and_weight.first, std::get<0>( fault_groups ) );
+                obj.faults.add( id_and_weight.first, weight_override );
             }
         }
     }
@@ -174,21 +206,39 @@ void Item_factory::finalize_post( itype &obj )
 
 void Item_factory::finalize()
 {
-
     finalize_item_blacklist();
 
     // we can no longer add or adjust static item templates
     frozen = true;
 
-    for( const itype &e : item_factory.get_all() ) {
+    const auto &all_items = item_factory.get_all();
+    for( const itype &e : all_items ) {
         finalize_pre( const_cast<itype &>( e ) );
         register_cached_uses( e );
     }
     ccb::internal::item_core_split::pending_material_weight_adjustments().clear();
 
-    for( const itype &e : item_factory.get_all() ) {
-        finalize_post( const_cast<itype &>( e ) );
+    const repair_tools_by_material_map repair_by_mat =
+        build_repair_tools_by_material( repair_tools, repair_actions );
+    std::set<itype_id> saved_repair_tools;
+    saved_repair_tools.swap( repair_tools );
+    if( all_items.size() >= 16U ) {
+        ccb::sim::parallel_for_compute_dynamic(
+            static_cast<int>( all_items.size() ),
+        [&]( const int idx ) {
+            itype &item_def = const_cast<itype &>( all_items[static_cast<std::size_t>( idx )] );
+            finalize_post( item_def );
+            populate_itype_repair_tools( item_def, repair_by_mat );
+        } );
+        flush_worker_debugmsgs();
+    } else {
+        for( const itype &e : all_items ) {
+            itype &item_def = const_cast<itype &>( e );
+            finalize_post( item_def );
+            populate_itype_repair_tools( item_def, repair_by_mat );
+        }
     }
+    repair_tools.swap( saved_repair_tools );
 
     // We may actually have some runtimes here - ones loaded from saved game
     // TODO: support for runtimes that repair
