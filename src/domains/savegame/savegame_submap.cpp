@@ -141,7 +141,7 @@ void load_submap_terrain( const JsonValue &jv, bool rubpow_update, maptile_soa &
         item chunk = item( itype_steel_chunk, calendar::turn_zero );
         for( int j = 0; j < SEEY; j++ ) {
             for( int i = 0; i < SEEX; i++ ) {
-                const ter_str_id tid( terrain_json.next_string() );
+                const ter_str_id tid( terrain_json.next_string_view() );
                 if( tid == ter_t_rubble ) {
                     m.ter[i][j] = ter_t_dirt;
                     m.frn[i][j] = furn_id( "f_rubble" );
@@ -169,6 +169,8 @@ void load_submap_terrain( const JsonValue &jv, bool rubpow_update, maptile_soa &
         return;
     }
 
+    const auto &migrations = ccb::internal::savegame_split::ter_migrations();
+    const bool has_migrations = !migrations.empty();
     int remaining = 0;
     int_id<ter_t> iid_ter;
     int_id<furn_t> iid_furn;
@@ -178,10 +180,13 @@ void load_submap_terrain( const JsonValue &jv, bool rubpow_update, maptile_soa &
             if( !remaining ) {
                 JsonValue terrain_entry = terrain_json.next_value();
                 auto migrate_terstr = [&]( ter_str_id terstr ) {
-                    if( auto it = ccb::internal::savegame_split::ter_migrations().find( terstr );
-                        it != ccb::internal::savegame_split::ter_migrations().end() ) {
-                        terstr = it->second.first;
-                        iid_furn = it->second.second.id();
+                    if( has_migrations ) {
+                        if( const auto it = migrations.find( terstr ); it != migrations.end() ) {
+                            terstr = it->second.first;
+                            iid_furn = it->second.second.id();
+                        } else {
+                            iid_furn = furn_str_id::NULL_ID().id();
+                        }
                     } else {
                         iid_furn = furn_str_id::NULL_ID().id();
                     }
@@ -193,10 +198,10 @@ void load_submap_terrain( const JsonValue &jv, bool rubpow_update, maptile_soa &
                     }
                 };
                 if( terrain_entry.test_string() ) {
-                    migrate_terstr( ter_str_id( terrain_entry.get_string() ) );
+                    migrate_terstr( ter_str_id( terrain_entry.get_string_view() ) );
                 } else if( terrain_entry.test_array() ) {
                     JsonArray terrain_rle = terrain_entry;
-                    migrate_terstr( ter_str_id( terrain_rle.next_string() ) );
+                    migrate_terstr( ter_str_id( terrain_rle.next_string_view() ) );
                     remaining = terrain_rle.next_int() - 1;
                     if( terrain_rle.size() > 2 ) {
                         terrain_rle.throw_error( "Too many values for terrain RLE" );
@@ -258,17 +263,20 @@ void load_submap_surface_layers(
             }
         }
     } else if( member_name == "furniture" ) {
+        const auto &migrations = ccb::internal::savegame_split::furn_migrations();
+        const bool has_migrations = !migrations.empty();
         int_id<furn_t> iid_furn;
         JsonArray furniture_json = jv;
         for( JsonArray furniture_entry : furniture_json ) {
             int i = furniture_entry.next_int();
             int j = furniture_entry.next_int();
-            furn_str_id furnstr( furniture_entry.next_string() );
-            if( auto it = ccb::internal::savegame_split::furn_migrations().find( furnstr );
-                it != ccb::internal::savegame_split::furn_migrations().end() ) {
-                furnstr = it->second.second;
-                if( it->second.first != ter_str_id::NULL_ID() ) {
-                    m.ter[i][j] = it->second.first.id();
+            furn_str_id furnstr( furniture_entry.next_string_view() );
+            if( has_migrations ) {
+                if( const auto it = migrations.find( furnstr ); it != migrations.end() ) {
+                    furnstr = it->second.second;
+                    if( it->second.first != ter_str_id::NULL_ID() ) {
+                        m.ter[i][j] = it->second.first.id();
+                    }
                 }
             }
             if( furnstr.is_valid() ) {
@@ -355,7 +363,7 @@ void load_submap_fields( const JsonValue &jv, int version, submap &sm, maptile_s
             if( !type_value.test_string() ) {
                 continue;
             }
-            field_type_str_id ft = field_type_str_id( type_value.get_string() );
+            field_type_str_id ft = field_type_str_id( type_value.get_string_view() );
             const int intensity = field_json.next_int();
             const int age = field_json.next_int();
             effect_source source;
@@ -386,7 +394,7 @@ void load_submap_traps_and_fields(
             int i = trap_entry.next_int();
             int j = trap_entry.next_int();
             const point_sm_ms p( i, j );
-            const trap_str_id trid( trap_entry.next_string() );
+            const trap_str_id trid( trap_entry.next_string_view() );
             m.trp[p.x()][p.y()] = trid.id();
             if( trap_entry.has_more() ) {
                 std::optional<std::string> trap_item_type = std::nullopt;
@@ -449,7 +457,7 @@ void load_submap_cosmetics_and_spawns(
             int i = entry.next_int();
             int j = entry.next_int();
             const point_sm_ms p( i, j );
-            ter_str_id tstr = ter_str_id( entry.next_string() );
+            ter_str_id tstr = ter_str_id( entry.next_string_view() );
             if( tstr.is_valid() ) {
                 original_terrain.emplace( p, tstr.id() );
             }
@@ -457,7 +465,7 @@ void load_submap_cosmetics_and_spawns(
     } else if( member_name == "spawns" ) {
         JsonArray spawns_json = jv;
         for( JsonArray spawn_entry : spawns_json ) {
-            const mtype_id type = mtype_id( spawn_entry.next_string() );
+            const mtype_id type = mtype_id( spawn_entry.next_string_view() );
             int count = spawn_entry.next_int();
             int i = spawn_entry.next_int();
             int j = spawn_entry.next_int();
@@ -504,7 +512,7 @@ void load_submap_structures(
             if( construction_id_value.test_int() ) {
                 pc.id = construction_id( construction_id_value.get_int() );
             } else {
-                pc.id = construction_str_id( construction_id_value.get_string() ).id();
+                pc.id = construction_str_id( construction_id_value.get_string_view() ).id();
             }
             JsonArray components_json = partial_constructions_json.next_array();
             for( JsonObject component_json : components_json ) {
