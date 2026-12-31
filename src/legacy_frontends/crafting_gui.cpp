@@ -97,6 +97,7 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
       highlight_unread( get_option<bool>( "HIGHLIGHT_UNREAD_RECIPES" ) ),
       recalc_unread( highlight_unread )
 {
+    touch_scrollable = true;
     if( crafter != nullptr && crafter->world() != nullptr ) {
         sync_crafting_ui_from_world_runtime( *crafter->world() );
     }
@@ -446,10 +447,10 @@ void crafting_ui_impl::draw_recipe_list()
 
                 ImGui::PushStyleColor( ImGuiCol_Text,
                                        cataimgui::imvec4_from_color( col ) );
-                ImGui::Selectable( name.c_str(), i == line );
+                const bool clicked = ImGui::Selectable( name.c_str(), i == line );
                 ImGui::PopStyleColor();
 
-                if( ImGui::IsItemClicked() ) {
+                if( clicked ) {
                     pending_line_click = i;
                 }
                 if( i == line && need_scroll_to_selected ) {

@@ -116,6 +116,8 @@ class client
         static bool want_capture_keyboard();
         // True if an ImGui text-entry widget is focused and wants character input.
         static bool want_text_input();
+        // True if an interactive ImGui widget is currently hovered or active.
+        static bool any_item_hovered_or_active();
         // Return the nearest vertically scrollable ImGui window at a display-buffer position.
         static ImGuiID vertical_scroll_window_at( float x, float y );
         // True if the hovered ImGui root window opted into Android touch scrolling.

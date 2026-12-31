@@ -97,6 +97,7 @@ class medical_ui : public cataimgui::window
     public:
         explicit medical_ui( Character *guy ) : cataimgui::window( _( "Medical" ),
                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav ) {
+            touch_scrollable = true;
             you = guy;
         };
 

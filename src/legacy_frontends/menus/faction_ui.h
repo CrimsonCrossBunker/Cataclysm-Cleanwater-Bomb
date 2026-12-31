@@ -30,6 +30,7 @@ class faction_ui : public cataimgui::window
     public:
         explicit faction_ui( ) : cataimgui::window( _( "Faction" ),
                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav ) {
+            touch_scrollable = true;
         };
 
         bool execute();

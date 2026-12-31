@@ -333,6 +333,7 @@ void android_handle_imgui_finger_release( const uint32_t ticks, const ImVec2 &po
         android_imgui_touch_state.tap_time = ticks;
         android_imgui_touch_state.tap_phase = android_imgui_tap_phase::press;
         android_imgui_touch_state.completed_tap_after_frame = false;
+        android_imgui_touch_state.tap_hit_interactive_item = false;
         android_request_imgui_touch_frame();
     } else if( released.release_pointer && !pointer_started_on_release ) {
         android_process_imgui_pointer( CATA_MOUSEMOTION, position.x, position.y );
@@ -554,7 +555,10 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
                                  android_has_active_world();
     quick_shortcuts_t &qsl = quick_shortcuts_map[get_quick_shortcut_name(
                                  touch_input_context.get_category() )];
-    if( !allow_touch_repeat ) {
+    if( needupdate ) {
+        try_sdl_update();
+    }
+    if( !allow_touch_repeat && needupdate ) {
         return false;
     }
     if( is_default_mode && get_option<bool>( "ANDROID_SHORTCUT_AUTOADD" ) ) {

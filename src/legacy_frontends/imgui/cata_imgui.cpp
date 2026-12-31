@@ -510,6 +510,12 @@ bool cataimgui::client::want_text_input()
            ImGui::GetIO().WantTextInput;
 }
 
+bool cataimgui::client::any_item_hovered_or_active()
+{
+    return ImGui::GetCurrentContext() != nullptr && ui_adaptor::has_imgui() &&
+           ( ImGui::IsAnyItemHovered() || ImGui::IsAnyItemActive() );
+}
+
 ImGuiID cataimgui::client::vertical_scroll_window_at( const float x, const float y )
 {
     ImGuiContext *context = ImGui::GetCurrentContext();

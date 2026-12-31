@@ -146,6 +146,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
     map_context( m.get_context_reference() ),
     min_width( min_width )
 {
+    touch_scrollable = true;
     item_data.init( you, m );
     monster_data.init( you );
     terfurn_data.init( you, m );
