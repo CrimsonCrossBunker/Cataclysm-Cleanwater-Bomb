@@ -474,6 +474,12 @@ bool reload_active_mods( std::string &error )
     return true;
 }
 
+bool reset_active_mods_for_world_setup( ccb::sim::WorldRuntime *, std::string &error )
+{
+    error.clear();
+    return true;
+}
+
 bool execute_console( const std::string &, const std::string &,
                       std::string &output, std::string &error )
 {

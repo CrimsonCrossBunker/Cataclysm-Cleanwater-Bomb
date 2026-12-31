@@ -264,6 +264,19 @@ std::optional<WidgetCustomHandlerResult> NullDomainScriptPort::invoke_widget_cus
     return std::nullopt;
 }
 
+bool IDomainScriptPortExt::reset_active_mods_for_world_setup(
+    ccb::sim::WorldRuntime *, std::string &error )
+{
+    error.clear();
+    return true;
+}
+
+bool NullDomainScriptPort::reset_active_mods_for_world_setup(
+    ccb::sim::WorldRuntime *const world, std::string &error )
+{
+    return IDomainScriptPortExt::reset_active_mods_for_world_setup( world, error );
+}
+
 void mount_domain_script_port( ccb::sim::WorldRuntime &rt, IDomainScriptPort *const port ) noexcept
 {
     rt.set_domain_script_port( port );

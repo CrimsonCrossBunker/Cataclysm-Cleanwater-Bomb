@@ -230,6 +230,8 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         std::vector<std::string> loaded_mod_ids() const override;
         bool has_primary_mapgen_for( std::string_view terrain_id ) const override;
         bool reload_active_mods( std::string &error ) override;
+        bool reset_active_mods_for_world_setup(
+            ccb::sim::WorldRuntime *world, std::string &error ) override;
         bool execute_console( const std::string &mod_id, const std::string &source,
                               std::string &output, std::string &error ) override;
         void on_world_load_started() override;

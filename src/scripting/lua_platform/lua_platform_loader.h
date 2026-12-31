@@ -217,6 +217,13 @@ std::string prepared_content_fingerprint();
 bool reload_active_mods( std::string &error );
 
 /**
+ * Re-execute active entries in fresh isolated Lua states for a clean-slate
+ * world setup when finalized native content is unchanged. Unlike
+ * reload_active_mods(), this discards previous session state/tasks/handles.
+ */
+bool reset_active_mods_for_world_setup( ccb::sim::WorldRuntime *world, std::string &error );
+
+/**
  * Run an explicitly submitted console chunk in an existing Mod state. This is
  * not a sandbox or a transaction: changes survive a later script error.
  * Output captures print(...) lines and describes up to 16 return values,
