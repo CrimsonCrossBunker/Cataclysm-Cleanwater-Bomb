@@ -1706,6 +1706,7 @@
     <ClCompile Include="..\src\domains\game\game_inventory_items.cpp" />
     <ClCompile Include="..\src\domains\game\game_io.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_async_save.cpp" />
+    <ClCompile Include="..\src\domains\game\game_io_load.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_save.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_snapshots.cpp" />
     <ClCompile Include="..\src\domains\game\game_lifecycle.cpp" />

@@ -300,20 +300,8 @@ void quickload( ccb::sim::WorldRuntime &wr )
         return;
     }
 
-    if( restore_dimension_rollback ) {
-        // Dimension travel writes maps before its safety checkpoint.  Restore
-        // the complete pre-travel world, not just its older character file.
-        wr.submaps()->clear();
-        wr.overmaps()->clear();
-        sw.m = map();
-        if( !save_snapshot::restore_dimension_rollback( world_dir ) ) {
-            ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to restore the pre-travel save." ) );
-            reload_active_save( wr, save_file );
-            return;
-        }
-        cur->invalidate_compression_cache();
-    }
-
+    // reload_active_save() -> load() atomically restores any pending dimension
+    // rollback snapshot so quickload and main-menu load behave identically.
     if( reload_active_save( wr, save_file ) ) {
         ccb::sim::messages::push( &wr,  _( "Quick load successful!" ) );
         sw.moves_since_last_save = 0;

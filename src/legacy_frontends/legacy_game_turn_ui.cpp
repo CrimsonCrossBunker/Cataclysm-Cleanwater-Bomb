@@ -396,6 +396,7 @@ bool game::do_turn()
         if( input_replay::had_input_failure() || !save() ) {
             throw input_replay::replay_error( "Replay did not reach a successful save boundary" );
         }
+        discard_dimension_rollback_snapshot();
         sim_world().uquit = QUIT_SAVED;
     }
 
