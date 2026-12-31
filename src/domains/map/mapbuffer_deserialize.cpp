@@ -29,9 +29,9 @@ void mapbuffer::deserialize( const JsonArray &ja )
             version = submap_json.get_int( "version" );
         }
         for( JsonMember submap_member : submap_json ) {
-            std::string submap_member_name = submap_member.name();
-            if( submap_member_name != "coordinates" ) {
-                sm->load( submap_member, submap_member_name, version );
+            const std::string_view submap_member_name = submap_member.name_view();
+            if( submap_member_name != "coordinates" && submap_member_name != "version" ) {
+                sm->load( submap_member, std::string( submap_member_name ), version );
             }
         }
 
