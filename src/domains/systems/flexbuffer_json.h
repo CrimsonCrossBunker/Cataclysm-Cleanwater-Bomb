@@ -2,8 +2,11 @@
 #ifndef CATA_SRC_FLEXBUFFER_JSON_H
 #define CATA_SRC_FLEXBUFFER_JSON_H
 
+#include <cstdint>
+#include <cstring>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include <flatbuffers/flexbuffers.h>
@@ -19,16 +22,8 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/string_id.h"
 
-// Represents a 'path' in a json object, a series of object keys or indices, that when accessed from the root get you to some element in the json structure.
+// Represents a 'path' in a json object, a series of object keys or indices.
 struct JsonPath {
-        // Flexbuffer structures are either arrays or objects, where objects are just
-        // arrays with an extra 'key vector'. As such, we can store a jsonpath as a series
-        // of numeric indices and not store any string pointer values at all. This lets us
-        // compress the datastructure to a series of shorts (at least one vector has >1k
-        // elements in it). How this index should be interpreted depends on the type of
-        // the json value at that location. Arrays as native indices, objects as an index
-        // into the object's corresponding key vector.
-
         using index_type = uint32_t;
 
         JsonPath() = default;
@@ -38,34 +33,22 @@ struct JsonPath {
         JsonPath &operator=( const JsonPath & ) = default;
         JsonPath &operator=( JsonPath && ) noexcept = default;
 
-        JsonPath &push_back( size_t idx ) {
-            if( idx < std::numeric_limits<index_type>::max() ) {
-                path_.push_back( static_cast<index_type>( idx ) );
-            } else {
-                throw std::runtime_error( "Json index out of range of uint32_t" );
-            }
-            return *this;
-        }
-
+        JsonPath &push_back( size_t idx );
         uint8_t size() const {
             return path_.size();
         }
-
         void pop_back() {
             path_.pop_back();
         }
-
         index_type &last() {
             return *path_.back();
         }
-
         index_type const *begin() const {
             return path_.begin();
         }
         index_type const *end() const {
             return path_.end();
         }
-
         friend JsonPath operator+( const JsonPath &lhs, size_t idx ) {
             JsonPath ret( lhs );
             ret.push_back( idx );
@@ -101,8 +84,6 @@ class Json
                                         const std::string &message ) const;
 
         static const std::string &flexbuffer_type_to_string( flexbuffers::Type t );
-
-        // Atomically sets whether Json destructors report unvisited members or not. Returns the prior value.
         static bool globally_report_unvisited_members( bool do_report );
 
         void bind_world( ccb::sim::WorldRuntime *w ) const noexcept {
@@ -111,23 +92,22 @@ class Json
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_;
         }
+        const std::shared_ptr<const parsed_flexbuffer> &get_shared_flexbuffer() const noexcept {
+            return root_;
+        }
 
     protected:
-        Json( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
+        Json( std::shared_ptr<const parsed_flexbuffer> root, flexbuffer json,
               ccb::sim::WorldRuntime *world = nullptr ) :
             root_{ std::move( root ) }, json_{ json }, world_{ world } {}
 
         ~Json() noexcept = default;
-
         Json( const Json & ) = default;
         Json &operator=( const Json & ) = default;
-
         Json( Json && ) noexcept = default;
         Json &operator=( Json && ) noexcept = default;
 
-        // Keeps the backing memory alive, also contains the root reference and source file for error logging.
-        std::shared_ptr<parsed_flexbuffer> root_;
-        // The actual thing we are pointing to with this Json instance.
+        std::shared_ptr<const parsed_flexbuffer> root_;
         flexbuffer json_;
         mutable ccb::sim::WorldRuntime *world_ = nullptr;
         std::string get_root_source_path() const;
@@ -146,16 +126,16 @@ class JsonWithPath : protected Json
             Json::throw_error_after( path_, message );
         }
         using Json::bind_world;
+        using Json::get_shared_flexbuffer;
         using Json::world;
 
     protected:
-        JsonWithPath( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
+        JsonWithPath( std::shared_ptr<const parsed_flexbuffer> root, flexbuffer json,
                       JsonPath &&path, ccb::sim::WorldRuntime *world = nullptr ) :
             Json( std::move( root ), json, world ), path_{ std::move( path ) } {}
 
         JsonWithPath( const JsonWithPath & ) = default;
         JsonWithPath &operator=( const JsonWithPath & ) = default;
-
         JsonWithPath( JsonWithPath && ) noexcept = default;
         JsonWithPath &operator=( JsonWithPath && ) noexcept = default;
 
@@ -170,33 +150,28 @@ class JsonWithPath : protected Json
         JsonPath path_;
 };
 
-// A single value wrapper. Convertible to any actual value or array/object.
-// To keep creating these as trivial as possible, these do not contain a JsonPath. The typical
-// pattern with JsonValue's is to immediately cast to the desired type, and generally are
-// retrieved while iterating members of a JsonObject or values in a JsonArray. This
-// means the parent_path will outlive the JsonValue. But we have no real way to guarantee
-// this without resorting to moving the JsonPath into a heap allocation with shared_ptr.
-// We still aren't totally trivial because Json has a shared_ptr member, but it's close.
 class JsonValue : Json
 {
     public:
-        JsonValue( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
+        JsonValue( std::shared_ptr<const parsed_flexbuffer> root, flexbuffer json,
                    JsonPath const *parent_path, size_t path_index,
                    ccb::sim::WorldRuntime *world = nullptr ) :
             Json( std::move( root ), json, world ),
             parent_path_{ parent_path }, path_index_{ path_index } {}
 
         using Json::bind_world;
+        using Json::get_shared_flexbuffer;
         using Json::world;
 
         JsonValue( const JsonValue & ) = default;
         JsonValue &operator=( const JsonValue & ) = default;
-
         JsonValue( JsonValue && ) noexcept = default;
         JsonValue &operator=( JsonValue && ) noexcept = default;
 
         virtual ~JsonValue() = default;
-        virtual const JsonMember *as_json_member() const { return nullptr; }
+        virtual const JsonMember *as_json_member() const {
+            return nullptr;
+        }
 
         // NOLINTNEXTLINE(google-explicit-constructor)
         operator std::string() const;
@@ -226,13 +201,12 @@ class JsonValue : Json
         bool test_array() const;
         bool test_null() const;
 
-        // overidden by JsonMember
         virtual bool is_member() const;
 
         std::string get_string() const;
+        std::string_view get_string_view() const;
         bool get_bool() const;
         int get_int() const;
-        // Read the original JSON token when FlexBuffers may have lost integer range information.
         int get_int_exact() const;
         unsigned int get_uint() const;
         int64_t get_int64() const;
@@ -249,9 +223,6 @@ class JsonValue : Json
             return !root_->get_source_path().empty();
         }
 
-        // optionally-fatal reading into values by reference
-        // returns true if the data was read successfully, false otherwise
-        // if throw_on_error then throws JsonError rather than returning false.
         bool read( bool &b, bool throw_on_error = false ) const;
         bool read( char &c, bool throw_on_error = false ) const;
         bool read( signed char &c, bool throw_on_error = false ) const;
@@ -266,105 +237,59 @@ class JsonValue : Json
         bool read( double &d, bool throw_on_error = false ) const;
         bool read( std::string &s, bool throw_on_error = false ) const;
 
-        // This is for the string_id type
         template <typename T>
         auto read( string_id<T> &thing, bool throw_on_error = false ) const -> bool;
 
-        // This is for the int_id type
         template <typename T>
         auto read( int_id<T> &thing, bool throw_on_error = false ) const -> bool;
 
-        /// Overload that calls a global function `deserialize(T&,JsonIn&)`, if available.
         template<typename T>
         auto read( T &v, bool throw_on_error = false ) const ->
         decltype( deserialize( v, *this ), true );
 
-        /// Overload that calls a member function `T::deserialize(JsonIn&)`, if available.
         template<typename T>
         auto read( T &v, bool throw_on_error = false ) const -> decltype( v.deserialize( *this ), true );
 
         template<typename T, std::enable_if_t<std::is_enum_v<T>, int> = 0>
         bool read( T &val, bool throw_on_error = false ) const;
 
-        /// Overload for std::pair
         template<typename T, typename U>
         bool read( std::pair<T, U> &p, bool throw_on_error = false ) const;
 
-        // array ~> vector, deque, list
         template < typename T, std::enable_if_t <
-                       !std::is_same_v<void, typename T::value_type> > * = nullptr
-                   >
+                       !std::is_same_v<void, typename T::value_type> > * = nullptr >
         auto read( T &v, bool throw_on_error = false ) const -> decltype( v.front(), true );
 
-        // array ~> array
         template <typename T, size_t N>
         bool read( std::array<T, N> &v, bool throw_on_error = false ) const;
 
-        // object ~> containers with matching key_type and value_type
-        // set, unordered_set ~> object
         template <typename T, std::enable_if_t<
-                      std::is_same_v<typename T::key_type, typename T::value_type>> * = nullptr
-                  >
+                      std::is_same_v<typename T::key_type, typename T::value_type>> * = nullptr >
         bool read( T &v, bool throw_on_error = false ) const;
 
-        // special case for enum_bitset
         template <typename T>
         bool read( enum_bitset<T> &v, bool throw_on_error = false ) const;
 
-        // special case for colony<item> as it supports RLE
-        // see corresponding `write` for details
         template <typename T, std::enable_if_t<std::is_same_v<T, item>>* = nullptr >
         bool read( cata::colony<T> &v, bool throw_on_error = false ) const;
 
-        // special case for colony as it uses `insert()` instead of `push_back()`
-        // and therefore doesn't fit with vector/deque/list
-        // for colony of items there is another specialization with RLE
         template < typename T, std::enable_if_t < !std::is_same_v<T, item> > * = nullptr >
         bool read( cata::colony<T> &v, bool throw_on_error = false ) const;
 
-        // object ~> containers with unmatching key_type and value_type
-        // map, unordered_map ~> object
         template < typename T, std::enable_if_t <
-                       !std::is_same_v<typename T::key_type, typename T::value_type> > * = nullptr
-                   >
+                       !std::is_same_v<typename T::key_type, typename T::value_type> > * = nullptr >
         bool read( T &m, bool throw_on_error = true ) const;
 
-        [[noreturn]] void string_error( const std::string &message ) const noexcept( false ) {
-            string_error( 0, message );
-        }
+        [[noreturn]] void string_error( const std::string &message ) const noexcept( false );
+        [[noreturn]] void string_error( int offset, const std::string &message ) const noexcept( false );
+        [[noreturn]] void throw_error( const std::string &message ) const noexcept( false );
+        [[noreturn]] void throw_error( int offset, const std::string &message ) const noexcept( false );
+        [[noreturn]] void throw_error_after( const std::string &message ) const noexcept( false );
 
-        [[noreturn]] void string_error( int offset, const std::string &message ) const noexcept( false ) {
-            JsonPath p;
-            if( parent_path_ ) {
-                p = *parent_path_ + path_index_;
-            }
-            string_error( p, offset, message );
-        }
-
-        [[noreturn]] void throw_error( const std::string &message ) const noexcept( false ) {
-            throw_error( 0, message );
-        }
-
-        [[noreturn]] void throw_error( int offset, const std::string &message ) const noexcept( false ) {
-            JsonPath p;
-            if( parent_path_ ) {
-                p = *parent_path_ + path_index_;
-            }
-            throw_error( p, offset, message );
-        }
-
-        [[noreturn]] void throw_error_after( const std::string &message ) const noexcept( false ) {
-            JsonPath p;
-            if( parent_path_ ) {
-                p = *parent_path_ + path_index_;
-            }
-            throw_error_after( p, message );
-        }
     private:
         JsonPath const *parent_path_;
         size_t path_index_;
 
-        // Putting this in the header allows inlining and eliding a bunch of code with constant folding.
         bool error_or_false( bool throw_on_error, const std::string &message ) const noexcept( false ) {
             if( throw_on_error ) {
                 throw_error( 0, message );
@@ -375,71 +300,38 @@ class JsonValue : Json
 
 class JsonArray : JsonWithPath
 {
-        static const auto &empty_array_() {
-            // NOLINTNEXTLINE(cata-almost-never-auto)
-            static auto empty_array = flexbuffer_cache::parse_buffer( "[]" );
-            return empty_array;
-        }
+        static const std::shared_ptr<const parsed_flexbuffer> &empty_array_();
 
     public:
-        JsonArray() : JsonWithPath( empty_array_(),
-                                        flexbuffer_root_from_storage( empty_array_()->get_storage() ), {} ) {
-            init( json_ );
-        }
-
-        JsonArray(
-            std::shared_ptr<parsed_flexbuffer> root,
-            flexbuffer json,
-            JsonPath &&path,
-            ccb::sim::WorldRuntime *world = nullptr )
-            : JsonWithPath( std::move( root ), json, std::move( path ), world ) {
-            init( json_ );
-        }
+        JsonArray();
+        JsonArray( std::shared_ptr<const parsed_flexbuffer> root, flexbuffer json,
+                   JsonPath &&path, ccb::sim::WorldRuntime *world = nullptr );
 
         using JsonWithPath::bind_world;
         using JsonWithPath::world;
 
-        JsonArray( const JsonArray &rhs ) : JsonWithPath( rhs ) {
-            init( json_ );
-        }
-
-        JsonArray &operator=( const JsonArray &rhs ) {
-            JsonWithPath::operator=( rhs );
-            init( json_ );
-            return *this;
-        }
-
-        JsonArray( JsonArray &&rhs ) noexcept :
-            JsonWithPath( std::move( static_cast<JsonWithPath &>( rhs ) ) ) {
-            init( json_, &rhs.visited_fields_bitset_ );
-            rhs.visited_fields_bitset_.set_all();
-        }
-
-        JsonArray &operator=( JsonArray &&rhs ) noexcept {
-            JsonWithPath::operator=( std::move( static_cast<JsonWithPath &>( rhs ) ) );
-            init( json_, &rhs.visited_fields_bitset_ );
-            rhs.visited_fields_bitset_.set_all();
-            return *this;
-        }
+        JsonArray( const JsonArray &rhs );
+        JsonArray &operator=( const JsonArray &rhs );
+        JsonArray( JsonArray &&rhs ) noexcept;
+        JsonArray &operator=( JsonArray &&rhs ) noexcept;
 
         class const_iterator;
         friend const_iterator;
 
-        // Iterates the values in this array.
         const_iterator begin() const;
         const_iterator end() const;
 
         size_t size() const {
             return size_;
         }
-
         bool empty() const {
-            return size() == 0;
+            return size_ == 0;
         }
 
         JsonValue operator[]( size_t idx ) const;
 
         std::string get_string( size_t idx ) const;
+        std::string_view get_string_view( size_t idx ) const;
         int get_int( size_t idx ) const;
         double get_float( size_t idx ) const;
 
@@ -455,6 +347,7 @@ class JsonArray : JsonWithPath
 
         bool test_string() const;
         std::string next_string();
+        std::string_view next_string_view();
 
         bool test_bool() const;
         bool next_bool();
@@ -466,7 +359,6 @@ class JsonArray : JsonWithPath
         double next_float();
 
         bool test_array() const;
-
         JsonArray next_array();
 
         bool test_object() const;
@@ -475,18 +367,13 @@ class JsonArray : JsonWithPath
         JsonValue next_value();
 
         template<typename E, typename = std::enable_if_t<std::is_enum_v<E>>>
-                 E next_enum_value() ;
+                 E next_enum_value();
 
-                 // array ~> vector, deque, list
                  template < typename T, std::enable_if_t <
-                                !std::is_same_v<void, typename T::value_type> > * = nullptr
-                            >
+                                !std::is_same_v<void, typename T::value_type> > * = nullptr >
                  auto read( T &v, bool throw_on_error = false ) const -> decltype( v.front(), true );
 
-                 // random-access read values by reference
                  template <typename T> bool read_next( T &t, bool throw_on_error = false );
-
-                 // random-access read values by reference
                  template <typename T> bool read( size_t idx, T &t, bool throw_on_error = false ) const;
 
                  template <typename T = std::string, typename Res = std::set<T>>
@@ -503,28 +390,20 @@ class JsonArray : JsonWithPath
         using JsonWithPath::error_or_false;
 
     private:
-        JsonValue get_next();
+        enum class vec_kind : uint8_t {
+            untyped = 0,
+            typed = 1,
+            fixed = 2,
+        };
 
+        flexbuffers::Reference elem_ref( size_t idx ) const;
+        JsonValue get_next();
+        void init( const flexbuffer &json, tiny_bitset *moved_visited_fields = nullptr ) noexcept;
+
+        flexbuffers::Vector vec_ = flexbuffers::Vector::EmptyVector();
         size_t size_ = 0;
         size_t next_ = 0;
-
-        // NOLINTNEXTLINE(cata-large-inline-function)
-        void init( const flexbuffer &json, tiny_bitset *moved_visited_fields = nullptr ) noexcept {
-            if( json.IsFixedTypedVector() ) {
-                size_ = json.AsFixedTypedVector().size();
-            } else if( json.IsTypedVector() ) {
-                size_ = json.AsTypedVector().size();
-            } else {
-                size_ = json.AsVector().size();
-            }
-            if( moved_visited_fields ) {
-                using namespace std;
-                swap( visited_fields_bitset_, *moved_visited_fields );
-            } else {
-                visited_fields_bitset_.resize( size_ );
-            }
-        }
-
+        vec_kind kind_ = vec_kind::untyped;
         mutable tiny_bitset visited_fields_bitset_;
 
         void mark_visited( size_t idx ) const {
@@ -535,28 +414,29 @@ class JsonArray : JsonWithPath
 class JsonMember : public JsonValue
 {
     public:
-        JsonMember( flexbuffers::String name,
-                    JsonValue value ) : JsonValue( std::move( value ) ),
-            name_( name ) { }
+        JsonMember( flexbuffers::String name, JsonValue value )
+            : JsonValue( std::move( value ) ), name_( name ) {}
 
         JsonMember( const JsonMember & ) = default;
         JsonMember &operator=( const JsonMember & ) = default;
-
         JsonMember( JsonMember && ) = default;
         JsonMember &operator=( JsonMember && ) = default;
 
         std::string name() const {
             return name_.str();
         }
-
+        std::string_view name_view() const noexcept {
+            return std::string_view( name_.c_str(), name_.size() );
+        }
         bool is_comment() const {
             return strncmp( name_.c_str(), "//", 2 ) == 0;
         }
-
         bool is_member() const override {
             return true;
         }
-        const JsonMember *as_json_member() const override { return this; }
+        const JsonMember *as_json_member() const override {
+            return this;
+        }
 
     private:
         flexbuffers::String name_;
@@ -569,70 +449,24 @@ class JsonObject : JsonWithPath
         flexbuffers::Vector values_ = flexbuffers::Vector::EmptyVector();
         mutable tiny_bitset visited_fields_bitset_;
 
-        static const auto &empty_object_() {
-            // NOLINTNEXTLINE(cata-almost-never-auto)
-            static auto empty_object = flexbuffer_cache::parse_buffer( "{}" );
-            return empty_object;
-        }
+        static const std::shared_ptr<const parsed_flexbuffer> &empty_object_();
 
     public:
-        JsonObject() : JsonWithPath( empty_object_(),
-                                         flexbuffer_root_from_storage( empty_object_()->get_storage() ), {} ) {
-            init( json_ );
-        }
-
-        JsonObject(
-            std::shared_ptr<parsed_flexbuffer> root,
-            flexbuffer json,
-            JsonPath &&path,
-            ccb::sim::WorldRuntime *world = nullptr
-        )
-            : JsonWithPath( std::move( root ), json, std::move( path ), world ) {
-            init( json_ );
-        }
+        JsonObject();
+        JsonObject( std::shared_ptr<const parsed_flexbuffer> root, flexbuffer json,
+                    JsonPath &&path, ccb::sim::WorldRuntime *world = nullptr );
 
         using JsonWithPath::bind_world;
         using JsonWithPath::world;
 
-        JsonObject( const JsonObject &rhs ) : JsonWithPath( rhs ) {
-            init( json_ );
-        }
-
-        JsonObject &operator=( const JsonObject &rhs ) {
-            JsonWithPath::operator=( rhs );
-            init( json_ );
-            // Copying an object resets visited fields.
-            visited_fields_bitset_.clear_all();
-            return *this;
-        }
-
-        JsonObject( JsonObject &&rhs ) noexcept :
-            JsonWithPath( std::move( static_cast<JsonWithPath &>( rhs ) ) )  {
-            init( json_, &rhs.visited_fields_bitset_ );
-            rhs.visited_fields_bitset_.set_all();
-        }
-
-        JsonObject &operator=( JsonObject &&rhs ) noexcept {
-            JsonWithPath::operator=( std::move( static_cast<JsonWithPath &>( rhs ) ) );
-            init( json_, &rhs.visited_fields_bitset_ );
-            rhs.visited_fields_bitset_.set_all();
-            return *this;
-        }
-
+        JsonObject( const JsonObject &rhs );
+        JsonObject &operator=( const JsonObject &rhs );
+        JsonObject( JsonObject &&rhs ) noexcept;
+        JsonObject &operator=( JsonObject &&rhs ) noexcept;
         ~JsonObject();
 
     private:
-        void init( const flexbuffer &json, tiny_bitset *moved_visited_fields = nullptr ) {
-            flexbuffers::Map json_map = json.AsMap();
-            keys_ = json_map.Keys();
-            values_ = json_map.Values();
-            if( moved_visited_fields ) {
-                using namespace std;
-                swap( visited_fields_bitset_, *moved_visited_fields );
-            } else {
-                visited_fields_bitset_.resize( keys_.size() );
-            }
-        }
+        void init( const flexbuffer &json, tiny_bitset *moved_visited_fields = nullptr );
 
     public:
         size_t size() const {
@@ -642,6 +476,7 @@ class JsonObject : JsonWithPath
         std::string get_string( const std::string &key ) const;
         std::string get_string( const char *key ) const;
         std::string get_string( std::string_view key ) const;
+        std::string_view get_string_view( std::string_view key ) const;
 
         template<typename T, typename std::enable_if_t<std::is_convertible_v<T, std::string>>* = nullptr>
         std::string get_string( const std::string &key, T && fallback ) const;
@@ -649,7 +484,6 @@ class JsonObject : JsonWithPath
         template<typename T, typename std::enable_if_t<std::is_convertible_v<T, std::string>>* = nullptr>
         std::string get_string( const char *key, T && fallback ) const;
 
-        // Vanilla accessors. Just return the named member and use it's conversion function.
         bool get_bool( std::string_view key ) const;
         int get_int( std::string_view key ) const;
         int64_t get_int64( std::string_view key ) const;
@@ -662,13 +496,11 @@ class JsonObject : JsonWithPath
         E get_enum_value( const std::string &name ) const;
         template<typename E, typename = std::enable_if_t<std::is_enum_v<E>>>
         E get_enum_value( const char *name ) const;
-
         template<typename E, typename = std::enable_if_t<std::is_enum_v<E>>>
         E get_enum_value( const std::string &name, E fallback ) const;
         template<typename E, typename = std::enable_if_t<std::is_enum_v<E>>>
         E get_enum_value( const char *name, E fallback ) const;
 
-        // Sigh.
         std::vector<int> get_int_array( std::string_view name ) const;
         std::vector<std::string> get_string_array( std::string_view name ) const;
         std::vector<std::string> get_as_string_array( const std::string &name ) const;
@@ -684,19 +516,14 @@ class JsonObject : JsonWithPath
         bool has_array( std::string_view key ) const;
         bool has_object( std::string_view key ) const;
 
-        // Fallback accessors. Test if the named member exists, and if yes, return it,
-        // else will return the fallback value. Does *not* test the member is the type
-        // being requested.
         bool get_bool( std::string_view key, bool fallback ) const;
         int get_int( std::string_view key, int fallback ) const;
         double get_float( std::string_view key, double fallback ) const;
 
-        // Tries to get the member, and if found, calls it visited.
         std::optional<JsonValue> get_member_opt( std::string_view key ) const;
         JsonValue get_member( std::string_view key ) const;
         JsonValue operator[]( std::string_view key ) const;
 
-        // Schwillions of read overloads
         template <typename T>
         bool read( std::string_view name, T &t, bool throw_on_error = true ) const;
 
@@ -710,7 +537,6 @@ class JsonObject : JsonWithPath
         void allow_omitted_members() const {
             visited_fields_bitset_.set_all();
         }
-
         void copy_visited_members( const JsonObject &rhs ) const {
             visited_fields_bitset_ = rhs.visited_fields_bitset_;
         }
@@ -724,61 +550,19 @@ class JsonObject : JsonWithPath
         const_iterator end() const;
 
     private:
-        // Only called by the iterator which can't be manually constructed.
         JsonValue operator[]( size_t idx ) const;
-
-        // NOLINTNEXTLINE(cata-large-inline-function)
-        flexbuffers::Reference find_value_ref( const std::string_view key ) const {
-            size_t idx = 0;
-            bool found = find_map_key_idx( key, keys_, idx );
-            if( found ) {
-                return values_[ idx ];
-            }
-            return flexbuffers::Reference();
-        }
-
-        // NOLINTNEXTLINE(cata-large-inline-function)
-        static bool find_map_key_idx( const std::string_view key, const flexbuffers::TypedVector &keys,
-                                      size_t &idx ) {
-            // Handlrolled binary search because the STL does not provide a version that just uses indexes.
-            std::make_signed_t<size_t>low = 0;
-            std::make_signed_t<size_t>high = keys.size() - 1;
-            while( low <= high ) {
-                std::make_signed_t<size_t> mid = ( high - low ) / 2 + low;
-
-                const std::string_view test_key = keys[ mid ].AsKey();
-                int res = string_view_cmp( test_key, key );
-
-                if( res == 0 ) {
-                    idx = mid;
-                    return true;
-                } else if( res < 0 ) {
-                    low = mid + 1;
-                } else {
-                    high = mid - 1;
-                }
-            }
-            return false;
-        }
+        flexbuffers::Reference find_value_ref( std::string_view key ) const;
+        static bool find_map_key_idx( std::string_view key, const flexbuffers::TypedVector &keys,
+                                      size_t &idx ) noexcept;
 
         void mark_visited( size_t idx ) const {
             visited_fields_bitset_.set( idx );
         }
 
         void report_unvisited() const;
-
-        // Reports an error via JsonObject at this location.
         [[noreturn]] void error_no_member( std::string_view member ) const;
-
-        // debugmsg prints all the skipped members.
         void error_skipped_members( const std::vector<size_t> &skipped_members ) const;
 };
-
-// Having this uncommented causes unable to match definition errors for msvc.
-// The implementation still exists in the -inl header but has to come after all
-// the definitions for JsonValue::read().
-//template<typename T>
-//void deserialize( std::optional<T> &obj, const JsonValue &jsin );
 
 void add_array_to_set( std::set<std::string> &s, const JsonObject &json,
                        std::string_view name );

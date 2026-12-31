@@ -18,7 +18,7 @@ namespace
 std::atomic_bool report_unvisited_members{true};
 
 std::unique_ptr<std::istream> source_stream_for_error(
-    const std::shared_ptr<parsed_flexbuffer> &root )
+    const std::shared_ptr<const parsed_flexbuffer> &root )
 {
     std::unique_ptr<std::istream> original = root->get_source_stream();
     if( original ) {
