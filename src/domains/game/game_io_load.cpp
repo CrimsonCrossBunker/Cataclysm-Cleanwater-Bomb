@@ -192,15 +192,27 @@ bool load_character_save_entry( ccb::sim::WorldRuntime &wr, const save_t &name,
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     sw.u = Character();
+    sw.u.bind_world( &wr );
     ccb::domains::character::set_save_id( sw.u, name.decoded_name() );
 
     if( cur->has_compression_enabled() ) {
         std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
-        return z.has_value() &&
-               read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
-        [&wr]( std::string_view sv ) {
-            unserialize( wr, std::string{ sv } );
-        } );
+        if( !z.has_value() ) {
+            return false;
+        }
+        const std::string entry_name =
+            save_file_path.get_unrelative_path().filename().generic_u8string();
+        std::string payload;
+        if( !z->get_file_string( entry_name, payload ) ) {
+            return false;
+        }
+        try {
+            unserialize( wr, std::move( payload ) );
+            return true;
+        } catch( const std::exception &err ) {
+            debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), entry_name.c_str(), err.what() );
+            return false;
+        }
     }
     return read_from_file( save_file_path, [&wr, &save_file_path]( std::istream & is ) {
         unserialize( wr, is, save_file_path );
@@ -258,6 +270,7 @@ bool restore_pending_dimension_rollback( ccb::sim::WorldRuntime &wr,
         wr.overmaps()->clear();
     }
     ccb::internal::game_split::sim_world_ref( wr ).m = map();
+    ccb::internal::game_split::sim_world_ref( wr ).m.bind_world( &wr );
 
     const bool ok = recovering_transition
                     ? save_snapshot::recover_dimension_transition( worldpath )
