@@ -365,6 +365,8 @@ class JsonArray : JsonWithPath
         JsonObject next_object();
 
         JsonValue next_value();
+        bool next_terrain_rle( std::string_view &out_ter, int &out_count );
+        bool next_xy_string( int &out_x, int &out_y, std::string_view &out_str );
 
         template<typename E, typename = std::enable_if_t<std::is_enum_v<E>>>
                  E next_enum_value();

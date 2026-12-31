@@ -276,6 +276,63 @@ inline JsonValue JsonArray::next_value()
     return get_next();
 }
 
+inline bool JsonArray::next_terrain_rle( std::string_view &out_ter, int &out_count )
+{
+    if( next_ >= size_ ) {
+        return false;
+    }
+    const flexbuffers::Reference r = elem_ref( next_ );
+    if( r.IsString() ) {
+        const flexbuffers::String s = r.AsString();
+        out_ter = std::string_view( s.c_str(), s.size() );
+        out_count = 1;
+        ++next_;
+        return true;
+    }
+    if( r.IsVector() && !r.IsMap() ) {
+        const flexbuffers::Vector v = r.AsVector();
+        if( v.size() == 2 ) {
+            const flexbuffers::Reference r0 = v[0];
+            const flexbuffers::Reference r1 = v[1];
+            if( r0.IsString() && r1.IsIntOrUint() ) {
+                const flexbuffers::String s = r0.AsString();
+                out_ter = std::string_view( s.c_str(), s.size() );
+                out_count = static_cast<int>( r1.AsInt64() );
+                if( out_count >= 1 ) {
+                    ++next_;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+inline bool JsonArray::next_xy_string( int &out_x, int &out_y, std::string_view &out_str )
+{
+    if( next_ >= size_ ) {
+        return false;
+    }
+    const flexbuffers::Reference r = elem_ref( next_ );
+    if( r.IsVector() && !r.IsMap() ) {
+        const flexbuffers::Vector v = r.AsVector();
+        if( v.size() == 3 ) {
+            const flexbuffers::Reference r0 = v[0];
+            const flexbuffers::Reference r1 = v[1];
+            const flexbuffers::Reference r2 = v[2];
+            if( r0.IsIntOrUint() && r1.IsIntOrUint() && r2.IsString() ) {
+                out_x = static_cast<int>( r0.AsInt64() );
+                out_y = static_cast<int>( r1.AsInt64() );
+                const flexbuffers::String s = r2.AsString();
+                out_str = std::string_view( s.c_str(), s.size() );
+                ++next_;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 template<typename E, typename>
 E JsonArray::next_enum_value()
 {
