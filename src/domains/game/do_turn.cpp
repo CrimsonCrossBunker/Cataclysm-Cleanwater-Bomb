@@ -249,6 +249,7 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
         wr.events()->send<event_type::game_over>( total_time_played );
         // Struck the save_player_data here to forestall Weirdness
         ccb::domains::game::move_save_to_graveyard( wr );
+        ccb::domains::game::discard_dimension_rollback_snapshot( wr );
         ccb::domains::game::write_memorial_file(
             wr, wr.stats()->value_of( event_statistic_last_words ).get<cata_variant_type::string>() );
         wr.memorial()->clear();
