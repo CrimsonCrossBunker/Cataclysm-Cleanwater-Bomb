@@ -15,6 +15,7 @@ the source is older than the artifact.
 
 Tools required (override via env vars when not on PATH):
   GLSLANG          - glslangValidator binary  (default: glslangValidator)
+  SPIRV_OPT        - spirv-opt binary         (default: spirv-opt, optional)
   SDL_SHADERCROSS  - SDL_shadercross binary   (default: shadercross)
 """
 
@@ -45,6 +46,24 @@ def find_tool(env_var: str, default: str) -> str:
                 default, env_var)
         )
     return located
+
+
+def find_optional_tool(env_var: str, default: str) -> str | None:
+    """Resolve an optional tool path from env or PATH."""
+    explicit = os.environ.get(env_var)
+    if explicit:
+        if not Path(explicit).exists():
+            raise FileNotFoundError(
+                "{} points at non-existent path: {}".format(env_var, explicit)
+            )
+        return explicit
+    return shutil.which(default)
+
+
+def optimize_spv(spirv_opt: str, spv: Path) -> None:
+    """Run spirv-opt -O in place to eliminate dead vars and stack arrays."""
+    cmd = [spirv_opt, "-O", str(spv), "-o", str(spv)]
+    subprocess.run(cmd, check=True)
 
 
 def stage_for_source(src: Path) -> str:
@@ -114,6 +133,12 @@ def main() -> int:
         help=("Comma-separated list of formats to produce "
               "(default: spv,dxil,msl)"),
     )
+    parser.add_argument(
+        "--no-opt",
+        action="store_true",
+        default=False,
+        help="Skip spirv-opt -O optimization of generated SPIR-V.",
+    )
     args = parser.parse_args()
 
     shader_dir: Path = args.shader_dir
@@ -132,6 +157,9 @@ def main() -> int:
 
     try:
         glslang = find_tool("GLSLANG", "glslangValidator")
+        spirv_opt = None
+        if "spv" in formats and not args.no_opt:
+            spirv_opt = find_optional_tool("SPIRV_OPT", "spirv-opt")
         shadercross = None
         if formats & {"dxil", "msl"}:
             shadercross = find_tool("SDL_SHADERCROSS", "shadercross")
@@ -153,6 +181,9 @@ def main() -> int:
             if "spv" in formats:
                 print("build_shaders: {} -> {}".format(src.name, spv.name))
                 compile_glsl_to_spv(glslang, src, spv)
+                if spirv_opt is not None:
+                    print("build_shaders: {} (spirv-opt -O)".format(spv.name))
+                    optimize_spv(spirv_opt, spv)
             if "dxil" in formats:
                 dxil = src.with_suffix(src.suffix + ".dxil")
                 print("build_shaders: {} -> {}".format(

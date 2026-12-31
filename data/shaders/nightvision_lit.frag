@@ -18,6 +18,9 @@ layout(location = 0) out vec4 out_color;
 void main()
 {
     vec4 sample_color = texture(u_atlas, v_uv);
+    if (sample_color.a <= 0.0) {
+        discard;
+    }
     lit_sample s = sample_light(v_vertex_color);
     vec3 night_rgb = nightvision_rgb(sample_color.rgb) * mix(u_tone.w, 1.0, s.light);
     vec3 nv_rgb = mix(night_rgb, overexposed_rgb(sample_color.rgb),

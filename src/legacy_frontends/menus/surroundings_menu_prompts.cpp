@@ -5,6 +5,7 @@
 #include "domains/game/view_action.h"
 #include <algorithm>
 #include <cfloat>
+#include <chrono>
 #include <functional>
 #include <iterator>
 #include <list>
@@ -16,6 +17,7 @@
 #include "domains/game/action.h"
 #if defined(TILES)
     #include "legacy_frontends/imgui/adaptive_imgui_dialog.h"
+    #include "legacy_frontends/sdl/frame_clock.h"
 #endif
 #if defined(__ANDROID__)
     #include "core/android_ui_mode.h"
@@ -74,6 +76,7 @@
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -83,6 +86,51 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vision_ops.h"
 
+
+namespace
+{
+
+const std::string &wait_direction_input( input_context &ctxt, const int timeout,
+        std::chrono::steady_clock::time_point &last_timeout_tp, bool &anim_tick )
+{
+    anim_tick = false;
+    const bool camera_animating = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
+    if( camera_animating ) {
+#if defined(TILES)
+        const int anim_wait = std::max( 1, ccb::frame_clock::next_frame_wait_ms() );
+#else
+        const int anim_wait = 16;
+#endif
+        int wait_ms = anim_wait;
+        if( timeout >= 0 ) {
+            const int elapsed_ms = static_cast<int>(
+                                       std::chrono::duration_cast<std::chrono::milliseconds>(
+                                           std::chrono::steady_clock::now() - last_timeout_tp ).count() );
+            wait_ms = std::min( anim_wait, std::max( 1, timeout - elapsed_ms ) );
+        }
+        const std::string &action = ctxt.handle_input( wait_ms );
+        const auto now_tp = std::chrono::steady_clock::now();
+        if( action == "TIMEOUT" ) {
+            const int elapsed_ms = static_cast<int>(
+                                       std::chrono::duration_cast<std::chrono::milliseconds>(
+                                           now_tp - last_timeout_tp ).count() );
+            if( timeout < 0 || elapsed_ms < timeout ) {
+                anim_tick = true;
+                return action;
+            }
+        }
+        last_timeout_tp = now_tp;
+        return action;
+    }
+#if defined(TILES)
+    ccb::frame_clock::instance().reset_anim_pacing();
+#endif
+    const std::string &action = ctxt.handle_input();
+    last_timeout_tp = std::chrono::steady_clock::now();
+    return action;
+}
+
+} // namespace
 
 std::optional<tripoint_rel_ms> choose_direction( const std::string &message,
         const bool allow_vertical, const bool allow_mouse, const int timeout,
@@ -116,9 +164,15 @@ std::optional<tripoint_rel_ms> choose_direction( const std::string &message,
     temp_hide_advanced_inv();
     std::string action;
     bool done = false;
+    auto last_timeout_tp = std::chrono::steady_clock::now();
     do {
         ui_manager::redraw();
-        action = ctxt.handle_input();
+        bool anim_tick = false;
+        action = wait_direction_input( ctxt, timeout, last_timeout_tp, anim_tick );
+        if( anim_tick ) {
+            g->invalidate_main_ui_adaptor();
+            continue;
+        }
         if( std::optional<tripoint_rel_ms> vec = ctxt.get_direction_rel_ms( action ) ) {
             FacingDirection &facing = get_player_character().facing;
             if( vec->x() > 0 ) {

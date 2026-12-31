@@ -206,7 +206,7 @@ jobs:
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
-          sudo apt-get "${apt_options[@]}" install -y glslang-tools
+          sudo apt-get "${apt_options[@]}" install -y glslang-tools spirv-tools
 
     - name: setup SDL3 (for shadercross link)
       if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}

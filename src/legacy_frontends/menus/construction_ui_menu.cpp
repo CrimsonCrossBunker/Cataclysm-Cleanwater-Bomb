@@ -1,6 +1,7 @@
 #include "legacy_frontends/menus/construction_ui_internal.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <iterator>
 #include <map>
@@ -17,6 +18,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation_cache.h"
@@ -32,11 +34,13 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/uistate.h"
 
 #if defined(TILES)
     #include "domains/systems/cached_options.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
+    #include "legacy_frontends/sdl/frame_clock.h"
     #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
@@ -78,7 +82,7 @@ void collect_construction_quality_groups( const construction_group_str_id &group
 }
 
 void draw_furniture_preview( const tripoint_bub_ms &loc, const std::string &post_id,
-                           const bool blink_preview )
+                             const bool blink_preview )
 {
     if( is_draw_tiles_mode() ) {
         if( blink_preview ) {
@@ -97,7 +101,7 @@ void draw_furniture_preview( const tripoint_bub_ms &loc, const std::string &post
 }
 
 void draw_terrain_preview( const tripoint_bub_ms &loc, const std::string &post_id,
-                         const bool blink_preview )
+                           const bool blink_preview )
 {
     if( is_draw_tiles_mode() ) {
         if( blink_preview ) {
@@ -111,8 +115,8 @@ void draw_terrain_preview( const tripoint_bub_ms &loc, const std::string &post_i
                          drawsq_params().highlight( true )
                          .show_items( true )
                          .terrain_override( blink_preview
-                                 ? ter_str_id( post_id )
-                                 : ter_str_id::NULL_ID() ) );
+                                            ? ter_str_id( post_id )
+                                            : ter_str_id::NULL_ID() ) );
 }
 
 void update_construction_categories( construction_menu_state &s )
@@ -353,7 +357,7 @@ void draw_construction_details_panel( construction_menu_state &s )
     int ypos = 3;
     nc_color stored_color = s.color_stage;
     for( size_t i = static_cast<size_t>(
-                          s.construct_buffer_breakpoints[s.current_construct_breakpoint] );
+                        s.construct_buffer_breakpoints[s.current_construct_breakpoint] );
          i < s.full_construct_buffer.size(); i++ ) {
         if( ypos > s.available_buffer_height + 3 ) {
             break;
@@ -533,6 +537,7 @@ void redraw_construction_menu( ui_adaptor &ui, construction_menu_state &s )
 
 void run_construction_menu_loop( construction_menu_state &s )
 {
+    auto last_blink_tp = std::chrono::steady_clock::now();
     do {
         if( s.update_cat ) {
             update_construction_categories( s );
@@ -544,8 +549,38 @@ void run_construction_menu_loop( construction_menu_state &s )
         g->invalidate_main_ui_adaptor();
         ui_manager::redraw();
 
-        const std::string action = s.ctxt.handle_input();
-        handle_construction_action( s, action );
+        const bool camera_animating = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
+        if( camera_animating ) {
+            const int blink_ms = get_option<int>( "BLINK_SPEED" );
+#if defined(TILES)
+            const int anim_wait = std::max( 1, ccb::frame_clock::next_frame_wait_ms() );
+#else
+            const int anim_wait = 16;
+#endif
+            const int elapsed_ms = static_cast<int>(
+                                       std::chrono::duration_cast<std::chrono::milliseconds>(
+                                           std::chrono::steady_clock::now() - last_blink_tp ).count() );
+            const int wait_ms = std::min( anim_wait, std::max( 1, blink_ms - elapsed_ms ) );
+            const std::string &action = s.ctxt.handle_input( wait_ms );
+            const auto now_tp = std::chrono::steady_clock::now();
+            if( action == "TIMEOUT" ) {
+                const int after_ms = static_cast<int>(
+                                         std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             now_tp - last_blink_tp ).count() );
+                if( after_ms < blink_ms ) {
+                    continue;
+                }
+            }
+            last_blink_tp = now_tp;
+            handle_construction_action( s, action );
+        } else {
+#if defined(TILES)
+            ccb::frame_clock::instance().reset_anim_pacing();
+#endif
+            const std::string &action = s.ctxt.handle_input();
+            last_blink_tp = std::chrono::steady_clock::now();
+            handle_construction_action( s, action );
+        }
     } while( !s.exit );
 }
 

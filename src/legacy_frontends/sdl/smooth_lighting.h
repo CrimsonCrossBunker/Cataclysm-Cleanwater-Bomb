@@ -139,6 +139,9 @@ static_assert( filter_window * filter_window <= 32, "reach mask holds one bit pe
 // texel flag bits, in the a channel of a light texel
 constexpr uint8_t texel_detail = 1;
 constexpr uint8_t texel_barrier = 2;
+// set when a cell's reachable detail neighbors within filter_reach all share
+// its light and chroma; only populated when encode_lightmap_layer builds masks
+constexpr uint8_t texel_uniform = 4;
 // added to a standing sprite's cell column in its vertex colors
 constexpr float standing_marker = 0.5f;
 

@@ -52,7 +52,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y glslang-tools
+        sudo apt-get install -y glslang-tools spirv-tools
 
     - name: Setup SDL3 for shadercross link
       if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}

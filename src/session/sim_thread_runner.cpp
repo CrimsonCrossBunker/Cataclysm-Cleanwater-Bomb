@@ -174,6 +174,16 @@ void run_ui_pump_loop(
                 last_render_tp = after_render;
                 next_frame_due = std::max( before_render + clamped_period - vsync_slack,
                                            after_render );
+#if defined(__ANDROID__)
+                if( after_render - before_render >= clamped_period ) {
+                    // Yield briefly on frame overrun so mobile SurfaceFlinger / compositor
+                    // is not starved by 0 ms back-to-back GPU submissions.
+                    const auto overrun_breather = std::min(
+                                                      std::chrono::microseconds( 4000 ),
+                                                      std::max( std::chrono::microseconds( 2000 ), clamped_period / 4 ) );
+                    next_frame_due = after_render + overrun_breather;
+                }
+#endif
             } else {
                 next_frame_due = after_render + clamped_period;
             }

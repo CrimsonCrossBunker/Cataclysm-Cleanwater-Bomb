@@ -674,6 +674,24 @@ std::vector<probe_case> cases()
     out.push_back( make_case( "night, half light", half, point( 3, 3 ), { 3.5f, 3.5f }, false ) );
     out.back().frame.per_tile = true;
     out.back().night = true;
+
+    // uniform-neighborhood fast path in lit.frag
+    probe_case uniform_filtered = make_case( "filtered, uniform reach", half, point( 3, 3 ),
+    { 3.5f, 3.5f }, false );
+    const int uniform_width = 2 * uniform_filtered.columns;
+    for( int y = 0; y < uniform_filtered.rows_per_level * uniform_filtered.levels; ++y ) {
+        for( int x = 0; x < uniform_filtered.columns; ++x ) {
+            smooth_lighting::lightmap_texel &t =
+                uniform_filtered.texels[static_cast<size_t>( y ) * uniform_width + x];
+            if( ( t.a & smooth_lighting::texel_detail ) != 0 ) {
+                t.a |= smooth_lighting::texel_uniform;
+            }
+        }
+    }
+    out.push_back( uniform_filtered );
+
+    out.push_back( make_case( "night, filtered", half, point( 3, 3 ), { 3.5f, 3.5f }, false ) );
+    out.back().night = true;
     return out;
 }
 
@@ -1197,8 +1215,10 @@ SDL_GPURenderState *variant_pass::state_for( variant_kind v, const bool tinted )
         // light carries the tint, so tinted doesn't matter
         const bool night = v == variant_kind::NIGHT || v == variant_kind::OVEREXPOSED ||
                            ( v == variant_kind::MEMORY && lit_night_vision_ );
-        return night ? nv_lit_state_.get() :
-               lit_state_.get();
+        if( lit_per_tile_ ) {
+            return night ? nv_lit_tile_state_.get() : lit_tile_state_.get();
+        }
+        return night ? nv_lit_state_.get() : lit_state_.get();
     }
     if( v == variant_kind::NORMAL && tinted ) {
         return tint_state_.get();
@@ -1307,13 +1327,21 @@ void variant_pass::release_lit( const bool abandon_handles )
     if( abandon_handles ) {
         lit_state_.abandon();
         nv_lit_state_.abandon();
+        lit_tile_state_.abandon();
+        nv_lit_tile_state_.abandon();
         lit_shader_.abandon();
         nv_lit_shader_.abandon();
+        lit_tile_shader_.abandon();
+        nv_lit_tile_shader_.abandon();
     }
     lit_state_ = {};
     nv_lit_state_ = {};
+    lit_tile_state_ = {};
+    nv_lit_tile_state_ = {};
     lit_shader_ = {};
     nv_lit_shader_ = {};
+    lit_tile_shader_ = {};
+    nv_lit_tile_shader_ = {};
     if( lit_sampler_ && lit_device_ && !abandon_handles ) {
         SDL_ReleaseGPUSampler( lit_device_, lit_sampler_ );
     }
@@ -1322,6 +1350,7 @@ void variant_pass::release_lit( const bool abandon_handles )
     lit_texture_ = nullptr;
     lit_params_ = lit_params();
     lit_active_ = false;
+    lit_per_tile_ = false;
 }
 
 variant_pass::lit_params variant_pass::make_lit_params( const lit_frame &frame )
@@ -1333,7 +1362,9 @@ variant_pass::lit_params variant_pass::make_lit_params( const lit_frame &frame )
     params.mode = { frame.memory.preset ? static_cast<int32_t>( *frame.memory.preset ) : custom_memory_look,
                     frame.per_tile ? 1 : 0, frame.blend_memory ? 1 : 0, frame.iso ? 1 : 0
                   };
-    params.flags = { smooth_lighting::texel_detail, smooth_lighting::texel_barrier, custom_memory_look, 0 };
+    params.flags = { smooth_lighting::texel_detail, smooth_lighting::texel_barrier, custom_memory_look,
+                     smooth_lighting::texel_uniform
+                   };
     params.tone = { smooth_lighting::shadow_shade, smooth_lighting::standing_marker, smooth_lighting::full_color_light,
                     smooth_lighting::night_floor
                   };
@@ -1362,7 +1393,8 @@ lit_begin_result variant_pass::begin_lit( const lit_frame &frame )
     if( !available() || !lightmap ) {
         return {};
     }
-    const bool fresh = !lit_state_.is_valid() || lightmap != lit_texture_;
+    const bool fresh = !lit_state_.is_valid() || !lit_tile_state_.is_valid() ||
+                       lightmap != lit_texture_;
     if( fresh ) {
         drop_lit();
         if( boundary_lost_ ) {
@@ -1393,7 +1425,11 @@ lit_begin_result variant_pass::begin_lit( const lit_frame &frame )
         lit_shader_ = shader::load_fragment( device, "lit.frag", 2, 1, shader_cache_.get() );
         nv_lit_shader_ = shader::load_fragment( device, "nightvision_lit.frag", 2, 1,
                                                 shader_cache_.get() );
-        if( !lit_shader_.is_valid() || !nv_lit_shader_.is_valid() ) {
+        lit_tile_shader_ = shader::load_fragment( device, "lit_tile.frag", 2, 1, shader_cache_.get() );
+        nv_lit_tile_shader_ = shader::load_fragment( device, "nightvision_lit_tile.frag", 2, 1,
+                              shader_cache_.get() );
+        if( !lit_shader_.is_valid() || !nv_lit_shader_.is_valid() ||
+            !lit_tile_shader_.is_valid() || !nv_lit_tile_shader_.is_valid() ) {
             release_lit( false );
             return failed( lit_failure::shader_load );
         }
@@ -1402,7 +1438,10 @@ lit_begin_result variant_pass::begin_lit( const lit_frame &frame )
         binding.sampler = lit_sampler_;
         lit_state_ = render_state::create( renderer_, lit_shader_, &binding, 1 );
         nv_lit_state_ = render_state::create( renderer_, nv_lit_shader_, &binding, 1 );
-        if( !lit_state_.is_valid() || !nv_lit_state_.is_valid() ) {
+        lit_tile_state_ = render_state::create( renderer_, lit_tile_shader_, &binding, 1 );
+        nv_lit_tile_state_ = render_state::create( renderer_, nv_lit_tile_shader_, &binding, 1 );
+        if( !lit_state_.is_valid() || !nv_lit_state_.is_valid() ||
+            !lit_tile_state_.is_valid() || !nv_lit_tile_state_.is_valid() ) {
             release_lit( false );
             return failed( lit_failure::state_create );
         }
@@ -1426,6 +1465,10 @@ lit_begin_result variant_pass::begin_lit( const lit_frame &frame )
     if( fresh || !( params == lit_params_ ) ) {
         if( !SDL_SetGPURenderStateFragmentUniforms( lit_state_.get(), 0, &params, sizeof( params ) ) ||
             !SDL_SetGPURenderStateFragmentUniforms( nv_lit_state_.get(), 0, &params,
+                    sizeof( params ) ) ||
+            !SDL_SetGPURenderStateFragmentUniforms( lit_tile_state_.get(), 0, &params,
+                    sizeof( params ) ) ||
+            !SDL_SetGPURenderStateFragmentUniforms( nv_lit_tile_state_.get(), 0, &params,
                     sizeof( params ) ) ) {
             DebugLog( D_ERROR, DC_ALL )
                     << "cata_shader::variant_pass: lit uniforms failed: " << SDL_GetError();
@@ -1434,6 +1477,7 @@ lit_begin_result variant_pass::begin_lit( const lit_frame &frame )
         lit_params_ = params;
     }
     lit_night_vision_ = frame.night_vision;
+    lit_per_tile_ = frame.per_tile;
     lit_active_ = true;
     return { lit_begin_outcome::active, std::nullopt };
 }
@@ -1471,8 +1515,11 @@ variant_pass::lit_probe_outcome variant_pass::probe_lit()
         SDL_GPUTextureSamplerBinding binding{};
         binding.texture = gpu_texture;
         binding.sampler = lit_sampler_;
-        render_state state = gpu_texture ? render_state::create( renderer_,
-                             c.night ? nv_lit_shader_ : lit_shader_, &binding, 1 ) : render_state{};
+        const shader &probe_shader = c.frame.per_tile
+                                     ? ( c.night ? nv_lit_tile_shader_ : lit_tile_shader_ )
+                                     : ( c.night ? nv_lit_shader_ : lit_shader_ );
+        render_state state = gpu_texture ? render_state::create( renderer_, probe_shader, &binding,
+                             1 ) : render_state{};
         lit_params params = make_lit_params( c.frame );
         params.size = { view.width, view.height, view.rows_per_level, view.reach_column };
         if( !state.is_valid() ||
@@ -1538,7 +1585,7 @@ void variant_pass::end_lit()
 
 void variant_pass::drop_lit()
 {
-    if( !lit_state_.is_valid() && !lit_sampler_ ) {
+    if( !lit_state_.is_valid() && !lit_tile_state_.is_valid() && !lit_sampler_ ) {
         return;
     }
     const bool flushed = flush();

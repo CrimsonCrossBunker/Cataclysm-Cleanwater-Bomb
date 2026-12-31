@@ -15,6 +15,9 @@ layout(location = 0) out vec4 out_color;
 void main()
 {
     vec4 sample_color = texture(u_atlas, v_uv);
+    if (sample_color.a <= 0.0) {
+        discard;
+    }
     lit_sample s = sample_light(v_vertex_color);
     // dim light drains color just like the shadow variant does outright
     float gray = (sample_color.r + sample_color.g + sample_color.b) / 3.0;

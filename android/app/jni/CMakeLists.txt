@@ -204,6 +204,7 @@ set(CATA_SHADERS_DIR ${CATA_REPO_ROOT}/data/shaders)
 set(CATA_ANDROID_SHADER_STAMP ${CATA_SHADERS_DIR}/build-spv.stamp)
 file(GLOB CATA_SHADER_SOURCES ${CATA_SHADERS_DIR}/*.frag
      ${CATA_SHADERS_DIR}/*.vert)
+file(GLOB CATA_SHADER_INCLUDES ${CATA_SHADERS_DIR}/*.glsl)
 if(CATA_ANDROID_PREBUILT_SHADERS)
   foreach(shader ${CATA_SHADER_SOURCES})
     set(shader_spv "${shader}.spv")
@@ -224,7 +225,8 @@ else()
       ${Python3_EXECUTABLE} ${CATA_REPO_ROOT}/tools/build_shaders.py --shader-dir
       ${CATA_SHADERS_DIR} --formats spv --stamp ${CATA_ANDROID_SHADER_STAMP}
     WORKING_DIRECTORY ${CATA_REPO_ROOT}
-    DEPENDS ${CATA_SHADER_SOURCES} ${CATA_REPO_ROOT}/tools/build_shaders.py
+    DEPENDS ${CATA_SHADER_SOURCES} ${CATA_SHADER_INCLUDES}
+            ${CATA_REPO_ROOT}/tools/build_shaders.py
     COMMENT "Compiling Android SPIR-V shader artifacts")
   add_custom_target(compile_android_shaders ALL
                     DEPENDS ${CATA_ANDROID_SHADER_STAMP})
