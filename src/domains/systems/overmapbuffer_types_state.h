@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "domains/character/character_id.h"
+#include "domains/systems/cata_path.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/memory_fast.h"
@@ -211,6 +212,15 @@ struct overmap_global_state {
     void reset();
     void deserialize( const JsonObject &json );
     void serialize( JsonOut &json ) const;
+};
+
+struct preloaded_overmap_entry {
+    std::string ter_payload;
+    cata_path ter_path;
+    bool has_ter = false;
+    std::string view_payload;
+    cata_path view_path;
+    bool has_view = false;
 };
 
 #endif // CATA_SRC_OVERMAPBUFFER_TYPES_STATE_H

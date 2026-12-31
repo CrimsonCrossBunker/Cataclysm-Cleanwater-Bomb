@@ -361,19 +361,13 @@ class overmapbuffer
         void print_region_layout();
         void init_region_layout();
 
-        /**
-         * Pass global overmap coordinates (same as @ref get).
-         * @returns true if the buffer has a overmap with
-         * the given coordinates.
-         */
+        // Pass global overmap coordinates (same as get); true if resident or on disk.
         bool has( const point_abs_om &p );
-        /**
-         * Get an existing overmap, does not create a new one
-         * and may return NULL if the requested overmap does not
-         * exist.
-         * (x,y) are global overmap coordinates (same as @ref get).
-         */
+        // Get an existing overmap without generating a new one; returns nullptr if absent.
         overmap *get_existing( const point_abs_om &p );
+        void preload_existing_overmaps_batch( const std::vector<point_abs_om> &coords );
+        bool take_preloaded_overmap( const point_abs_om &p, preloaded_overmap_entry &out );
+        void clear_preloaded_overmaps() noexcept;
         /**
          * Returns whether or not the location has been generated (e.g. mapgen has run).
          * @param loc is in world-global omt coordinates.
@@ -690,6 +684,8 @@ class overmapbuffer
         bool speculative_destroy_hook_registered_ = false;
         std::shared_ptr<ccb::internal::overmap_speculative::SpeculativeOvermapState>
         speculative_state_;
+        std::unordered_map<point_abs_om, preloaded_overmap_entry>
+        preloaded_overmaps_; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_OVERMAPBUFFER_H
