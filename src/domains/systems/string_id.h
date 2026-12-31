@@ -138,6 +138,13 @@ class string_identity_static
 #endif
         {}
 
+        explicit string_identity_static( std::string_view id )
+            : _id( string_id_intern( id ) )
+#ifdef CATA_STRING_ID_DEBUGGING
+            , _string_id( str().c_str() )
+#endif
+        {}
+
         inline const std::string &str() const {
             return get_interned_string( _id );
         }
@@ -150,6 +157,8 @@ class string_identity_static
         static int string_id_intern( std::string &&s );
         static int string_id_intern( std::string &s );
         static int string_id_intern( const std::string &s );
+        static int string_id_intern( std::string_view s );
+        static int string_id_intern( const char *s );
 
         /** Returns string by its unique identifier */
         static const std::string &get_interned_string( int id );
@@ -179,6 +188,8 @@ class string_identity_dynamic
 
         template<typename S, class = std::enable_if_t<std::is_convertible_v<S, std::string>>>
                  explicit string_identity_dynamic( S && id ) : _id( std::forward<S>( id ) )  {}
+
+        explicit string_identity_dynamic( std::string_view id ) : _id( id ) {}
 
         inline const std::string &str() const {
             return _id;
@@ -218,8 +229,8 @@ public:
              explicit string_id( S && id ) : _id( std::forward<S>( id ) ) {}
 
     // string_view is not implicitly convertible to std::string, so need a
-    // separate constructor for that
-    explicit string_id( const std::string_view id ) : string_id( std::string( id ) ) {}
+    // separate constructor for that (zero heap allocation for interned IDs)
+    explicit string_id( const std::string_view id ) : _id( id ) {}
     /**
      * Default constructor constructs an empty id string.
      * Note that this id class does not enforce empty id strings (or any specific string at all)

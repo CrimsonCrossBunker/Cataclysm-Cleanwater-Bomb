@@ -5,6 +5,7 @@
 #include <bitset>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_set>
 
@@ -59,6 +60,8 @@ class int_id
         template<typename S, class =
                  std::enable_if_t< std::is_convertible_v<S, std::string >> >
         explicit int_id( S && id ) : int_id( string_id<T>( std::forward<S>( id ) ) ) {}
+
+        explicit int_id( std::string_view id ) : int_id( string_id<T>( id ) ) {}
 
         /**
          * Comparison, only useful when the id is used in std::map or std::set as key.
