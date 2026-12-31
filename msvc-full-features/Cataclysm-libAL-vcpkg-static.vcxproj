@@ -2193,6 +2193,7 @@
     <ClCompile Include="..\src\domains\systems\filesystem.cpp" />
     <ClCompile Include="..\src\domains\systems\flexbuffer_cache.cpp" />
     <ClCompile Include="..\src\domains\systems\flexbuffer_json.cpp" />
+    <ClCompile Include="..\src\domains\systems\flexbuffer_slow_fallback.cpp" />
     <ClCompile Include="..\src\domains\systems\generic_factory.cpp" />
     <ClCompile Include="..\src\domains\systems\glyph_shelf_packer.cpp" />
     <ClCompile Include="..\src\domains\systems\help_data.cpp" />

@@ -886,6 +886,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_mongroups.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_noise.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_notes_extras.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_open_io.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_save_io.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_save_sync.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special.cpp" />
