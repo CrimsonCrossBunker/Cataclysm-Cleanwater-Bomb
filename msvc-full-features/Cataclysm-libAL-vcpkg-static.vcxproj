@@ -743,6 +743,7 @@
     <ClInclude Include="..\src\domains\systems\event_statistics.h" />
     <ClInclude Include="..\src\domains\systems\event_statistics_internal.h" />
     <ClInclude Include="..\src\domains\systems\event_subscriber.h" />
+    <ClInclude Include="..\src\domains\systems\fast_flexbuffer_parser.h" />
     <ClInclude Include="..\src\domains\systems\filesystem.h" />
     <ClInclude Include="..\src\domains\systems\flat_set.h" />
     <ClInclude Include="..\src\domains\systems\flexbuffer_cache.h" />
@@ -1980,7 +1981,9 @@
     <ClCompile Include="..\src\domains\map\map_items_process.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_query.cpp" />
     <ClCompile Include="..\src\domains\map\map_lazy_z.cpp" />
+    <ClCompile Include="..\src\domains\map\map_load_reconcile.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory.cpp" />
+    <ClCompile Include="..\src\domains\map\map_memory_load.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory_save.cpp" />
     <ClCompile Include="..\src\domains\map\map_misc.cpp" />
     <ClCompile Include="..\src\domains\map\map_movement_pass.cpp" />
@@ -2008,6 +2011,7 @@
     <ClCompile Include="..\src\domains\map\mapbuffer.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_deserialize.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_io.cpp" />
+    <ClCompile Include="..\src\domains\map\mapbuffer_load.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_quad_save.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_common.cpp" />
@@ -2130,6 +2134,7 @@
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_metadata_cache.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_omap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_save.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_overmap_terrain.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_player_session.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap_elevation.cpp" />
@@ -2184,6 +2189,7 @@
     <ClCompile Include="..\src\domains\systems\event_statistics.cpp" />
     <ClCompile Include="..\src\domains\systems\event_statistics_aggregators.cpp" />
     <ClCompile Include="..\src\domains\systems\event_statistics_transformations.cpp" />
+    <ClCompile Include="..\src\domains\systems\fast_flexbuffer_parser.cpp" />
     <ClCompile Include="..\src\domains\systems\filesystem.cpp" />
     <ClCompile Include="..\src\domains\systems\flexbuffer_cache.cpp" />
     <ClCompile Include="..\src\domains\systems\flexbuffer_json.cpp" />
