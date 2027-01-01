@@ -16,6 +16,8 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/mdarray.h"
 #include "domains/map/point.h"
+#include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
@@ -396,3 +398,60 @@ tripoint_abs_ms auto_navigation_data::adjust_z( const tripoint_abs_ms &p ) const
     return { p.xy(), ground_z[pt_view] };
 }
 } // namespace vehicle_autodrive_detail
+
+bool vehicle::autodrive_controller::record_progress_or_check_stall( const vehicle &veh )
+{
+    const tripoint_abs_ms cur_pos = veh.pos_abs();
+    if( veh.velocity != 0 || cur_pos != last_stall_pos ) {
+        zero_speed_turns = 0;
+        last_stall_pos = cur_pos;
+        return false;
+    }
+    ++zero_speed_turns;
+    return ( veh.cruise_velocity == 0 && zero_speed_turns >= 6 ) || zero_speed_turns >= 10;
+}
+
+bool vehicle::autodrive_controller::has_creature_hazard_near(
+    map &here, const tripoint_bub_ms &center, const int radius ) const
+{
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+        return false;
+    }
+    const creature_tracker &creatures = *here.world()->creatures();
+    for( int ox = -radius; ox <= radius; ++ox ) {
+        for( int oy = -radius; oy <= radius; ++oy ) {
+            const tripoint_bub_ms adj = center + point_rel_ms( ox, oy );
+            const Creature *critter = creatures.creature_at( adj, true );
+            if( critter != nullptr && critter != &driver &&
+                critter->get_size() != creature_size::tiny && driver.sees( here, *critter ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) const
+{
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+        return false;
+    }
+    const tripoint_bub_ms veh_pos = driven_veh.pos_bub( here );
+    const creature_tracker &creatures = *here.world()->creatures();
+    constexpr int scan_radius = 24;
+    for( int ox = -scan_radius; ox <= scan_radius; ++ox ) {
+        for( int oy = -scan_radius; oy <= scan_radius; ++oy ) {
+            const tripoint_bub_ms p = data.adjust_z( here, veh_pos + point_rel_ms( ox, oy ) );
+            const Creature *critter = creatures.creature_at( p, true );
+            if( critter == nullptr || critter == &driver ||
+                critter->get_size() == creature_size::tiny || !driver.sees( here, *critter ) ) {
+                continue;
+            }
+            const point view_pt = data.to_view( here, p );
+            if( data.view_bounds.contains( view_pt ) && !data.is_dynamic_hazard[view_pt] ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}

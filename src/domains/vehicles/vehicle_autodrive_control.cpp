@@ -46,7 +46,7 @@ scored_address vehicle::autodrive_controller::compute_node_score( const node_add
     constexpr int side_dist_mult = 8;
     constexpr int angle_mult = 2;
     constexpr int oncoming_lane_penalty = 4;
-    constexpr int off_road_heuristic_penalty = 36;
+    constexpr int off_road_heuristic_penalty = 48;
     scored_address ret{ addr, 0, node.cost };
     ret.score += cost_mult * node.cost;
     if( node.is_goal ) {
@@ -135,7 +135,7 @@ const
                                    static_cast<int>( data.clearance_penalty[view_next] ) / 2 : 0;
         const bool off_road = data.has_paved_road_corridor && in_view &&
                               !data.is_paved_surface[view_next];
-        const int off_road_cost = off_road ? 42 * num_tiles_to_move : 0;
+        const int off_road_cost = off_road ? 64 * num_tiles_to_move : 0;
         const int lane_cost = ( data.right_lane_bias && in_view && data.is_paved_surface[view_next] &&
                                 next_addr.y < data.road_center_y ) ? 4 : 0;
         const int abs_steer = std::abs( steer );
@@ -238,49 +238,6 @@ void vehicle::autodrive_controller::check_safe_speed( map &here )
     }
 }
 
-bool vehicle::autodrive_controller::has_creature_hazard_near(
-    map &here, const tripoint_bub_ms &center, const int radius ) const
-{
-    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
-        return false;
-    }
-    const creature_tracker &creatures = *here.world()->creatures();
-    for( int ox = -radius; ox <= radius; ++ox ) {
-        for( int oy = -radius; oy <= radius; ++oy ) {
-            const tripoint_bub_ms adj = center + point_rel_ms( ox, oy );
-            const Creature *critter = creatures.creature_at( adj, true );
-            if( critter != nullptr && critter != &driver && driver.sees( here, *critter ) ) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) const
-{
-    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
-        return false;
-    }
-    const tripoint_bub_ms veh_pos = driven_veh.pos_bub( here );
-    const creature_tracker &creatures = *here.world()->creatures();
-    constexpr int scan_radius = 24;
-    for( int ox = -scan_radius; ox <= scan_radius; ++ox ) {
-        for( int oy = -scan_radius; oy <= scan_radius; ++oy ) {
-            const tripoint_bub_ms p = data.adjust_z( here, veh_pos + point_rel_ms( ox, oy ) );
-            const Creature *critter = creatures.creature_at( p, true );
-            if( critter == nullptr || critter == &driver || !driver.sees( here, *critter ) ) {
-                continue;
-            }
-            const point view_pt = data.to_view( here, p );
-            if( data.view_bounds.contains( view_pt ) && !data.is_dynamic_hazard[view_pt] ) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 bool vehicle::autodrive_controller::is_lookahead_hazard(
     map &here, const tripoint_bub_ms &veh_pos, const point_rel_ms &p,
     const bool check_adjacent_creatures ) const
@@ -295,15 +252,11 @@ bool vehicle::autodrive_controller::is_lookahead_hazard(
     if( !check_adjacent_creatures ) {
         return false;
     }
-    const point view_pt = data.to_view( here, next );
-    if( data.view_bounds.contains( view_pt ) && data.clearance_penalty[view_pt] >= 40 ) {
-        return true;
-    }
     return has_creature_hazard_near( here, next, 1 );
 }
 
 collision_check_result vehicle::autodrive_controller::check_collision_zone( map &here,
-        orientation turn_dir )
+        orientation turn_dir, const bool check_adjacent_creatures )
 {
     const tripoint_bub_ms veh_pos = driven_veh.pos_bub( here );
 
@@ -353,7 +306,7 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
 
     // finally check the area further ahead; we can avoid those collisions by braking and replanning
     const int lookahead_steps = std::min( std::max( speed_tps, 2 ) + 2, 24 );
-    const int creature_buffer_steps = std::min( lookahead_steps, 8 );
+    const int creature_buffer_steps = check_adjacent_creatures ? std::min( lookahead_steps, 4 ) : 0;
     collision_zone.clear();
     std::unordered_set<point_rel_ms> near_zone;
     orientation prev_step_dir = turn_dir;
@@ -370,7 +323,7 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
         for( const point_rel_ms &p : profile.collision_points ) {
             const point_rel_ms cell = p + offset;
             collision_zone.insert( cell );
-            if( i <= creature_buffer_steps ) {
+            if( check_adjacent_creatures && i <= creature_buffer_steps ) {
                 near_zone.insert( cell );
             }
         }
@@ -651,7 +604,8 @@ autodrive_result handle_slow_down_replan(
         veh_self.cruise_velocity = 0;
         return autodrive_result::ok;
     }
-    const collision_check_result recheck = ctrl.check_collision_zone( here, replanned->steering_dir );
+    const collision_check_result recheck = ctrl.check_collision_zone(
+            here, replanned->steering_dir, /*check_adjacent_creatures=*/false );
     if( recheck == collision_check_result::close_obstacle ) {
         driver.add_msg_if_player( m_warning, _( "You're about to crash into something!" ) );
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self, true );
@@ -668,7 +622,10 @@ autodrive_result handle_slow_down_replan(
         veh_self.cruise_velocity = std::min(
                                        veh_self.cruise_velocity, replanned->target_speed_tps * VMIPH_PER_TPS );
     } else {
-        veh_self.cruise_velocity = 0;
+        // Keep creeping slowly along the freshly replanned path when immediate step is clear,
+        // so the vehicle can recover instead of freezing forever at 0 km/h.
+        veh_self.cruise_velocity = veh_self.velocity == 0 ?
+                                   MIN_SPEED_TPS * VMIPH_PER_TPS : 0;
     }
     return autodrive_result::ok;
 }
@@ -765,7 +722,17 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
         return autodrive_result::finished;
     }
-    return apply_autodrive_collision_and_steering( veh_self, here, driver, *next_step );
+    const autodrive_result result = apply_autodrive_collision_and_steering(
+                                        veh_self, here, driver, *next_step );
+    if( result == autodrive_result::ok &&
+        veh_self.active_autodrive_controller &&
+        veh_self.active_autodrive_controller->record_progress_or_check_stall( veh_self ) ) {
+        driver.add_msg_if_player(
+            m_warning, _( "Autodrive stopped because the vehicle could not make progress." ) );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self, true );
+        return autodrive_result::abort;
+    }
+    return result;
 }
 
 void ccb::domains::vehicles::autopilot::stop_autodriving( vehicle &veh_self,  bool apply_brakes )

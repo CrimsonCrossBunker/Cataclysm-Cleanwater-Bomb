@@ -314,9 +314,11 @@ class vehicle::autodrive_controller
         void check_safe_speed( map &here );
         std::optional<vehicle_autodrive_detail::navigation_step> compute_next_step( map &here );
         vehicle_autodrive_detail::collision_check_result check_collision_zone( map &here,
-                vehicle_autodrive_detail::orientation turn_dir );
+                vehicle_autodrive_detail::orientation turn_dir,
+                bool check_adjacent_creatures = true );
         void reduce_speed( bool trigger_replan = false );
         void record_clear_turn();
+        bool record_progress_or_check_stall( const vehicle &veh );
 
     private:
         const vehicle &driven_veh;
@@ -325,6 +327,8 @@ class vehicle::autodrive_controller
         bool in_greedy_mode;
         int greedy_target_speed_tps = vehicle_autodrive_detail::MIN_SPEED_TPS;
         int last_target_speed_tps = 0;
+        int zero_speed_turns = 0;
+        tripoint_abs_ms last_stall_pos = tripoint_abs_ms::zero;
 
         void compute_coordinates();
         bool check_drivable( map &here, const tripoint_bub_ms &pt,
