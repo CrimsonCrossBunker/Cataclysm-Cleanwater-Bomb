@@ -34,7 +34,9 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_types.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -221,9 +223,11 @@ item &temp_crafting_inventory::add_pseudo_item( const item &it )
         pseudo_items[it.typeId()] = &it_copy;
         if( ccb::domains::items::has_ammo( it ) && !ccb::domains::items::loaded_ammo( it ).is_null() ) {
             if( ccb::domains::items::uses_magazine( it ) ) {
-                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ), pocket_type::MAGAZINE_WELL );
+                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ),
+                                                        pocket_type::MAGAZINE_WELL );
             } else {
-                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ), pocket_type::MAGAZINE );
+                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ),
+                                                        pocket_type::MAGAZINE );
             }
         }
         return it_copy;
@@ -250,7 +254,8 @@ void temp_crafting_inventory::add_all_ref( const Character &guy )
     if( guy.is_armed() ) {
         add_item_loc( non_const_guy.get_wielded_item() );
     }
-    for( const item_location &fit : non_const_guy.inventory_state().worn.top_items_loc( non_const_guy ) ) {
+    for( const item_location &fit : non_const_guy.inventory_state().worn.top_items_loc(
+             non_const_guy ) ) {
         add_item_loc( fit );
     }
     non_const_guy.inventory_state().inv->visit_items(
@@ -321,18 +326,74 @@ void temp_crafting_inventory::form_from_map( map *here, const tripoint_bub_ms &o
 {
     // Populate a grid of spots that can be reached
     // If we need a clear path we care about the reachability of points
+    std::vector<tripoint_bub_ms> local_pts;
     if( clear_path ) {
-        const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points( *(here),  origin, range, 1,
-                100 );
-        form_from_map( *here, reachable_pts, pl );
+        local_pts = ccb::domains::maps::reachable_item_points( *here, origin, range, 1, 100 );
     } else {
-        std::vector<tripoint_bub_ms> reachable_pts;
         // Fill reachable points with points_in_radius
-        tripoint_range<tripoint_bub_ms> in_radius = here->points_in_radius( origin, range );
-        for( const tripoint_bub_ms &p : in_radius ) {
-            reachable_pts.emplace_back( p );
+        for( const tripoint_bub_ms &p : here->points_in_radius( origin, range ) ) {
+            local_pts.emplace_back( p );
         }
-        form_from_map( *here, reachable_pts, pl );
+    }
+    form_from_map( *here, local_pts, pl );
+
+    if( range < pickup_range - 1 ) {
+        return;
+    }
+    std::set<std::pair<const vehicle *, int>> seen_cargo;
+    for( const tripoint_bub_ms &p : local_pts ) {
+        for( const vpart_reference &vp_cargo : here->veh_at( p ).cargo_parts( true, true ) ) {
+            seen_cargo.emplace( &vp_cargo.vehicle(), static_cast<int>( vp_cargo.part_index() ) );
+        }
+    }
+    for( const tripoint_bub_ms &p :
+         ccb::domains::maps::crafting_storage_zone_points( *here, origin, pl ) ) {
+        if( std::find( local_pts.begin(), local_pts.end(), p ) != local_pts.end() ) {
+            continue;
+        }
+        if( ccb::domains::maps::accessible_items( *here, p ) ) {
+            for( item &i : here->i_at( p ) ) {
+                if( pl && !i.is_owned_by( *pl, true ) ) {
+                    continue;
+                }
+                if( craft_reservation::contains_reserved( i ) ) {
+                    continue;
+                }
+                if( !i.made_of( phase_id::LIQUID ) ) {
+                    if( ccb::domains::items::empty_container( i ) &&
+                        ccb::domains::items::is_watertight_container( i ) ) {
+                        const int count = i.count_by_charges() ? i.charges : 1;
+                        update_liq_container_count( i.typeId(), count );
+                    }
+                    add_item_loc( item_location( map_cursor( *here, p ), &i ) );
+                }
+            }
+        }
+        if( here->furn( p )->has_examine( iexamine::keg ) ) {
+            for( item &i : here->i_at( p ) ) {
+                if( i.made_of( phase_id::LIQUID ) ) {
+                    add_item_loc( item_location( map_cursor( *here, p ), &i ) );
+                }
+            }
+        }
+        for( const vpart_reference &vp_cargo : here->veh_at( p ).cargo_parts( true, true ) ) {
+            if( !seen_cargo.emplace( &vp_cargo.vehicle(),
+                                     static_cast<int>( vp_cargo.part_index() ) ).second ) {
+                continue;
+            }
+            for( item &it : vp_cargo.items() ) {
+                if( craft_reservation::contains_reserved( here->world(), it ) ) {
+                    continue;
+                }
+                if( ccb::domains::items::empty_container( it ) &&
+                    ccb::domains::items::is_watertight_container( it ) ) {
+                    const int count = it.count_by_charges() ? it.charges : 1;
+                    update_liq_container_count( it.typeId(), count );
+                }
+                add_item_loc( item_location( vehicle_cursor( vp_cargo.vehicle(),
+                                             vp_cargo.part_index() ), &it ) );
+            }
+        }
     }
 }
 

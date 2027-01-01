@@ -268,8 +268,10 @@ std::list<item> map::use_amount( const tripoint_bub_ms &origin, const int range,
                                  const itype_id &type,
                                  int &quantity, const std::function<bool( const item & )> &filter, bool select_ind )
 {
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
-                *this,  origin, range, 1, 100 );
+    std::vector<tripoint_bub_ms> reachable_pts = ccb::domains::maps::reachable_item_points(
+                *this, origin, range, 1, 100 );
+    ccb::domains::maps::append_crafting_storage_zone_points(
+        *this, origin, range, nullptr, reachable_pts );
     return use_amount( reachable_pts, type, quantity, filter, select_ind );
 }
 
@@ -441,9 +443,42 @@ std::list<item> map::use_charges( const tripoint_bub_ms &origin, const int range
                                   basecamp *bcp, bool in_tools )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
-                *this,  origin, range, 1, 100 );
-    return use_charges( reachable_pts, type, quantity, filter, bcp, in_tools );
+    const std::vector<tripoint_bub_ms> reachable_pts = ccb::domains::maps::reachable_item_points(
+                *this, origin, range, 1, 100 );
+    std::list<item> ret = use_charges( reachable_pts, type, quantity, filter, bcp, in_tools );
+    if( quantity <= 0 || range < pickup_range - 1 ) {
+        return ret;
+    }
+    for( const tripoint_bub_ms &p :
+         ccb::domains::maps::crafting_storage_zone_points( *this, origin, nullptr ) ) {
+        if( std::find( reachable_pts.begin(), reachable_pts.end(), p ) != reachable_pts.end() ) {
+            continue;
+        }
+        if( ccb::domains::maps::accessible_items( *this, p ) ) {
+            std::list<item> tmp = i_at( p ).use_charges( *this, type, quantity, p, filter,
+                                  in_tools );
+            ret.splice( ret.end(), tmp );
+            if( quantity <= 0 ) {
+                return ret;
+            }
+        }
+        if( has_furn( p ) && has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, p ) ) {
+            use_charges_from_furn( furn( p ).obj(), type, quantity, this, p, ret, filter,
+                                   in_tools );
+            if( quantity <= 0 ) {
+                return ret;
+            }
+        }
+        for( const vpart_reference &cargo_vp : veh_at( p ).cargo_parts( true, true ) ) {
+            std::list<item> tmp = cargo_vp.items().use_charges(
+                                      *this, type, quantity, p, filter, in_tools );
+            ret.splice( ret.end(), tmp );
+            if( quantity <= 0 ) {
+                return ret;
+            }
+        }
+    }
+    return ret;
 }
 
 
@@ -479,8 +514,10 @@ units::energy ccb::domains::maps::consume_ups( map &map_self,  const tripoint_bu
         const int range, units::energy qty )
 {
     // populate a grid of spots that can be reached
-    const std::vector<tripoint_bub_ms> &reachable_pts = ccb::domains::maps::reachable_item_points(
-                map_self,  origin, range, 1, 100 );
+    std::vector<tripoint_bub_ms> reachable_pts = ccb::domains::maps::reachable_item_points(
+                map_self, origin, range, 1, 100 );
+    ccb::domains::maps::append_crafting_storage_zone_points(
+        map_self, origin, range, nullptr, reachable_pts );
     return ccb::domains::maps::consume_ups( map_self,  reachable_pts, qty );
 }
 

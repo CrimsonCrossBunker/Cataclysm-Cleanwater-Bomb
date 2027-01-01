@@ -386,6 +386,14 @@ register_entries {
         hidden = false,
     },
     {
+        id = "CRAFTING_STORAGE",
+        name = ccb.content.text("Base: Tool & Material Supply"),
+        description = ccb.content.text("Portable tools and crafting or construction materials stored in this zone (including vehicle cargo) can be used directly within 30 tiles, even across closed doors or walls."),
+        display_field = "fd_basecamp_storage_zone",
+        can_be_personal = false,
+        hidden = false,
+    },
+    {
         id = "CHOP_TREES",
         name = ccb.content.text("Work: Chop Trees"),
         description = ccb.content.text("Designate a zone to chop down trees."),
