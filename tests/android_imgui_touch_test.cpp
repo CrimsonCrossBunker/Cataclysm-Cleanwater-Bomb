@@ -32,6 +32,12 @@ TEST_CASE( "android_imgui_touch_capture_legacy_scrollable_windows", "[android][i
                  "gameplay.choose_direction" ) );
     CHECK_FALSE( android_imgui_touch::should_capture_touch( false, false, false, true,
                  "inventory.main" ) );
+    CHECK( android_imgui_touch::should_capture_touch( false, true, false, true,
+            "inventory.main", true ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, false, true,
+                 "inventory.main", false ) );
+    CHECK( android_imgui_touch::should_capture_touch( true, true, false, false,
+            "inventory.main", false ) );
 }
 
 TEST_CASE( "android_imgui_touch_tap_waits_for_release", "[android][imgui][touch]" )

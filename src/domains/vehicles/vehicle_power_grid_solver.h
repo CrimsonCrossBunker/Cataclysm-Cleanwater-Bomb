@@ -56,8 +56,10 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *world );
 units::power part_epower( const vehicle &veh_self, const vehicle_part &vp );
 int power_to_energy_bat( const vehicle &veh_self, units::power power, const time_duration &d );
 std::map<vehicle *, float> search_connected_vehicles( vehicle &veh_self, const map &here );
-std::map<const vehicle *, float> search_connected_vehicles( const vehicle &veh_self, const map &here );
-void get_connected_vehicles( vehicle &veh_self, const map &here, std::unordered_set<vehicle *> &dest );
+std::map<const vehicle *, float> search_connected_vehicles( const vehicle &veh_self,
+        const map &here );
+void get_connected_vehicles( vehicle &veh_self, const map &here,
+                             std::unordered_set<vehicle *> &dest );
 std::map<vpart_reference, float> search_connected_batteries( vehicle &veh_self, map &here );
 std::vector < vehicle_part * > lights( vehicle &veh_self );
 void update_alternator_load( vehicle &veh_self, map &here );
@@ -77,10 +79,12 @@ std::pair < int, int > battery_power_level( const vehicle &veh_self );
 int64_t battery_left( const vehicle &veh_self, map &here, bool apply_loss = true );
 int charge_battery( vehicle &veh_self, map &here, int amount, bool apply_loss = true );
 int discharge_battery( vehicle &veh_self, map &here, int amount, bool apply_loss = true );
-void smart_controller_handle_turn( vehicle &veh_self, map &here, const std::optional < float > &k_traction_cache = std::nullopt );
+void smart_controller_handle_turn( vehicle &veh_self, map &here,
+                                   const std::optional < float > &k_traction_cache = std::nullopt );
 bool has_available_electric_engine( vehicle &veh_self );
 void disable_smart_controller_if_needed( vehicle &veh_self );
 void update_time( vehicle &veh_self, map &here, const time_point &update_to );
+void record_live_power_turn( vehicle &veh_self, const time_point &now );
 int catchup_off_map_renewables( vehicle &veh_self, const time_point &now );
 } // namespace ccb::domains::vehicles::power_grid
 

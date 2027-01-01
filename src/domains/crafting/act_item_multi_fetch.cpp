@@ -218,15 +218,31 @@ std::vector<std::tuple<tripoint_bub_ms, itype_id, int>>
         already_there_spots.push_back( elem );
         combined_spots.push_back( elem );
     }
+    const auto fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
     for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
              you.pos_abs(), distance, you.uses_zone_npc_rules(),
-             ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
+             fac_id, &query ) ) {
         if( std::find( already_there_spots.begin(), already_there_spots.end(),
                        elem ) != already_there_spots.end() ) {
             if( pickup_task ) {
                 loot_spots.emplace_back( elem );
             }
         } else {
+            loot_spots.emplace_back( elem );
+            combined_spots.emplace_back( elem );
+        }
+    }
+    static const zone_type_id zone_type_CRAFTING_STORAGE( "CRAFTING_STORAGE" );
+    if( !pickup_task && mgr.has_defined( zone_type_CRAFTING_STORAGE, fac_id ) ) {
+        for( const tripoint_abs_ms &abs_elem :
+             mgr.get_near( zone_type_CRAFTING_STORAGE, you.pos_abs(), distance, nullptr,
+                           fac_id, &query ) ) {
+            const tripoint_bub_ms elem = here.get_bub( abs_elem );
+            if( !here.inbounds( elem ) ||
+                std::find( combined_spots.begin(), combined_spots.end(),
+                           elem ) != combined_spots.end() ) {
+                continue;
+            }
             loot_spots.emplace_back( elem );
             combined_spots.emplace_back( elem );
         }

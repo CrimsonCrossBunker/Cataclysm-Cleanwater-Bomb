@@ -222,8 +222,11 @@ std::vector<provider_candidate> enumerate_admitted_providers(
     std::vector<provider_candidate> out;
     const std::vector<tripoint_bub_ms> reachable =
         ccb::domains::maps::reachable_flood_steps( m, src.origin, src.radius, 1, 100 );
+    std::vector<tripoint_bub_ms> item_pts = reachable;
+    ccb::domains::maps::append_crafting_storage_zone_points(
+        m, src.origin, src.radius, src.present_char, item_pts );
 
-    for( const tripoint_bub_ms &p : reachable ) {
+    for( const tripoint_bub_ms &p : item_pts ) {
         if( !ccb::domains::maps::accessible_items( m, p ) ) {
             continue;
         }
@@ -255,7 +258,7 @@ std::vector<provider_candidate> enumerate_admitted_providers(
         }
     }
 
-    for( const tripoint_bub_ms &p : reachable ) {
+    for( const tripoint_bub_ms &p : item_pts ) {
         if( const std::optional<vpart_reference> vp = m.veh_at( p ).cargo() ) {
             for( const item &it : vp->items() ) {
                 if( !it.made_of( phase_id::LIQUID ) ) {

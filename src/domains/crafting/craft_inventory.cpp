@@ -29,6 +29,7 @@
 #include "domains/crafting/disassembly.h"
 #include "domains/systems/enums.h"
 #include "domains/npc/faction.h"
+#include "domains/map/clzones.h"
 #include "domains/map/finite_water.h"
 #include "domains/systems/flat_set.h" // IWYU pragma: keep
 #include "domains/items/game_inventory.h"
@@ -201,6 +202,7 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
     }
     map &here = char_self.world()->current_map();
     std::set<std::pair<const vehicle *, int>> seen_cargo;
+    std::vector<tripoint_bub_ms> candidate_pts;
     // get all potential containers within pickup_range tiles including vehicles
     for( const tripoint_bub_ms &loc : closest_points_first( char_self.pos_bub(),
             pickup_range ) ) {
@@ -209,6 +211,11 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
             !here.clear_path( char_self.pos_bub(), loc, pickup_range, 1, 100 ) ) {
             continue;
         }
+        candidate_pts.push_back( loc );
+    }
+    ccb::domains::maps::append_crafting_storage_zone_points(
+        here, char_self.pos_bub(), pickup_range, &char_self, candidate_pts );
+    for( const tripoint_bub_ms &loc : candidate_pts ) {
         if( ccb::domains::maps::accessible_items( here,  loc ) ) {
             for( const item &it : here.i_at( loc ) ) {
                 std::vector<const item *> eligible = get_eligible_containers_recursive( it, true );
@@ -294,6 +301,8 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
             : ( here != nullptr ? here->world() : nullptr );
     const craft_reservation_index *const idx = try_get_craft_reservations( wr );
     const uint64_t reservation_generation = idx != nullptr ? idx->generation() : 0;
+    const uint64_t zone_revision =
+        ( wr != nullptr && wr->zones() != nullptr ) ? wr->zones()->revision() : 0;
     const time_point now = calendar::now( wr );
     if( inventory_.crafting_cache.valid
         && moves == inventory_.crafting_cache.moves
@@ -301,6 +310,7 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         && now == inventory_.crafting_cache.time
         && inv_pos == inventory_.crafting_cache.position
         && reservation_generation == inventory_.crafting_cache.reservation_generation
+        && zone_revision == inventory_.crafting_cache.zone_revision
       ) {
         return *inventory_.crafting_cache.crafting_inventory;
     }
@@ -350,6 +360,7 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
 
     inventory_.crafting_cache.valid = true;
     inventory_.crafting_cache.reservation_generation = reservation_generation;
+    inventory_.crafting_cache.zone_revision = zone_revision;
     inventory_.crafting_cache.moves = moves;
     inventory_.crafting_cache.time = now;
     inventory_.crafting_cache.position = inv_pos;

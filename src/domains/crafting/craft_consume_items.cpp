@@ -155,6 +155,16 @@ void append_preview_source_locations( item_location location,
     }
 }
 
+std::vector < tripoint_bub_ms > reachable_crafting_item_points(
+    const map &here, const Character &crafter, int radius )
+{
+    std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points(
+                here, crafter.pos_bub(), radius, 1, 100 );
+    ccb::domains::maps::append_crafting_storage_zone_points(
+        here, crafter.pos_bub(), radius, &crafter, reachable );
+    return reachable;
+}
+
 std::vector < item_location > preview_source_locations( map &here, Character &crafter,
         const comp_selection < item_comp > &selection,
         const std::function < bool( const item & ) > &filter, bool preferred, int radius )
@@ -171,8 +181,8 @@ std::vector < item_location > preview_source_locations( map &here, Character &cr
     };
     std::vector < item_location > locations;
     if( selection.use_from & usage_from::map ) {
-        const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here,
-                crafter.pos_bub(), radius, 1, 100 );
+        const std::vector < tripoint_bub_ms > reachable =
+            reachable_crafting_item_points( here, crafter, radius );
         for( const tripoint_bub_ms &point : reachable ) {
             if( !ccb::domains::maps::accessible_items( here,  point ) ) {
                 continue;
@@ -317,8 +327,8 @@ void preview_map_selection_pass( map &here, Character &char_self,
     map_selection.use_from = usage_from::map;
     std::vector<item_location> map_candidates = preview_source_locations(
                 here, char_self, map_selection, filter, preferred, radius );
-    const std::vector<tripoint_bub_ms> reachable = ccb::domains::maps::reachable_item_points(
-                here, char_self.pos_bub(), radius, 1, 100 );
+    const std::vector<tripoint_bub_ms> reachable =
+        reachable_crafting_item_points( here, char_self, radius );
     if( by_charges && selection.comp.type->phase == phase_id::LIQUID ) {
         preview_finite_liquid_sources( here, char_self, selection, filter, reachable, preferred,
                                        finite_sources, sources, remaining );
@@ -487,9 +497,8 @@ std::list < item > Character::consume_items( const comp_selection < item_comp > 
         return ret;
     }
     // populate a grid of spots that can be reached
-    const std::vector < tripoint_bub_ms > &reachable_pts = ccb::domains::maps::reachable_item_points( m,
-            pos_bub(),
-            pickup_range, 1, 100 );
+    const std::vector < tripoint_bub_ms > reachable_pts =
+        reachable_crafting_item_points( m, *this, pickup_range );
     return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference,
                           preserve_contents );
 }

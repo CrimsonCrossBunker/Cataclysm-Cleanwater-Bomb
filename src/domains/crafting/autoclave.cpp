@@ -107,7 +107,10 @@ bool pay_requirements( Character &who, map &here, const command &choice,
     } ) || std::any_of( tools.begin(), tools.end(), []( const auto & selected ) {
         return uses_map( selected.use_from );
     } ) ) {
-        reachable = ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ), pickup_range, 1, 100 );
+        reachable = ccb::domains::maps::reachable_item_points( here,  who.pos_bub( here ), pickup_range, 1,
+                    100 );
+        ccb::domains::maps::append_crafting_storage_zone_points(
+            here, who.pos_bub( here ), pickup_range, &who, reachable );
     }
     for( const auto &selected : components ) {
         who.consume_items( here, selected, 1, is_crafting_component, reachable );
@@ -168,7 +171,8 @@ std::optional<command> inspect( Character &who, map &here, const tripoint_bub_ms
         const time_duration remaining = time_remaining( *batch, calendar::now( here.world() ) );
         if( remaining > 0_turns ) {
             who.add_msg_if_player( _( "The autoclave is running." ) );
-            who.add_msg_if_player( _( "The cycle will be complete in %s." ), to_string( here.world(), remaining ) );
+            who.add_msg_if_player( _( "The cycle will be complete in %s." ), to_string( here.world(),
+                                   remaining ) );
             return std::nullopt;
         }
     }
@@ -204,7 +208,8 @@ bool confirm_start( Character &who, command &choice )
     temp_crafting_inventory nearby;
     nearby.form_from_map( who.pos_bub(), pickup_range, &who );
     for( const auto &group : requirements.get_components() ) {
-        const auto selected = ccb::domains::character::select_item_component( who,  group, 1, nearby, true, is_crafting_component );
+        const auto selected = ccb::domains::character::select_item_component( who,  group, 1, nearby, true,
+                              is_crafting_component );
         if( selected.use_from == usage_from::cancel || !lifetime || !context ||
             who.pos_abs() != choice.origin ) {
             return false;
@@ -212,7 +217,8 @@ bool confirm_start( Character &who, command &choice )
         choice.components.push_back( selected );
     }
     for( const auto &group : requirements.get_tools() ) {
-        const auto selected = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true );
+        const auto selected = ccb::domains::character::select_tool_component( who,  group, 1, nearby,
+                              true );
         if( selected.use_from == usage_from::cancel || !lifetime || !context ||
             who.pos_abs() != choice.origin ) {
             return false;
@@ -229,7 +235,8 @@ bool execute( Character &who, map &here, const command &choice,
     const tripoint_abs_ms position = choice.target.position;
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
     const craft_reservation_index *const res_idx = try_get_craft_reservations( wr );
-    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
+    if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
+        ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
         ( res_idx != nullptr &&
@@ -240,14 +247,15 @@ bool execute( Character &who, map &here, const command &choice,
     const tripoint_bub_ms tile = here.get_bub( position );
     const bool starting = choice.action == operation::start;
     if( !here.has_loaded_submap( tile ) || here.furn( tile ) != ( starting ? idle : running ) ||
-        here.veh_at( tile ) || ccb::domains::maps::is_open_air( here,  tile ) || !choice.target.matches( here ) ) {
+        here.veh_at( tile ) || ccb::domains::maps::is_open_air( here,  tile ) ||
+        !choice.target.matches( here ) ) {
         return false;
     }
     const auto batch = read_batch( who, here, tile, choice.action );
     if( !batch || snapshot( *batch ) != choice.batch ||
     std::any_of( batch->begin(), batch->end(), [&]( const item * entry ) {
     return !entry->is_owned_by( who, true ) ||
-           craft_reservation::contains_reserved( wr, *entry );
+               craft_reservation::contains_reserved( wr, *entry );
     } ) ) {
         return false;
     }

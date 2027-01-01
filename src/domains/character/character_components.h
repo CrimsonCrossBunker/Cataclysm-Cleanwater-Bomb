@@ -105,6 +105,7 @@ struct CharacterCraftingCache {
     tripoint_bub_ms position;
     int radius = 0;
     uint64_t reservation_generation = 0;
+    uint64_t zone_revision = 0;
     pimpl<temp_crafting_inventory> crafting_inventory;
 };
 
