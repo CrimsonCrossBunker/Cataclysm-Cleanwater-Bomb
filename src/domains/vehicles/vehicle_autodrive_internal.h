@@ -132,6 +132,7 @@ struct navigation_node {
     int16_t tileray_steps;
     int16_t speed;
     int8_t target_speed_tps;
+    int8_t last_steer;
     bool is_goal;
 };
 
@@ -323,10 +324,15 @@ class vehicle::autodrive_controller
         vehicle_autodrive_detail::auto_navigation_data data;
         bool in_greedy_mode;
         int greedy_target_speed_tps = vehicle_autodrive_detail::MIN_SPEED_TPS;
+        int last_target_speed_tps = 0;
 
         void compute_coordinates();
         bool check_drivable( map &here, const tripoint_bub_ms &pt,
                              bool *out_dynamic_hazard = nullptr ) const;
+        bool has_creature_hazard_near( map &here, const tripoint_bub_ms &center, int radius ) const;
+        bool has_untracked_creature_ahead( map &here ) const;
+        bool is_lookahead_hazard( map &here, const tripoint_bub_ms &veh_pos,
+                                  const point_rel_ms &p, bool check_adjacent_creatures ) const;
         void compute_driver_and_vehicle_caps( map &here );
         void compute_obstacles( map &here );
         void refresh_dynamic_obstacles( map &here );

@@ -498,7 +498,7 @@ void vehicle::autodrive_controller::compute_clearance_field()
                     }
                     const int dist = std::max( std::abs( ox ), std::abs( oy ) );
                     if( data.is_dynamic_hazard[nx][ny] ) {
-                        const int base = dist <= 1 ? 28 : dist == 2 ? 18 : dist == 3 ? 10 : 4;
+                        const int base = dist <= 1 ? 42 : dist == 2 ? 26 : dist == 3 ? 14 : 6;
                         max_pen = std::max( max_pen, static_cast<int>( std::lround( base * skill_buffer ) ) );
                     } else if( dist <= 3 ) {
                         const int base = dist <= 1 ? 14 : dist == 2 ? 6 : 2;
@@ -506,7 +506,7 @@ void vehicle::autodrive_controller::compute_clearance_field()
                     }
                 }
             }
-            data.clearance_penalty[dx][dy] = static_cast<uint8_t>( std::min( max_pen, 60 ) );
+            data.clearance_penalty[dx][dy] = static_cast<uint8_t>( std::min( max_pen, 96 ) );
         }
     }
 }
@@ -638,23 +638,32 @@ void vehicle::autodrive_controller::compute_goal_zone()
     data.road_center_y = mid_y;
     int right_sum_y = 0;
     int right_count = 0;
+    int right_strict_sum_y = 0;
+    int right_strict_count = 0;
     int left_sum_y = 0;
     int left_count = 0;
     for( int y : chosen ) {
         if( y >= mid_y ) {
             right_sum_y += y;
             ++right_count;
+            if( y > mid_y ) {
+                right_strict_sum_y += y;
+                ++right_strict_count;
+            }
         } else {
             left_sum_y += y;
             ++left_count;
         }
     }
     const point veh_nav = data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() );
-    // Bias to the right-hand half of the actual road (paved when available), never into grass.
-    data.right_lane_bias = use_paved && veh_nav.y >= mid_y && right_count > 0;
-    const int target_y = data.right_lane_bias ? ( right_sum_y / right_count ) :
+    // Bias to the right-hand lane center (avoiding the centerline when wider pavement exists).
+    data.right_lane_bias = use_paved && veh_nav.y >= mid_y - 1 && right_count > 0;
+    const int right_target_y = right_strict_count > 0 ?
+                               ( right_strict_sum_y / right_strict_count ) :
+                               ( right_sum_y / right_count );
+    const int target_y = data.right_lane_bias ? right_target_y :
                          ( left_count > 0 ? ( left_sum_y / left_count ) :
-                           ( right_count > 0 ? ( right_sum_y / right_count ) : mid_y ) );
+                           ( right_count > 0 ? right_target_y : mid_y ) );
     data.goal_points[0] = point( OMT_SIZE, target_y );
     data.goal_points[1] = goal_transform.transform( point( x, target_y ) );
 }

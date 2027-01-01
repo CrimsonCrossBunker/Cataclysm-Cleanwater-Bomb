@@ -147,7 +147,8 @@ bool air_autodrive_allows( map &here, const tripoint_bub_ms &pt )
         return false;
     }
 
-    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() || ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
+    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() ||
+        ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
         return false;
     }
 
@@ -185,7 +186,7 @@ orientation normalize_orientation( int steering_turns )
 orientation to_orientation( units::angle angle )
 {
     return normalize_orientation( std::lround( units::to_degrees(
-                angle ) / TURNING_INCREMENT ) );
+                                      angle ) / TURNING_INCREMENT ) );
 }
 
 std::string to_string( orientation dir )
@@ -302,7 +303,7 @@ orientation approx_orientation( int dx, int dy )
             for( int i = 0; i <  table_size; i++ )
             {
                 table[i] = to_orientation( units::from_radians( std::atan( 1.0 * i /
-                    ( table_size - 1 ) ) ) );
+                                           ( table_size - 1 ) ) ) );
             }
             return table;
         }();
@@ -364,6 +365,7 @@ navigation_node make_start_node( const node_address &start, const vehicle &drive
     ret.tileray_steps = driven_veh.face.get_steps();
     ret.speed = driven_veh.velocity;
     ret.target_speed_tps = 0;
+    ret.last_steer = 0;
     ret.is_goal = false;
     return ret;
 }
