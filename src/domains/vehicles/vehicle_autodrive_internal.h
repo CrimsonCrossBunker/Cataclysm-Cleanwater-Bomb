@@ -316,6 +316,12 @@ int compute_paved_corridor_lateral_shift(
     map &here, const tripoint_abs_ms &veh_pos, const tripoint_abs_omt &current_omt,
     const tripoint_rel_omt &fwd_diff,
     const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
+void mark_other_vehicle_hulls( map &here, const vehicle &driven_veh,
+                               auto_navigation_data &data );
+bool collides_other_subtile_vehicle( map &here, const vehicle &driven_veh,
+                                     const point_rel_ms &next_pivot,
+                                     const units::angle &next_dir,
+                                     const point_rel_ms &step_offset );
 
 } // namespace vehicle_autodrive_detail
 

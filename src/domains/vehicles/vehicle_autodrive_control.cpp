@@ -93,9 +93,15 @@ const
         next_speed = std::min( std::max<int>( node.speed, 0 ) + data.acceleration[cur_tps], target_speed );
         num_tiles_to_move = next_speed / VMIPH_PER_TPS;
     }
+    const int cur_err = std::abs( orientation_diff( addr.facing_dir, orientation::d0 ) );
     for( int steer = -data.max_steer; steer <= data.max_steer; steer++ ) {
         node_address next_addr = addr;
         next_addr.facing_dir = addr.facing_dir + steer;
+        const int next_err = std::abs( orientation_diff( next_addr.facing_dir, orientation::d0 ) );
+        // Prevent 360-degree repositioning donuts inside a corridor (still allows straightening out).
+        if( next_err > 7 && next_err >= cur_err ) {
+            continue;
+        }
         tileray tdir = data.profile( next_addr.facing_dir ).tdir;
         if( steer == 0 ) {
             tdir.advance( node.tileray_steps );
@@ -305,25 +311,23 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
                                 driven_veh.cruise_velocity );
     const int speed_tps = speed / VMIPH_PER_TPS;
     std::unordered_set<point_rel_ms> collision_zone;
+    bool subtile_veh_hit = false;
     auto insert_step_hull = [&]( orientation step_dir, point_rel_ms & out_offset ) {
         const vehicle_profile &step_prof = data.profile( step_dir );
         tileray step_ray = step_dir == cur_face ? driven_veh.face : step_prof.tdir;
         step_ray.advance();
         out_offset = point_rel_ms( step_ray.dx(), step_ray.dy() );
+        std::vector<point_rel_ms> subtile_tiles;
         if( is_subtile ) {
-            // Mirror map::move_vehicle()'s exact pivot selection and pivot_displacement shift.
             point_rel_ms next_pivot;
-            const point_rel_ms pivot_shift = compute_subtile_turn_shift(
-                                                 driven_veh, here, step_dir, next_pivot );
-            out_offset -= pivot_shift;
-            for( const point_rel_ms &p : collect_subtile_hull_tiles(
-                     driven_veh, next_pivot, to_angle( step_dir ) ) ) {
-                collision_zone.insert( p + out_offset );
-            }
-        } else {
-            for( const point_rel_ms &p : step_prof.occupied_zone ) {
-                collision_zone.insert( p + out_offset );
-            }
+            out_offset -= compute_subtile_turn_shift( driven_veh, here, step_dir, next_pivot );
+            const units::angle step_angle = to_angle( step_dir );
+            subtile_veh_hit |= collides_other_subtile_vehicle(
+                                   here, driven_veh, next_pivot, step_angle, out_offset );
+            subtile_tiles = collect_subtile_hull_tiles( driven_veh, next_pivot, step_angle );
+        }
+        for( const point_rel_ms &p : is_subtile ? subtile_tiles : step_prof.occupied_zone ) {
+            collision_zone.insert( p + out_offset );
         }
     };
     point_rel_ms offset;
@@ -333,6 +337,9 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
         // Also guard intermediate steering steps in case driver moves run out mid-turn.
         point_rel_ms mid_offset;
         insert_step_hull( cur_face + step * signum( turn_delta ), mid_offset );
+    }
+    if( subtile_veh_hit ) {
+        return collision_check_result::close_obstacle;
     }
     for( const point_rel_ms &p : collision_zone ) {
         if( !check_drivable( here, data.adjust_z( here, veh_pos + p ) ) ) {
@@ -748,7 +755,7 @@ autodrive_result ccb::domains::vehicles::autopilot::do_autodrive( vehicle &veh_s
     if( !next_step ) {
         // message handles pathfinding failure either due to obstacles or inability to see
         driver.add_msg_if_player( m_warning, _( "Can't see a path forward." ) );
-        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( veh_self, true );
         return autodrive_result::abort;
     }
     if( next_step->pos.xy() != veh_pos.xy() ) {

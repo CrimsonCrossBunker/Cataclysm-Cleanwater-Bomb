@@ -499,6 +499,7 @@ void vehicle::autodrive_controller::compute_obstacles( map &here )
     }
     data.has_paved_road_corridor = paved_in_nav >= 24;
     compute_obstacles_from_enqueued_ramp_points( ramp_points, here );
+    mark_other_vehicle_hulls( here, driven_veh, data );
 }
 
 void vehicle::autodrive_controller::refresh_dynamic_obstacles( map &here )
@@ -516,6 +517,7 @@ void vehicle::autodrive_controller::refresh_dynamic_obstacles( map &here )
             data.is_paved_surface[dx][dy] = is_paved_road_at( here, p );
         }
     }
+    mark_other_vehicle_hulls( here, driven_veh, data );
     compute_clearance_field();
     compute_valid_positions();
     compute_goal_zone();

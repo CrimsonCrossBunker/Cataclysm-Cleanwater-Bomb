@@ -378,8 +378,15 @@ navigation_node make_start_node( const node_address &start, const vehicle &drive
     return ret;
 }
 
-std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
-        const point_rel_ms &pivot, const units::angle &dir )
+namespace
+{
+struct deck_hull_obb {
+    int mount_level = 0;
+    ccb::domains::vehicles::subtile::obb_2d box;
+};
+
+std::vector<deck_hull_obb> compute_subtile_hull_obbs( const vehicle &veh,
+        const point_rel_ms &pivot, const units::angle &dir, const point &world_base )
 {
     struct deck_bounds {
         double min_x = 0.0;
@@ -411,21 +418,29 @@ std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
     }
     const double cos_a = units::cos( dir );
     const double sin_a = units::sin( dir );
-    std::unordered_set<point_rel_ms> unique_tiles;
+    std::vector<deck_hull_obb> out;
     for( const auto &[level, b] : by_level ) {
-        ( void )level;
         if( !b.initialized ) {
             continue;
         }
-        const double local_cx = 0.5 * ( b.min_x + b.max_x ) - static_cast<double>( pivot.x() ) * inv_scale;
-        const double local_cy = 0.5 * ( b.min_y + b.max_y ) - static_cast<double>( pivot.y() ) * inv_scale;
-        const ccb::domains::vehicles::subtile::obb_2d box {
-            local_cx *cos_a - local_cy * sin_a,
-            local_cx *sin_a + local_cy * cos_a,
-            cos_a, sin_a, -sin_a, cos_a,
-            0.5 * ( b.max_x - b.min_x ),
-            0.5 * ( b.max_y - b.min_y )
-        };
+        const double lcx = 0.5 * ( b.min_x + b.max_x ) - static_cast<double>( pivot.x() ) * inv_scale;
+        const double lcy = 0.5 * ( b.min_y + b.max_y ) - static_cast<double>( pivot.y() ) * inv_scale;
+        out.push_back( { level, { static_cast<double>( world_base.x ) + lcx * cos_a - lcy * sin_a,
+                                  static_cast<double>( world_base.y ) + lcx * sin_a + lcy * cos_a,
+                                  cos_a, sin_a, -sin_a, cos_a,
+                                  0.5 * ( b.max_x - b.min_x ), 0.5 * ( b.max_y - b.min_y )
+                                } } );
+    }
+    return out;
+}
+} // namespace
+
+std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
+        const point_rel_ms &pivot, const units::angle &dir )
+{
+    std::unordered_set<point_rel_ms> unique_tiles;
+    for( const deck_hull_obb &hull : compute_subtile_hull_obbs( veh, pivot, dir, point::zero ) ) {
+        const auto &box = hull.box;
         const double ex = std::abs( box.ux ) * box.hx + std::abs( box.vx ) * box.hy;
         const double ey = std::abs( box.uy ) * box.hx + std::abs( box.vy ) * box.hy;
         const int tx_min = static_cast<int>( std::floor( box.cx - ex - 0.5 ) );
@@ -475,66 +490,46 @@ int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right
     if( ys.empty() ) {
         return mid_y;
     }
-    const std::unordered_set<int> y_set( ys.begin(), ys.end() );
-    auto avg = []( int sum, int count ) {
-        return sum / count;
+    struct lane_acc {
+        int sum = 0;
+        int cnt = 0;
+        void add( int y ) {
+            sum += y;
+            ++cnt;
+        }
     };
-    int right_sum = 0, right_cnt = 0;
-    int right_strict_sum = 0, right_strict_cnt = 0;
-    int right_int_sum = 0, right_int_cnt = 0;
-    int right_int_strict_sum = 0, right_int_strict_cnt = 0;
-    int left_sum = 0, left_cnt = 0;
-    int left_int_sum = 0, left_int_cnt = 0;
+    const std::unordered_set<int> y_set( ys.begin(), ys.end() );
+    std::array<lane_acc, 6> acc{}; // [0]=r_int_strict, [1]=r_int, [2]=r_strict, [3]=r, [4]=l_int, [5]=l
     for( int y : ys ) {
-        const bool is_interior = y_set.count( y - 1 ) != 0 && y_set.count( y + 1 ) != 0;
+        const bool inner = y_set.count( y - 1 ) != 0 && y_set.count( y + 1 ) != 0;
         if( y >= mid_y ) {
-            right_sum += y;
-            ++right_cnt;
-            if( is_interior ) {
-                right_int_sum += y;
-                ++right_int_cnt;
+            acc[3].add( y );
+            if( inner ) {
+                acc[1].add( y );
             }
             if( y > mid_y ) {
-                right_strict_sum += y;
-                ++right_strict_cnt;
-                if( is_interior ) {
-                    right_int_strict_sum += y;
-                    ++right_int_strict_cnt;
+                acc[2].add( y );
+                if( inner ) {
+                    acc[0].add( y );
                 }
             }
         } else {
-            left_sum += y;
-            ++left_cnt;
-            if( is_interior ) {
-                left_int_sum += y;
-                ++left_int_cnt;
+            acc[5].add( y );
+            if( inner ) {
+                acc[4].add( y );
             }
         }
     }
-    if( right_lane_bias ) {
-        if( right_int_strict_cnt > 0 ) {
-            return avg( right_int_strict_sum, right_int_strict_cnt );
-        }
-        if( right_int_cnt > 0 ) {
-            return avg( right_int_sum, right_int_cnt );
-        }
-        if( right_strict_cnt > 0 ) {
-            return avg( right_strict_sum, right_strict_cnt );
-        }
-        if( right_cnt > 0 ) {
-            return avg( right_sum, right_cnt );
+    const std::array<int, 6> order = right_lane_bias
+                                     ? std::array<int, 6> { 0, 1, 2, 3, 4, 5 }
+                                     :
+                                     std::array<int, 6> { 4, 5, 1, 3, 0, 2 };
+    for( int idx : order ) {
+        if( acc[idx].cnt > 0 ) {
+            return acc[idx].sum / acc[idx].cnt;
         }
     }
-    if( left_int_cnt > 0 ) {
-        return avg( left_int_sum, left_int_cnt );
-    }
-    if( left_cnt > 0 ) {
-        return avg( left_sum, left_cnt );
-    }
-    if( right_int_cnt > 0 ) {
-        return avg( right_int_sum, right_int_cnt );
-    }
-    return right_cnt > 0 ? avg( right_sum, right_cnt ) : mid_y;
+    return mid_y;
 }
 
 bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
@@ -652,6 +647,67 @@ int compute_paved_corridor_lateral_shift(
     }
     constexpr int max_veh_margin = OMT_SIZE / 2 - 2;
     return std::clamp( road_shift, veh_lat_rel - max_veh_margin, veh_lat_rel + max_veh_margin );
+}
+
+void mark_other_vehicle_hulls( map &here, const vehicle &driven_veh, auto_navigation_data &data )
+{
+    for( const wrapped_vehicle &entry : here.get_vehicles() ) {
+        const vehicle *other = entry.v;
+        if( other == nullptr || other == &driven_veh || !other->is_subtile() ) {
+            continue;
+        }
+        const tripoint_abs_ms other_pos = other->pos_abs();
+        const bool moving = other->velocity != 0;
+        for( const point_rel_ms &rel : collect_subtile_hull_tiles(
+                 *other, other->pivot_anchor[0], other->pivot_rotation[0] ) ) {
+            const point view_pt = data.to_view( other_pos + rel );
+            if( !data.view_bounds.contains( view_pt ) || other_pos.z() != data.ground_z[view_pt] ) {
+                continue;
+            }
+            data.is_obstacle[view_pt] = true;
+            if( moving ) {
+                data.is_dynamic_hazard[view_pt] = true;
+            } else {
+                data.is_static_obstacle[view_pt] = true;
+            }
+        }
+    }
+}
+
+bool collides_other_subtile_vehicle( map &here, const vehicle &driven_veh,
+                                     const point_rel_ms &next_pivot,
+                                     const units::angle &next_dir,
+                                     const point_rel_ms &step_offset )
+{
+    const tripoint_abs_ms self_pos = driven_veh.pos_abs();
+    const point self_next_base = self_pos.raw().xy() + step_offset.raw();
+    const auto self_hulls = compute_subtile_hull_obbs(
+                                driven_veh, next_pivot, next_dir, self_next_base );
+    if( self_hulls.empty() ) {
+        return false;
+    }
+    for( const wrapped_vehicle &entry : here.get_vehicles() ) {
+        const vehicle *other = entry.v;
+        if( other == nullptr || other == &driven_veh || !other->is_subtile() ) {
+            continue;
+        }
+        const tripoint_abs_ms other_pos = other->pos_abs();
+        if( square_dist( other_pos.raw().xy(), self_next_base ) > 12 * 12 ) {
+            continue;
+        }
+        const auto other_hulls = compute_subtile_hull_obbs(
+                                     *other, other->pivot_anchor[0], other->pivot_rotation[0],
+                                     other_pos.raw().xy() );
+        for( const deck_hull_obb &a : self_hulls ) {
+            for( const deck_hull_obb &b : other_hulls ) {
+                if( self_pos.z() + a.mount_level == other_pos.z() + b.mount_level &&
+                    ccb::domains::vehicles::subtile::obbs_overlap( a.box, b.box ) ) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 tripoint_bub_ms auto_navigation_data::adjust_z( map &here, const tripoint_bub_ms &p ) const
