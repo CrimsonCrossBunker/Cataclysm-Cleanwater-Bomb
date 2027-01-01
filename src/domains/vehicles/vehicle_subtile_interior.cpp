@@ -239,7 +239,7 @@ bool test_subtile_segment_box_hit(
                                           ox, oy, box_hx, box_hy, clear_cap )
                                   : 0.0;
         const auto axis_gap = [&]( const double p_a, const double p_b,
-                                   const double center, const double half ) {
+        const double center, const double half ) {
             const double g_a = std::max( 0.0, std::abs( p_a - center ) - half );
             const double g_b = std::max( 0.0, std::abs( p_b - center ) - half );
             return std::max( 0.0, std::min( g_a, g_b ) - 1e-6 );
@@ -601,7 +601,7 @@ std::vector<const vehicle *> collect_nearby_subtile_vehicles( const map &here,
         const tripoint_bub_ms &a, const tripoint_bub_ms &b )
 {
     std::vector<const vehicle *> result;
-    const auto add_unique = [&]( const vehicle *v ) {
+    const auto add_unique = [&]( const vehicle * v ) {
         if( v != nullptr && v->is_subtile() &&
             std::find( result.begin(), result.end(), v ) == result.end() ) {
             result.push_back( v );

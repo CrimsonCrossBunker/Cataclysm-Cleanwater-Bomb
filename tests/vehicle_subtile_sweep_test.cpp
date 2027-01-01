@@ -181,7 +181,7 @@ std::optional<fast_state> sweep_board_to_goal(
 {
     using namespace ccb::domains::vehicles::subtile;
     const tripoint_bub_ms v_orig = veh.pos_bub( here );
-    const auto touches_vehicle = [&]( const tripoint_bub_ms &p ) {
+    const auto touches_vehicle = [&]( const tripoint_bub_ms & p ) {
         return here.veh_at( p ).has_value() || veh.find_world_tile_cell( p - v_orig ) != nullptr;
     };
     const auto is_goal = [&]( const int part_idx ) {

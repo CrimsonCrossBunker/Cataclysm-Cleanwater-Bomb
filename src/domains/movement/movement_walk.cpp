@@ -532,7 +532,7 @@ bool check_walk_vehicle_permissions(
     }
     if( detail::is_clear_subtile_plan( subtile_plan ) && subtile_plan->target_vehicle != nullptr ) {
         if( vehicle *const tveh = vehicle::find_vehicle_by_uid(
-                here, subtile_plan->target_vehicle->uid().get_value() );
+                                      here, subtile_plan->target_vehicle->uid().get_value() );
             tveh != nullptr && !permitted_vehicle( *tveh ) ) {
             return false;
         }

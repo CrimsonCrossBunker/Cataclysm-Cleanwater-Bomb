@@ -158,8 +158,8 @@ bool cata_tiles::apply_critter_animation_offset( const render_world_snapshot &sn
             if( crit->has_subtile_offset ||
                 std::abs( crit->subtile_dx ) > 1e-6 || std::abs( crit->subtile_dy ) > 1e-6 ) {
                 off += smooth_subtile_offset_px(
-                       crit->subtile_dx, crit->subtile_dy, tile_width, tile_height,
-                       is_isometric() );
+                           crit->subtile_dx, crit->subtile_dy, tile_width, tile_height,
+                           is_isometric() );
             }
         }
     }

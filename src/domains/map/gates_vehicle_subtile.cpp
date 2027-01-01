@@ -150,7 +150,7 @@ std::pair<vehicle *, int> resolve_subtile_door_for_open( map &here, const Charac
             plan.blocker_part_idx < plan.target_vehicle->part_count() &&
             ( veh == nullptr || plan.target_vehicle == veh ) ) {
             if( vehicle *const live = vehicle::find_vehicle_by_uid(
-                    here, plan.target_vehicle->uid().get_value() ) ) {
+                                          here, plan.target_vehicle->uid().get_value() ) ) {
                 veh = live;
                 dir_door = plan.blocker_part_idx;
             }
@@ -226,7 +226,7 @@ vehicle *find_nearby_subtile_vehicle_for_finish( map &here, const Character &who
         if( plan.verdict == step_verdict::blocked_door && plan.target_vehicle != nullptr &&
             plan.blocker_part_idx == started.vehicle_part ) {
             if( vehicle *const live = vehicle::find_vehicle_by_uid(
-                    here, plan.target_vehicle->uid().get_value() ) ) {
+                                          here, plan.target_vehicle->uid().get_value() ) ) {
                 return live;
             }
         }

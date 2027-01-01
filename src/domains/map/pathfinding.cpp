@@ -489,7 +489,7 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     const bool dst_is_subtile = veh != nullptr && veh->is_subtile();
     if( cur.z() == p.z() && ( cur_is_subtile || dst_is_subtile || near_subtile_boundary ) ) {
         if( const std::optional<int> subtile_cost = evaluate_subtile_pass_cost(
-                map_self, cur, p, settings, terrain, furniture, field, veh_cur, veh, cost ) ) {
+                    map_self, cur, p, settings, terrain, furniture, field, veh_cur, veh, cost ) ) {
             return *subtile_cost;
         }
     }

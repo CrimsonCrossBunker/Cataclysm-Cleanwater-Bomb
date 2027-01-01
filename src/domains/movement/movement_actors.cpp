@@ -116,7 +116,7 @@ void apply_npc_moved_effects(
         subtile_plan->verdict == ccb::domains::vehicles::subtile::step_verdict::clear &&
         subtile_plan->target_vehicle != nullptr && subtile_plan->target_part_idx >= 0 ) {
         if( vehicle *const tveh = vehicle::find_vehicle_by_uid(
-                here, subtile_plan->target_vehicle->uid().get_value() );
+                                      here, subtile_plan->target_vehicle->uid().get_value() );
             tveh != nullptr && subtile_plan->target_part_idx < tveh->part_count() &&
             tveh->can_stand_on_part( subtile_plan->target_part_idx ) ) {
             ccb::domains::maps::board_vehicle_part(

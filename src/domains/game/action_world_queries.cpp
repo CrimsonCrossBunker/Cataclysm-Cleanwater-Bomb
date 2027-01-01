@@ -79,7 +79,7 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     const std::vector<item *> salvage_tools = player_character.items_with( salvage_filter );
     const iuse_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
-        item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
+        item *usable = ccb::domains::items::get_usable_item( *( salvage_tools.front() ),  salvage_string );
         salvage_iuse = usable->get_use( salvage_string )->get_actor_ptr();
     }
 
@@ -88,7 +88,8 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
             if( factor != INT_MIN  || factorD != INT_MIN ) {
                 has_corpse = true;
             }
-        } else if( ccb::domains::character::can_disassemble( player_character,  items_it, crafting_inv ).success() ||
+        } else if( ccb::domains::character::can_disassemble( player_character,  items_it,
+                   crafting_inv ).success() ||
                    ( salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, items_it ) ) ) {
             has_item = true;
         }
@@ -186,7 +187,7 @@ static bool can_open_or_close_nearby_subtile( map &here, Character &u, const tri
 }
 
 static bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms &p,
-                                   const tripoint_bub_ms &player_pos, const bool open )
+                                  const tripoint_bub_ms &player_pos, const bool open )
 {
     const optional_vpart_position vp = here.veh_at( p );
     if( vp ) {
@@ -210,7 +211,7 @@ static bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms
     }
     const bool inside = !here.is_outside( player_pos );
     const bool terrain_ok = open ? here.open_door( u, p, inside, true )
-                                 : here.close_door( p, inside, true );
+                            : here.close_door( p, inside, true );
     if( terrain_ok ) {
         return true;
     }

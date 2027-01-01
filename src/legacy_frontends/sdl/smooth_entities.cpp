@@ -84,13 +84,14 @@ point advance_actor_track_with_base(
     const auto resolve_display_offset = [&]( const double rel_x, const double rel_y ) -> point {
         if( lock_to_camera && g_entities.cam_pan_px != point::zero &&
             std::abs( rel_x + g_entities.cam_total_dx ) < 0.02 &&
-            std::abs( rel_y + g_entities.cam_total_dy ) < 0.02 ) {
+            std::abs( rel_y + g_entities.cam_total_dy ) < 0.02 )
+        {
             return -g_entities.cam_pan_px;
         }
         bool unused_settled = false;
         return offset_tiles_to_px(
-                   rel_x, rel_y, g_entities.tile_w, g_entities.tile_h, g_entities.iso,
-                   unused_settled );
+            rel_x, rel_y, g_entities.tile_w, g_entities.tile_h, g_entities.iso,
+            unused_settled );
     };
     if( !smooth_entities_enabled() || key == 0 ) {
         return resolve_display_offset( tx - base_x, ty - base_y );

@@ -325,7 +325,7 @@ bool can_share_subtile_tile_with_npc(
 bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker &creatures,
                                        const tripoint_bub_ms &dest_loc, const bool local_input,
                                        bool &out_stop_here,
-    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan = nullptr )
+                                       const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan = nullptr )
 {
     out_stop_here = false;
     const tripoint_bub_ms you_pos = you.pos_bub( m );
@@ -779,7 +779,7 @@ static bool resolve_avatar_subtile_and_door_precheck(
         bool vw_result = false;
         if( try_avatar_vehicle_or_water_step(
                 you, m, m, effective_dest, choices, local_input, origin,
-                                              at_origin, lifetime, log, vw_handled, vw_result ) &&
+                at_origin, lifetime, log, vw_handled, vw_result ) &&
             vw_handled ) {
             out_result = vw_result;
             return true;

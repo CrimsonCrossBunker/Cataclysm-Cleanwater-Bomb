@@ -133,7 +133,7 @@ void verify_osprey_tail_ramp_both_sides( map &here, Character &you, vehicle &osp
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here, 0, true );
 
-    const auto local_y = [&]( const tripoint_abs_ms &p ) -> double {
+    const auto local_y = [&]( const tripoint_abs_ms & p ) -> double {
         const tripoint_abs_ms o = osprey.pos_abs();
         const double dx = static_cast<double>( p.x() - o.x() ) * osprey.grid_scale;
         const double dy = static_cast<double>( p.y() - o.y() ) * osprey.grid_scale;
@@ -176,7 +176,9 @@ void verify_osprey_tail_ramp_both_sides( map &here, Character &you, vehicle &osp
     REQUIRE( left_gnd.has_value() );
     REQUIRE( right_gnd.has_value() );
 
-    for( const subtile_bfs_state &side_gnd : { *left_gnd, *right_gnd } ) {
+    for( const subtile_bfs_state &side_gnd : {
+             *left_gnd, *right_gnd
+         } ) {
         const auto out_steps = reconstruct_bfs_steps( ramp_exit, cabin_state, side_gnd );
         REQUIRE_FALSE( out_steps.empty() );
         reset_actor_to_state( here, you, osprey, cabin_state );
@@ -424,8 +426,9 @@ TEST_CASE( "subtile_osprey_tail_ramp_and_helicopter_fleet_angles",
         clear_avatar();
     } );
 
-    for( const char *osprey_id :
-         { "helicopter_osprey_2a", "helicopter_osprey_2b", "helicopter_osprey_2c" } ) {
+    for( const char *osprey_id : {
+             "helicopter_osprey_2a", "helicopter_osprey_2b", "helicopter_osprey_2c"
+         } ) {
         prepare_clean_collision_map();
         map &here = get_map();
         vehicle *osprey = here.add_vehicle( vproto_id( osprey_id ), tripoint_bub_ms( 60, 60, 0 ),
@@ -443,7 +446,9 @@ TEST_CASE( "subtile_osprey_tail_ramp_and_helicopter_fleet_angles",
         CHECK( tail_boom_parts > 0 );
     }
 
-    for( const units::angle facing : { 0_degrees, 45_degrees, 90_degrees } ) {
+    for( const units::angle facing : {
+             0_degrees, 45_degrees, 90_degrees
+         } ) {
         CAPTURE( units::to_degrees( facing ) );
         prepare_clean_collision_map();
         map &here = get_map();
@@ -492,7 +497,9 @@ TEST_CASE( "subtile_osprey_tail_ramp_and_helicopter_fleet_angles",
             "SmallFlier1", "Medevac1"
         };
         for( const std::string &heli_id : heli_protos ) {
-            for( const units::angle facing : { 0_degrees, 45_degrees } ) {
+            for( const units::angle facing : {
+                     0_degrees, 45_degrees
+                 } ) {
                 verify_helicopter_disembark_reboard( heli_id, facing );
             }
         }
@@ -510,7 +517,9 @@ TEST_CASE( "subtile_fringe_airwall_elimination_nudge_and_combat_vision_isolation
         clear_avatar();
     } );
 
-    for( const units::angle facing : { 0_degrees, 45_degrees } ) {
+    for( const units::angle facing : {
+             0_degrees, 45_degrees
+         } ) {
         CAPTURE( units::to_degrees( facing ) );
         prepare_clean_collision_map();
         map &here = get_map();

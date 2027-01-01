@@ -396,7 +396,7 @@ void cata_tiles::flush_subtile_pass_for_z()
 
     std::map<tripoint_bub_ms, int> subtile_heights;
     const auto draw_single_item = [&]( const deferred_subtile_item & it,
-                                       const subtile_vpart_pass pass, const bool roof ) {
+    const subtile_vpart_pass pass, const bool roof ) {
         m_cur_tile = it.src->tile;
         const tripoint_bub_ms &pos = it.src->tile->view.pos;
         const tile_render_info::sprite &cap =
@@ -419,7 +419,7 @@ void cata_tiles::flush_subtile_pass_for_z()
         }
     };
     const auto draw_vpart_layers = [&]( const std::vector<deferred_subtile_item> &items,
-                                        const bool roof ) {
+    const bool roof ) {
         for( size_t first = 0; first < items.size(); ) {
             size_t last = first + 1;
             while( last < items.size() && items[last].z_order == items[first].z_order ) {

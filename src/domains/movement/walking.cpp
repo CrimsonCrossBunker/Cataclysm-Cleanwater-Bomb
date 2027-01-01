@@ -157,7 +157,8 @@ void automove_step::finish( Character &who, map &here, bool cancelled ) const
         return;
     }
     const tripoint_bub_ms target_pos = here.get_bub( target );
-    if( who.mind().activity && who.has_destination() && ccb::domains::character::get_auto_move_route( who ).front() == target_pos ) {
+    if( who.mind().activity && who.has_destination() &&
+        ccb::domains::character::get_auto_move_route( who ).front() == target_pos ) {
         return; // Native auto-mining explicitly deferred movement until its activity finishes.
     }
     if( subtile_part.first != 0 && subtile_part.second >= 0 &&
