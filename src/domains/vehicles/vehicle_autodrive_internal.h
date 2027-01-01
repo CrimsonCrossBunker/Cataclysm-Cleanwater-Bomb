@@ -298,6 +298,11 @@ orientation approx_orientation( int dx, int dy );
 point rotate( point p, quad_rotation rotation );
 int signum( int val );
 navigation_node make_start_node( const node_address &start, const vehicle &driven_veh );
+std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
+        const point_rel_ms &pivot, const units::angle &dir );
+point_rel_ms compute_subtile_turn_shift( const vehicle &veh, map &here,
+        orientation turn_dir, point_rel_ms &out_next_pivot );
+int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right_lane_bias );
 
 } // namespace vehicle_autodrive_detail
 

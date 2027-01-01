@@ -135,7 +135,22 @@ const
                                    static_cast<int>( data.clearance_penalty[view_next] ) / 2 : 0;
         const bool off_road = data.has_paved_road_corridor && in_view &&
                               !data.is_paved_surface[view_next];
-        const int off_road_cost = off_road ? 64 * num_tiles_to_move : 0;
+        bool footprint_off_road = false;
+        if( data.has_paved_road_corridor && in_view && !off_road ) {
+            const coord_transformation veh_rot = { point::zero, -data.nav_to_map.rotation, point::zero };
+            const point zero_rot = veh_rot.transform( point::zero );
+            const vehicle_profile &next_prof = data.profile( data.nav_to_map.transform(
+                                                   next_addr.facing_dir ) );
+            for( const point_rel_ms &vp : next_prof.occupied_zone ) {
+                const point fp_view = view_next + veh_rot.transform( vp.raw() ) - zero_rot;
+                if( data.view_bounds.contains( fp_view ) && !data.is_paved_surface[fp_view] ) {
+                    footprint_off_road = true;
+                    break;
+                }
+            }
+        }
+        const int off_road_cost = off_road ? 64 * num_tiles_to_move :
+                                  ( footprint_off_road ? 18 * num_tiles_to_move : 0 );
         const int lane_cost = ( data.right_lane_bias && in_view && data.is_paved_surface[view_next] &&
                                 next_addr.y < data.road_center_y ) ? 4 : 0;
         const int abs_steer = std::abs( steer );
@@ -283,26 +298,53 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
 
     // now check the area we're about to move into in 1 step, anything there
     // should force us to stop
-    const vehicle_profile &profile = data.profile( turn_dir );
-    tileray tdir = driven_veh.face;
-    if( turn_dir != to_orientation( tdir.dir() ) ) {
-        tdir = profile.tdir;
-    }
+    const orientation cur_face = to_orientation( driven_veh.face.dir() );
+    const bool is_subtile = driven_veh.is_subtile();
     const int speed = std::min( driven_veh.velocity +
-                                ccb::domains::vehicles::kinematics::current_acceleration( driven_veh,  here ),
+                                ccb::domains::vehicles::kinematics::current_acceleration( driven_veh, here ),
                                 driven_veh.cruise_velocity );
     const int speed_tps = speed / VMIPH_PER_TPS;
     std::unordered_set<point_rel_ms> collision_zone;
-    tdir.advance();
-    point_rel_ms offset( tdir.dx(), tdir.dy() );
-    for( const point_rel_ms &p : profile.occupied_zone ) {
-        collision_zone.insert( p + offset );
+    auto insert_step_hull = [&]( orientation step_dir, point_rel_ms & out_offset ) {
+        const vehicle_profile &step_prof = data.profile( step_dir );
+        tileray step_ray = step_dir == cur_face ? driven_veh.face : step_prof.tdir;
+        step_ray.advance();
+        out_offset = point_rel_ms( step_ray.dx(), step_ray.dy() );
+        if( is_subtile ) {
+            // Mirror map::move_vehicle()'s exact pivot selection and pivot_displacement shift.
+            point_rel_ms next_pivot;
+            const point_rel_ms pivot_shift = compute_subtile_turn_shift(
+                                                 driven_veh, here, step_dir, next_pivot );
+            out_offset -= pivot_shift;
+            for( const point_rel_ms &p : collect_subtile_hull_tiles(
+                     driven_veh, next_pivot, to_angle( step_dir ) ) ) {
+                collision_zone.insert( p + out_offset );
+            }
+        } else {
+            for( const point_rel_ms &p : step_prof.occupied_zone ) {
+                collision_zone.insert( p + out_offset );
+            }
+        }
+    };
+    point_rel_ms offset;
+    insert_step_hull( turn_dir, offset );
+    const int turn_delta = orientation_diff( turn_dir, cur_face );
+    for( int step = 1; step < std::abs( turn_delta ); ++step ) {
+        // Also guard intermediate steering steps in case driver moves run out mid-turn.
+        point_rel_ms mid_offset;
+        insert_step_hull( cur_face + step * signum( turn_delta ), mid_offset );
     }
     for( const point_rel_ms &p : collision_zone ) {
         if( !check_drivable( here, data.adjust_z( here, veh_pos + p ) ) ) {
             return collision_check_result::close_obstacle;
         }
     }
+    const vehicle_profile &profile = data.profile( turn_dir );
+    tileray tdir = driven_veh.face;
+    if( turn_dir != cur_face ) {
+        tdir = profile.tdir;
+    }
+    tdir.advance();
 
     // finally check the area further ahead; we can avoid those collisions by braking and replanning
     const int lookahead_steps = std::min( std::max( speed_tps, 2 ) + 2, 24 );

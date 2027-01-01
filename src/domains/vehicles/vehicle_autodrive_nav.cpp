@@ -253,77 +253,40 @@ void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x,
     }
 }
 
-void extend_extent_subtile_part( const vehicle &veh, const tileray &tdir, const point_rel_ms &pivot,
-                                 const vehicle_part &part,
-                                 std::map<int, std::pair<int, int>> &extent_map )
-{
-    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
-    const point eff_sz = veh.effective_sub_size( part );
-    const double cx = static_cast<double>( part.mount.x() - pivot.x() ) * inv_scale;
-    const double cy = static_cast<double>( part.mount.y() - pivot.y() ) * inv_scale;
-    const double hx = 0.5 * std::max( 1, eff_sz.x ) * inv_scale;
-    const double hy = 0.5 * std::max( 1, eff_sz.y ) * inv_scale;
-    const double c = units::cos( tdir.dir() );
-    const double s = units::sin( tdir.dir() );
-    const std::array<std::pair<double, double>, 4> corners = {{
-            { ( cx - hx ) *c - ( cy - hy ) *s, ( cx - hx ) *s + ( cy - hy ) *c },
-            { ( cx + hx ) *c - ( cy - hy ) *s, ( cx + hx ) *s + ( cy - hy ) *c },
-            { ( cx + hx ) *c - ( cy + hy ) *s, ( cx + hx ) *s + ( cy + hy ) *c },
-            { ( cx - hx ) *c - ( cy + hy ) *s, ( cx - hx ) *s + ( cy + hy ) *c }
-        }
-    };
-    for( std::size_t i = 0; i < 4; ++i ) {
-        const auto &[ax, ay] = corners[i];
-        const auto &[bx, by] = corners[( i + 1 ) % 4];
-        const int steps = std::max( 1, static_cast<int>( std::ceil( std::hypot( bx - ax,
-                                    by - ay ) * 2.0 ) ) );
-        for( int k = 0; k <= steps; ++k ) {
-            const double t = static_cast<double>( k ) / steps;
-            extend_extent_point( extent_map, static_cast<int>( std::llround( ax + ( bx - ax ) * t ) ),
-                                 static_cast<int>( std::llround( ay + ( by - ay ) * t ) ) );
-        }
-    }
-}
-
 vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
         orientation facing ) const
 {
     vehicle_profile ret;
     tileray tdir( to_angle( facing ) );
     ret.tdir = tdir;
-    std::map<int, std::pair<int, int>> extent_map;
-    const point_rel_ms pivot = ccb::domains::vehicles::kinematics::pivot_point( driven_veh,  here );
-    const bool subtile = driven_veh.is_subtile();
-    for( const vehicle_part &part : driven_veh.parts ) {
-        if( part.removed || part.is_fake ||
-            ( subtile && part.info().has_flag( VPFLAG_ROTOR ) ) ) {
-            continue;
-        }
-        if( subtile ) {
-            extend_extent_subtile_part( driven_veh, tdir, pivot, part, extent_map );
-            continue;
-        }
-        tripoint_rel_ms pos;
-        ccb::domains::vehicles::topology::coord_translate( driven_veh,  tdir, pivot, part.mount, pos );
-        extend_extent_point( extent_map, pos.x(), pos.y() );
-    }
-    for( const auto &extent : extent_map ) {
-        const int y = extent.first;
-        const int x_min = extent.second.first;
-        const int x_max = extent.second.second;
-        for( int x = x_min; x <= x_max; x++ ) {
-            ret.occupied_zone.emplace_back( x, y );
-        }
-    }
-    for( int part_num : driven_veh.rotors ) {
-        const vehicle_part &part = driven_veh.part( part_num );
-        const int diameter = part.info().rotor_info->rotor_diameter;
-        const int radius = ( diameter + 1 ) / 2;
-        if( radius > 0 ) {
+    const point_rel_ms pivot = ccb::domains::vehicles::kinematics::pivot_point( driven_veh, here );
+    if( driven_veh.is_subtile() ) {
+        // Match compute_deck_hull_obb() + obb_overlaps_tile() (including merged corners and rotors).
+        ret.occupied_zone = collect_subtile_hull_tiles( driven_veh, pivot, tdir.dir() );
+    } else {
+        std::map<int, std::pair<int, int>> extent_map;
+        for( const vehicle_part &part : driven_veh.parts ) {
+            if( part.removed || part.is_fake ) {
+                continue;
+            }
             tripoint_rel_ms pos;
-            ccb::domains::vehicles::topology::coord_translate( driven_veh,  tdir, pivot, part.mount, pos );
-            for( tripoint_rel_ms pt : points_in_radius( pos, radius ) ) {
-                ret.occupied_zone.emplace_back( pt.xy().raw() );
+            ccb::domains::vehicles::topology::coord_translate( driven_veh, tdir, pivot, part.mount, pos );
+            extend_extent_point( extent_map, pos.x(), pos.y() );
+        }
+        for( const auto &extent : extent_map ) {
+            for( int x = extent.second.first; x <= extent.second.second; x++ ) {
+                ret.occupied_zone.emplace_back( x, extent.first );
+            }
+        }
+        for( int part_num : driven_veh.rotors ) {
+            const vehicle_part &part = driven_veh.part( part_num );
+            const int radius = ( part.info().rotor_info->rotor_diameter + 1 ) / 2;
+            if( radius > 0 ) {
+                tripoint_rel_ms pos;
+                ccb::domains::vehicles::topology::coord_translate( driven_veh, tdir, pivot, part.mount, pos );
+                for( tripoint_rel_ms pt : points_in_radius( pos, radius ) ) {
+                    ret.occupied_zone.emplace_back( pt.xy().raw() );
+                }
             }
         }
     }
@@ -679,34 +642,13 @@ void vehicle::autodrive_controller::compute_goal_zone()
     const std::vector<int> &chosen = use_paved ? straight_paved_ys : straight_all_ys;
     const int mid_y = use_paved ? ( paved_min_y + paved_max_y ) / 2 : OMT_SIZE / 2;
     data.road_center_y = mid_y;
-    int right_sum_y = 0;
-    int right_count = 0;
-    int right_strict_sum_y = 0;
-    int right_strict_count = 0;
-    int left_sum_y = 0;
-    int left_count = 0;
-    for( int y : chosen ) {
-        if( y >= mid_y ) {
-            right_sum_y += y;
-            ++right_count;
-            if( y > mid_y ) {
-                right_strict_sum_y += y;
-                ++right_strict_count;
-            }
-        } else {
-            left_sum_y += y;
-            ++left_count;
-        }
-    }
     const point veh_nav = data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() );
-    // Bias to the right-hand lane center (avoiding the centerline when wider pavement exists).
-    data.right_lane_bias = use_paved && veh_nav.y >= mid_y - 1 && right_count > 0;
-    const int right_target_y = right_strict_count > 0 ?
-                               ( right_strict_sum_y / right_strict_count ) :
-                               ( right_sum_y / right_count );
-    const int target_y = data.right_lane_bias ? right_target_y :
-                         ( left_count > 0 ? ( left_sum_y / left_count ) :
-                           ( right_count > 0 ? right_target_y : mid_y ) );
+    const bool has_right = std::any_of( chosen.begin(), chosen.end(), [mid_y]( int y ) {
+        return y >= mid_y;
+    } );
+    // Bias to the right-hand lane center, preferring interior paved tiles away from the shoulder.
+    data.right_lane_bias = use_paved && veh_nav.y >= mid_y - 1 && has_right;
+    const int target_y = choose_safe_lane_target_y( chosen, mid_y, data.right_lane_bias );
     data.goal_points[0] = point( OMT_SIZE, target_y );
     data.goal_points[1] = goal_transform.transform( point( x, target_y ) );
 }
