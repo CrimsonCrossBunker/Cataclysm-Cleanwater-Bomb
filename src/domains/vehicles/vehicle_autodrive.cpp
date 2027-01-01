@@ -572,8 +572,8 @@ bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
         for( int lat_off = 0; lat_off <= 6; ++lat_off ) {
             const point cur_p = base_pt + fwd_step * fwd_off - lat_step * ( lat_off + 1 );
             const point nxt_p = base_pt + fwd_step * fwd_off + lat_step * lat_off;
-            const tripoint_bub_ms cur_b = here.get_bub( tripoint_abs_ms( cur_p, veh_pos.z() ) );
-            const tripoint_bub_ms nxt_b = here.get_bub( tripoint_abs_ms( nxt_p, veh_pos.z() ) );
+            const tripoint_bub_ms cur_b = here.get_bub( tripoint_abs_ms( cur_p.x, cur_p.y, veh_pos.z() ) );
+            const tripoint_bub_ms nxt_b = here.get_bub( tripoint_abs_ms( nxt_p.x, nxt_p.y, veh_pos.z() ) );
             if( here.inbounds( cur_b ) && is_paved( here, cur_b ) ) {
                 cur_side = true;
             }
