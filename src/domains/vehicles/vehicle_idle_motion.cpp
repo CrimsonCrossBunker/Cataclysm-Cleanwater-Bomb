@@ -339,10 +339,13 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
         }
     }
 
-    ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
-    ccb::domains::vehicles::gasifier::update_wood_gasifiers( veh_self, here, on_map );
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
             here.world();
+    ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
+    if( on_map ) {
+        ccb::domains::vehicles::power_grid::record_live_power_turn( veh_self, calendar::now( wr ) );
+    }
+    ccb::domains::vehicles::gasifier::update_wood_gasifiers( veh_self, here, on_map );
     if( on_map && calendar::once_every( wr, 1_minutes ) ) {
         update_vehicle_climate( here, veh_self );
     }

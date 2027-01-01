@@ -1,93 +1,50 @@
-#include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
-#include "domains/systems/calendar.h"
-#include "domains/character/effect.h"
-#include "domains/items/item_location.h"
-#include "domains/items/item_stack.h"
-#include "domains/systems/magic_enchantment.h"
-#include "domains/dialogue/talker.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/vehicle_uid.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "domains/character/bionics.h"
-#include "domains/character/bodypart.h"
-#include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/map/clzones.h"
-#include "domains/systems/coordinates.h"
-#include "domains/crafting/craft_reservation.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/combat/damage.h"
-#include "domains/systems/debug.h"
-#include "domains/character/effect_source.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/event_bus.h"
-#include "sim/world/world_runtime.h"
-#include "domains/combat/explosion.h"
-#include "domains/npc/faction.h"
-#include "domains/items/flag.h"
-#include "domains/systems/hsv_color.h"
-#include "domains/items/item_components.h"
-#include "domains/items/item_group.h"
-#include "domains/items/item_uid.h"
-#include "domains/items/itype.h"
-#include "domains/map/mapbuffer.h"
-#include "domains/map/mapdata.h"
-#include "domains/systems/messages.h"
-#include "domains/worldgen/overmap_ui.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/items/pocket_type.h"
 #include "domains/crafting/recipe.h"
+#include "domains/items/flag.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_components.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_stack.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/items/itype.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/map.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/sounds.h"
-#include "domains/map/submap.h"
-#include "domains/dialogue/talker_vehicle.h"
-#include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle_palette.h"
-#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_internal.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
-
-
-#include "domains/vehicles/vehicle_internal.h"
-#include "domains/items/item_combat_ops.h"
-#include "domains/items/item_crafting_ops.h"
-#include "domains/map/map.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/npc/npc.h"
-#include "domains/items/item_reload.h"
-#include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;
 
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
 static const itype_id itype_water_purifier( "water_purifier" );
-
-turret_cpu::~turret_cpu() = default;
-turret_cpu::turret_cpu( turret_cpu && ) noexcept = default;
-turret_cpu &turret_cpu::operator=( turret_cpu && ) noexcept = default;
-
-// rhs is intentionally ignored; assignment resets the cached brain.
-// NOLINTNEXTLINE(bugprone-unhandled-self-assignment,cert-oop54-cpp)
-turret_cpu &turret_cpu::operator=( const turret_cpu & )
-{
-    brain = nullptr;
-    return *this;
-}
-
-turret_cpu::turret_cpu( const turret_cpu & ) {}
 
 namespace
 {
@@ -335,22 +292,38 @@ void catch_up_thermal_part( vehicle &veh_self, map &here, int p,
     }
 }
 
+void reset_live_power_turns( vehicle &veh_self )
+{
+    for( const vpart_reference &vp : veh_self.get_all_parts() ) {
+        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) || vp.info().has_flag( VPFLAG_AUTO_DRYER ) ) {
+            vp.part().live_power_turns_since_update = 0;
+        }
+    }
+}
+
 void catch_up_thermal_appliances( vehicle &veh_self, map &here, const time_duration &elapsed )
 {
+    const int total_turns = to_turns<int>( elapsed );
     bool pay_standby = true;
     for( const vpart_reference &vp : veh_self.get_all_parts() ) {
+        const bool is_cooker = vp.info().has_flag( VPFLAG_AUTO_COOKER );
+        const bool is_dryer = !is_cooker && vp.info().has_flag( VPFLAG_AUTO_DRYER );
+        if( !is_cooker && !is_dryer ) {
+            continue;
+        }
+        const int live_turns = std::exchange( vp.part().live_power_turns_since_update, 0 );
         if( !vp.part().enabled ) {
             continue;
         }
-        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
-            catch_up_thermal_part( veh_self, here, vp.part_index(), elapsed,
-                                   thermal_appliance_kind::cooker, pay_standby );
-            pay_standby = false;
-        } else if( vp.info().has_flag( VPFLAG_AUTO_DRYER ) ) {
-            catch_up_thermal_part( veh_self, here, vp.part_index(), elapsed,
-                                   thermal_appliance_kind::dryer, pay_standby );
-            pay_standby = false;
+        const int unsimulated_turns = total_turns - live_turns;
+        if( unsimulated_turns <= 0 ) {
+            continue;
         }
+        const time_duration unsimulated = time_duration::from_turns( unsimulated_turns );
+        catch_up_thermal_part( veh_self, here, vp.part_index(), unsimulated,
+                               is_cooker ? thermal_appliance_kind::cooker :
+                               thermal_appliance_kind::dryer, pay_standby );
+        pay_standby = false;
     }
 }
 } // namespace
@@ -526,6 +499,34 @@ void update_vehicle_weather_generation(
 
 } // namespace
 
+void ccb::domains::vehicles::power_grid::record_live_power_turn(
+    vehicle &veh_self, const time_point &now )
+{
+    for( const vpart_reference &vp_ref : veh_self.get_all_parts() ) {
+        vehicle_part &vp = vp_ref.part();
+        if( !vp.info().has_flag( VPFLAG_AUTO_COOKER ) &&
+            !vp.info().has_flag( VPFLAG_AUTO_DRYER ) ) {
+            continue;
+        }
+        if( !vp.enabled ) {
+            vp.last_live_power_turn = now;
+            continue;
+        }
+        if( vp.last_live_power_turn == now ) {
+            continue;
+        }
+        if( vp.last_live_power_turn == calendar::before_time_starts &&
+            veh_self.last_update != time_point( 0 ) &&
+            veh_self.last_update != calendar::before_time_starts &&
+            now > veh_self.last_update && now - veh_self.last_update <= 1_minutes ) {
+            vp.live_power_turns_since_update = to_turns<int>( now - veh_self.last_update );
+        } else {
+            ++vp.live_power_turns_since_update;
+        }
+        vp.last_live_power_turn = now;
+    }
+}
+
 void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &here,
         const time_point &update_to )
 {
@@ -533,11 +534,7 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
     if( update_to < update_from || update_from == time_point( 0 ) ) {
         // Special case going backwards in time - that happens
         veh_self.last_update = update_to;
-        return;
-    }
-
-    if( veh_self.sm_pos.z() < 0 ) {
-        veh_self.last_update = update_to;
+        reset_live_power_turns( veh_self );
         return;
     }
 
@@ -550,9 +547,11 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
 
     // Weather stuff, only for z-levels >= 0
     // TODO: Have it wash cars from blood?
-    update_vehicle_weather_generation( veh_self, here, update_from, update_to, elapsed );
+    if( veh_self.sm_pos.z() >= 0 ) {
+        update_vehicle_weather_generation( veh_self, here, update_from, update_to, elapsed );
+    }
 
-    // Catch up auto cookers and food dryers that were running while the vehicle was off-map.
+    // Catch up auto cookers and food dryers for unsimulated off-map intervals only.
     catch_up_thermal_appliances( veh_self, here, elapsed );
 }
 

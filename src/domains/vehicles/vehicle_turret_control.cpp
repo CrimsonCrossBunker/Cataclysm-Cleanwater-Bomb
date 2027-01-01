@@ -49,6 +49,20 @@ static const efftype_id effect_incorporeal( "incorporeal" );
 
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 
+turret_cpu::~turret_cpu() = default;
+turret_cpu::turret_cpu( turret_cpu && ) noexcept = default;
+turret_cpu &turret_cpu::operator=( turret_cpu && ) noexcept = default;
+
+// rhs is intentionally ignored; assignment resets the cached brain.
+// NOLINTNEXTLINE(bugprone-unhandled-self-assignment,cert-oop54-cpp)
+turret_cpu &turret_cpu::operator=( const turret_cpu & )
+{
+    brain = nullptr;
+    return *this;
+}
+
+turret_cpu::turret_cpu( const turret_cpu & ) {}
+
 static const trait_id trait_BRAWLER( "BRAWLER" );
 static const trait_id trait_GUNSHY( "GUNSHY" );
 
