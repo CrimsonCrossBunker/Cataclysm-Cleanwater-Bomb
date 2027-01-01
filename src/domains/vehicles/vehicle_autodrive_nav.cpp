@@ -242,6 +242,49 @@ void vehicle::autodrive_controller::compute_coordinates()
     data.view_to_map.pre_offset += data.nav_to_view.post_offset;
 }
 
+void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x, int y )
+{
+    auto it = extent_map.find( y );
+    if( it == extent_map.end() ) {
+        extent_map[y] = { x, x };
+    } else {
+        it->second.first = std::min( it->second.first, x );
+        it->second.second = std::max( it->second.second, x );
+    }
+}
+
+void extend_extent_subtile_part( const vehicle &veh, const tileray &tdir, const point_rel_ms &pivot,
+                                 const vehicle_part &part,
+                                 std::map<int, std::pair<int, int>> &extent_map )
+{
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    const point eff_sz = veh.effective_sub_size( part );
+    const double cx = static_cast<double>( part.mount.x() - pivot.x() ) * inv_scale;
+    const double cy = static_cast<double>( part.mount.y() - pivot.y() ) * inv_scale;
+    const double hx = 0.5 * std::max( 1, eff_sz.x ) * inv_scale;
+    const double hy = 0.5 * std::max( 1, eff_sz.y ) * inv_scale;
+    const double c = units::cos( tdir.dir() );
+    const double s = units::sin( tdir.dir() );
+    const std::array<std::pair<double, double>, 4> corners = {{
+            { ( cx - hx ) *c - ( cy - hy ) *s, ( cx - hx ) *s + ( cy - hy ) *c },
+            { ( cx + hx ) *c - ( cy - hy ) *s, ( cx + hx ) *s + ( cy - hy ) *c },
+            { ( cx + hx ) *c - ( cy + hy ) *s, ( cx + hx ) *s + ( cy + hy ) *c },
+            { ( cx - hx ) *c - ( cy + hy ) *s, ( cx - hx ) *s + ( cy + hy ) *c }
+        }
+    };
+    for( std::size_t i = 0; i < 4; ++i ) {
+        const auto &[ax, ay] = corners[i];
+        const auto &[bx, by] = corners[( i + 1 ) % 4];
+        const int steps = std::max( 1, static_cast<int>( std::ceil( std::hypot( bx - ax,
+                                    by - ay ) * 2.0 ) ) );
+        for( int k = 0; k <= steps; ++k ) {
+            const double t = static_cast<double>( k ) / steps;
+            extend_extent_point( extent_map, static_cast<int>( std::llround( ax + ( bx - ax ) * t ) ),
+                                 static_cast<int>( std::llround( ay + ( by - ay ) * t ) ) );
+        }
+    }
+}
+
 vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
         orientation facing ) const
 {
@@ -250,19 +293,19 @@ vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
     ret.tdir = tdir;
     std::map<int, std::pair<int, int>> extent_map;
     const point_rel_ms pivot = ccb::domains::vehicles::kinematics::pivot_point( driven_veh,  here );
+    const bool subtile = driven_veh.is_subtile();
     for( const vehicle_part &part : driven_veh.parts ) {
-        if( part.removed ) {
+        if( part.removed || part.is_fake ||
+            ( subtile && part.info().has_flag( VPFLAG_ROTOR ) ) ) {
+            continue;
+        }
+        if( subtile ) {
+            extend_extent_subtile_part( driven_veh, tdir, pivot, part, extent_map );
             continue;
         }
         tripoint_rel_ms pos;
         ccb::domains::vehicles::topology::coord_translate( driven_veh,  tdir, pivot, part.mount, pos );
-        if( extent_map.find( pos.y() ) == extent_map.end() ) {
-            extent_map[pos.y()] = {pos.x(), pos.x()};
-        } else {
-            auto &extent = extent_map[pos.y()];
-            extent.first = std::min( extent.first, pos.x() );
-            extent.second = std::max( extent.second, pos.x() );
-        }
+        extend_extent_point( extent_map, pos.x(), pos.y() );
     }
     for( const auto &extent : extent_map ) {
         const int y = extent.first;
@@ -498,15 +541,15 @@ void vehicle::autodrive_controller::compute_clearance_field()
                     }
                     const int dist = std::max( std::abs( ox ), std::abs( oy ) );
                     if( data.is_dynamic_hazard[nx][ny] ) {
-                        const int base = dist <= 1 ? 42 : dist == 2 ? 26 : dist == 3 ? 14 : 6;
+                        const int base = dist <= 1 ? 36 : dist == 2 ? 20 : dist == 3 ? 10 : 4;
                         max_pen = std::max( max_pen, static_cast<int>( std::lround( base * skill_buffer ) ) );
                     } else if( dist <= 3 ) {
-                        const int base = dist <= 1 ? 14 : dist == 2 ? 6 : 2;
+                        const int base = dist <= 1 ? 24 : dist == 2 ? 10 : 3;
                         max_pen = std::max( max_pen, base );
                     }
                 }
             }
-            data.clearance_penalty[dx][dy] = static_cast<uint8_t>( std::min( max_pen, 96 ) );
+            data.clearance_penalty[dx][dy] = static_cast<uint8_t>( std::min( max_pen, 64 ) );
         }
     }
 }

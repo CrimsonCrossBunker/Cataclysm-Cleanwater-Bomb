@@ -46,7 +46,7 @@ scored_address vehicle::autodrive_controller::compute_node_score( const node_add
     constexpr int side_dist_mult = 8;
     constexpr int angle_mult = 2;
     constexpr int oncoming_lane_penalty = 4;
-    constexpr int off_road_heuristic_penalty = 18;
+    constexpr int off_road_heuristic_penalty = 36;
     scored_address ret{ addr, 0, node.cost };
     ret.score += cost_mult * node.cost;
     if( node.is_goal ) {
@@ -135,7 +135,7 @@ const
                                    static_cast<int>( data.clearance_penalty[view_next] ) / 2 : 0;
         const bool off_road = data.has_paved_road_corridor && in_view &&
                               !data.is_paved_surface[view_next];
-        const int off_road_cost = off_road ? 18 * num_tiles_to_move : 0;
+        const int off_road_cost = off_road ? 42 * num_tiles_to_move : 0;
         const int lane_cost = ( data.right_lane_bias && in_view && data.is_paved_surface[view_next] &&
                                 next_addr.y < data.road_center_y ) ? 4 : 0;
         const int abs_steer = std::abs( steer );
