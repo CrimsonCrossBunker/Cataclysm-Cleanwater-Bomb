@@ -379,6 +379,11 @@ struct vehicle_part {
 
         time_point last_disconnected = calendar::before_time_starts;
 
+        // Runtime-only tracking of turns already powered live on-map since vehicle::last_update
+        // so off-map thermal appliance catch-up does not double-bill active parts.
+        time_point last_live_power_turn = calendar::before_time_starts; // NOLINT(cata-serialize)
+        int live_power_turns_since_update = 0; // NOLINT(cata-serialize)
+
         time_point last_charged = calendar::turn_zero;
 
         // Widened from private for stateless vehicle solvers in WP4.5.
