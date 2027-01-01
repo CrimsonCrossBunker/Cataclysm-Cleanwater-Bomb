@@ -44,7 +44,7 @@ bool is_shift_bindable_special( const SDL_Keycode sym )
 
 int map_special_curses_key( const SDL_Keycode sym )
 {
-    static constexpr std::array<std::pair<SDL_Keycode, int>, 30> k_curses_map = {{
+    static constexpr std::array<std::pair<SDL_Keycode, int>, 31> k_curses_map = {{
             { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
             { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
             { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },

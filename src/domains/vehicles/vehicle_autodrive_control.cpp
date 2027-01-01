@@ -22,6 +22,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/mdarray.h"
 #include "domains/map/point.h"
+#include "sim/world/world_runtime.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
@@ -247,7 +248,7 @@ bool vehicle::autodrive_controller::has_creature_hazard_near(
     for( int ox = -radius; ox <= radius; ++ox ) {
         for( int oy = -radius; oy <= radius; ++oy ) {
             const tripoint_bub_ms adj = center + point_rel_ms( ox, oy );
-            Creature *critter = creatures.creature_at( adj, true );
+            const Creature *critter = creatures.creature_at( adj, true );
             if( critter != nullptr && critter != &driver && driver.sees( here, *critter ) ) {
                 return true;
             }
@@ -267,7 +268,7 @@ bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) co
     for( int ox = -scan_radius; ox <= scan_radius; ++ox ) {
         for( int oy = -scan_radius; oy <= scan_radius; ++oy ) {
             const tripoint_bub_ms p = data.adjust_z( here, veh_pos + point_rel_ms( ox, oy ) );
-            Creature *critter = creatures.creature_at( p, true );
+            const Creature *critter = creatures.creature_at( p, true );
             if( critter == nullptr || critter == &driver || !driver.sees( here, *critter ) ) {
                 continue;
             }
