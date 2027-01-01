@@ -11,6 +11,10 @@
 #include "domains/crafting/requirements.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/items/flag.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/items/itype.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/messages.h"
@@ -65,6 +69,114 @@ int existing_component_count( const temp_crafting_inventory &inv, const itype_id
 {
     return by_charges ? inv.charges_of( type, limit, filter )
            : inv.amount_of( type, false, limit, filter );
+}
+
+std::function<bool( const item & )> make_trackable_component_filter(
+    const recipe &rec, const std::function<bool( const item & )> &usable_filter )
+{
+    const item result( rec.result() );
+    const bool forbids_rotten =
+        result.is_food() && !ccb::domains::items::goes_bad( result ) &&
+        !rec.has_flag( "ALLOW_ROTTEN" );
+    const bool forbids_frozen =
+        ccb::domains::items::has_temperature( result ) && !rec.hot_result();
+    const bool need_full_mag = rec.has_flag( "NEED_FULL_MAGAZINE" );
+
+    return [usable_filter, forbids_rotten, forbids_frozen,
+                   need_full_mag]( const item & component ) {
+        if( !component.is_filthy() ) {
+            return usable_filter( component );
+        }
+        if( component.has_flag( flag_NO_CLEAN ) ) {
+            return false;
+        }
+        if( !ccb::domains::items::allow_crafting_component( component ) &&
+            !component.count_by_charges() ) {
+            return false;
+        }
+        if( forbids_rotten && ccb::domains::items::rotten( component ) ) {
+            return false;
+        }
+        if( forbids_frozen && component.has_flag( flag_FROZEN ) &&
+            !component.has_flag( flag_EDIBLE_FROZEN ) ) {
+            return false;
+        }
+        if( need_full_mag && component.is_magazine() ) {
+            if( component.ammo_remaining() == 0 ) {
+                return false;
+            }
+            const int cap = ccb::domains::items::ammo_capacity(
+                                component, ccb::domains::items::ammo_data( component )->ammo->type,
+                                false, component.runtime_state().world );
+            if( component.ammo_remaining() < cap ) {
+                return false;
+            }
+        }
+        return true;
+    };
+}
+
+int candidate_tracked_component_deficit(
+    const Character &who, const temp_crafting_inventory &inv,
+    const item &candidate, bool require_autopickup )
+{
+    const auto &tracked = get_tracked_recipes( who );
+    if( tracked.empty() ) {
+        return 0;
+    }
+
+    const bool candidate_filthy = candidate.is_filthy();
+    int total_required = 0;
+    std::vector<std::function<bool( const item & )>> active_filters;
+
+    for( const tracked_recipe_entry &entry : tracked ) {
+        if( ( require_autopickup && !entry.auto_pickup ) || !is_valid_tracked_entry( entry ) ) {
+            continue;
+        }
+        const recipe &rec = entry.recipe.obj();
+        const requirement_data &req = rec.simple_requirements();
+        const auto usable_filter = rec.get_component_filter();
+        const auto check_filter = candidate_filthy
+                                  ? make_trackable_component_filter( rec, usable_filter )
+                                  : usable_filter;
+        if( !check_filter( candidate ) ) {
+            continue;
+        }
+        for( const std::vector<item_comp> &comp_list : req.get_components() ) {
+            if( comp_list.empty() ||
+                comp_group_satisfied( comp_list, who, inv, usable_filter, entry.batch_size ) ) {
+                continue;
+            }
+            if( candidate_filthy &&
+            std::any_of( comp_list.begin(), comp_list.end(), [&]( const item_comp & alt ) {
+            return alt.type != candidate.typeId() &&
+                       alt.has( &who, inv, check_filter, entry.batch_size );
+            } ) ) {
+                continue;
+            }
+            for( const item_comp &ic : comp_list ) {
+                if( candidate.typeId() == ic.type ) {
+                    total_required += ic.count * entry.batch_size;
+                    active_filters.push_back( check_filter );
+                    break;
+                }
+            }
+        }
+    }
+
+    if( total_required <= 0 ) {
+        return 0;
+    }
+    const auto combined_filter = [&active_filters]( const item & owned ) {
+        return std::any_of( active_filters.begin(), active_filters.end(),
+        [&owned]( const std::function<bool( const item & )> &f ) {
+            return f( owned );
+        } );
+    };
+    const int have = existing_component_count(
+                         inv, candidate.typeId(), candidate.count_by_charges(),
+                         total_required, combined_filter );
+    return std::max( 0, total_required - have );
 }
 
 bool candidate_helps_recipe_tools_or_qualities(
@@ -265,51 +377,21 @@ bool item_matches_tracked_recipes( const Character &who,
     if( tracked.empty() ) {
         return false;
     }
-    int total_comp_required = 0;
-    std::function<bool( const item & )> matched_comp_filter;
-    bool comp_matched = false;
-
     for( const tracked_recipe_entry &entry : tracked ) {
         if( !is_valid_tracked_entry( entry ) ) {
             continue;
         }
         const recipe &rec = entry.recipe.obj();
-        const requirement_data &req = rec.simple_requirements();
-        const auto filter = rec.get_component_filter();
         int tool_charges = 0;
         bool discrete_tool = false;
-        if( candidate_helps_recipe_tools_or_qualities( req, who, carried_inv, candidate,
+        if( candidate_helps_recipe_tools_or_qualities(
+                rec.simple_requirements(), who, carried_inv, candidate,
                 entry.batch_size, tool_charges, discrete_tool ) &&
             ( discrete_tool || tool_charges > 0 ) ) {
             return true;
         }
-        if( !filter( candidate ) ) {
-            continue;
-        }
-        for( const std::vector<item_comp> &comp_list : req.get_components() ) {
-            if( comp_list.empty() ||
-                comp_group_satisfied( comp_list, who, carried_inv, filter,
-                                      entry.batch_size ) ) {
-                continue;
-            }
-            for( const item_comp &ic : comp_list ) {
-                if( candidate.typeId() == ic.type ) {
-                    total_comp_required += ic.count * entry.batch_size;
-                    matched_comp_filter = filter;
-                    comp_matched = true;
-                    break;
-                }
-            }
-        }
     }
-
-    if( !comp_matched ) {
-        return false;
-    }
-    const int have = existing_component_count(
-                         carried_inv, candidate.typeId(), candidate.count_by_charges(),
-                         total_comp_required, matched_comp_filter );
-    return have < total_comp_required;
+    return candidate_tracked_component_deficit( who, carried_inv, candidate, false ) > 0;
 }
 
 int tracked_autopickup_quantity( const Character &who,
@@ -334,9 +416,6 @@ int tracked_autopickup_quantity( const Character &who,
         return 0;
     }
 
-    int total_comp_required = 0;
-    std::function<bool( const item & )> matched_comp_filter;
-    bool comp_matched = false;
     int total_tool_charges_deficit = 0;
     bool need_discrete_tool = false;
 
@@ -345,39 +424,13 @@ int tracked_autopickup_quantity( const Character &who,
             continue;
         }
         const recipe &rec = entry.recipe.obj();
-        const requirement_data &req = rec.simple_requirements();
         candidate_helps_recipe_tools_or_qualities(
-            req, who, working_inv, candidate, entry.batch_size,
+            rec.simple_requirements(), who, working_inv, candidate, entry.batch_size,
             total_tool_charges_deficit, need_discrete_tool );
-
-        const auto filter = rec.get_component_filter();
-        if( !filter( candidate ) ) {
-            continue;
-        }
-        for( const std::vector<item_comp> &comp_list : req.get_components() ) {
-            if( comp_list.empty() ||
-                comp_group_satisfied( comp_list, who, working_inv, filter,
-                                      entry.batch_size ) ) {
-                continue;
-            }
-            for( const item_comp &ic : comp_list ) {
-                if( candidate.typeId() == ic.type ) {
-                    total_comp_required += ic.count * entry.batch_size;
-                    matched_comp_filter = filter;
-                    comp_matched = true;
-                    break;
-                }
-            }
-        }
     }
 
-    int comp_deficit = 0;
-    if( comp_matched ) {
-        const int have = existing_component_count(
-                             working_inv, candidate.typeId(), candidate.count_by_charges(),
-                             total_comp_required, matched_comp_filter );
-        comp_deficit = std::max( 0, total_comp_required - have );
-    }
+    const int comp_deficit =
+        candidate_tracked_component_deficit( who, working_inv, candidate, true );
 
     if( candidate.count_by_charges() ) {
         const int wanted = comp_deficit + total_tool_charges_deficit;

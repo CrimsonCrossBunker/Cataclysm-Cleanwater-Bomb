@@ -11,6 +11,7 @@
 #include "avatar.h"
 #include "domains/crafting/build_reqs.h"
 #include "domains/crafting/recipe_tracking.h"
+#include "domains/items/flag.h"
 #include "domains/items/pickup.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
@@ -412,4 +413,73 @@ TEST_CASE( "recipe_tracking_vmenu_priority_quantitative_autopickup_and_craft_cle
 
     ccb::domains::crafting::on_recipe_crafted( you, rec_nailboard, 1 );
     CHECK_FALSE( ccb::domains::crafting::is_recipe_tracked( you, rec_nailboard ) );
+}
+
+TEST_CASE( "recipe_tracking_includes_washable_filthy_components_without_relaxing_crafting",
+           "[recipe][crafting][tracking][autopickup]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    override_option disable_global_ap( "AUTO_PICKUP", "false" );
+
+    avatar &you = get_avatar();
+    map &here = get_map();
+    REQUIRE( you.wear_item( item( itype_id( "debug_backpack" ) ), false ) );
+    you.i_add( item( itype_id( "knife_hunting" ), calendar::turn ) );
+    ccb::domains::crafting::clear_tracked_recipes( you );
+
+    const recipe_id rec_cut( "tshirt_cutting" );
+    REQUIRE( rec_cut.is_valid() );
+    ccb::domains::crafting::track_recipe( you, rec_cut, 1, true );
+
+    item filthy_shirt( itype_id( "longshirt" ), calendar::turn );
+    filthy_shirt.set_flag( flag_FILTHY );
+    item uncurable_filthy_shirt( filthy_shirt );
+    uncurable_filthy_shirt.set_flag( flag_NO_CLEAN );
+    item clean_shirt( itype_id( "longshirt" ), calendar::turn );
+
+    // Actual crafting filter must continue rejecting filthy garments.
+    CHECK_FALSE( rec_cut->get_component_filter()( filthy_shirt ) );
+    CHECK( rec_cut->get_component_filter()( clean_shirt ) );
+
+    temp_crafting_inventory carried;
+    carried.add_all_ref( you );
+
+    // Washable filthy garment is tracked and eligible for quantitative auto-pickup; NO_CLEAN is not.
+    CHECK( ccb::domains::crafting::item_matches_tracked_recipes( you, carried, filthy_shirt ) );
+    CHECK( ccb::domains::crafting::tracked_autopickup_quantity( you, carried, filthy_shirt ) == 1 );
+    CHECK_FALSE( ccb::domains::crafting::item_matches_tracked_recipes(
+                     you, carried, uncurable_filthy_shirt ) );
+    CHECK( ccb::domains::crafting::tracked_autopickup_quantity(
+               you, carried, uncurable_filthy_shirt ) == 0 );
+
+    // Put two filthy shirts on the ground: auto-pickup only takes 1 to fill the washable deficit.
+    const tripoint_bub_ms loot_pos = you.pos_bub() + tripoint::east;
+    here.i_clear( loot_pos );
+    here.add_item( loot_pos, filthy_shirt );
+    here.add_item( loot_pos, filthy_shirt );
+
+    you.setpos( here, loot_pos );
+    Pickup::autopickup( g->runtime(), loot_pos, /*include_rules=*/false );
+    process_activity( you );
+    REQUIRE_FALSE( static_cast<bool>( you.mind().activity ) );
+    CHECK( here.i_at( loot_pos ).size() == 1 );
+
+    // Holding 1 filthy shirt stops tracking further filthy shirts, but still tracks a clean shirt.
+    carried.clear();
+    carried.add_all_ref( you );
+    CHECK_FALSE( ccb::domains::crafting::item_matches_tracked_recipes(
+                     you, carried, filthy_shirt ) );
+    CHECK( ccb::domains::crafting::tracked_autopickup_quantity( you, carried, filthy_shirt ) == 0 );
+    CHECK( ccb::domains::crafting::item_matches_tracked_recipes( you, carried, clean_shirt ) );
+    CHECK( ccb::domains::crafting::tracked_autopickup_quantity( you, carried, clean_shirt ) == 1 );
+
+    // Once a clean shirt is acquired, neither clean nor filthy shirts remain tracked.
+    you.i_add( clean_shirt );
+    carried.clear();
+    carried.add_all_ref( you );
+    CHECK_FALSE( ccb::domains::crafting::item_matches_tracked_recipes( you, carried, clean_shirt ) );
+    CHECK_FALSE( ccb::domains::crafting::item_matches_tracked_recipes(
+                     you, carried, filthy_shirt ) );
+    CHECK( ccb::domains::crafting::tracked_autopickup_quantity( you, carried, clean_shirt ) == 0 );
 }
