@@ -13,6 +13,7 @@
 #include "domains/vehicles/vehicle_part_sprite.h"
 #include "domains/systems/rng.h"
 #include "domains/character/character.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_sleep.h"
 #include "domains/map/clzones.h"
@@ -296,6 +297,34 @@ double slow_turn_threshold_ms()
     return threshold;
 }
 
+void commit_visible_tile_memory( map &here, Character &you, const tripoint_bub_ms &p,
+                                 const std::array<bool, 5> &invisible, bool draw_tiles,
+                                 bool dec_dirty, bool show_ascii_memory )
+{
+    if( !draw_tiles &&
+        ( dec_dirty ||
+          ( show_ascii_memory &&
+            ccb::domains::character::get_memorized_tile(
+                you, here.get_abs( p ) ).symbol == 0 ) ) ) {
+        ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
+    }
+    memorize_terrain_at( here, you, p, invisible );
+    if( dec_dirty ) {
+        ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
+        memorize_furniture_at( here, you, p, invisible );
+        memorize_trap_at( here, you, p, invisible );
+        memorize_part_con_at( here, you, p, invisible );
+        memorize_vpart_at( here, you, p, invisible );
+        ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
+    }
+    if( draw_tiles ) {
+        ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
+    } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
+        const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
+        memorize_ascii_symbol_at( here, you, p, tile );
+    }
+}
+
 bool memorize_level_memory( map &here, Character &you, const visibility_variables &cache,
                             const int z, const int mem_z,
                             const point &min_visible, const point &max_visible )
@@ -343,6 +372,7 @@ bool memorize_level_memory( map &here, Character &you, const visibility_variable
         if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
             return;
         }
+        ccb::domains::items::observe_explored_items_at( you, here, p );
         const bool ter_dirty = ccb::domains::maps::memory_cache_ter_is_dirty( here, p );
         bool dec_dirty = ccb::domains::maps::memory_cache_dec_is_dirty( here, p );
         if( has_vehicles && !dec_dirty && ch.get_veh_in_active_range() &&
@@ -363,28 +393,8 @@ bool memorize_level_memory( map &here, Character &you, const visibility_variable
         for( int i = 0; i < 4; i++ ) {
             invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
         }
-        if( !draw_tiles &&
-            ( dec_dirty ||
-              ( show_ascii_memory &&
-                ccb::domains::character::get_memorized_tile(
-                    you, here.get_abs( p ) ).symbol == 0 ) ) ) {
-            ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
-        }
-        memorize_terrain_at( here, you, p, invisible );
-        if( dec_dirty ) {
-            ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
-            memorize_furniture_at( here, you, p, invisible );
-            memorize_trap_at( here, you, p, invisible );
-            memorize_part_con_at( here, you, p, invisible );
-            memorize_vpart_at( here, you, p, invisible );
-            ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
-        }
-        if( draw_tiles ) {
-            ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
-        } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
-            const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
-            memorize_ascii_symbol_at( here, you, p, tile );
-        }
+        commit_visible_tile_memory( here, you, p, invisible, draw_tiles, dec_dirty,
+                                    show_ascii_memory );
     };
 
     for( int mem_y = min_visible.y; mem_y <= max_visible.y; mem_y++ ) {

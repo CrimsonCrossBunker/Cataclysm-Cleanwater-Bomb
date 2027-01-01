@@ -10,6 +10,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_path.h"
 #include "domains/character/character.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/map/map_items_ops.h"
@@ -49,6 +50,7 @@ void load_map_memory( Character &who )
 void clear_map_memory( Character &who )
 {
     player_session( who ).player_map_memory->clear();
+    ccb::domains::items::clear_explored_item_memory( who );
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         ccb::domains::maps::invalidate_map_memory_cache( who.world()->current_map() );
     }

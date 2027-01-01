@@ -3,9 +3,11 @@
 #define CATA_SRC_SURROUNDINGS_MENU_H
 
 #include <climits>
+#include <list>
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <cstddef>
@@ -15,6 +17,7 @@
 #include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
 #include "domains/systems/enums.h"
+#include "domains/systems/type_id.h"
 #include "legacy_frontends/input/input_context.h"
 #include "domains/map/map_entity_stack.h"
 #include "domains/systems/translations.h"
@@ -82,6 +85,7 @@ class item_tab_data : public tab_data
         std::vector<map_entity_stack<item>*> item_list;
         std::vector<map_entity_stack<item>*> filtered_list;
         std::unordered_set<const map_entity_stack<item>*> tracked_stacks;
+        std::unordered_set<const map_entity_stack<item>*> remembered_stacks;
         map_entity_stack<item> *selected_entry = nullptr;
         int priority_plus_end = -1;
         int priority_minus_start = INT_MAX;
@@ -104,6 +108,9 @@ class item_tab_data : public tab_data
 
     private:
         std::map<std::string, map_entity_stack<item>> items;
+        std::list<item> remembered_prototypes_;
+        std::unordered_map<itype_id, const item *> remembered_proto_by_type_;
+        const item *get_or_create_remembered_prototype( const itype_id &tid );
         void find_nearby_items( const Character &you, map &m );
         void add_item_recursive( std::vector<std::string> &item_order, const item *it,
                                  const tripoint_rel_ms &relative_pos );
@@ -230,6 +237,7 @@ class surroundings_menu : public cataimgui::window
         float get_hotkey_buttons_height( const tab_data *tab );
 
         void update_path_end();
+        bool try_travel_to_selected( bool defer_action, std::optional<view_action> &selection );
         void handle_list_input( const std::string &action );
         std::optional<tripoint_rel_ms> get_selected_pos();
 

@@ -1123,6 +1123,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_entrypoints.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_nav.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_notes.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_search.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\overmap_ui_sidebar.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\panels.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\pet_transfer_ui.cpp" />

@@ -11,6 +11,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_path.h"
 #include "domains/character/character.h"
+#include "domains/items/explored_item_memory.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/debug.h"
