@@ -249,21 +249,17 @@ void verify_helicopter_disembark_reboard( const std::string &heli_id, const unit
         }
     }
     REQUIRE_FALSE( seats.empty() );
-    std::vector<int> test_seats;
-    if( heli_id.find( "helicopter_apache" ) != std::string::npos ) {
-        test_seats = seats;
-    } else {
-        int pilot = seats.front();
-        for( const int s : seats ) {
-            if( part_has_controls_at_mount( *heli, s ) ) {
-                pilot = s;
-                break;
-            }
-        }
-        test_seats.push_back( pilot );
+    if( seats.empty() ) {
+        return;
+    }
+    if( heli_id.find( "helicopter_apache" ) == std::string::npos ) {
+        const auto it = std::find_if( seats.begin(), seats.end(), [&]( const int s ) {
+            return part_has_controls_at_mount( *heli, s );
+        } );
+        seats.assign( 1, it != seats.end() ? *it : seats.front() );
     }
 
-    for( const int seat_idx : test_seats ) {
+    for( const int seat_idx : seats ) {
         const subtile_bfs_state seat_st{ heli->abs_part_pos( seat_idx ), seat_idx };
         const auto exit_p = run_character_vehicle_bfs( here, you, *heli, seat_st, true, 6 );
         const auto gnd_st = find_nearest_ground_state( here, exit_p, seat_st.pos );
