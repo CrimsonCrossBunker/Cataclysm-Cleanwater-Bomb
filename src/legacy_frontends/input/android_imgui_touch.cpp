@@ -4,6 +4,9 @@
 #include <cmath>
 #include <string>
 
+#include "domains/systems/options.h"
+#include "legacy_frontends/legacy_world_globals.h"
+
 namespace android_imgui_touch
 {
 
@@ -13,7 +16,8 @@ bool should_capture( bool new_ui, bool window_shown, std::string_view input_scen
 }
 
 bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
-                           bool touch_scrollable_window, std::string_view input_scene )
+                           bool touch_scrollable_window, std::string_view input_scene,
+                           bool direct_touch_enabled )
 {
     if( !window_shown || input_scene == "gameplay.choose_direction" ) {
         return false;
@@ -21,7 +25,16 @@ bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_t
     if( new_ui ) {
         return true;
     }
-    return !quick_shortcut_touch && touch_scrollable_window;
+    return direct_touch_enabled && !quick_shortcut_touch && touch_scrollable_window;
+}
+
+bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
+                           bool touch_scrollable_window, std::string_view input_scene )
+{
+    const bool direct_touch_enabled =
+        options_manager::get_option<bool>( &get_options(), "ANDROID_IMGUI_TOUCH", false, true );
+    return should_capture_touch( new_ui, window_shown, quick_shortcut_touch,
+                                 touch_scrollable_window, input_scene, direct_touch_enabled );
 }
 
 bool should_emit_double_tap_escape( const bool completed_tap, const bool hit_interactive_item,
