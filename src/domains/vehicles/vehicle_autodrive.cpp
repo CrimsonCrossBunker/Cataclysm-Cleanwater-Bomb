@@ -601,38 +601,55 @@ int compute_paved_corridor_lateral_shift(
     const point lat_step( -fwd_diff.y(), fwd_diff.x() );
     const point mid_pt = project_to<coords::ms>( current_omt ).raw().xy() +
                          point( OMT_SIZE / 2, OMT_SIZE / 2 );
-    int unshifted_hits = 0;
+    const point veh_rel = veh_pos.raw().xy() - mid_pt;
+    const int veh_lat_rel = veh_rel.x * lat_step.x + veh_rel.y * lat_step.y;
     int shifted_sum = 0;
     int shifted_hits = 0;
     int shifted_rows = 0;
+    constexpr int scan_radius = OMT_SIZE + OMT_SIZE / 3;
     for( int fwd_off : {
              0, OMT_SIZE / 2, OMT_SIZE, OMT_SIZE + OMT_SIZE / 2
          } ) {
-        bool row_hit = false;
-        for( int lat = -OMT_SIZE; lat <= OMT_SIZE; ++lat ) {
+        int best_start = 0;
+        int best_end = -1;
+        int best_dist = scan_radius * 2;
+        int run_start = 0;
+        bool in_run = false;
+        for( int lat = -scan_radius; lat <= scan_radius + 1; ++lat ) {
             const point p = mid_pt + fwd_step * fwd_off + lat_step * lat;
             const tripoint_bub_ms bub = here.get_bub( tripoint_abs_ms( p.x, p.y, veh_pos.z() ) );
-            if( !here.inbounds( bub ) || !is_paved( here, bub ) ) {
-                continue;
+            const bool paved = lat <= scan_radius && here.inbounds( bub ) && is_paved( here, bub );
+            if( paved && !in_run ) {
+                run_start = lat;
+                in_run = true;
+            } else if( !paved && in_run ) {
+                const int run_end = lat - 1;
+                const int dist = veh_lat_rel < run_start ? run_start - veh_lat_rel :
+                                 ( veh_lat_rel > run_end ? veh_lat_rel - run_end : 0 );
+                if( ( run_end - run_start + 1 ) >= 2 &&
+                    ( dist < best_dist || ( dist == best_dist &&
+                                            ( run_end - run_start ) > ( best_end - best_start ) ) ) ) {
+                    best_start = run_start;
+                    best_end = run_end;
+                    best_dist = dist;
+                }
+                in_run = false;
             }
-            if( lat >= -OMT_SIZE / 2 && lat < OMT_SIZE / 2 ) {
-                ++unshifted_hits;
-            }
-            shifted_sum += lat;
-            ++shifted_hits;
-            row_hit = true;
         }
-        if( row_hit ) {
+        if( best_end >= best_start ) {
+            shifted_sum += ( best_start + best_end );
+            shifted_hits += 2;
             ++shifted_rows;
         }
     }
-    if( unshifted_hits >= 8 || shifted_hits < 12 || shifted_rows < 2 ) {
+    if( shifted_hits < 4 || shifted_rows < 2 ) {
         return 0;
     }
     const int road_shift = static_cast<int>( std::lround(
                                static_cast<double>( shifted_sum ) / shifted_hits ) );
-    const point veh_rel = veh_pos.raw().xy() - mid_pt;
-    const int veh_lat_rel = veh_rel.x * lat_step.x + veh_rel.y * lat_step.y;
+    if( std::abs( road_shift ) <= 4 ) {
+        return 0;
+    }
     constexpr int max_veh_margin = OMT_SIZE / 2 - 2;
     return std::clamp( road_shift, veh_lat_rel - max_veh_margin, veh_lat_rel + max_veh_margin );
 }
