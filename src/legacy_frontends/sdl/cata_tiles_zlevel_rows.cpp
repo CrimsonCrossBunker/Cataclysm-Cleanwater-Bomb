@@ -22,6 +22,7 @@
 #include "domains/systems/profiling.h"
 #include "domains/worldgen/weather.h"
 #include "game.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
@@ -568,6 +569,9 @@ void cata_tiles::draw_row_tint_overlay( const int cur_zlevel, const int center_z
                                         sprite_command_frame &command_frame, bool &draw_aborted,
                                         std::optional<int> &invalid_silhouette_sprite )
 {
+    if( render25d::capture_is_active() ) {
+        return;
+    }
     if( !command_frame.valid( tileset_ptr ) ) {
         draw_aborted = true;
         return;

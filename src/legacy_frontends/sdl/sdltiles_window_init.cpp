@@ -21,6 +21,7 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/audio/sdlsound.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/render25d/render25d_entry.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
@@ -554,6 +555,7 @@ void WinDestroy()
     imclient.reset();
     shutdown_sound();
     store_tilecontext_safe( nullptr );
+    render25d::teardown();
     sdltiles_3d::on_renderer_destroyed();
     gamepad::quit();
     geometry.reset();

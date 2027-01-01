@@ -21,6 +21,7 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -297,7 +298,11 @@ void cata_tiles::draw_explosion_radial_tiles( const active_explosion_light &blas
         }
         const point scr = player_to_screen( pr.first.xy() );
         const SDL_Rect draw_rect{ scr.x, scr.y, tile_width, tile_height };
-        geometry->rect( renderer, draw_rect, SDL_Color{ s.r, s.g, s.b, s.a } );
+        if( render25d::capture_is_active() ) {
+            render25d::capture_overlay_rect( draw_rect, SDL_Color{ s.r, s.g, s.b, s.a } );
+        } else {
+            geometry->rect( renderer, draw_rect, SDL_Color{ s.r, s.g, s.b, s.a } );
+        }
     }
 }
 

@@ -11,6 +11,7 @@
 #include "domains/systems/loading_ui.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/render25d/render25d_entry.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 
@@ -319,6 +320,7 @@ recipe_result renderer_resource_coordinator::recipe_device_reset()
     if( check_pause_abort() ) {
         return { recipe_outcome::failure };
     }
+    render25d::teardown();
     sdltiles_3d::on_renderer_destroyed();
     reset_context_minimaps();
     if( check_pause_abort() ) {
@@ -427,7 +429,8 @@ bool renderer_resource_coordinator::install_renderer_with_fallback()
         if( check_pause_abort() ) {
             return false;
         }
-        sdltiles_3d::on_renderer_destroyed();
+        render25d::teardown();
+    sdltiles_3d::on_renderer_destroyed();
         if( cata_shader::variant_pass *vp = get_shared_variant_pass() ) {
             vp->release_gpu_resources( true );
         }

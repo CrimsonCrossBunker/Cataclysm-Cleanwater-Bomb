@@ -25,6 +25,7 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/render25d/render25d_entry.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/tileset_bridge.h"
@@ -452,6 +453,18 @@ void draw_terrain_tiled_window( const cata_cursesport::WINDOW *const win )
                                                tilecontext.get() ) ) {
             tilecontext->draw( dest, view_p, width, height, overlay_strings, color_blocks );
         }
+    } else if( get_option<bool>( "RENDER25D_MODERN" ) ) {
+        sdltiles_3d::disable_mouse_capture( renderer.get() );
+        const SDL_FRect dest25d{
+            static_cast<float>( dest.x ),
+            static_cast<float>( dest.y ),
+            static_cast<float>( width ),
+            static_cast<float>( height )
+        };
+        if( !render25d::draw_terrain_window( renderer.get(), dest25d, view_p, tilecontext.get(),
+                                             overlay_strings, color_blocks ) ) {
+            tilecontext->draw( dest, view_p, width, height, overlay_strings, color_blocks );
+        }
     } else {
         sdltiles_3d::disable_mouse_capture( renderer.get() );
         tilecontext->draw( dest, view_p, width, height, overlay_strings, color_blocks );
@@ -671,7 +684,14 @@ bool render_published_gameplay_frame( const bool force_present )
     tilecontext->publish_viewport_geometry( dest, width, height );
     color_block_overlay_container color_blocks;
     std::multimap<point, formatted_text> overlay_strings;
-    if( !tilecontext->draw_from_published_snapshot( dest, width, height, overlay_strings,
+    bool drew = false;
+    if( !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && get_option<bool>( "RENDER25D_MODERN" ) ) {
+        const SDL_FRect dest25d{ static_cast<float>( dest.x ), static_cast<float>( dest.y ),
+                                 static_cast<float>( width ), static_cast<float>( height ) };
+        drew = render25d::draw_published_terrain_window( renderer.get(), dest25d, tilecontext.get(),
+                                                         overlay_strings, color_blocks );
+    }
+    if( !drew && !tilecontext->draw_from_published_snapshot( dest, width, height, overlay_strings,
             color_blocks ) ) {
         return false;
     }

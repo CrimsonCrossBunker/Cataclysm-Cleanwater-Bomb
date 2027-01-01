@@ -4,6 +4,7 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/map/point.h"
 #include "legacy_frontends/curses/cursesport.h"
+#include "legacy_frontends/render25d/render25d_entry.h"
 #include "legacy_frontends/render3d/render3d.h"
 
 #if defined(TILES)
@@ -177,6 +178,7 @@ void disable_mouse_capture( SDL_Renderer *r )
 
 void on_window_focus_lost( SDL_Renderer *r )
 {
+    render25d::cancel_orbit();
     if( get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && render3d::mouse_captured() ) {
         render3d::sync_mouse_capture( r, false );
         request_camera_redraw();
@@ -205,6 +207,10 @@ void redraw_camera_if_due()
 
 bool handle_mouse_motion( const SDL_Event &ev, const SDL_Event &ev_display )
 {
+    if( render25d::handle_orbit_motion( ev.motion.xrel, ev.motion.yrel ) ) {
+        request_camera_redraw();
+        return true;
+    }
     if( get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && render3d::mouse_captured() ) {
         // right-click-toggled mouse look: relative motion steers
         // the 3D camera; do not feed the game's mouseover pipeline
@@ -232,7 +238,13 @@ bool handle_mouse_button_down( SDL_Renderer *r, const Uint8 button )
         }
         return false;
     }
-    return button == SDL_BUTTON_MIDDLE;
+    if( button == SDL_BUTTON_MIDDLE ) {
+        if( render25d::handle_orbit_button( true ) ) {
+            request_camera_redraw();
+        }
+        return true;
+    }
+    return false;
 }
 
 bool handle_mouse_button_up( const Uint8 button )
@@ -243,7 +255,13 @@ bool handle_mouse_button_up( const Uint8 button )
         return get_option<bool>( "RENDER3D_EXPERIMENTAL" ) &&
                ( render3d::available() || render3d::mouse_captured() );
     }
-    return button == SDL_BUTTON_MIDDLE;
+    if( button == SDL_BUTTON_MIDDLE ) {
+        if( render25d::handle_orbit_button( false ) ) {
+            request_camera_redraw();
+        }
+        return true;
+    }
+    return false;
 }
 
 bool handle_mouse_wheel( const float wheel_y )

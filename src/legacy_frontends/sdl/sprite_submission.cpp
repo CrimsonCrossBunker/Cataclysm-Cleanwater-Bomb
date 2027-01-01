@@ -1,6 +1,7 @@
 #include "legacy_frontends/sdl/sprite_submission.h"
 
 #if defined(TILES)
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/output.h"
 
@@ -13,6 +14,9 @@ bool submit_sprite_command( const sprite_draw_command &command, const sprite_ass
     }
     if( !order.accept( command.ticket, current ) ) {
         return false;
+    }
+    if( render25d::capture_is_active() ) {
+        return render25d::capture_submit_sprite( command, binding, height_3d );
     }
     const sprite_geometry_result &geometry = command.geometry;
     SDL_Rect destination{ geometry.destination.origin.x, geometry.destination.origin.y,

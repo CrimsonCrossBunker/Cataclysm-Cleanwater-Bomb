@@ -1,5 +1,6 @@
 #if defined(TILES)
 
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/cata_tiles_internal.h"
 
 #include <algorithm>
@@ -445,6 +446,7 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
     }
 
     const std::string &found_id = res ? res->id() : id;
+    const render25d::scoped_sprite_identity r25d_id( found_id, category, pos.z() );
     if( !tt ) {
         if( category == TILE_CATEGORY::TERRAIN ) {
             bool suppress_lower = false;

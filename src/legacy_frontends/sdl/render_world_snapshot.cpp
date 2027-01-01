@@ -57,6 +57,7 @@
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/render25d/render25d_world_grid.h"
 #include "legacy_frontends/sdl/cata_tiles_snow_water.h"
 #include "legacy_frontends/sdl/cata_tiles_subtile.h"
 #include "legacy_frontends/sdl/cata_tiles_tileset.h"
@@ -777,6 +778,9 @@ void capture_and_publish_render_world_snapshot(
     sort_by_pos( snap.above_shadows );
     sort_by_pos( snap.dynamic_extras );
     sort_by_pos( snap.override_views );
+    if( !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && get_option<bool>( "RENDER25D_MODERN" ) ) {
+        render25d::publish_world_snapshot( here, you, snap.header.ter_view_p );
+    }
     producer.channel.publish();
 }
 

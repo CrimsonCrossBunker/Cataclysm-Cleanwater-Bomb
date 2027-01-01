@@ -16,6 +16,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/profiling.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
@@ -259,8 +260,10 @@ bool cata_tiles::draw_from_published_snapshot(
     {
         SDL_Rect clipRect = { dest.x, dest.y, width, height };
         RenderSetClipRect( renderer, &clipRect );
-        flush_sprite_shader_for_untextured_draw();
-        geometry->rect( renderer, clipRect, SDL_Color{ 0, 0, 0, 255 } );
+        if( !render25d::capture_is_active() ) {
+            flush_sprite_shader_for_untextured_draw();
+            geometry->rect( renderer, clipRect, SDL_Color{ 0, 0, 0, 255 } );
+        }
     }
 
     const tripoint_bub_ms &center = snap.header.center;

@@ -24,6 +24,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/render25d/render25d_capture.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -234,6 +235,7 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         m_cur_bounds = nullptr;
         m_cur_tint_sprites = nullptr;
         if( tileset_ptr->find_tile_type( view.disposition ) ) {
+            const render25d::scoped_entity_context r25d_disp;
             draw_from_id_string( view.disposition, TILE_CATEGORY::NONE, empty_string, p, 0, 0,
                                  lit_level::LIT, false, height_3d );
         }
@@ -345,9 +347,13 @@ void cata_tiles::draw_zlevel_overlay( const tripoint_bub_ms &p, const lit_level 
         fog_color = curses_color_to_SDL( c_dark_gray );
     }
     fog_color.a = fog_alpha;
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
-    geometry->rect( renderer, draw_rect, fog_color );
-    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    if( render25d::capture_is_active() ) {
+        render25d::capture_overlay_rect( draw_rect, fog_color );
+    } else {
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        geometry->rect( renderer, draw_rect, fog_color );
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    }
 }
 
 namespace
@@ -370,6 +376,7 @@ const active_uv_warp *resolve_entity_uv_warp(
 void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoint_bub_ms &p,
                                    lit_level ll, int &height_3d )
 {
+    const render25d::scoped_entity_context r25d_entity;
     const int base_height = height_3d;
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
