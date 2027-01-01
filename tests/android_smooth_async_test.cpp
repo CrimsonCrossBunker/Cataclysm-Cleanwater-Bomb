@@ -410,10 +410,17 @@ TEST_CASE( "stationary_vehicle_walk_keeps_vehicle_locked_to_world_and_avatar_cen
 
     render_world_snapshot moving_snap;
     constexpr std::uint64_t mv_id = 0xCAFEBABEULL;
-    moving_snap.vehicles.emplace( mv_id, render_vehicle_entry{
-        mv_id, tripoint_abs_ms( 11, 10, 0 ), tripoint_abs_ms( 10, 10, 0 ),
-        11.0, 10.0, 10.0, 10.0, true, false
-    } );
+    render_vehicle_entry mv_veh;
+    mv_veh.stable_id = mv_id;
+    mv_veh.abs_pos = tripoint_abs_ms( 11, 10, 0 );
+    mv_veh.prev_abs_pos = tripoint_abs_ms( 10, 10, 0 );
+    mv_veh.exact_x = 11.0;
+    mv_veh.exact_y = 10.0;
+    mv_veh.prev_exact_x = 10.0;
+    mv_veh.prev_exact_y = 10.0;
+    mv_veh.is_player_vehicle = true;
+    mv_veh.is_subtile = false;
+    moving_snap.vehicles.emplace( mv_id, std::move( mv_veh ) );
     render_creature_entry rider;
     rider.stable_id = 2002ULL;
     rider.bub_pos = tripoint_bub_ms( 11, 10, 0 );

@@ -138,7 +138,8 @@ struct RenderVehicleEntry {
     double face_deg = 0.0;
     double prev_face_deg = 0.0;
     std::uint64_t render_revision = 0;
-    std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan> render_plan;
+    std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan> render_plan =
+        nullptr;
     bool is_player_vehicle = false;
     bool player_inside = false;
     bool is_subtile = false;
