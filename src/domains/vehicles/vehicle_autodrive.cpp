@@ -433,7 +433,8 @@ bool vehicle::autodrive_controller::has_creature_hazard_near(
 
 bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) const
 {
-    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ||
+        data.view_bounds.p_max.x <= data.view_bounds.p_min.x ) {
         return false;
     }
     const tripoint_bub_ms veh_pos = driven_veh.pos_bub( here );
@@ -441,14 +442,15 @@ bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) co
     constexpr int scan_radius = 24;
     for( int ox = -scan_radius; ox <= scan_radius; ++ox ) {
         for( int oy = -scan_radius; oy <= scan_radius; ++oy ) {
-            const tripoint_bub_ms p = data.adjust_z( here, veh_pos + point_rel_ms( ox, oy ) );
-            const Creature *critter = creatures.creature_at( p, true );
-            if( critter == nullptr || critter == &driver ||
-                critter->get_size() == creature_size::tiny || !driver.sees( here, *critter ) ) {
+            const tripoint_bub_ms raw_p = veh_pos + point_rel_ms( ox, oy );
+            const point view_pt = data.to_view( here, raw_p );
+            if( !data.view_bounds.contains( view_pt ) || data.is_dynamic_hazard[view_pt] ) {
                 continue;
             }
-            const point view_pt = data.to_view( here, p );
-            if( data.view_bounds.contains( view_pt ) && !data.is_dynamic_hazard[view_pt] ) {
+            const tripoint_bub_ms p = data.adjust_z( here, raw_p );
+            const Creature *critter = creatures.creature_at( p, true );
+            if( critter != nullptr && critter != &driver &&
+                critter->get_size() != creature_size::tiny && driver.sees( here, *critter ) ) {
                 return true;
             }
         }

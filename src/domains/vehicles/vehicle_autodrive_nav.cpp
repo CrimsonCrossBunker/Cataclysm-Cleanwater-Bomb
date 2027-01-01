@@ -772,11 +772,9 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         data.current_omt = current_omt;
         data.next_omt = next_omt;
         data.next_next_omt = next_next_omt;
-
         for( orientation dir : all_orientations() ) {
             data.profile( dir ) = compute_profile( here, dir );
         }
-
         // initialize navigation data (obstacles first so surface sampling skips blocked tiles)
         data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh, here );
         data.water_ok = driven_veh.can_float( here );
@@ -792,8 +790,10 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         data.need_dynamic_replan = false;
         data.recovery_clear_turns = 0;
         data.path.clear();
-    } else if( data.need_dynamic_replan ) {
+    } else if( data.need_dynamic_replan || has_untracked_creature_ahead( here ) ) {
         refresh_dynamic_obstacles( here );
         data.need_dynamic_replan = false;
+        data.path.clear();
+        in_greedy_mode = false;
     }
 }

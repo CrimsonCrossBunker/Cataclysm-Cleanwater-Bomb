@@ -409,11 +409,6 @@ bool vehicle::autodrive_controller::check_greedy_mode()
 
 std::optional<navigation_step> vehicle::autodrive_controller::compute_next_step( map &here )
 {
-    if( !data.need_dynamic_replan && has_untracked_creature_ahead( here ) ) {
-        data.need_dynamic_replan = true;
-        data.path.clear();
-        in_greedy_mode = false;
-    }
     precompute_data( here );
     const tripoint_abs_ms veh_pos = driven_veh.pos_abs();
     const bool had_cached_path = !data.path.empty();
