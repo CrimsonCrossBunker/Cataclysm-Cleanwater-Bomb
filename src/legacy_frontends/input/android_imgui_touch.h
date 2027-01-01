@@ -10,6 +10,9 @@ namespace android_imgui_touch
 bool should_capture( bool new_ui, bool window_shown, std::string_view input_scene );
 bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
                            bool touch_scrollable_window, std::string_view input_scene );
+bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_touch,
+                           bool touch_scrollable_window, std::string_view input_scene,
+                           bool direct_touch_enabled );
 bool should_emit_double_tap_escape( bool completed_tap, bool hit_interactive_item,
                                     std::uint32_t last_tap_ms, std::uint32_t tap_ms,
                                     std::uint32_t initial_delay_ms );
