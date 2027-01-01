@@ -416,8 +416,8 @@ smooth_lightmap::fill_status smooth_lightmap::fill_from_snapshot(
     const smooth_lighting::lightmap_fill_settings &padded_settings,
     const int min_z, const int max_z, int *out_filled_layers )
 {
-    const auto slice_covers = []( const render_light_z_slice &slice,
-                                  const smooth_lighting::lightmap_fill_settings &s ) {
+    const auto slice_covers = []( const render_light_z_slice & slice,
+    const smooth_lighting::lightmap_fill_settings & s ) {
         return slice.encoded && slice.texels &&
                slice.encoded_settings.same_non_area( s ) &&
                smooth_lighting::area_covers( slice.encoded_settings.area, s.area );

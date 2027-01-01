@@ -491,7 +491,7 @@ std::array<lit_vertex, 4> lit_quad( const lit_quad_params &p )
         const float dx = x - cx;
         const float dy = y - cy;
         if( has_arbitrary_angle ) {
-            return std::array<float, 2> { cx + dx * cs - dy * sn, cy + dx * sn + dy * cs };
+            return std::array<float, 2> { cx + dx *cs - dy * sn, cy + dx *sn + dy * cs };
         }
         switch( p.turn ) {
             case quarter_turn::clockwise:

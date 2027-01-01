@@ -257,7 +257,7 @@ void verify_multideck_box_isolation( map &here )
     CHECK( plan->min_deck == 0 );
     CHECK( plan->max_deck == 1 );
     const auto has_box = []( const std::vector<rp::render_mount_box> &boxes,
-                             const int lvl, const point_rel_ms &m ) {
+    const int lvl, const point_rel_ms & m ) {
         return std::any_of( boxes.begin(), boxes.end(),
         [lvl, &m]( const rp::render_mount_box & b ) {
             return b.mount_level == lvl && b.mount == m;

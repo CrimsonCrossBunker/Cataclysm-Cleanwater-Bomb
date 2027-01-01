@@ -698,8 +698,8 @@ vehicle::get_render_plan() const
     const std::uint64_t next_seq = prev_rev < UINT64_MAX ? prev_rev + 1 : UINT64_MAX;
     const std::uint64_t effective_rev = std::max( render_revision, next_seq );
     cached_render_plan_seq_ = effective_rev;
-    auto mutable_plan = std::const_pointer_cast<
-                        ccb::domains::vehicles::render_plan::vehicle_render_plan>( built );
+    auto mutable_plan = std::const_pointer_cast <
+                        ccb::domains::vehicles::render_plan::vehicle_render_plan > ( built );
     mutable_plan->revision = effective_rev;
     cached_render_plan_ = std::move( built );
     cached_render_plan_fingerprint_ = fp;

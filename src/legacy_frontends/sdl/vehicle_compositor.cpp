@@ -69,10 +69,10 @@ clip_poly clip_poly_halfplane( const clip_poly &in, DistFn dist_fn )
                             ? std::clamp( prev_d / denom, 0.0f, 1.0f ) : 0.0f;
             if( out.count < static_cast<int>( out.verts.size() ) ) {
                 out.verts[static_cast<std::size_t>( out.count++ )] = clip_vert{
-                    prev.wx + ( cur.wx - prev.wx ) * t,
-                    prev.wy + ( cur.wy - prev.wy ) * t,
-                    prev.u + ( cur.u - prev.u ) * t,
-                    prev.v + ( cur.v - prev.v ) * t
+                    prev.wx + ( cur.wx - prev.wx ) *t,
+                    prev.wy + ( cur.wy - prev.wy ) *t,
+                    prev.u + ( cur.u - prev.u ) *t,
+                    prev.v + ( cur.v - prev.v ) *t
                 };
             }
         }
@@ -141,8 +141,8 @@ SDL_FPoint world_to_screen_point(
     const float half_w = static_cast<float>( view.tile_width ) * 0.5f;
     const float qtr_w = static_cast<float>( view.tile_width ) * 0.25f;
     return SDL_FPoint{
-        ground_x + ( mx + my ) * half_w + static_cast<float>( veh_smooth_off.x ),
-        ground_y + ( my - mx ) * qtr_w + static_cast<float>( veh_smooth_off.y - view.z_shift_px )
+        ground_x + ( mx + my ) *half_w + static_cast<float>( veh_smooth_off.x ),
+        ground_y + ( my - mx ) *qtr_w + static_cast<float>( veh_smooth_off.y - view.z_shift_px )
     };
 }
 

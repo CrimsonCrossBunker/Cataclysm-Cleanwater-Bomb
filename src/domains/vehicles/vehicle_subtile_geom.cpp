@@ -650,13 +650,16 @@ std::vector<vehicle_part_sprite> build_subtile_sprites( const vehicle &veh,
 
     std::shared_ptr<const rp::vehicle_render_plan> plan;
     const auto lookup_roof_mask = [&]( const int part_index ) -> std::uint8_t {
-        if( !plan ) {
+        if( !plan )
+        {
             plan = veh.get_render_plan();
         }
-        if( !plan ) {
+        if( !plan )
+        {
             return 0;
         }
-        for( const rp::render_part_item &item : plan->items ) {
+        for( const rp::render_part_item &item : plan->items )
+        {
             if( item.part_index == part_index ) {
                 return item.roof_neighbor_mask;
             }

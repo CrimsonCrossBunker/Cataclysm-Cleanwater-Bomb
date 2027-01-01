@@ -187,8 +187,8 @@ SDL_FColor floor_backdrop_fcolor( const RGBColor &base, const lit_level ll )
         alpha = 220.0f / 255.0f;
     }
     return SDL_FColor{
-        ( base.r / 255.0f ) * scale, ( base.g / 255.0f ) * scale,
-        ( base.b / 255.0f ) * scale, alpha
+        ( base.r / 255.0f ) *scale, ( base.g / 255.0f ) *scale,
+        ( base.b / 255.0f ) *scale, alpha
     };
 }
 
@@ -253,7 +253,7 @@ void render_stage1_floor_backdrops(
         const float sn = static_cast<float>( std::sin( rad ) );
         const SDL_FColor col = floor_backdrop_fcolor( backdrop, it.src->ll );
         const auto mk = [&]( const float lx, const float ly ) -> SDL_Vertex {
-            return { { cx + lx * cs - ly * sn, cy + lx * sn + ly * cs }, col, { 0.0f, 0.0f } };
+            return { { cx + lx *cs - ly * sn, cy + lx *sn + ly * cs }, col, { 0.0f, 0.0f } };
         };
         const std::array<SDL_Vertex, 4> verts = {
             mk( -hw, -hh ), mk( hw, -hh ), mk( hw, hh ), mk( -hw, hh )

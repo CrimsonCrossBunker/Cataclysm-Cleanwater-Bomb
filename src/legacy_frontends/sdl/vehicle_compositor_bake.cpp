@@ -77,7 +77,9 @@ template<typename PredFn>
 std::optional<std::string> find_vpart_prefixed_match(
     const std::string &id_str, const std::string &variant, PredFn pred )
 {
-    for( const char *prefix : { "vp_subtile_", "vp_" } ) {
+    for( const char *prefix : {
+             "vp_subtile_", "vp_"
+         } ) {
         std::string chunk = variant;
         const std::string base = prefix + id_str;
         while( !chunk.empty() ) {
@@ -719,7 +721,7 @@ bool vehicle_compositor::bake_vehicle_deck(
         : std::nullopt;
     const auto bake_layer = [&]( SDL_Texture_Ptr & dst, const std::vector<baked_draw_cmd> &list,
                                  const std::optional<RGBColor> &bg = std::nullopt,
-                                 const std::vector<SDL_FRect> *rects = nullptr ) {
+    const std::vector<SDL_FRect> *rects = nullptr ) {
         return render_command_list_to_target(
                    renderer, dst, quarantine_, layout.canvas_w, layout.canvas_h, list, bg, rects );
     };

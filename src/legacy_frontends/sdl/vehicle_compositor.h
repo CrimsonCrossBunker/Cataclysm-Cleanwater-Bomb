@@ -194,9 +194,9 @@ class vehicle_compositor
             const ccb::domains::vehicles::render_plan::vehicle_render_plan &plan,
             vehicle_composite_slot &slot );
 
-        using slot_map_t = std::unordered_map<
+        using slot_map_t = std::unordered_map <
                            vehicle_composite_key, vehicle_composite_slot,
-                           vehicle_composite_key_hash>;
+                           vehicle_composite_key_hash >;
         slot_map_t slots_;
         // Points each (stable_id, deck) to the key active in the current frame.
         std::unordered_map<veh_deck_id, vehicle_composite_key, veh_deck_id_hash> active_keys_;

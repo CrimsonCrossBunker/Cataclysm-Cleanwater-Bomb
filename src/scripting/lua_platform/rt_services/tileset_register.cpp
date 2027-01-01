@@ -585,12 +585,12 @@ void read_atlas_tiles_and_ascii(
 {
     read_optional_table_array( descriptor, "tiles", "Lua-first tileset atlas tiles",
                                "Lua-first tileset atlas tiles must contain tables", 65536,
-                               result.spec_version < 2, result.tiles, []( const sol::table & t ) {
+    result.spec_version < 2, result.tiles, []( const sol::table & t ) {
         return platform_tileset_tile( t, false );
     } );
     read_optional_table_array( descriptor, "ascii", "Lua-first tileset ascii",
                                "Lua-first tileset ascii must contain tables", 256,
-                               false, result.ascii, []( const sol::table & t ) {
+    false, result.ascii, []( const sol::table & t ) {
         return platform_tileset_ascii( t );
     } );
 }
@@ -609,7 +609,7 @@ mod_tileset_atlas_definition platform_tileset_atlas(
     "Lua-first tileset atlas" );
     mod_tileset_atlas_definition result;
     const auto read_int = [&]( const char *key, const std::int64_t def,
-                               const std::int64_t lo, const std::int64_t hi ) {
+    const std::int64_t lo, const std::int64_t hi ) {
         return static_cast<int>( platform_tileset_integer( descriptor, key, def, lo, hi ) );
     };
     result.spec_version = read_int( "spec_version", 1, 1, 100 );

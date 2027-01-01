@@ -150,7 +150,7 @@ void build_default_item_highlight(
     const SDL_Surface_Ptr surface = create_surface_32( ts.get_tile_width(), ts.get_tile_height() );
     cata_assert( surface );
     throwErrorIf( FillRect( surface, nullptr, MapRGBA( surface, 0, 0, 127,
-            highlight_alpha ) ) != 0, "SDL_FillRect failed" );
+                            highlight_alpha ) ) != 0, "SDL_FillRect failed" );
     cata_assert( idx >= 0 && idx < static_cast<int>( cand_normal.size() ) );
     cand_normal[idx] = texture(
                            gate_fn( CreateTextureFromSurface( renderer, surface ) ),
@@ -382,12 +382,13 @@ void sample_vehicle_floor_backdrop( tileset &ts )
         }
     };
     const auto try_list = [&]( const weighted_int_list<std::vector<int>> &wl ) -> bool {
-        for( const auto &[sprites, weight] : wl ) {
+        for( const auto &[sprites, weight] : wl )
+        {
             ( void )weight;
             for( const int spr : sprites ) {
                 const SDL_Surface *s =
-                    spr >= 0 ? ts.get_vehicle_source_surface( static_cast<size_t>( spr ) )
-                    : nullptr;
+                spr >= 0 ? ts.get_vehicle_source_surface( static_cast<size_t>( spr ) )
+                : nullptr;
                 if( const std::optional<RGBColor> col = sample_surface_backdrop_color( s ) ) {
                     ts.set_vehicle_floor_backdrop_color( *col );
                     return true;

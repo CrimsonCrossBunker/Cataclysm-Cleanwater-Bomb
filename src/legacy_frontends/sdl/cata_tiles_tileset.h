@@ -66,7 +66,7 @@ class tileset
         std::unordered_map<size_t, SDL_Surface_Ptr> vehicle_source_surfaces;
         RGBColor vehicle_floor_backdrop_color{ 52, 56, 62, 255 };
         using masked_tint_key = std::tuple<size_t, std::optional<size_t>, std::optional<uint32_t>,
-                                           std::optional<uint32_t>, bool>;
+              std::optional<uint32_t>, bool>;
         mutable std::map<masked_tint_key, texture> masked_tinted_tile_values;
 
         // State-based UV modifiers (index 0 = highest priority).

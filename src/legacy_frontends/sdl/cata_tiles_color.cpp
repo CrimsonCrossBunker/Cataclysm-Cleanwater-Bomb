@@ -397,7 +397,8 @@ const texture *tileset::get_masked_tinted_tile(
         return nullptr;
     }
     SetTextureBlendMode( tex_ptr, SDL_BLENDMODE_BLEND );
-    const SDL_Rect opaque = emissive_only ? SDL_Rect{ 0, 0, w, h } : base_tex->get_opaque_rect();
+    const SDL_Rect opaque = emissive_only ? SDL_Rect{ 0, 0, w, h } :
+                            base_tex->get_opaque_rect();
     texture baked( tex_ptr, SDL_Rect{ 0, 0, w, h }, opaque, base_tex->get_alpha_profile_3d() );
     const auto inserted = masked_tinted_tile_values.emplace( key, std::move( baked ) );
     return &inserted.first->second;
