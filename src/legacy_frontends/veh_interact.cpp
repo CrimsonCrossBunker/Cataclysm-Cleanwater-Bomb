@@ -273,6 +273,7 @@ veh_interact::veh_interact( map &here, vehicle &veh, const point_rel_ms &p )
 {
     if( veh.is_subtile() ) {
         main_context.register_action( "TOGGLE_VEHICLE_PREVIEW_GRID" );
+        main_context.register_action( "TOGGLE_VEHICLE_PREVIEW_ANCHORS" );
     }
     main_context.register_directions();
     main_context.register_action( "QUIT" );

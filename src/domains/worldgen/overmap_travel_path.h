@@ -14,7 +14,9 @@ namespace ccb::domains::worldgen
 
 bool is_overmap_travel_direct( const Character &who ) noexcept;
 bool is_overmap_travel_driving( const Character &who ) noexcept;
+bool is_overmap_travel_avoid_cities( const Character &who ) noexcept;
 void set_overmap_travel_metadata( Character &who, bool direct, bool driving );
+void set_overmap_travel_avoid_cities( Character &who, bool avoid_cities );
 
 bool is_controlling_vehicle_for_overmap_travel( const Character &who ) noexcept;
 

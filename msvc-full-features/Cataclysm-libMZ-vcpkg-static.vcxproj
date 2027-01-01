@@ -723,6 +723,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_appliance_prompts.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_control.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_corridor.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_nav.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_cargo_tanks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_construct_parts.cpp" />
@@ -1251,6 +1252,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_touch.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_event_pump.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_input_polling.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_keychar_combo.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_overmap_draw.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_present.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_progress_overlay.cpp" />

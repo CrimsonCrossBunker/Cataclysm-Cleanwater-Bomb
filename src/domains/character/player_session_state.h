@@ -102,6 +102,7 @@ struct PlayerSessionState {
     bool dialogue_by_radio = false;
     bool overmap_travel_direct = false;
     bool overmap_travel_driving = false;
+    bool overmap_travel_avoid_cities = false;
     std::string dialogue_remote_name;
     std::string preferred_aiming_mode;
 

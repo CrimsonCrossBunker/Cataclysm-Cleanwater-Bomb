@@ -159,7 +159,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_vehicle_preview( const catacurses::window &w_disp, const vehicle &veh,
                                    const point_rel_ms &cursor_vp_mount, int &cpart,
                                    const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection = std::nullopt,
-                                   int deck = 0, bool coarse = false );
+                                   int deck = 0, bool coarse = false, bool show_anchors = true );
         std::optional<point_rel_ms> vehicle_preview_click_delta(
             const catacurses::window &w_disp, const vehicle &veh, const point &coord_px,
             bool coarse = false );
@@ -351,7 +351,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
             const catacurses::window &w_disp, const vehicle &veh,
             const point_rel_ms &cursor_vp_mount, int &cpart,
             const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, int deck,
-            const point &win_px_beg, const point &win_px_size, bool coarse );
+            const point &win_px_beg, const point &win_px_size, bool coarse, bool show_anchors );
         bool defer_or_offset_subtile_critter( const render_world_snapshot &snap, const tripoint_bub_ms &p,
                                               lit_level ll, int height_3d,
                                               const std::array<bool, 5> &invisible, point &off );

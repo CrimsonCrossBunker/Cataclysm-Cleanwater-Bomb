@@ -58,6 +58,8 @@ keybindings_ui::keybindings_ui( bool permit_execute_action,
     legend.push_back( colorize( _( "Keybinding active globally are colored like this." ),
                                 global_key ) );
     legend.push_back( colorize( _( "* User customized" ), global_key ) );
+    legend.emplace_back(
+        _( "Modifier combos such as Ctrl+, Alt+, and Ctrl+Shift+ can be bound directly." ) );
     if( permit_execute_action ) {
         legend.push_back( string_format(
                               _( "Press %c to execute action\n" ),
@@ -93,7 +95,8 @@ cataimgui::bounds keybindings_ui::get_bounds()
     }
 #endif
     return { -1.f, -1.f, float( str_width_to_pixels( width ) ),
-             float( str_height_to_pixels( TERMY ) ) };
+             float( str_height_to_pixels( TERMY ) )
+           };
 }
 
 void keybindings_ui::draw_table_row( const std::string &action_id, int i )
@@ -106,7 +109,7 @@ void keybindings_ui::draw_table_row( const std::string &action_id, int i )
             action_id, ctxt->category, &overwrite_default );
     bool basic_overwrite_default = false;
     const action_attributes &basic_attributes = inp_mngr.get_action_attributes(
-            action_id, ctxt->category, &basic_overwrite_default, true );
+                action_id, ctxt->category, &basic_overwrite_default, true );
     const bool customized_keybinding = overwrite_default != basic_overwrite_default
                                        || attributes.input_events != basic_attributes.input_events;
 
@@ -194,13 +197,18 @@ void keybindings_ui::draw_controls()
     }
     if( ImGui::BeginTable( "KB_KEYS", 4, ImGuiTableFlags_ScrollY ) ) {
         const float one_char_width = ImGui::CalcTextSize( "M" ).x;
-        ImGui::TableSetupColumn( "##invlet", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+        ImGui::TableSetupColumn( "##invlet",
+                                 ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
                                  one_char_width );
-        ImGui::TableSetupColumn( "##modified", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+        ImGui::TableSetupColumn( "##modified",
+                                 ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
                                  one_char_width );
-        ImGui::TableSetupColumn( "Action Name", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_NoSort );
-        const float keys_col_width = str_width_to_pixels( width ) - str_width_to_pixels( TERMX >= 100 ? 62 : 52 );
-        ImGui::TableSetupColumn( "Assigned Key(s)", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
+        ImGui::TableSetupColumn( "Action Name",
+                                 ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_NoSort );
+        const float keys_col_width = str_width_to_pixels( width ) - str_width_to_pixels(
+                                         TERMX >= 100 ? 62 : 52 );
+        ImGui::TableSetupColumn( "Assigned Key(s)",
+                                 ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort,
                                  keys_col_width );
         const float row_height = ImGui::GetTextLineHeightWithSpacing();
         cataimgui::set_scroll( keybinds_scroll );
@@ -235,7 +243,8 @@ bool keybindings_ui::handle_imgui_drag( const cata::ui::profile &profile )
     const ImVec2 distance( io.MousePos.x - imgui_drag_start.x,
                            io.MousePos.y - imgui_drag_start.y );
     const bool moved = std::hypot( distance.x, distance.y ) > profile.frame_padding_x;
-    if( ImGui::IsMouseDown( ImGuiMouseButton_Left ) && std::abs( distance.y ) > std::abs( distance.x ) ) {
+    if( ImGui::IsMouseDown( ImGuiMouseButton_Left ) &&
+        std::abs( distance.y ) > std::abs( distance.x ) ) {
         const float delta_y = io.MousePos.y - imgui_drag_last.y;
         ImGui::SetScrollY( ImGui::GetScrollY() - delta_y );
     }
@@ -263,7 +272,7 @@ void draw_adaptive_kb_search_header(
     const float search_width = std::max(
                                    1.0F,
                                    std::min( profile.width_wide,
-                                       ImGui::GetContentRegionAvail().x - clear_width - profile.item_spacing_x ) );
+                                           ImGui::GetContentRegionAvail().x - clear_width - profile.item_spacing_x ) );
     if( ImGui::Button( search_label.c_str(), ImVec2( search_width, profile.row_compact ) ) ) {
         imgui_actions.push_back( { keybindings_action_type::search } );
     }
@@ -336,7 +345,7 @@ void keybindings_ui::draw_adaptive_table(
                 action_id, ctxt->category, &overwrite_default );
         bool basic_overwrite_default = false;
         const action_attributes &basic_attributes = inp_mngr.get_action_attributes(
-                action_id, ctxt->category, &basic_overwrite_default, true );
+                    action_id, ctxt->category, &basic_overwrite_default, true );
         const bool customized = overwrite_default != basic_overwrite_default ||
                                 attributes.input_events != basic_attributes.input_events;
         const bool selected = static_cast<int>( index ) == imgui_selected_row;
@@ -372,9 +381,12 @@ void keybindings_ui::draw_controls_adaptive()
         cataimgui::PushGuiFontScaled( profile.text_scale );
     }
     ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, profile.corner_radius );
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( profile.frame_padding_x, profile.frame_padding_y ) );
-    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( profile.item_spacing_x, profile.item_spacing_y ) );
-    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( edge_padding, profile.frame_padding_y * 1.5F ) );
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( profile.frame_padding_x,
+                         profile.frame_padding_y ) );
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( profile.item_spacing_x,
+                         profile.item_spacing_y ) );
+    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( edge_padding,
+                         profile.frame_padding_y * 1.5F ) );
     ImGui::PushStyleColor( ImGuiCol_ChildBg, ImVec4( 0.035F, 0.050F, 0.062F, 1.0F ) );
     ImGui::PushStyleColor( ImGuiCol_Border, ImVec4( 0.22F, 0.36F, 0.40F, 0.78F ) );
     ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.065F, 0.085F, 0.105F, 1.0F ) );

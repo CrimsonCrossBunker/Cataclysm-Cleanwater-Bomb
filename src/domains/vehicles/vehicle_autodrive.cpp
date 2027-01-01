@@ -4,8 +4,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 
 #include "domains/systems/coordinates.h"
@@ -13,9 +16,12 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
 #include "domains/map/field.h" // IWYU pragma: keep
+#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/mdarray.h"
 #include "domains/map/point.h"
+#include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
@@ -24,6 +30,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_subtile.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_autodrive_internal.h"
 
 /*
@@ -147,7 +155,8 @@ bool air_autodrive_allows( map &here, const tripoint_bub_ms &pt )
         return false;
     }
 
-    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() || ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
+    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() ||
+        ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
         return false;
     }
 
@@ -185,7 +194,7 @@ orientation normalize_orientation( int steering_turns )
 orientation to_orientation( units::angle angle )
 {
     return normalize_orientation( std::lround( units::to_degrees(
-                angle ) / TURNING_INCREMENT ) );
+                                      angle ) / TURNING_INCREMENT ) );
 }
 
 std::string to_string( orientation dir )
@@ -302,7 +311,7 @@ orientation approx_orientation( int dx, int dy )
             for( int i = 0; i <  table_size; i++ )
             {
                 table[i] = to_orientation( units::from_radians( std::atan( 1.0 * i /
-                    ( table_size - 1 ) ) ) );
+                                           ( table_size - 1 ) ) ) );
             }
             return table;
         }();
@@ -364,8 +373,226 @@ navigation_node make_start_node( const node_address &start, const vehicle &drive
     ret.tileray_steps = driven_veh.face.get_steps();
     ret.speed = driven_veh.velocity;
     ret.target_speed_tps = 0;
+    ret.last_steer = 0;
     ret.is_goal = false;
     return ret;
+}
+
+namespace
+{
+struct deck_hull_obb {
+    int mount_level = 0;
+    ccb::domains::vehicles::subtile::obb_2d box;
+};
+
+std::vector<deck_hull_obb> compute_subtile_hull_obbs( const vehicle &veh,
+        const point_rel_ms &pivot, const units::angle &dir, const point &world_base )
+{
+    struct deck_bounds {
+        double min_x = 0.0;
+        double max_x = 0.0;
+        double min_y = 0.0;
+        double max_y = 0.0;
+        bool initialized = false;
+    };
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    std::map<int, deck_bounds> by_level;
+    for( const vehicle_part &part : veh.parts ) {
+        if( part.removed || part.is_fake || part.info().has_flag( VPFLAG_ROTOR ) ) {
+            continue;
+        }
+        const point eff_sz = veh.effective_sub_size( part );
+        const double cx = static_cast<double>( part.mount.x() ) * inv_scale;
+        const double cy = static_cast<double>( part.mount.y() ) * inv_scale;
+        const double hx = 0.5 * std::max( 1, eff_sz.x ) * inv_scale;
+        const double hy = 0.5 * std::max( 1, eff_sz.y ) * inv_scale;
+        deck_bounds &b = by_level[part.mount_level];
+        if( !b.initialized ) {
+            b = { cx - hx, cx + hx, cy - hy, cy + hy, true };
+        } else {
+            b.min_x = std::min( b.min_x, cx - hx );
+            b.max_x = std::max( b.max_x, cx + hx );
+            b.min_y = std::min( b.min_y, cy - hy );
+            b.max_y = std::max( b.max_y, cy + hy );
+        }
+    }
+    const double cos_a = units::cos( dir );
+    const double sin_a = units::sin( dir );
+    std::vector<deck_hull_obb> out;
+    for( const auto &[level, b] : by_level ) {
+        if( !b.initialized ) {
+            continue;
+        }
+        const double lcx = 0.5 * ( b.min_x + b.max_x ) - static_cast<double>( pivot.x() ) * inv_scale;
+        const double lcy = 0.5 * ( b.min_y + b.max_y ) - static_cast<double>( pivot.y() ) * inv_scale;
+        out.push_back( { level, { static_cast<double>( world_base.x ) + lcx * cos_a - lcy * sin_a,
+                                  static_cast<double>( world_base.y ) + lcx * sin_a + lcy * cos_a,
+                                  cos_a, sin_a, -sin_a, cos_a,
+                                  0.5 * ( b.max_x - b.min_x ), 0.5 * ( b.max_y - b.min_y )
+                                } } );
+    }
+    return out;
+}
+} // namespace
+
+std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
+        const point_rel_ms &pivot, const units::angle &dir )
+{
+    std::unordered_set<point_rel_ms> unique_tiles;
+    for( const deck_hull_obb &hull : compute_subtile_hull_obbs( veh, pivot, dir, point::zero ) ) {
+        const auto &box = hull.box;
+        const double ex = std::abs( box.ux ) * box.hx + std::abs( box.vx ) * box.hy;
+        const double ey = std::abs( box.uy ) * box.hx + std::abs( box.vy ) * box.hy;
+        const int tx_min = static_cast<int>( std::floor( box.cx - ex - 0.5 ) );
+        const int tx_max = static_cast<int>( std::ceil( box.cx + ex + 0.5 ) );
+        const int ty_min = static_cast<int>( std::floor( box.cy - ey - 0.5 ) );
+        const int ty_max = static_cast<int>( std::ceil( box.cy + ey + 0.5 ) );
+        for( int ty = ty_min; ty <= ty_max; ++ty ) {
+            for( int tx = tx_min; tx <= tx_max; ++tx ) {
+                if( ccb::domains::vehicles::subtile::obb_overlaps_tile( box, tripoint_abs_ms( tx, ty, 0 ) ) ) {
+                    unique_tiles.emplace( tx, ty );
+                }
+            }
+        }
+    }
+    const tileray tdir( dir );
+    for( int part_num : veh.rotors ) {
+        const vehicle_part &part = veh.part( part_num );
+        const int radius = ( part.info().rotor_info->rotor_diameter + 1 ) / 2;
+        if( radius <= 0 ) {
+            continue;
+        }
+        tripoint_rel_ms pos;
+        ccb::domains::vehicles::topology::coord_translate( veh, tdir, pivot, part.mount, pos );
+        for( tripoint_rel_ms pt : points_in_radius( pos, radius ) ) {
+            unique_tiles.insert( pt.xy() );
+        }
+    }
+    return { unique_tiles.begin(), unique_tiles.end() };
+}
+
+point_rel_ms compute_subtile_turn_shift( const vehicle &veh, map &here,
+        orientation turn_dir, point_rel_ms &out_next_pivot )
+{
+    const units::angle cur_rot = veh.pivot_rotation[0];
+    const units::angle next_dir = to_angle( turn_dir );
+    out_next_pivot = ( next_dir == cur_rot )
+                     ? veh.pivot_anchor[0]
+                     : ccb::domains::vehicles::kinematics::pivot_point( veh, here );
+    tripoint_rel_ms pivot_disp;
+    ccb::domains::vehicles::topology::coord_translate(
+        veh, cur_rot, out_next_pivot, veh.pivot_anchor[0], pivot_disp );
+    return pivot_disp.xy();
+}
+
+int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right_lane_bias )
+{
+    if( ys.empty() ) {
+        return mid_y;
+    }
+    struct lane_acc {
+        int sum = 0;
+        int cnt = 0;
+        void add( int y ) {
+            sum += y;
+            ++cnt;
+        }
+    };
+    const std::unordered_set<int> y_set( ys.begin(), ys.end() );
+    std::array<lane_acc, 6> acc{}; // [0]=r_int_strict, [1]=r_int, [2]=r_strict, [3]=r, [4]=l_int, [5]=l
+    for( int y : ys ) {
+        const bool inner = y_set.count( y - 1 ) != 0 && y_set.count( y + 1 ) != 0;
+        if( y >= mid_y ) {
+            acc[3].add( y );
+            if( inner ) {
+                acc[1].add( y );
+            }
+            if( y > mid_y ) {
+                acc[2].add( y );
+                if( inner ) {
+                    acc[0].add( y );
+                }
+            }
+        } else {
+            acc[5].add( y );
+            if( inner ) {
+                acc[4].add( y );
+            }
+        }
+    }
+    const std::array<int, 6> order = right_lane_bias
+                                     ? std::array<int, 6> { 0, 1, 2, 3, 4, 5 }
+                                     :
+                                     std::array<int, 6> { 4, 5, 1, 3, 0, 2 };
+    for( int idx : order ) {
+        if( acc[idx].cnt > 0 ) {
+            return acc[idx].sum / acc[idx].cnt;
+        }
+    }
+    return mid_y;
+}
+
+
+
+void mark_other_vehicle_hulls( map &here, const vehicle &driven_veh, auto_navigation_data &data )
+{
+    for( const wrapped_vehicle &entry : here.get_vehicles() ) {
+        const vehicle *other = entry.v;
+        if( other == nullptr || other == &driven_veh || !other->is_subtile() ) {
+            continue;
+        }
+        const tripoint_abs_ms other_pos = other->pos_abs();
+        const bool moving = other->velocity != 0;
+        for( const point_rel_ms &rel : collect_subtile_hull_tiles(
+                 *other, other->pivot_anchor[0], other->pivot_rotation[0] ) ) {
+            const point view_pt = data.to_view( other_pos + rel );
+            if( !data.view_bounds.contains( view_pt ) || other_pos.z() != data.ground_z[view_pt] ) {
+                continue;
+            }
+            data.is_obstacle[view_pt] = true;
+            if( moving ) {
+                data.is_dynamic_hazard[view_pt] = true;
+            } else {
+                data.is_static_obstacle[view_pt] = true;
+            }
+        }
+    }
+}
+
+bool collides_other_subtile_vehicle( map &here, const vehicle &driven_veh,
+                                     const point_rel_ms &next_pivot,
+                                     const units::angle &next_dir,
+                                     const point_rel_ms &step_offset )
+{
+    const tripoint_abs_ms self_pos = driven_veh.pos_abs();
+    const point self_next_base = self_pos.raw().xy() + step_offset.raw();
+    const auto self_hulls = compute_subtile_hull_obbs(
+                                driven_veh, next_pivot, next_dir, self_next_base );
+    if( self_hulls.empty() ) {
+        return false;
+    }
+    for( const wrapped_vehicle &entry : here.get_vehicles() ) {
+        const vehicle *other = entry.v;
+        if( other == nullptr || other == &driven_veh || !other->is_subtile() ) {
+            continue;
+        }
+        const tripoint_abs_ms other_pos = other->pos_abs();
+        if( square_dist( other_pos.raw().xy(), self_next_base ) > 12 * 12 ) {
+            continue;
+        }
+        const auto other_hulls = compute_subtile_hull_obbs(
+                                     *other, other->pivot_anchor[0], other->pivot_rotation[0],
+                                     other_pos.raw().xy() );
+        for( const deck_hull_obb &a : self_hulls ) {
+            for( const deck_hull_obb &b : other_hulls ) {
+                if( self_pos.z() + a.mount_level == other_pos.z() + b.mount_level &&
+                    ccb::domains::vehicles::subtile::obbs_overlap( a.box, b.box ) ) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 tripoint_bub_ms auto_navigation_data::adjust_z( map &here, const tripoint_bub_ms &p ) const
@@ -394,3 +621,62 @@ tripoint_abs_ms auto_navigation_data::adjust_z( const tripoint_abs_ms &p ) const
     return { p.xy(), ground_z[pt_view] };
 }
 } // namespace vehicle_autodrive_detail
+
+bool vehicle::autodrive_controller::record_progress_or_check_stall( const vehicle &veh )
+{
+    const tripoint_abs_ms cur_pos = veh.pos_abs();
+    if( cur_pos != last_stall_pos ) {
+        zero_speed_turns = 0;
+        last_stall_pos = cur_pos;
+        return false;
+    }
+    ++zero_speed_turns;
+    return ( veh.cruise_velocity == 0 && zero_speed_turns >= 6 ) || zero_speed_turns >= 12;
+}
+
+bool vehicle::autodrive_controller::has_creature_hazard_near(
+    map &here, const tripoint_bub_ms &center, const int radius ) const
+{
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+        return false;
+    }
+    const creature_tracker &creatures = *here.world()->creatures();
+    for( int ox = -radius; ox <= radius; ++ox ) {
+        for( int oy = -radius; oy <= radius; ++oy ) {
+            const tripoint_bub_ms adj = center + point_rel_ms( ox, oy );
+            const Creature *critter = creatures.creature_at( adj, true );
+            if( critter != nullptr && critter != &driver &&
+                critter->get_size() != creature_size::tiny && driver.sees( here, *critter ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool vehicle::autodrive_controller::has_untracked_creature_ahead( map &here ) const
+{
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ||
+        data.view_bounds.p_max.x <= data.view_bounds.p_min.x ) {
+        return false;
+    }
+    const tripoint_bub_ms veh_pos = driven_veh.pos_bub( here );
+    const creature_tracker &creatures = *here.world()->creatures();
+    constexpr int scan_radius = 24;
+    for( int ox = -scan_radius; ox <= scan_radius; ++ox ) {
+        for( int oy = -scan_radius; oy <= scan_radius; ++oy ) {
+            const tripoint_bub_ms raw_p = veh_pos + point_rel_ms( ox, oy );
+            const point view_pt = data.to_view( here, raw_p );
+            if( !data.view_bounds.contains( view_pt ) || data.is_dynamic_hazard[view_pt] ) {
+                continue;
+            }
+            const tripoint_bub_ms p = data.adjust_z( here, raw_p );
+            const Creature *critter = creatures.creature_at( p, true );
+            if( critter != nullptr && critter != &driver &&
+                critter->get_size() != creature_size::tiny && driver.sees( here, *critter ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}

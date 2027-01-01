@@ -1601,6 +1601,16 @@
   },
   {
     "type": "keybinding",
+    "id": "TOGGLE_AVOID_CITIES",
+    "category": "OVERMAP",
+    "name": "Toggle avoid cities in auto travel",
+    "bindings": [
+      { "input_method": "keyboard_char", "key": "U" },
+      { "input_method": "keyboard_code", "key": "u", "mod": [ "shift" ] }
+    ]
+  },
+  {
+    "type": "keybinding",
     "id": "COLLAPSE_OVERMAP_SIDEBAR_HEADERS",
     "category": "OVERMAP",
     "name": "Collapse all overmap sidebar headers",
@@ -2339,6 +2349,13 @@
     "category": "VEH_INTERACT",
     "name": "Toggle full-tile vehicle preview",
     "bindings": [ { "input_method": "keyboard_any", "key": "k" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "TOGGLE_VEHICLE_PREVIEW_ANCHORS",
+    "category": "VEH_INTERACT",
+    "name": "Toggle mount center highlights",
+    "bindings": [ { "input_method": "keyboard_any", "key": "h" } ]
   },
   {
     "type": "keybinding",

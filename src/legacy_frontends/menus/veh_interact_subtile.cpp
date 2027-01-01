@@ -171,6 +171,11 @@ bool veh_interact::handle_preview_input( map &here, const std::string &action )
         move_cursor( here, point_rel_ms::zero );
         return true;
     }
+    if( action == "TOGGLE_VEHICLE_PREVIEW_ANCHORS" ) {
+        show_preview_anchors = !show_preview_anchors;
+        move_cursor( here, point_rel_ms::zero );
+        return true;
+    }
     if( const auto direction = main_context.get_direction_rel_ms( action ) ) {
         move_cursor( here, direction->xy() * ( coarse_preview ? veh->grid_scale : 1 ) );
         return true;
@@ -186,8 +191,14 @@ void veh_interact::display_preview_grid_hint() const
 {
     if( veh->is_subtile() ) {
         const std::string key = main_context.get_desc( "TOGGLE_VEHICLE_PREVIEW_GRID", 1 );
-        mvwprintz( w_disp, point::zero, c_light_gray, "%s %s", key,
-                   coarse_preview ? _( "Full tile grid" ) : _( "Subtile grid" ) );
+        if( coarse_preview ) {
+            mvwprintz( w_disp, point::zero, c_light_gray, "%s %s", key, _( "Full tile grid" ) );
+        } else {
+            const std::string anchor_key = main_context.get_desc( "TOGGLE_VEHICLE_PREVIEW_ANCHORS", 1 );
+            mvwprintz( w_disp, point::zero, c_light_gray, "%s %s  %s ", key, _( "Subtile grid" ), anchor_key );
+            wprintz( w_disp, show_preview_anchors ? c_light_green : c_dark_gray, "%s",
+                     _( "[mount center]" ) );
+        }
     }
 }
 

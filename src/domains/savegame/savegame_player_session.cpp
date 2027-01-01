@@ -117,6 +117,9 @@ void store_player_session_fields( const Character &who, JsonOut &json )
     if( ps.overmap_travel_driving ) {
         json.member( "overmap_travel_driving", true );
     }
+    if( ps.overmap_travel_avoid_cities ) {
+        json.member( "overmap_travel_avoid_cities", true );
+    }
 
     json.member( "power_prev_turn", ps.power_prev_turn );
     if( !ps.tracked_recipes.empty() ) {
@@ -243,6 +246,8 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     data.read( "overmap_travel_direct", ps.overmap_travel_direct );
     ps.overmap_travel_driving = false;
     data.read( "overmap_travel_driving", ps.overmap_travel_driving );
+    ps.overmap_travel_avoid_cities = false;
+    data.read( "overmap_travel_avoid_cities", ps.overmap_travel_avoid_cities );
 
     ps.power_prev_turn = 0_kJ;
     if( data.has_member( "power_prev_turn" ) ) {

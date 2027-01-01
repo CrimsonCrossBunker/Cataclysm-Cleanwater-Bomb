@@ -597,11 +597,108 @@ static int get_terrain_cost( overmapbuffer &omb, const tripoint_abs_omt &omt_pos
     return params.get_cost( oter->get_travel_cost_type() );
 }
 
+static const oter_str_id oter_atlas_avenue_flank_ew( "atlas_avenue_flank_ew" );
+static const oter_str_id oter_atlas_avenue_flank_ns( "atlas_avenue_flank_ns" );
+static const oter_str_id oter_atlas_highway_east_west( "atlas_highway_east_west" );
+static const oter_str_id oter_atlas_highway_north_south( "atlas_highway_north_south" );
+static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
+static const oter_type_str_id oter_type_road_path( "road" );
+
+static int city_avoid_penalty( overmapbuffer &omb, const tripoint_abs_omt &src,
+                               const tripoint_abs_omt &dest, const tripoint_abs_omt &pos )
+{
+    // Leave immediate departure/arrival zones unpenalized so players can enter or exit towns.
+    if( std::max( std::abs( pos.x() - src.x() ), std::abs( pos.y() - src.y() ) ) <= 3 ||
+        std::max( std::abs( pos.x() - dest.x() ), std::abs( pos.y() - dest.y() ) ) <= 3 ) {
+        return 0;
+    }
+    const overmap_with_local_coords loc = omb.get_existing_om_global( pos );
+    if( !loc ) {
+        return 0;
+    }
+    const oter_id oter = loc.om->ter( loc.local );
+    const bool in_city = loc.om->is_in_city( loc.local );
+    if( oter == oter_atlas_highway_north_south || oter == oter_atlas_highway_east_west ||
+        oter->get_type_id() == oter_type_atlas_raised_bridge_deck ) {
+        return in_city ? 8 : 0;
+    }
+    if( in_city ) {
+        return 56;
+    }
+    if( oter->has_flag( oter_flags::has_sidewalk ) ||
+        oter->get_travel_cost_type() == oter_travel_cost_type::structure ) {
+        return 40;
+    }
+    return 0;
+}
+
 static bool is_ramp( overmapbuffer &omb, const tripoint_abs_omt &omt_pos )
 {
     const oter_id &oter = omb.ter_existing( omt_pos );
     return ( oter->get_type_id() == oter_type_bridgehead_ground ) ||
            ( oter->get_type_id() == oter_type_bridgehead_ramp );
+}
+
+static bool is_divided_road_flank( const oter_id &oter, bool &is_ns )
+{
+    if( oter == oter_atlas_highway_north_south || oter == oter_atlas_avenue_flank_ns ) {
+        is_ns = true;
+        return true;
+    }
+    if( oter == oter_atlas_highway_east_west || oter == oter_atlas_avenue_flank_ew ) {
+        is_ns = false;
+        return true;
+    }
+    return false;
+}
+
+static om_direction::type cardinal_step_direction( const point &step )
+{
+    if( step.x == 0 && step.y == -1 ) {
+        return om_direction::type::north;
+    }
+    if( step.x == 1 && step.y == 0 ) {
+        return om_direction::type::east;
+    }
+    if( step.x == 0 && step.y == 1 ) {
+        return om_direction::type::south;
+    }
+    if( step.x == -1 && step.y == 0 ) {
+        return om_direction::type::west;
+    }
+    return om_direction::type::invalid;
+}
+
+static int land_vehicle_edge_penalty( overmapbuffer &omb, const tripoint_abs_omt &from,
+                                      const tripoint_abs_omt &to )
+{
+    const om_direction::type dir = cardinal_step_direction( ( to - from ).xy().raw() );
+    if( dir == om_direction::type::invalid ) {
+        return 0;
+    }
+    const bool moving_ns = dir == om_direction::type::north || dir == om_direction::type::south;
+    const oter_id from_ter = omb.ter_existing( from );
+    const oter_id to_ter = omb.ter_existing( to );
+    const bool from_road = from_ter->get_type_id() == oter_type_road_path;
+    const bool to_road = to_ter->get_type_id() == oter_type_road_path;
+    bool from_ns = false;
+    bool to_ns = false;
+    const bool from_flank = is_divided_road_flank( from_ter, from_ns );
+    const bool to_flank = is_divided_road_flank( to_ter, to_ns );
+
+    // Discourage hopping sideways across divided-highway medians into oncoming carriageways.
+    if( ( from_flank && ( to_flank || to_road ) && from_ns != moving_ns ) ||
+        ( to_flank && ( from_flank || from_road ) && to_ns != moving_ns ) ) {
+        return 48;
+    }
+    // Discourage jumping laterally between adjacent road tiles that do not actually connect.
+    if( from_road && to_road && from_ter->is_linear() && to_ter->is_linear() ) {
+        if( !om_lines::has_segment( from_ter->get_line(), dir ) ||
+            !om_lines::has_segment( to_ter->get_line(), om_direction::opposite( dir ) ) ) {
+            return 32;
+        }
+    }
+    return 0;
 }
 
 pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
@@ -619,13 +716,24 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
             } else {
                 return pf::omt_score::rejected;
             }
+        } else if( params.avoid_cities ) {
+            cur_cost += city_avoid_penalty( *this, src, dest, pos );
         }
         return pf::omt_score( cur_cost, is_ramp( *this, pos ) );
     };
 
+    const bool is_land_vehicle = !params.allow_diagonal &&
+                                 params.get_cost( oter_travel_cost_type::road ) > 0 &&
+                                 params.get_cost( oter_travel_cost_type::air ) < 0;
+    const pf::omt_edge_cost_fn edge_cost = is_land_vehicle ?
+    pf::omt_edge_cost_fn( [this]( const tripoint_abs_omt & from, const tripoint_abs_omt & to ) {
+        return land_vehicle_edge_penalty( *this, from, to );
+    } ) : nullptr;
+
     constexpr int radius = 4 * OMAPX; // radius of search in OMTs = 4 overmaps
     const pf::simple_path<tripoint_abs_omt> &path = pf::find_overmap_path( src, dest, radius, estimate,
-            ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
+            ccb::domains::game::display_om_pathfinding_progress, std::nullopt,
+            params.allow_diagonal, edge_cost, is_land_vehicle );
     return path;
 }
 
