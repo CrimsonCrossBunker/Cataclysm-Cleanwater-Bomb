@@ -196,8 +196,9 @@ public class SplashScreen extends Activity {
             editor.putBoolean("Native Android UI", true);
             changed = true;
         }
-        if (!prefs.contains(StoragePaths.PREF_USE_LEGACY_STORAGE)) {
-            editor.putBoolean(StoragePaths.PREF_USE_LEGACY_STORAGE, true);
+        if (!prefs.contains(StoragePaths.PREF_USE_LEGACY_STORAGE)
+                || !prefs.getBoolean(StoragePaths.PREF_STORAGE_EXPLICIT, false)) {
+            editor.putBoolean(StoragePaths.PREF_USE_LEGACY_STORAGE, false);
             changed = true;
         }
 
@@ -364,6 +365,8 @@ public class SplashScreen extends Activity {
                 }
                 return;
             }
+
+            StoragePaths.prepareActiveUserDirectory(getApplicationContext());
 
             Intent intent = new Intent(SplashScreen.this, CataclysmDDA.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
