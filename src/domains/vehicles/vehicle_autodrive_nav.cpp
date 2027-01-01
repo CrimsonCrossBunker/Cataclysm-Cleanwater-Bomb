@@ -627,8 +627,8 @@ void vehicle::autodrive_controller::compute_goal_zone()
             const point view_pt = data.nav_to_view.transform( addr.get_point() );
             if( data.view_bounds.contains( view_pt ) && data.is_paved_surface[view_pt] ) {
                 straight_paved_ys.push_back( addr.y );
-                paved_min_y = std::min( paved_min_y, addr.y );
-                paved_max_y = std::max( paved_max_y, addr.y );
+                paved_min_y = std::min( paved_min_y, static_cast<int>( addr.y ) );
+                paved_max_y = std::max( paved_max_y, static_cast<int>( addr.y ) );
             }
         }
     }
