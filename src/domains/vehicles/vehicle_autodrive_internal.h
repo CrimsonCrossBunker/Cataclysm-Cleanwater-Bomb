@@ -312,6 +312,10 @@ bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
                             const tripoint_rel_omt &lat_diff,
                             const tripoint_rel_omt &fwd_diff,
                             const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
+int compute_paved_corridor_lateral_shift(
+    map &here, const tripoint_abs_ms &veh_pos, const tripoint_abs_omt &current_omt,
+    const tripoint_rel_omt &fwd_diff,
+    const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
 
 } // namespace vehicle_autodrive_detail
 

@@ -248,9 +248,18 @@ void vehicle::autodrive_controller::compute_coordinates( map &here )
     const quad_rotation next_dir = to_quad_rotation(
                                        ( data.seam_aligned ? fwd_diff : omt_diff ).raw().xy() );
     const point mid_omt( OMT_SIZE / 2, OMT_SIZE / 2 );
+    const point lat_step( -omt_diff.y(), omt_diff.x() );
+    int lateral_shift = 0;
+    if( !data.seam_aligned && data.land_ok && !data.is_flying ) {
+        lateral_shift = compute_paved_corridor_lateral_shift(
+                            here, driven_veh.pos_abs(), data.current_omt, omt_diff,
+        [this]( map & m, const tripoint_bub_ms & p ) {
+            return is_paved_road_at( m, p );
+        } );
+    }
     const point seam_shift = data.seam_aligned
                              ? omt_diff.raw().xy() * ( OMT_SIZE / 2 )
-                             : point::zero;
+                             : lat_step * lateral_shift;
     const tripoint_abs_ms abs_mid_omt = project_to<coords::ms>( data.current_omt ) + mid_omt +
                                         seam_shift;
 
