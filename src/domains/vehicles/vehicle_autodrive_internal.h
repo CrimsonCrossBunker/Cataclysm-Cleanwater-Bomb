@@ -5,6 +5,7 @@
 #include <array> // IWYU pragma: export
 #include <cstddef> // IWYU pragma: export
 #include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
 #include <optional> // IWYU pragma: export
 #include <queue> // IWYU pragma: export
 #include <string> // IWYU pragma: export
@@ -205,6 +206,9 @@ struct auto_navigation_data {
     int recovery_clear_turns = 0;
     bool need_dynamic_replan = false;
     bool right_lane_bias = false;
+    bool seam_aligned = false;
+    bool has_aligned_next_next = false;
+    quad_rotation aligned_goal_rot = quad_rotation::d0;
     // max acceleration
     std::vector<int> acceleration;
     // max amount of steering actions per turn (1..3)
@@ -303,6 +307,11 @@ std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
 point_rel_ms compute_subtile_turn_shift( const vehicle &veh, map &here,
         orientation turn_dir, point_rel_ms &out_next_pivot );
 int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right_lane_bias );
+bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
+                            const tripoint_abs_omt &current_omt,
+                            const tripoint_rel_omt &lat_diff,
+                            const tripoint_rel_omt &fwd_diff,
+                            const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
 
 } // namespace vehicle_autodrive_detail
 
@@ -335,7 +344,7 @@ class vehicle::autodrive_controller
         int zero_speed_turns = 0;
         tripoint_abs_ms last_stall_pos = tripoint_abs_ms::zero;
 
-        void compute_coordinates();
+        void compute_coordinates( map &here );
         bool check_drivable( map &here, const tripoint_bub_ms &pt,
                              bool *out_dynamic_hazard = nullptr ) const;
         bool has_creature_hazard_near( map &here, const tripoint_bub_ms &center, int radius ) const;

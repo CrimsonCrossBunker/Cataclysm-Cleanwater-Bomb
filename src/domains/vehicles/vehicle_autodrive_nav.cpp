@@ -225,21 +225,47 @@ bool has_hazardous_item_for_wheels( const vehicle &veh, map &here, const tripoin
 
 } // namespace
 
-void vehicle::autodrive_controller::compute_coordinates()
+void vehicle::autodrive_controller::compute_coordinates( map &here )
 {
     data.view_bounds = { point::zero, {NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y} };
     data.nav_bounds = { point::zero, {NAV_MAP_SIZE_X, NAV_MAP_SIZE_Y} };
     data.next_omt_bounds = { {OMT_SIZE, 0}, {OMT_SIZE * 2, OMT_SIZE} };
 
     const tripoint_rel_omt omt_diff = data.next_omt - data.current_omt;
-    quad_rotation next_dir = to_quad_rotation( omt_diff.raw().xy() );
-    point mid_omt( OMT_SIZE / 2, OMT_SIZE / 2 );
-    const tripoint_abs_ms abs_mid_omt = project_to<coords::ms>( data.current_omt ) + mid_omt;
+    const tripoint_rel_omt fwd_diff = data.next_next_omt - data.next_omt;
+    data.seam_aligned = false;
+    data.has_aligned_next_next = false;
+    data.aligned_goal_rot = quad_rotation::d0;
+    const bool can_check_seam = data.land_ok && !data.is_flying &&
+                                driver.mind().omt_path.size() >= 2;
+    if( can_check_seam &&
+        should_align_omt_seam( here, driven_veh.pos_abs(), data.current_omt, omt_diff, fwd_diff,
+    [this]( map & m, const tripoint_bub_ms & p ) {
+    return is_paved_road_at( m, p );
+    } ) ) {
+        data.seam_aligned = true;
+    }
+    const quad_rotation next_dir = to_quad_rotation(
+                                       ( data.seam_aligned ? fwd_diff : omt_diff ).raw().xy() );
+    const point mid_omt( OMT_SIZE / 2, OMT_SIZE / 2 );
+    const point seam_shift = data.seam_aligned
+                             ? omt_diff.raw().xy() * ( OMT_SIZE / 2 )
+                             : point::zero;
+    const tripoint_abs_ms abs_mid_omt = project_to<coords::ms>( data.current_omt ) + mid_omt +
+                                        seam_shift;
 
-    data.nav_to_view = { point::zero, quad_rotation::d0, {NAV_VIEW_PADDING, NAV_VIEW_PADDING} } ;
+    data.nav_to_view = { point::zero, quad_rotation::d0, {NAV_VIEW_PADDING, NAV_VIEW_PADDING} };
     data.nav_to_map = { mid_omt, next_dir, abs_mid_omt.raw().xy() };
     data.view_to_map = data.nav_to_map;
     data.view_to_map.pre_offset += data.nav_to_view.post_offset;
+    if( data.seam_aligned && driver.mind().omt_path.size() >= 3 ) {
+        const tripoint_abs_omt third_omt = driver.mind().omt_path[driver.mind().omt_path.size() - 3];
+        const tripoint_rel_omt turn_diff = third_omt - data.next_next_omt;
+        if( turn_diff.x() != 0 || turn_diff.y() != 0 ) {
+            data.has_aligned_next_next = true;
+            data.aligned_goal_rot = to_quad_rotation( turn_diff.raw().xy() ) - data.nav_to_map.rotation;
+        }
+    }
 }
 
 void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x, int y )
@@ -598,7 +624,14 @@ void vehicle::autodrive_controller::compute_goal_zone()
 {
     data.goal_zone.clear();
     coord_transformation goal_transform;
-    if( data.next_next_omt.xy() != data.next_omt.xy() ) {
+    if( data.seam_aligned ) {
+        if( data.has_aligned_next_next ) {
+            const point next_omt_middle( OMT_SIZE + OMT_SIZE / 2, OMT_SIZE / 2 );
+            goal_transform = { next_omt_middle, data.aligned_goal_rot, next_omt_middle };
+        } else {
+            goal_transform = { point( OMT_SIZE - 1, 0 ), quad_rotation::d0, point::zero };
+        }
+    } else if( data.next_next_omt.xy() != data.next_omt.xy() ) {
         // set the goal at the edge of next_omt and next_next_omt (in next_omt
         // space, pointing towards next_next_omt)
         const point next_omt_middle( OMT_SIZE + OMT_SIZE / 2, OMT_SIZE / 2 );
@@ -717,13 +750,13 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         for( orientation dir : all_orientations() ) {
             data.profile( dir ) = compute_profile( here, dir );
         }
-        // initialize navigation data (obstacles first so surface sampling skips blocked tiles)
+        // initialize navigation data (capabilities before coordinates so seam check sees land_ok)
         data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh, here );
         data.water_ok = driven_veh.can_float( here );
         data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh, here ) &&
                          driven_veh.is_flying_in_air();
         data.air_ok = data.is_flying;
-        compute_coordinates();
+        compute_coordinates( here );
         compute_obstacles( here );
         compute_driver_and_vehicle_caps( here );
         compute_clearance_field();

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -534,6 +535,57 @@ int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right
         return avg( right_int_sum, right_int_cnt );
     }
     return right_cnt > 0 ? avg( right_sum, right_cnt ) : mid_y;
+}
+
+bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
+                            const tripoint_abs_omt &current_omt,
+                            const tripoint_rel_omt &lat_diff,
+                            const tripoint_rel_omt &fwd_diff,
+                            const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved )
+{
+    const bool lat_cardinal = ( std::abs( lat_diff.x() ) + std::abs( lat_diff.y() ) ) == 1;
+    const bool fwd_cardinal = ( std::abs( fwd_diff.x() ) + std::abs( fwd_diff.y() ) ) == 1;
+    if( !lat_cardinal || !fwd_cardinal ||
+        ( lat_diff.x() * fwd_diff.x() + lat_diff.y() * fwd_diff.y() ) != 0 ) {
+        return false;
+    }
+    const bool lat_x = lat_diff.x() != 0;
+    const int edge = lat_x
+                     ? ( lat_diff.x() > 0 ? ( current_omt.x() + 1 ) * OMT_SIZE
+                         : current_omt.x() * OMT_SIZE - 1 )
+                     : ( lat_diff.y() > 0 ? ( current_omt.y() + 1 ) * OMT_SIZE
+                         : current_omt.y() * OMT_SIZE - 1 );
+    const int veh_lat = lat_x ? veh_pos.x() : veh_pos.y();
+    const int dist_to_seam = std::abs( edge - veh_lat );
+    if( dist_to_seam > 8 ) {
+        return false;
+    }
+    const point fwd_step( fwd_diff.x(), fwd_diff.y() );
+    const point lat_step( lat_diff.x(), lat_diff.y() );
+    const point base_pt = lat_x ? point( edge, veh_pos.y() ) : point( veh_pos.x(), edge );
+    int paved_both_sides = 0;
+    for( int fwd_off : {
+             0, OMT_SIZE / 2, OMT_SIZE
+         } ) {
+        bool cur_side = false;
+        bool next_side = false;
+        for( int lat_off = 0; lat_off <= 6; ++lat_off ) {
+            const point cur_p = base_pt + fwd_step * fwd_off - lat_step * ( lat_off + 1 );
+            const point nxt_p = base_pt + fwd_step * fwd_off + lat_step * lat_off;
+            const tripoint_bub_ms cur_b = here.get_bub( tripoint_abs_ms( cur_p, veh_pos.z() ) );
+            const tripoint_bub_ms nxt_b = here.get_bub( tripoint_abs_ms( nxt_p, veh_pos.z() ) );
+            if( here.inbounds( cur_b ) && is_paved( here, cur_b ) ) {
+                cur_side = true;
+            }
+            if( here.inbounds( nxt_b ) && is_paved( here, nxt_b ) ) {
+                next_side = true;
+            }
+        }
+        if( cur_side && next_side ) {
+            ++paved_both_sides;
+        }
+    }
+    return paved_both_sides >= 2;
 }
 
 tripoint_bub_ms auto_navigation_data::adjust_z( map &here, const tripoint_bub_ms &p ) const

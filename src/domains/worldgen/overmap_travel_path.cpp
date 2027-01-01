@@ -1,6 +1,7 @@
 #include "domains/worldgen/overmap_travel_path.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -205,6 +206,16 @@ overmap_path_sync_result sync_or_replan_overmap_travel_path(
             return overmap_path_sync_result::ready;
         }
         if( pop_current_origin && manhattan_dist( origin.xy(), omt_path.back().xy() ) == 1 ) {
+            return overmap_path_sync_result::ready;
+        }
+        // Handle roads straddling an OMT seam where the vehicle drives in the parallel lane
+        // and advances diagonally past omt_path.back() into the neighbor of omt_path[size - 2].
+        if( pop_current_origin && omt_path.size() >= 2 &&
+            manhattan_dist( origin.xy(), omt_path.back().xy() ) == 2 &&
+            std::abs( origin.x() - omt_path.back().x() ) == 1 &&
+            std::abs( origin.y() - omt_path.back().y() ) == 1 &&
+            manhattan_dist( origin.xy(), omt_path[omt_path.size() - 2].xy() ) == 1 ) {
+            omt_path.pop_back();
             return overmap_path_sync_result::ready;
         }
         if( origin.xy() == dest.xy() && origin.z() == dest.z() ) {
