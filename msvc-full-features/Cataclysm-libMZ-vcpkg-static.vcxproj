@@ -1250,6 +1250,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_android_touch.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_event_pump.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_input_polling.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_keychar_combo.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_overmap_draw.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_present.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdltiles_progress_overlay.cpp" />

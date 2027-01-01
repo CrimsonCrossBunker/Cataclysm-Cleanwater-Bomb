@@ -276,6 +276,7 @@ void begin_alt_code();
 bool add_alt_code( char c );
 int end_alt_code();
 int sdl_keysym_to_curses( const CataKeysym &keysym );
+input_event sdl_keysym_to_keychar_evt( const CataKeysym &keysym );
 input_event sdl_keysym_to_keycode_evt( const CataKeysym &keysym );
 input_event sdl_mouse_button_to_input_event( Uint8 button, bool down );
 void handle_imgui_owned_text_event( const SDL_Event &ev, bool &text_refresh );

@@ -117,14 +117,11 @@ void handle_keydown_in_check_messages( const SDL_Event &ev, [[maybe_unused]] con
         last_input = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
         return;
     }
-    const int lc = sdl_keysym_to_curses( GetKeysym( ev ) );
-    if( lc <= 0 ) {
-        return;
-    }
-    if( !add_alt_code( lc ) ) {
-        last_input = input_event( lc, input_event_t::keyboard_char );
+    if( const input_event evt = sdl_keysym_to_keychar_evt( GetKeysym( ev ) );
+        evt.type != input_event_t::error ) {
+        last_input = evt;
 #if defined(__ANDROID__)
-        check_messages_android_keydown_shortcut( lc, text_refresh );
+        check_messages_android_keydown_shortcut( evt.get_first_input(), text_refresh );
 #else
         ( void )text_refresh;
 #endif
@@ -357,6 +354,7 @@ void CheckMessages()
     bool quit = false;
     bool text_refresh = false;
     bool is_repeat = false;
+    bool suppress_text_input = false;
 
     drain_renderer_recovery();
 
@@ -404,7 +402,11 @@ void CheckMessages()
                 imgui_owns_text_event = false;
             }
 #endif
-
+            if( ev.type == CATA_KEYDOWN ) {
+                suppress_text_input = false;
+            } else if( suppress_text_input && ev.type == CATA_TEXTINPUT ) {
+                continue;
+            }
             if( imgui_owns_text_event ) {
                 handle_imgui_owned_text_event( ev, text_refresh );
             } else if( IsWindowEvent( ev ) ) {
@@ -412,6 +414,9 @@ void CheckMessages()
             } else {
                 dispatch_other_sdl_event( ev, ev_display, imgui_owns_mouse_button, ticks,
                                           text_refresh, is_repeat, quit );
+                if( ev.type == CATA_KEYDOWN && !last_input.modifiers.empty() ) {
+                    suppress_text_input = true;
+                }
             }
             if( text_refresh && !is_repeat ) {
                 break;
@@ -637,15 +642,12 @@ bool translate_top_level_sdl_key_event(
 {
     if( ev.type == CATA_KEYDOWN ) {
         if( mode == keyboard_mode::keychar ) {
-            const int lc = sdl_keysym_to_curses( GetKeysym( ev ) );
-            if( lc > 0 ) {
-                if( !add_alt_code( lc ) ) {
-                    out = input_event( lc, input_event_t::keyboard_char );
-                    return true;
-                }
-                return false;
+            const input_event evt = sdl_keysym_to_keychar_evt( GetKeysym( ev ) );
+            if( evt.type != input_event_t::error ) {
+                out = evt;
+                return true;
             }
-            if( lc == 0 && !text_input_active ) {
+            if( !text_input_active && sdl_keysym_to_curses( GetKeysym( ev ) ) == 0 ) {
                 out = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
                 return out.type != input_event_t::error;
             }
