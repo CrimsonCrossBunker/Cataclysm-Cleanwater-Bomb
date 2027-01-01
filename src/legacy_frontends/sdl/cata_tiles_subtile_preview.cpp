@@ -33,6 +33,7 @@ namespace
 
 const vpart_location_id vpart_location_engine_block( "engine_block" );
 const vpart_location_id vpart_location_on_roof( "on_roof" );
+const vpart_location_id vpart_location_structure( "structure" );
 
 struct preview_subtile_item {
     int part_idx = -1;
@@ -97,11 +98,35 @@ int choose_preview_part( const preview_selection_state &pick, const bool coarse 
     return -1;
 }
 
+void draw_anchor_marker( const SDL_Renderer_Ptr &renderer, const GeometryRenderer_Ptr &geometry,
+                         const point &pt, const int cell_w, const int cell_h,
+                         const bool selected )
+{
+    const int dot_w = std::max( 3, cell_w / 3 );
+    const int dot_h = std::max( 3, cell_h / 3 );
+    const SDL_Rect dot_rect{ pt.x - dot_w / 2, pt.y - dot_h / 2, dot_w, dot_h };
+    if( !selected ) {
+        geometry->rect( renderer, dot_rect, SDL_Color{ 70, 255, 145, 185 } );
+        return;
+    }
+    const SDL_Rect anchor_rect{ pt.x - cell_w / 2, pt.y - cell_h / 2, cell_w, cell_h };
+    geometry->rect( renderer, anchor_rect, SDL_Color{ 70, 255, 145, 64 } );
+    SetRenderDrawColor( renderer, 70, 255, 145, 255 );
+    RenderDrawRect( renderer, &anchor_rect );
+    geometry->rect( renderer, dot_rect, SDL_Color{ 110, 255, 175, 245 } );
+    const int arm_x = std::max( 4, cell_w / 2 + 2 );
+    const int arm_y = std::max( 4, cell_h / 2 + 2 );
+    const SDL_Rect h_bar{ pt.x - arm_x, pt.y - 1, arm_x * 2 + 1, 2 };
+    const SDL_Rect v_bar{ pt.x - 1, pt.y - arm_y, 2, arm_y * 2 + 1 };
+    geometry->rect( renderer, h_bar, SDL_Color{ 70, 255, 145, 235 } );
+    geometry->rect( renderer, v_bar, SDL_Color{ 70, 255, 145, 235 } );
+}
+
 void draw_subtile_preview_overlays(
     const SDL_Renderer_Ptr &renderer, const GeometryRenderer_Ptr &geometry,
     const vehicle &veh, const point_rel_ms &cursor_vp_mount, const int cpart,
     const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection,
-    const point &center_px, const int tile_width, const int tile_height,
+    const int deck, const point &center_px, const int tile_width, const int tile_height,
     const int mounts_per_tile, bool coarse )
 {
     if( selection ) {
@@ -141,12 +166,26 @@ void draw_subtile_preview_overlays(
         SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
     } );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+    const double step_w = static_cast<double>( tile_width ) / mounts_per_tile;
+    const double step_h = static_cast<double>( tile_height ) / mounts_per_tile;
+    if( !coarse ) {
+        for( int idx = 0; idx < veh.part_count(); ++idx ) {
+            const vehicle_part &vp = veh.part( idx );
+            if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != deck ||
+                vp.info().location != vpart_location_structure ) {
+                continue;
+            }
+            const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
+            const point anchor_pt(
+                ctr.x + static_cast<int>( std::lround( q_sub.x() * step_w ) ),
+                ctr.y + static_cast<int>( std::lround( q_sub.y() * step_h ) ) );
+            draw_anchor_marker( renderer, geometry, anchor_pt, cell_w, cell_h, false );
+        }
+    }
     if( !coarse && cpart >= 0 && cpart < veh.part_count() ) {
         const vehicle_part &vp = veh.part( cpart );
         const point esz = veh.effective_sub_size( vp );
         const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
-        const double step_w = static_cast<double>( tile_width ) / mounts_per_tile;
-        const double step_h = static_cast<double>( tile_height ) / mounts_per_tile;
         const point part_ctr(
             ctr.x + static_cast<int>( std::lround( q_sub.x() * step_w ) ),
             ctr.y + static_cast<int>( std::lround( q_sub.y() * step_h ) ) );
@@ -157,6 +196,7 @@ void draw_subtile_preview_overlays(
         const SDL_Rect fp_rect{ part_ctr.x - fp_w / 2, part_ctr.y - fp_h / 2, fp_w, fp_h };
         SetRenderDrawColor( renderer, 80, 210, 255, 210 );
         RenderDrawRect( renderer, &fp_rect );
+        draw_anchor_marker( renderer, geometry, part_ctr, cell_w, cell_h, true );
     }
     geometry->rect( renderer, cell_rect, SDL_Color{ 255, 225, 40, 72 } );
     SetRenderDrawColor( renderer, 255, 235, 60, 255 );
@@ -364,7 +404,7 @@ bool cata_tiles::draw_subtile_vehicle_preview(
 
     flush_sprite_shader_for_untextured_draw();
     draw_subtile_preview_overlays( renderer, geometry, veh, cursor_vp_mount, cpart, selection,
-                                   center_px, tile_width, tile_height, mounts_per_tile, coarse );
+                                   deck, center_px, tile_width, tile_height, mounts_per_tile, coarse );
     return true;
 }
 

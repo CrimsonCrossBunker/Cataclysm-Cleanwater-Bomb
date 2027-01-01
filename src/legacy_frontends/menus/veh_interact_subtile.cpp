@@ -186,8 +186,12 @@ void veh_interact::display_preview_grid_hint() const
 {
     if( veh->is_subtile() ) {
         const std::string key = main_context.get_desc( "TOGGLE_VEHICLE_PREVIEW_GRID", 1 );
-        mvwprintz( w_disp, point::zero, c_light_gray, "%s %s", key,
-                   coarse_preview ? _( "Full tile grid" ) : _( "Subtile grid" ) );
+        if( coarse_preview ) {
+            mvwprintz( w_disp, point::zero, c_light_gray, "%s %s", key, _( "Full tile grid" ) );
+        } else {
+            mvwprintz( w_disp, point::zero, c_light_gray, "%s %s ", key, _( "Subtile grid" ) );
+            wprintz( w_disp, c_light_green, "%s", _( "[mount center]" ) );
+        }
     }
 }
 
