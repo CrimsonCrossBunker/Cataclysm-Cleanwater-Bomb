@@ -52,6 +52,146 @@ bool valid_fixed_wait( time_duration duration, bool alarm, bool watch )
            ( watch && ( duration == 1_hours || duration == 2_hours || duration == 3_hours ||
                         duration == 6_hours ) );
 }
+
+int find_character_subtile_part_at( const vehicle &veh, const map &here,
+                                    const tripoint_bub_ms &p, const Character *who )
+{
+    if( who == nullptr || !veh.is_subtile() ) {
+        return -1;
+    }
+    const int psg_part = veh.find_passenger_part( *who );
+    if( psg_part < 0 || psg_part >= veh.part_count() ) {
+        return -1;
+    }
+    const vehicle_part &pt = veh.part( psg_part );
+    if( pt.removed || pt.is_fake || pt.is_broken() ) {
+        return -1;
+    }
+    if( veh.pos_bub( here ) + pt.precalc[0] != p ) {
+        return -1;
+    }
+    return psg_part;
+}
+
+bool item_is_or_contains_sleep_aid( const item &candidate )
+{
+    if( candidate.has_flag( flag_SLEEP_AID ) ) {
+        return true;
+    }
+    if( !candidate.has_flag( flag_SLEEP_AID_CONTAINER ) ||
+        ccb::domains::items::num_item_stacks( candidate ) > 1 ) {
+        return false;
+    }
+    for( const item *it : candidate.all_items_top() ) {
+        if( it->has_flag( flag_SLEEP_AID ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool find_sleep_aid_in_stack( const item_stack &stack, item &result )
+{
+    for( const item &candidate : stack ) {
+        if( item_is_or_contains_sleep_aid( candidate ) ) {
+            result = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool try_get_sleep_aid_from_part( vehicle &veh, const vehicle_part &vp, item &result,
+                                  bool &checked_any_cargo )
+{
+    if( vp.removed || vp.is_fake || vp.is_broken() || !vp.info().has_flag( VPFLAG_CARGO ) ) {
+        return false;
+    }
+    checked_any_cargo = true;
+    const vehicle_stack vs = veh.get_items( vp );
+    return find_sleep_aid_in_stack( vs, result );
+}
+
+bool try_get_subtile_sleep_aid( vehicle &veh, const int psg_part, item &result,
+                                bool &checked_any_cargo )
+{
+    const vehicle_part &psg_vp = veh.part( psg_part );
+    const tripoint_rel_ms psg_mount = psg_vp.mount_pos3();
+    if( try_get_sleep_aid_from_part( veh, psg_vp, result, checked_any_cargo ) ) {
+        return true;
+    }
+    for( const int idx : veh.parts_at_relative( psg_mount, true ) ) {
+        if( idx == psg_part ) {
+            continue;
+        }
+        if( try_get_sleep_aid_from_part( veh, veh.part( idx ), result, checked_any_cargo ) ) {
+            return true;
+        }
+    }
+    for( const int idx : veh.cargo_parts_at_world_tile( psg_vp.precalc[0], true, false ) ) {
+        const vehicle_part &tile_vp = veh.part( idx );
+        if( tile_vp.mount_pos3() == psg_mount ) {
+            continue;
+        }
+        if( try_get_sleep_aid_from_part( veh, tile_vp, result, checked_any_cargo ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool eval_vehicle_comfort_condition( const map &here, const Character &guy,
+                                     const tripoint_bub_ms &p, const std::string &flag )
+{
+    const optional_vpart_position vp = here.veh_at( p );
+    if( !vp || flag.empty() ) {
+        return !!vp;
+    }
+    const vehicle &veh = vp->vehicle();
+    const int psg_part = find_character_subtile_part_at( veh, here, p, &guy );
+    if( psg_part >= 0 ) {
+        return veh.part_with_feature( veh.part( psg_part ).mount_pos3(), flag, true ) >= 0;
+    }
+    return !!vp.part_with_feature( flag, true );
+}
+
+void add_uncomfortable_vehicle_msg( const Character &guy, const map &here,
+                                    const optional_vpart_position &vp,
+                                    const tripoint_bub_ms &pos, const int comfort )
+{
+    const vehicle &veh = vp->vehicle();
+    const int psg_part = find_character_subtile_part_at( veh, here, pos, &guy );
+    if( psg_part >= 0 ) {
+        const vehicle_part &pt = veh.part( psg_part );
+        const int aisle_idx = veh.part_with_feature( pt.mount_pos3(), VPFLAG_AISLE, true );
+        if( aisle_idx >= 0 ) {
+            //~ %1$s: vehicle name, %2$s: vehicle part name
+            guy.add_msg_if_player(
+                m_bad, _( "It's a little hard to get to sleep on this %2$s in %1$s." ),
+                veh.disp_name(), veh.part( aisle_idx ).name( false ) );
+        } else if( pt.info().has_flag( VPFLAG_BOARDABLE ) && comfort >= -2 ) {
+            //~ %1$s: vehicle name, %2$s: vehicle part name
+            guy.add_msg_if_player(
+                m_bad, _( "It's a little hard to get to sleep on this %2$s in %1$s." ),
+                veh.disp_name(), pt.name( false ) );
+        } else {
+            //~ %1$s: vehicle name
+            guy.add_msg_if_player( m_bad, _( "It's hard to get to sleep in %1$s." ),
+                                   veh.disp_name() );
+        }
+        return;
+    }
+    if( const std::optional<vpart_reference> aisle = vp.part_with_feature( "AISLE", true ) ) {
+        //~ %1$s: vehicle name, %2$s: vehicle part name
+        guy.add_msg_if_player(
+            m_bad, _( "It's a little hard to get to sleep on this %2$s in %1$s." ),
+            veh.disp_name(), aisle->part().name( false ) );
+    } else {
+        //~ %1$s: vehicle name
+        guy.add_msg_if_player( m_bad, _( "It's hard to get to sleep in %1$s." ),
+                               veh.disp_name() );
+    }
+}
 } // namespace
 
 void wait_selection::serialize( JsonOut &out ) const
@@ -333,26 +473,39 @@ template<> std::string enum_to_string<comfort_data::category>( comfort_data::cat
 }
 } // namespace io
 
-static comfort_data human_comfort;
-
 const comfort_data &comfort_data::human()
 {
-    if( !human_comfort.was_loaded ) {
-        human_comfort.base_comfort = 0;
-        human_comfort.add_human_comfort = true;
-        human_comfort.add_sleep_aids = true;
-        human_comfort.was_loaded = true;
+    static const comfort_data human_comfort = []() {
+        comfort_data data;
+        data.base_comfort = 0;
+        data.add_human_comfort = true;
+        data.add_sleep_aids = true;
+        data.was_loaded = true;
+        return data;
     }
+    ();
     return human_comfort;
 }
 
-int comfort_data::human_comfort_at( const map &here, const tripoint_bub_ms &p )
+int comfort_data::human_comfort_at( const map &here, const tripoint_bub_ms &p,
+                                    const Character *who )
 {
     const optional_vpart_position vp = here.veh_at( p );
     const furn_id &furn = here.furn( p );
     const trap &trap = here.tr_at( p );
 
     if( vp ) {
+        const vehicle &veh = vp->vehicle();
+        const int psg_part = find_character_subtile_part_at( veh, here, p, who );
+        if( psg_part >= 0 ) {
+            const vehicle_part &pt = veh.part( psg_part );
+            if( pt.info().has_flag( VPFLAG_BOARDABLE ) ) {
+                return pt.info().comfort;
+            }
+            const int board_idx = veh.part_with_feature(
+                                      pt.mount_pos3(), VPFLAG_BOARDABLE, true );
+            return board_idx >= 0 ? veh.part( board_idx ).info().comfort : -here.move_cost( p );
+        }
         const std::optional<vpart_reference> board = vp.part_with_feature( "BOARDABLE", true );
         return board ? board->info().comfort : -here.move_cost( p );
     } else if( furn != furn_str_id::NULL_ID() ) {
@@ -364,38 +517,29 @@ int comfort_data::human_comfort_at( const map &here, const tripoint_bub_ms &p )
     }
 }
 
-bool comfort_data::try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, item &result )
+bool comfort_data::try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, item &result,
+        const Character *who )
 {
     const optional_vpart_position vp = here.veh_at( p );
-    const map_stack items = here.i_at( p );
-    item_stack::const_iterator begin = items.begin();
-    item_stack::const_iterator end = items.end();
-
     if( vp ) {
-        if( const std::optional<vpart_reference> cargo = vp.cargo() ) {
+        vehicle &veh = vp->vehicle();
+        const int psg_part = find_character_subtile_part_at( veh, here, p, who );
+        if( psg_part >= 0 ) {
+            bool checked_any_cargo = false;
+            if( try_get_subtile_sleep_aid( veh, psg_part, result, checked_any_cargo ) ) {
+                return true;
+            }
+            if( checked_any_cargo ) {
+                return false;
+            }
+        } else if( const std::optional<vpart_reference> cargo = vp.cargo() ) {
             const vehicle_stack vs = cargo->items();
-            begin = vs.begin();
-            end = vs.end();
+            return find_sleep_aid_in_stack( vs, result );
         }
     }
 
-    for( item_stack::const_iterator item_it = begin; item_it != end; item_it++ ) {
-        if( item_it->has_flag( flag_SLEEP_AID ) ) {
-            result = *item_it;
-            return true;
-        } else if( item_it->has_flag( flag_SLEEP_AID_CONTAINER ) ) {
-            if( ccb::domains::items::num_item_stacks( *( item_it ) ) > 1 ) {
-                continue;
-            }
-            for( const item *it : item_it->all_items_top() ) {
-                if( it->has_flag( flag_SLEEP_AID ) ) {
-                    result = *item_it;
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
+    const map_stack items = here.i_at( p );
+    return find_sleep_aid_in_stack( items, result );
 }
 
 void comfort_data::deserialize_comfort( const JsonObject &jo, bool was_loaded,
@@ -467,12 +611,7 @@ bool comfort_data::condition::is_condition_true( const Character &guy,
             break;
         case category::vehicle:
             if( here_ptr != nullptr ) {
-                const optional_vpart_position vp = here_ptr->veh_at( p );
-                if( vp && !flag.empty() ) {
-                    result = !!vp.part_with_feature( flag, true );
-                } else {
-                    result = !!vp;
-                }
+                result = eval_vehicle_comfort_condition( *here_ptr, guy, p, flag );
             }
             break;
         case category::character:
@@ -557,15 +696,7 @@ void comfort_data::response::add_try_msgs( const Character &guy ) const
     } else {
         const map &here = guy.world()->current_map();
         if( const optional_vpart_position &vp = here.veh_at( last_position ) ) {
-            if( const std::optional<vpart_reference> aisle = vp.part_with_feature( "AISLE", true ) ) {
-                //~ %1$s: vehicle name, %2$s: vehicle part name
-                guy.add_msg_if_player( m_bad, _( "It's a little hard to get to sleep on this %2$s in %1$s." ),
-                                       vp->vehicle().disp_name(), aisle->part().name( false ) );
-            } else {
-                //~ %1$s: vehicle name
-                guy.add_msg_if_player( m_bad, _( "It's hard to get to sleep in %1$s." ),
-                                       vp->vehicle().disp_name() );
-            }
+            add_uncomfortable_vehicle_msg( guy, here, vp, last_position, comfort );
         } else {
             std::string name;
             const furn_id &furn = here.furn( last_position );
@@ -599,7 +730,7 @@ void comfort_data::response::add_sleep_msgs( const Character &guy ) const
 
 bool comfort_data::human_or_impossible() const
 {
-    return this == &human_comfort || base_comfort == COMFORT_IMPOSSIBLE;
+    return this == &human() || base_comfort == COMFORT_IMPOSSIBLE;
 }
 
 // The logic isn't intuitive at all, but it works. Conditions are ORed together if `conditions_or`
@@ -619,7 +750,7 @@ comfort_data::response comfort_data::get_comfort_at( const Character &guy, const
         const time_point &now ) const
 {
     if( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) {
-        return get_comfort_at( guy.world()->current_map(), p, now );
+        return get_comfort_at( guy.world()->current_map(), p, now, &guy );
     }
     response result;
     result.data = this;
@@ -630,19 +761,19 @@ comfort_data::response comfort_data::get_comfort_at( const Character &guy, const
 }
 
 comfort_data::response comfort_data::get_comfort_at( map &here, const tripoint_bub_ms &p,
-        const time_point &now ) const
+        const time_point &now, const Character *who ) const
 {
     response result;
     result.data = this;
     result.comfort = base_comfort;
-    const int hc = human_comfort_at( here, p );
+    const int hc = human_comfort_at( here, p, who );
     if( use_better_comfort && hc > base_comfort ) {
         result.comfort = hc;
     } else if( add_human_comfort ) {
         result.comfort += hc;
     }
     item sleep_aid;
-    if( add_sleep_aids && try_get_sleep_aid_at( here, p, sleep_aid ) ) {
+    if( add_sleep_aids && try_get_sleep_aid_at( here, p, sleep_aid, who ) ) {
         result.comfort += COMFORT_SLEEP_AID;
         result.sleep_aid = sleep_aid.tname();
     }

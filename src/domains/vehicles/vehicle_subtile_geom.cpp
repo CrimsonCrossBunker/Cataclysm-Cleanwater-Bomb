@@ -89,7 +89,7 @@ int cargo_priority_tier( const vehicle_part &vp )
 
 void collect_cargo_indices( const vehicle &veh, const std::vector<int> &candidates,
                             const int min_tier, const bool include_cleaner,
-                            std::vector<int> &result )
+                            const bool skip_locked, std::vector<int> &result )
 {
     for( const int idx : candidates ) {
         if( idx < 0 || idx >= static_cast<int>( veh.parts.size() ) ) {
@@ -105,8 +105,106 @@ void collect_cargo_indices( const vehicle &veh, const std::vector<int> &candidat
         if( cargo_priority_tier( vp ) < min_tier ) {
             continue;
         }
+        if( skip_locked && veh.is_part_locked_or_covered( idx, nullptr, true ) ) {
+            continue;
+        }
         if( std::find( result.begin(), result.end(), idx ) == result.end() ) {
             result.push_back( idx );
+        }
+    }
+}
+
+bool target_tile_has_locked_door( const vehicle &veh, const tripoint_rel_ms &tile_pos,
+                                  const int mount_level )
+{
+    for( const int idx : veh.parts_at_world_tile( tile_pos ) ) {
+        if( idx < 0 || idx >= static_cast<int>( veh.parts.size() ) ) {
+            continue;
+        }
+        const vehicle_part &tp = veh.parts[idx];
+        if( tp.removed || tp.is_fake || !tp.is_available() || tp.mount_level != mount_level ) {
+            continue;
+        }
+        if( tp.locked && !tp.open && tp.info().has_flag( "LOCKABLE_DOOR" ) &&
+            !veh.has_broken_window_for_part( idx ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+point inward_door_normal_step( const vehicle &veh, const vehicle_part &door_vp,
+                               const double center_x, const double center_y,
+                               const double half_len, const double half_wid )
+{
+    const double rel_x = static_cast<double>( door_vp.mount.x() ) - center_x;
+    const double rel_y = static_cast<double>( door_vp.mount.y() ) - center_y;
+    const point esz = veh.effective_sub_size( door_vp );
+    bool is_side_door = false;
+    if( esz.x > esz.y ) {
+        is_side_door = true;
+    } else if( esz.y > esz.x ) {
+        is_side_door = false;
+    } else {
+        is_side_door = ( std::abs( rel_y ) / half_wid ) > ( std::abs( rel_x ) / half_len );
+    }
+    if( is_side_door ) {
+        if( std::abs( rel_y ) <= 0.5 ) {
+            return point::zero;
+        }
+        return point( 0, rel_y > 0.0 ? -veh.grid_scale : veh.grid_scale );
+    }
+    if( std::abs( rel_x ) <= 0.5 ) {
+        return point::zero;
+    }
+    return point( rel_x <= 0.0 ? veh.grid_scale : -veh.grid_scale, 0 );
+}
+
+void try_collect_door_step_cargo( const vehicle &veh, const vehicle_part &door_vp,
+                                  const tripoint_rel_ms &precalc_pos, const point &step,
+                                  const bool include_cleaner, std::vector<int> &result )
+{
+    const tripoint_rel_ms inward_precalc(
+        vehicle::rotate_mount_to_tile( veh.grid_scale, veh.face.dir(), veh.pivot_anchor[0],
+                                       door_vp.mount + step ),
+        door_vp.mount_level );
+    if( inward_precalc == precalc_pos || rl_dist( precalc_pos, inward_precalc ) > 1 ) {
+        return;
+    }
+    if( target_tile_has_locked_door( veh, inward_precalc, door_vp.mount_level ) ) {
+        return;
+    }
+    collect_cargo_indices( veh, veh.parts_at_world_tile( inward_precalc ), 4,
+                           include_cleaner, true, result );
+}
+
+void collect_open_door_forwarded_cargo( const vehicle &veh, const tripoint_rel_ms &precalc_pos,
+                                        const point_rel_ms &mount_min,
+                                        const point_rel_ms &mount_max,
+                                        const bool include_cleaner, std::vector<int> &result )
+{
+    const bool valid_bounds = mount_min.x() <= mount_max.x() && mount_min.y() <= mount_max.y();
+    const double center_x = valid_bounds ? 0.5 * ( mount_min.x() + mount_max.x() ) : 0.0;
+    const double center_y = valid_bounds ? 0.5 * ( mount_min.y() + mount_max.y() ) : 0.0;
+    const double half_len = valid_bounds ? std::max( 1.0, 0.5 * ( mount_max.x() - mount_min.x() ) )
+                            : 1.0;
+    const double half_wid = valid_bounds ? std::max( 1.0, 0.5 * ( mount_max.y() - mount_min.y() ) )
+                            : 1.0;
+    for( const int idx : veh.parts_at_world_tile( precalc_pos ) ) {
+        const vehicle_part &door_vp = veh.parts[idx];
+        if( door_vp.removed || door_vp.is_fake ||
+            ( !door_vp.is_broken() && door_vp.open == 0 ) ) {
+            continue;
+        }
+        const vpart_info &dvpi = door_vp.info();
+        if( !dvpi.has_flag( "DOOR" ) || dvpi.has_flag( "CABIN_WINDOW" ) ) {
+            continue;
+        }
+        const point step = inward_door_normal_step( veh, door_vp, center_x, center_y,
+                           half_len, half_wid );
+        if( step != point::zero ) {
+            try_collect_door_step_cargo( veh, door_vp, precalc_pos, step,
+                                         include_cleaner, result );
         }
     }
 }
@@ -552,28 +650,13 @@ std::vector<int> vehicle::cargo_parts_at_world_tile( const tripoint_rel_ms &prec
         const bool include_cleaner, const bool allow_open_door_forward ) const
 {
     std::vector<int> result;
-    collect_cargo_indices( *this, parts_at_world_tile( precalc_pos ), 0, include_cleaner, result );
-    // On sub-tile vehicles, an open or smashed tailgate occupies the rear overhang world tile.
+    collect_cargo_indices( *this, parts_at_world_tile( precalc_pos ), 0,
+                           include_cleaner, false, result );
+    // On sub-tile vehicles, an open or smashed tailgate or side luggage hatch accesses cargo
+    // one grid step inward toward the vehicle center.
     if( result.empty() && allow_open_door_forward && is_subtile() ) {
-        for( const int idx : parts_at_world_tile( precalc_pos ) ) {
-            const vehicle_part &door_vp = parts[idx];
-            if( door_vp.removed || door_vp.is_fake ||
-                ( !door_vp.is_broken() && door_vp.open == 0 ) ) {
-                continue;
-            }
-            const vpart_info &dvpi = door_vp.info();
-            if( !dvpi.has_flag( "DOOR" ) || dvpi.has_flag( "CABIN_WINDOW" ) ) {
-                continue;
-            }
-            const int dx = door_vp.mount.x() <= 0 ? grid_scale : -grid_scale;
-            const tripoint_rel_ms inward_precalc(
-                rotate_mount_to_tile( grid_scale, face.dir(), pivot_anchor[0],
-                                      door_vp.mount + point( dx, 0 ) ),
-                door_vp.mount_level );
-            if( inward_precalc != precalc_pos && rl_dist( precalc_pos, inward_precalc ) <= 1 ) {
-                collect_cargo_indices( *this, parts_at_world_tile( inward_precalc ), 4, include_cleaner, result );
-            }
-        }
+        collect_open_door_forwarded_cargo( *this, precalc_pos, mount_min, mount_max,
+                                           include_cleaner, result );
     }
     std::stable_sort( result.begin(), result.end(), [this]( const int a, const int b ) {
         const vehicle_part &pa = parts[a];
