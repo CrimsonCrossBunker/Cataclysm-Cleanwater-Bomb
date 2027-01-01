@@ -36,10 +36,11 @@ inline constexpr int NAV_VIEW_SIZE_X = NAV_MAP_SIZE_X + 2 * NAV_VIEW_PADDING;
 inline constexpr int NAV_VIEW_SIZE_Y = NAV_MAP_SIZE_Y + 2 * NAV_VIEW_PADDING;
 inline constexpr int TURNING_INCREMENT = 15;
 inline constexpr int NUM_ORIENTATIONS = 360 / TURNING_INCREMENT;
-// min and max speed in tiles/s
+// min and max speed in tiles/s (1 tile/s = 4 mph ~= 6.44 km/h)
 inline constexpr int MIN_SPEED_TPS = 1;
-inline constexpr int MAX_CAUTIOUS_SPEED_TPS = 3;
-inline constexpr int MAX_GREEDY_SPEED_TPS = 10;
+inline constexpr int BASE_CAUTIOUS_SPEED_TPS = 3;
+inline constexpr int MAX_MANEUVER_SPEED_TPS = 8;
+inline constexpr int MAX_CRUISE_SPEED_TPS = 18;
 // 16 tiles/s is roughly 55 knots, helicopter efficiency is greatest around 50-70 knots.
 inline constexpr int MAX_AIR_SPEED_TPS = 16;
 inline constexpr int VMIPH_PER_TPS = static_cast<int>( vehicles::vmiph_per_tile );
@@ -113,7 +114,8 @@ struct node_address_hasher {
  */
 struct scored_address {
     struct node_address addr;
-    int16_t score;
+    int32_t score;
+    int32_t g_cost = 0;
     bool operator> ( const scored_address &other ) const {
         return score > other.score;
     }
@@ -192,18 +194,30 @@ struct auto_navigation_data {
     bool water_ok;
     bool air_ok;
     bool is_flying;
-    // the maximum speed to consider driving at when using A*, in tiles/s
+    // dynamic maneuvering speed cap and open-road cruise speed cap, in tiles/s
+    int base_cautious_speed_tps = BASE_CAUTIOUS_SPEED_TPS;
     int max_cautious_speed_tps;
-    // the maximum speed to consider driving at when using greedy approach, in tiles/s
+    // the maximum speed to consider driving at on open/gentle roads, in tiles/s
     int max_greedy_speed_tps;
+    float effective_driver_skill = 0.0f;
+    float vehicle_agility = 0.5f;
+    int recovery_clear_turns = 0;
+    bool need_dynamic_replan = false;
+    bool right_lane_bias = false;
     // max acceleration
     std::vector<int> acceleration;
-    // max amount of steering actions per turn
+    // max amount of steering actions per turn (1..3)
     int max_steer;
 
     std::array<vehicle_profile, NUM_ORIENTATIONS> profiles;
-    // known obstacles on the view map
+    // known obstacles on the view map (static + dynamic combined)
     cata::mdarray<bool, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> is_obstacle;
+    // static terrain/wreck obstacles (for separating dynamic creatures)
+    cata::mdarray<bool, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> is_static_obstacle;
+    // visible living creatures requiring wider berth and dynamic replanning
+    cata::mdarray<bool, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> is_dynamic_hazard;
+    // soft clearance cost around wrecks, walls, and living creatures
+    cata::mdarray<uint8_t, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> clearance_penalty;
     // z-level of where the ground is per point on the view map
     // Almost always same as the OMT's z, but might differ per mapsquare if we are driving up or down ramps
     cata::mdarray<int, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> ground_z;
@@ -296,17 +310,23 @@ class vehicle::autodrive_controller
         std::optional<vehicle_autodrive_detail::navigation_step> compute_next_step( map &here );
         vehicle_autodrive_detail::collision_check_result check_collision_zone( map &here,
                 vehicle_autodrive_detail::orientation turn_dir );
-        void reduce_speed();
+        void reduce_speed( bool trigger_replan = false );
+        void record_clear_turn();
 
     private:
         const vehicle &driven_veh;
         const Character &driver;
         vehicle_autodrive_detail::auto_navigation_data data;
         bool in_greedy_mode;
+        int greedy_target_speed_tps = vehicle_autodrive_detail::MIN_SPEED_TPS;
 
         void compute_coordinates();
-        bool check_drivable( map &here, const tripoint_bub_ms &pt ) const;
+        bool check_drivable( map &here, const tripoint_bub_ms &pt,
+                             bool *out_dynamic_hazard = nullptr ) const;
+        void compute_driver_and_vehicle_caps( map &here );
         void compute_obstacles( map &here );
+        void refresh_dynamic_obstacles( map &here );
+        void compute_clearance_field();
         void enqueue_if_ramp( vehicle_autodrive_detail::point_queue &ramp_points, const map &here,
                               const tripoint_bub_ms &p ) const;
         void compute_obstacles_from_enqueued_ramp_points( vehicle_autodrive_detail::point_queue
@@ -316,6 +336,7 @@ class vehicle::autodrive_controller
         void compute_valid_positions();
         void compute_goal_zone();
         void precompute_data( map &here );
+        int compute_cruise_speed_for_path();
         bool check_greedy_mode();
         vehicle_autodrive_detail::scored_address compute_node_score( const
                 vehicle_autodrive_detail::node_address &addr,

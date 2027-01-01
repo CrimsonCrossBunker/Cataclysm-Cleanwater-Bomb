@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
 #include <map>
 #include <optional>
 #include <queue>
@@ -15,6 +17,7 @@
 #include "domains/systems/debug.h"
 #include "domains/map/field.h"
 #include "domains/map/flood_fill.h"
+#include "item.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_memory.h"
@@ -27,7 +30,12 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_drivetrain.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -37,6 +45,176 @@
 #include "domains/character/character.h"
 
 using namespace vehicle_autodrive_detail;
+
+namespace
+{
+
+const proficiency_id proficiency_prof_boat_pilot( "prof_boat_pilot" );
+const proficiency_id proficiency_prof_driver( "prof_driver" );
+const skill_id skill_driving( "driving" );
+
+float compute_effective_driver_skill( const vehicle &veh, const Character &driver )
+{
+    float skill = driver.get_skill_level( skill_driving );
+    if( !veh.in_deep_water && !driver.has_proficiency( proficiency_prof_driver ) ) {
+        skill *= driver.get_proficiency_practice( proficiency_prof_driver );
+    } else if( veh.in_deep_water && !driver.has_proficiency( proficiency_prof_boat_pilot ) ) {
+        skill *= driver.get_proficiency_practice( proficiency_prof_boat_pilot );
+    }
+    return std::clamp( skill + ( driver.get_dex() + driver.get_per() ) * 0.1f, 0.0f, 12.0f );
+}
+
+int compute_vehicle_footprint_length( const vehicle &veh )
+{
+    int min_x = 0;
+    int max_x = 0;
+    bool first = true;
+    for( const vehicle_part &part : veh.parts ) {
+        if( part.removed ) {
+            continue;
+        }
+        if( first ) {
+            min_x = part.mount.x();
+            max_x = part.mount.x();
+            first = false;
+        } else {
+            min_x = std::min( min_x, part.mount.x() );
+            max_x = std::max( max_x, part.mount.x() );
+        }
+    }
+    return std::max( 1, max_x - min_x + 1 );
+}
+
+float compute_vehicle_agility( const vehicle &veh, map &here, float steering_eff )
+{
+    if( steering_eff <= 0.0f ) {
+        return 0.0f;
+    }
+    const int length = compute_vehicle_footprint_length( veh );
+    const float length_factor = std::clamp( 1.25f - 0.08f * std::max( 0, length - 2 ), 0.35f, 1.0f );
+    const float grip = ( veh.wheelcache.empty() || veh.is_flying || veh.is_watercraft() ) ?
+                       1.0f : std::clamp( static_cast<float>( veh.tire_grip( here, false ) / 0.85 ), 0.25f, 1.1f );
+    return std::clamp( steering_eff * length_factor * grip, 0.1f, 1.0f );
+}
+
+int compute_eco_cruise_tps( const vehicle &veh, map &here, int safe_tps, bool afloat, bool flying )
+{
+    constexpr double mps_per_tps = 4.0 * 0.44704;
+    if( safe_tps <= MIN_SPEED_TPS ) {
+        return MIN_SPEED_TPS;
+    }
+    if( flying ) {
+        return std::min( safe_tps, MAX_AIR_SPEED_TPS );
+    }
+    const int upper = std::min( safe_tps, MAX_CRUISE_SPEED_TPS );
+    const int lower = std::min( upper, std::max( MIN_SPEED_TPS + 2, upper / 3 ) );
+    const double available = std::max( 1.0, static_cast<double>( units::to_watt(
+                                           ccb::domains::vehicles::kinematics::total_power( veh, here, false ) ) ) );
+    bool has_liquid = false;
+    for( int index : veh.engines ) {
+        const vehicle_part &part = veh.parts[index];
+        if( ccb::domains::vehicles::fuel::is_engine_on( veh, part ) &&
+            ccb::domains::vehicles::drivetrain::uses_liquid_fuel_model( part ) ) {
+            has_liquid = true;
+            break;
+        }
+    }
+    if( !has_liquid ) {
+        // Electric/other drivetrains lack liquid BSFC curves; cruise briskly within drag limits.
+        return std::clamp( static_cast<int>( std::lround( upper * 0.72 ) ), lower, upper );
+    }
+    int best_tps = std::clamp( static_cast<int>( std::lround( upper * 0.65 ) ), lower, upper );
+    double best_energy_per_m = std::numeric_limits<double>::max();
+    for( int tps = lower; tps <= upper; ++tps ) {
+        const double speed_mps = tps * mps_per_tps;
+        const double work = veh.propulsion_power_w( here, speed_mps, afloat, flying );
+        const double duty = std::clamp( work / available, 0.0, 1.0 );
+        double total_input_w = 0.0;
+        for( int index : veh.engines ) {
+            const vehicle_part &part = veh.parts[index];
+            if( !ccb::domains::vehicles::fuel::is_engine_on( veh, part ) ||
+                !ccb::domains::vehicles::drivetrain::uses_liquid_fuel_model( part ) ) {
+                continue;
+            }
+            const double shaft = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh, here,
+                                                 part ) ) * duty;
+            total_input_w += ccb::domains::vehicles::drivetrain::liquid_fuel_input_w(
+                                 part, shaft, speed_mps, !flying && !afloat );
+        }
+        const double energy_per_m = total_input_w / speed_mps;
+        if( energy_per_m > 0.0 && energy_per_m < best_energy_per_m ) {
+            best_energy_per_m = energy_per_m;
+            best_tps = tps;
+        }
+    }
+    return best_tps;
+}
+
+float sample_corridor_surface_factor( const vehicle &veh, map &here,
+                                      const auto_navigation_data &data, bool flying )
+{
+    if( flying || !data.land_ok ) {
+        return 1.0f;
+    }
+    const weather_manager *weather = here.world() != nullptr ? here.world()->weather() : nullptr;
+    const bool raining = weather != nullptr && weather->weather_id->rains &&
+                         weather->weather_id->precip != precip_class::none;
+    const float offroad_rating = std::clamp(
+                                     ccb::domains::vehicles::kinematics::average_offroad_rating( veh ), 0.1f, 1.2f );
+    const double grip = veh.wheelcache.empty() ? 0.85 : veh.tire_grip( here, false );
+    const float wet_scale = std::clamp( static_cast<float>( 0.72 + 0.22 * ( grip / 0.85 ) ),
+                                        0.68f, 0.94f );
+    float sum = 0.0f;
+    int samples = 0;
+    const int z = data.current_omt.z();
+    for( int mx = 2; mx < NAV_MAP_SIZE_X; mx += 4 ) {
+        for( int my = OMT_SIZE / 4; my < OMT_SIZE * 3 / 4 + 2; my += 3 ) {
+            const point view_pt = data.nav_to_view.transform( point( mx, my ) );
+            if( !data.view_bounds.contains( view_pt ) || data.is_obstacle[view_pt] ) {
+                continue;
+            }
+            const tripoint_abs_ms abs_pt( data.nav_to_map.transform( point( mx, my ), z ) );
+            const tripoint_bub_ms bub = data.adjust_z( here, here.get_bub( abs_pt ) );
+            const ter_id &tid = here.ter( bub );
+            if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THICK_ICE, bub ) ||
+                here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THIN_ICE, bub ) ) {
+                sum += std::clamp( static_cast<float>( 0.30 + 0.25 * ( grip / 0.85 ) ), 0.28f, 0.55f );
+            } else if( tid->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                       ( tid->has_flag( ter_furn_flag::TFLAG_FLAT ) &&
+                         !tid->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) ) {
+                sum += ( raining && here.is_outside( bub ) ) ? wet_scale : 1.0f;
+            } else if( tid->movecost <= 2 ) {
+                sum += std::clamp( 0.58f + 0.22f * offroad_rating, 0.55f, 0.82f );
+            } else {
+                sum += std::clamp( 0.34f + 0.28f * offroad_rating, 0.30f, 0.68f );
+            }
+            ++samples;
+        }
+    }
+    return samples > 0 ? sum / samples : 0.75f;
+}
+
+bool has_hazardous_item_for_wheels( const vehicle &veh, map &here, const tripoint_bub_ms &pt )
+{
+    if( !here.has_items( pt ) ) {
+        return false;
+    }
+    if( veh.wheelcache.empty() ) {
+        return false;
+    }
+    const vehicle_part &wheel = veh.part( veh.wheelcache.front() );
+    for( const item &it : here.i_at( pt ) ) {
+        if( it.volume() >= 750_ml || it.weight() >= 2_kilogram ) {
+            return true;
+        }
+        if( ccb::domains::vehicles::collision::wheel_damage_chance_vs_item( veh, it, wheel ) > 0.001 ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
 
 void vehicle::autodrive_controller::compute_coordinates()
 {
@@ -119,8 +297,12 @@ vehicle_profile vehicle::autodrive_controller::compute_profile( map &here,
 // Return true if the map tile at the given position (in map coordinates)
 // can be driven on (not an obstacle).
 // The logic should match what is in vehicle::part_collision().
-bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bub_ms &pt ) const
+bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bub_ms &pt,
+        bool *out_dynamic_hazard ) const
 {
+    if( out_dynamic_hazard != nullptr ) {
+        *out_dynamic_hazard = false;
+    }
     // check if another vehicle is there; tiles occupied by the current
     // vehicle are evidently drivable
     const optional_vpart_position ovp = here.veh_at( pt );
@@ -157,11 +339,13 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     }
 
     // check for creatures
-    // TODO: padding around monsters
     Creature *critter = ( here.world() != nullptr && here.world()->creatures() != nullptr )
                         ? here.world()->creatures()->creature_at( pt, true )
                         : nullptr;
     if( critter && driver.sees( here, *critter ) ) {
+        if( out_dynamic_hazard != nullptr ) {
+            *out_dynamic_hazard = true;
+        }
         return false;
     }
 
@@ -170,8 +354,8 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
         return false;
     }
 
-    // don't drive over junk which could damage our wheels, the player must always manually do that.
-    if( here.has_items( pt ) ) {
+    // Ignore ultra-light soft debris that cannot damage wheels; still avoid sharp or bulky items.
+    if( has_hazardous_item_for_wheels( driven_veh, here, pt ) ) {
         return false;
     }
 
@@ -230,12 +414,66 @@ void vehicle::autodrive_controller::compute_obstacles( map &here )
         for( int dy = 0; dy < NAV_VIEW_SIZE_Y; dy++ ) {
             const tripoint_abs_ms abs_map_pt( data.view_to_map.transform( point( dx, dy ), z ) );
             const tripoint_bub_ms p = here.get_bub( abs_map_pt );
-            data.is_obstacle[dx][dy] = !check_drivable( here, p );
+            bool dynamic_hazard = false;
+            const bool blocked = !check_drivable( here, p, &dynamic_hazard );
+            data.is_obstacle[dx][dy] = blocked;
+            data.is_dynamic_hazard[dx][dy] = dynamic_hazard;
+            data.is_static_obstacle[dx][dy] = blocked && !dynamic_hazard;
             data.ground_z[dx][dy] = z;
             enqueue_if_ramp( ramp_points, here, p );
         }
     }
     compute_obstacles_from_enqueued_ramp_points( ramp_points, here );
+}
+
+void vehicle::autodrive_controller::refresh_dynamic_obstacles( map &here )
+{
+    for( int dx = 0; dx < NAV_VIEW_SIZE_X; dx++ ) {
+        for( int dy = 0; dy < NAV_VIEW_SIZE_Y; dy++ ) {
+            const tripoint_abs_ms abs_map_pt( data.view_to_map.transform( point( dx, dy ),
+                                              data.ground_z[dx][dy] ) );
+            const tripoint_bub_ms p = here.get_bub( abs_map_pt );
+            bool dynamic_hazard = false;
+            const bool blocked = !check_drivable( here, p, &dynamic_hazard );
+            data.is_obstacle[dx][dy] = blocked;
+            data.is_dynamic_hazard[dx][dy] = dynamic_hazard;
+            data.is_static_obstacle[dx][dy] = blocked && !dynamic_hazard;
+        }
+    }
+    compute_clearance_field();
+    compute_valid_positions();
+    compute_goal_zone();
+}
+
+void vehicle::autodrive_controller::compute_clearance_field()
+{
+    const float skill_buffer = 0.65f + 0.055f * std::min( data.effective_driver_skill, 10.0f );
+    for( int dx = 0; dx < NAV_VIEW_SIZE_X; dx++ ) {
+        for( int dy = 0; dy < NAV_VIEW_SIZE_Y; dy++ ) {
+            int max_pen = 0;
+            for( int ox = -4; ox <= 4; ox++ ) {
+                const int nx = dx + ox;
+                if( nx < 0 || nx >= NAV_VIEW_SIZE_X ) {
+                    continue;
+                }
+                for( int oy = -4; oy <= 4; oy++ ) {
+                    const int ny = dy + oy;
+                    if( ny < 0 || ny >= NAV_VIEW_SIZE_Y || !data.is_obstacle[nx][ny] ) {
+                        continue;
+                    }
+                    const int dist = std::max( std::abs( ox ), std::abs( oy ) );
+                    if( data.is_dynamic_hazard[nx][ny] ) {
+                        const int base = dist <= 1 ? 28 : dist == 2 ? 18 : dist == 3 ? 10 : 4;
+                        max_pen = std::max( max_pen, static_cast<int>( std::lround( base * skill_buffer ) ) );
+                    } else if( dist <= 3 ) {
+                        const int base = dist <= 1 ? 14 : dist == 2 ? 6 : 2;
+                        max_pen = std::max( max_pen, base );
+                    }
+                }
+            }
+            data.clearance_penalty[dx][dy] = static_cast<uint8_t>( std::min( max_pen, 60 ) );
+        }
+    }
 }
 
 // Checks whether `p` is a drivable ramp up or down,
@@ -284,6 +522,8 @@ void vehicle::autodrive_controller::compute_obstacles_from_enqueued_ramp_points(
                 data.ground_z[pt_view] = std::min( data.ground_z[pt_view], p.z() );
             }
             data.is_obstacle[pt_view] = false;
+            data.is_static_obstacle[pt_view] = false;
+            data.is_dynamic_hazard[pt_view] = false;
             enqueue_if_ramp( ramp_points, here, p );
         }
     };
@@ -330,6 +570,10 @@ void vehicle::autodrive_controller::compute_goal_zone()
     }
     constexpr int max_turns = NUM_ORIENTATIONS / 8 + 1;
     const int x = 2 * OMT_SIZE - 1;
+    int right_sum_y = 0;
+    int right_count = 0;
+    int left_sum_y = 0;
+    int left_count = 0;
     for( int turns = -max_turns; turns <= max_turns; turns++ ) {
         const orientation dir = orientation::d0 + turns;
         static_assert( NAV_MAP_SIZE_Y == OMT_SIZE, "Unexpected nav map size" );
@@ -338,11 +582,76 @@ void vehicle::autodrive_controller::compute_goal_zone()
             const node_address addr = goal_transform.transform( pt, dir );
             if( data.valid_position( addr ) ) {
                 data.goal_zone.insert( addr );
+                if( turns == 0 ) {
+                    if( addr.y >= OMT_SIZE / 2 ) {
+                        right_sum_y += addr.y;
+                        ++right_count;
+                    } else {
+                        left_sum_y += addr.y;
+                        ++left_count;
+                    }
+                }
             }
         }
     }
-    data.goal_points[0] = point( OMT_SIZE, OMT_SIZE / 2 - 1 );
-    data.goal_points[1] = goal_transform.transform( point( x, OMT_SIZE / 2 - 1 ) );
+    const point veh_nav = data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() );
+    // In nav coords (+x is forward), y >= OMT_SIZE/2 is the right-hand carriageway.
+    data.right_lane_bias = veh_nav.y >= OMT_SIZE / 2 && right_count > 0;
+    const int target_y = data.right_lane_bias ? ( right_sum_y / right_count ) :
+                         ( left_count > 0 ? ( left_sum_y / left_count ) :
+                           ( right_count > 0 ? ( right_sum_y / right_count ) : OMT_SIZE / 2 ) );
+    data.goal_points[0] = point( OMT_SIZE, target_y );
+    data.goal_points[1] = goal_transform.transform( point( x, target_y ) );
+}
+
+void vehicle::autodrive_controller::compute_driver_and_vehicle_caps( map &here )
+{
+    data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh, here );
+    data.water_ok = driven_veh.can_float( here );
+    data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh, here ) &&
+                     driven_veh.is_flying_in_air();
+    data.air_ok = data.is_flying;
+
+    data.effective_driver_skill = compute_effective_driver_skill( driven_veh, driver );
+    const float steering_eff = std::max( 0.0f,
+                                         ccb::domains::vehicles::kinematics::steering_effectiveness( driven_veh, here ) );
+    data.vehicle_agility = compute_vehicle_agility( driven_veh, here, steering_eff );
+
+    // Match apply_pldrive_steering()'s 1..3 steering increment ceiling per turn.
+    if( data.effective_driver_skill >= 6.0f && steering_eff >= 0.85f &&
+        data.vehicle_agility >= 0.55f ) {
+        data.max_steer = 3;
+    } else if( data.effective_driver_skill >= 2.5f && steering_eff >= 0.65f &&
+               data.vehicle_agility >= 0.35f ) {
+        data.max_steer = 2;
+    } else {
+        data.max_steer = 1;
+    }
+
+    const int safe_tps = std::max( MIN_SPEED_TPS, driven_veh.safe_velocity( here ) / VMIPH_PER_TPS );
+    const bool afloat = data.water_ok && !data.land_ok;
+    const int eco_tps = compute_eco_cruise_tps( driven_veh, here, safe_tps, afloat, data.is_flying );
+    const float surface_factor = sample_corridor_surface_factor( driven_veh, here, data,
+                                 data.is_flying );
+    const float skill_factor = std::clamp( 0.48f + 0.055f * data.effective_driver_skill, 0.48f, 1.05f );
+    const float agility_factor = std::clamp( 0.45f + 0.55f * data.vehicle_agility, 0.45f, 1.00f );
+    const int max_cap = data.is_flying ? MAX_AIR_SPEED_TPS : MAX_CRUISE_SPEED_TPS;
+    const int cruise_tps = std::clamp(
+                               static_cast<int>( std::lround( eco_tps * surface_factor * skill_factor * agility_factor ) ),
+                               MIN_SPEED_TPS, std::min( safe_tps, max_cap ) );
+    const float maneuver_share = 0.45f + 0.20f * std::clamp( data.effective_driver_skill / 10.0f, 0.0f,
+                                 1.0f );
+    const int maneuver_cap = data.is_flying ? MAX_AIR_SPEED_TPS : MAX_MANEUVER_SPEED_TPS;
+    const int maneuver_floor = std::min( safe_tps, BASE_CAUTIOUS_SPEED_TPS );
+    data.base_cautious_speed_tps = std::clamp(
+                                       static_cast<int>( std::lround( cruise_tps * maneuver_share ) ),
+                                       maneuver_floor, std::min( safe_tps, maneuver_cap ) );
+    data.max_cautious_speed_tps = data.base_cautious_speed_tps;
+    data.max_greedy_speed_tps = std::max( data.base_cautious_speed_tps, cruise_tps );
+    data.acceleration.resize( std::max( 1, data.max_cautious_speed_tps ) );
+    for( int speed_tps = 0; speed_tps < static_cast<int>( data.acceleration.size() ); speed_tps++ ) {
+        data.acceleration[speed_tps] = driven_veh.acceleration( here, true, speed_tps * VMIPH_PER_TPS );
+    }
 }
 
 void vehicle::autodrive_controller::precompute_data( map &here )
@@ -357,37 +666,27 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         data.next_omt = next_omt;
         data.next_next_omt = next_next_omt;
 
-        // initialize car and driver properties
-        data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh,  here );
-        data.water_ok = driven_veh.can_float( here );
-        data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh,  here ) &&
-                         driven_veh.is_flying_in_air();
-        data.air_ok = data.is_flying;
-        data.max_cautious_speed_tps = std::min(
-                                          data.is_flying ? MAX_AIR_SPEED_TPS : MAX_CAUTIOUS_SPEED_TPS,
-                                          driven_veh.safe_velocity( here ) / VMIPH_PER_TPS
-                                      );
-        data.max_greedy_speed_tps = std::min(
-                                        MAX_GREEDY_SPEED_TPS,
-                                        driven_veh.safe_velocity( here ) / VMIPH_PER_TPS
-                                    );
-        data.acceleration.resize( data.max_cautious_speed_tps );
-        for( int speed_tps = 0; speed_tps < data.max_cautious_speed_tps; speed_tps++ ) {
-            data.acceleration[speed_tps] = driven_veh.acceleration( here, true, speed_tps * VMIPH_PER_TPS );
-        }
-        // TODO: compute from driver's skill and speed stat
-        // TODO: change it during simulation based on vehicle speed and terrain
-        // or maybe just keep track of player moves?
-        data.max_steer = 1;
         for( orientation dir : all_orientations() ) {
             data.profile( dir ) = compute_profile( here, dir );
         }
 
-        // initialize navigation data
+        // initialize navigation data (obstacles first so surface sampling skips blocked tiles)
+        data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh, here );
+        data.water_ok = driven_veh.can_float( here );
+        data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh, here ) &&
+                         driven_veh.is_flying_in_air();
+        data.air_ok = data.is_flying;
         compute_coordinates();
         compute_obstacles( here );
+        compute_driver_and_vehicle_caps( here );
+        compute_clearance_field();
         compute_valid_positions();
         compute_goal_zone();
+        data.need_dynamic_replan = false;
+        data.recovery_clear_turns = 0;
         data.path.clear();
+    } else if( data.need_dynamic_replan ) {
+        refresh_dynamic_obstacles( here );
+        data.need_dynamic_replan = false;
     }
 }
