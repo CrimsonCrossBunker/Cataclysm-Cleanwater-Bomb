@@ -31,7 +31,8 @@ namespace vehicle_autodrive_detail
 inline constexpr int OMT_SIZE = coords::map_squares_per( coords::omt );
 inline constexpr int NAV_MAP_NUM_OMT = 2;
 inline constexpr int NAV_MAP_SIZE_X = NAV_MAP_NUM_OMT * OMT_SIZE;
-inline constexpr int NAV_MAP_SIZE_Y = OMT_SIZE;
+inline constexpr int NAV_MAP_SIZE_Y = OMT_SIZE + OMT_SIZE / 2;
+inline constexpr int NAV_BACK_MARGIN = 8;
 inline constexpr int NAV_VIEW_PADDING = OMT_SIZE;
 inline constexpr int NAV_VIEW_SIZE_X = NAV_MAP_SIZE_X + 2 * NAV_VIEW_PADDING;
 inline constexpr int NAV_VIEW_SIZE_Y = NAV_MAP_SIZE_Y + 2 * NAV_VIEW_PADDING;
@@ -206,9 +207,9 @@ struct auto_navigation_data {
     int recovery_clear_turns = 0;
     bool need_dynamic_replan = false;
     bool right_lane_bias = false;
-    bool seam_aligned = false;
-    bool has_aligned_next_next = false;
-    quad_rotation aligned_goal_rot = quad_rotation::d0;
+    bool corridor_anchored = false;
+    bool has_turn_goal = false;
+    quad_rotation goal_rot = quad_rotation::d0;
     // max acceleration
     std::vector<int> acceleration;
     // max amount of steering actions per turn (1..3)
@@ -307,14 +308,18 @@ std::vector<point_rel_ms> collect_subtile_hull_tiles( const vehicle &veh,
 point_rel_ms compute_subtile_turn_shift( const vehicle &veh, map &here,
         orientation turn_dir, point_rel_ms &out_next_pivot );
 int choose_safe_lane_target_y( const std::vector<int> &ys, int mid_y, bool right_lane_bias );
-bool should_align_omt_seam( map &here, const tripoint_abs_ms &veh_pos,
-                            const tripoint_abs_omt &current_omt,
-                            const tripoint_rel_omt &lat_diff,
-                            const tripoint_rel_omt &fwd_diff,
-                            const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
-int compute_paved_corridor_lateral_shift(
+struct nav_frame_decision {
+    point fwd;
+    quad_rotation goal_rot = quad_rotation::d0;
+    bool has_turn_goal = false;
+};
+
+nav_frame_decision resolve_nav_corridor_direction(
     map &here, const tripoint_abs_ms &veh_pos, const tripoint_abs_omt &current_omt,
-    const tripoint_rel_omt &fwd_diff,
+    const std::vector<tripoint_abs_omt> &omt_path, const units::angle &veh_face,
+    const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
+int compute_corridor_lateral_shift(
+    map &here, const tripoint_abs_ms &veh_pos, const point &fwd,
     const std::function<bool( map &, const tripoint_bub_ms & )> &is_paved );
 void mark_other_vehicle_hulls( map &here, const vehicle &driven_veh,
                                auto_navigation_data &data );

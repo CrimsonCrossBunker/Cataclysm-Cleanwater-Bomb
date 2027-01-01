@@ -723,6 +723,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_appliance_prompts.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_control.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_corridor.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_autodrive_nav.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_cargo_tanks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_construct_parts.cpp" />

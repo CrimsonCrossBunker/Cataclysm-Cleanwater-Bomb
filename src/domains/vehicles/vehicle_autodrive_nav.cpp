@@ -171,7 +171,7 @@ float sample_corridor_surface_factor( const vehicle &veh, map &here,
     int fallback_samples = 0;
     const int z = data.current_omt.z();
     for( int mx = 2; mx < NAV_MAP_SIZE_X; mx += 4 ) {
-        for( int my = 1; my < OMT_SIZE - 1; my += 2 ) {
+        for( int my = 1; my < NAV_MAP_SIZE_Y - 1; my += 2 ) {
             const point view_pt = data.nav_to_view.transform( point( mx, my ) );
             if( !data.view_bounds.contains( view_pt ) || data.is_obstacle[view_pt] ) {
                 continue;
@@ -229,52 +229,45 @@ void vehicle::autodrive_controller::compute_coordinates( map &here )
 {
     data.view_bounds = { point::zero, {NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y} };
     data.nav_bounds = { point::zero, {NAV_MAP_SIZE_X, NAV_MAP_SIZE_Y} };
-    data.next_omt_bounds = { {OMT_SIZE, 0}, {OMT_SIZE * 2, OMT_SIZE} };
+    data.next_omt_bounds = { {OMT_SIZE, 0}, {OMT_SIZE * 2, NAV_MAP_SIZE_Y} };
 
-    const tripoint_rel_omt omt_diff = data.next_omt - data.current_omt;
-    const tripoint_rel_omt fwd_diff = data.next_next_omt - data.next_omt;
-    data.seam_aligned = false;
-    data.has_aligned_next_next = false;
-    data.aligned_goal_rot = quad_rotation::d0;
-    const bool can_check_seam = data.land_ok && !data.is_flying &&
-                                driver.mind().omt_path.size() >= 2;
-    if( can_check_seam &&
-        should_align_omt_seam( here, driven_veh.pos_abs(), data.current_omt, omt_diff, fwd_diff,
-    [this]( map & m, const tripoint_bub_ms & p ) {
-    return is_paved_road_at( m, p );
-    } ) ) {
-        data.seam_aligned = true;
-    }
-    const quad_rotation next_dir = to_quad_rotation(
-                                       ( data.seam_aligned ? fwd_diff : omt_diff ).raw().xy() );
-    const point mid_omt( OMT_SIZE / 2, OMT_SIZE / 2 );
-    const point lat_step( -omt_diff.y(), omt_diff.x() );
-    int lateral_shift = 0;
-    if( !data.seam_aligned && data.land_ok && !data.is_flying ) {
-        lateral_shift = compute_paved_corridor_lateral_shift(
-                            here, driven_veh.pos_abs(), data.current_omt, omt_diff,
-        [this]( map & m, const tripoint_bub_ms & p ) {
-            return is_paved_road_at( m, p );
-        } );
-    }
-    const point seam_shift = data.seam_aligned
-                             ? omt_diff.raw().xy() * ( OMT_SIZE / 2 )
-                             : lat_step * lateral_shift;
-    const tripoint_abs_ms abs_mid_omt = project_to<coords::ms>( data.current_omt ) + mid_omt +
-                                        seam_shift;
-
+    data.corridor_anchored = false;
+    data.has_turn_goal = false;
+    data.goal_rot = quad_rotation::d0;
     data.nav_to_view = { point::zero, quad_rotation::d0, {NAV_VIEW_PADDING, NAV_VIEW_PADDING} };
-    data.nav_to_map = { mid_omt, next_dir, abs_mid_omt.raw().xy() };
-    data.view_to_map = data.nav_to_map;
-    data.view_to_map.pre_offset += data.nav_to_view.post_offset;
-    if( data.seam_aligned && driver.mind().omt_path.size() >= 3 ) {
-        const tripoint_abs_omt third_omt = driver.mind().omt_path[driver.mind().omt_path.size() - 3];
-        const tripoint_rel_omt turn_diff = third_omt - data.next_next_omt;
-        if( turn_diff.x() != 0 || turn_diff.y() != 0 ) {
-            data.has_aligned_next_next = true;
-            data.aligned_goal_rot = to_quad_rotation( turn_diff.raw().xy() ) - data.nav_to_map.rotation;
+
+    if( data.land_ok && !data.is_flying && !driver.mind().omt_path.empty() ) {
+        const auto is_paved_fn = [this]( map & m, const tripoint_bub_ms & p ) {
+            return is_paved_road_at( m, p );
+        };
+        const nav_frame_decision decision = resolve_nav_corridor_direction(
+                                                here, driven_veh.pos_abs(), data.current_omt, driver.mind().omt_path,
+                                                driven_veh.face.dir(), is_paved_fn );
+        const quad_rotation next_dir = to_quad_rotation( decision.fwd );
+        const point lat_step( -decision.fwd.y, decision.fwd.x );
+        const int lateral_shift = compute_corridor_lateral_shift(
+                                      here, driven_veh.pos_abs(), decision.fwd, is_paved_fn );
+        const point pre_mid( NAV_BACK_MARGIN, NAV_MAP_SIZE_Y / 2 );
+        const point abs_mid = driven_veh.pos_abs().raw().xy() + lat_step * lateral_shift;
+        data.nav_to_map = { pre_mid, next_dir, abs_mid };
+        data.corridor_anchored = true;
+        data.has_turn_goal = decision.has_turn_goal;
+        data.goal_rot = decision.goal_rot;
+    } else {
+        const tripoint_rel_omt omt_diff = data.next_omt - data.current_omt;
+        const quad_rotation next_dir = to_quad_rotation( omt_diff.raw().xy() );
+        const point pre_mid( OMT_SIZE / 2, NAV_MAP_SIZE_Y / 2 );
+        const point abs_mid = ( project_to<coords::ms>( data.current_omt ) +
+                                point( OMT_SIZE / 2, OMT_SIZE / 2 ) ).raw().xy();
+        data.nav_to_map = { pre_mid, next_dir, abs_mid };
+        if( data.next_next_omt.xy() != data.next_omt.xy() ) {
+            const tripoint_rel_omt turn_diff = data.next_next_omt - data.next_omt;
+            data.has_turn_goal = true;
+            data.goal_rot = to_quad_rotation( turn_diff.raw().xy() ) - next_dir;
         }
     }
+    data.view_to_map = data.nav_to_map;
+    data.view_to_map.pre_offset += data.nav_to_view.post_offset;
 }
 
 void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x, int y )
@@ -635,38 +628,28 @@ void vehicle::autodrive_controller::compute_goal_zone()
 {
     data.goal_zone.clear();
     coord_transformation goal_transform;
-    if( data.seam_aligned ) {
-        if( data.has_aligned_next_next ) {
-            const point next_omt_middle( OMT_SIZE + OMT_SIZE / 2, OMT_SIZE / 2 );
-            goal_transform = { next_omt_middle, data.aligned_goal_rot, next_omt_middle };
-        } else {
-            goal_transform = { point( OMT_SIZE - 1, 0 ), quad_rotation::d0, point::zero };
-        }
-    } else if( data.next_next_omt.xy() != data.next_omt.xy() ) {
-        // set the goal at the edge of next_omt and next_next_omt (in next_omt
-        // space, pointing towards next_next_omt)
-        const point next_omt_middle( OMT_SIZE + OMT_SIZE / 2, OMT_SIZE / 2 );
-        const tripoint_rel_omt omt_diff = data.next_next_omt - data.next_omt;
-        const quad_rotation rotation = to_quad_rotation( omt_diff.raw().xy() ) - data.nav_to_map.rotation;
-        goal_transform = {next_omt_middle, rotation, next_omt_middle};
-    } else {
-        // set the goal at the edge of cur_omt and next_omt (in next_omt space,
-        // pointing away from cur_omt)
+    int goal_x = NAV_MAP_SIZE_X - 1;
+    if( data.has_turn_goal ) {
+        const point turn_mid( NAV_MAP_SIZE_X - NAV_MAP_SIZE_Y / 2, NAV_MAP_SIZE_Y / 2 );
+        goal_transform = { turn_mid, data.goal_rot, turn_mid };
+        goal_x = turn_mid.x + NAV_MAP_SIZE_Y / 2 - 1;
+    } else if( !data.corridor_anchored && data.next_next_omt.xy() == data.next_omt.xy() ) {
+        // Watercraft/aircraft final OMT: stop at the far edge of current_omt entering next_omt.
         goal_transform = { point( OMT_SIZE - 1, 0 ), quad_rotation::d0, point::zero };
+    } else {
+        goal_transform = { point::zero, quad_rotation::d0, point::zero };
     }
     constexpr int max_turns = NUM_ORIENTATIONS / 8 + 1;
-    const int x = 2 * OMT_SIZE - 1;
     std::vector<int> straight_all_ys;
     std::vector<int> straight_paved_ys;
-    int paved_min_y = OMT_SIZE;
+    int paved_min_y = NAV_MAP_SIZE_Y;
     int paved_max_y = -1;
     for( int turns = -max_turns; turns <= max_turns; turns++ ) {
         const orientation dir = orientation::d0 + turns;
-        static_assert( NAV_MAP_SIZE_Y == OMT_SIZE, "Unexpected nav map size" );
-        for( int y = 0; y < OMT_SIZE; y++ ) {
-            const point pt( x, y );
+        for( int y = 0; y < NAV_MAP_SIZE_Y; y++ ) {
+            const point pt( goal_x, y );
             const node_address addr = goal_transform.transform( pt, dir );
-            if( !data.valid_position( addr ) ) {
+            if( !data.nav_bounds.contains( addr.get_point() ) || !data.valid_position( addr ) ) {
                 continue;
             }
             data.goal_zone.insert( addr );
@@ -684,7 +667,7 @@ void vehicle::autodrive_controller::compute_goal_zone()
     }
     const bool use_paved = data.has_paved_road_corridor && !straight_paved_ys.empty();
     const std::vector<int> &chosen = use_paved ? straight_paved_ys : straight_all_ys;
-    const int mid_y = use_paved ? ( paved_min_y + paved_max_y ) / 2 : OMT_SIZE / 2;
+    const int mid_y = use_paved ? ( paved_min_y + paved_max_y ) / 2 : NAV_MAP_SIZE_Y / 2;
     data.road_center_y = mid_y;
     const point veh_nav = data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() );
     const bool has_right = std::any_of( chosen.begin(), chosen.end(), [mid_y]( int y ) {
@@ -693,8 +676,9 @@ void vehicle::autodrive_controller::compute_goal_zone()
     // Bias to the right-hand lane center, preferring interior paved tiles away from the shoulder.
     data.right_lane_bias = use_paved && veh_nav.y >= mid_y - 1 && has_right;
     const int target_y = choose_safe_lane_target_y( chosen, mid_y, data.right_lane_bias );
-    data.goal_points[0] = point( OMT_SIZE, target_y );
-    data.goal_points[1] = goal_transform.transform( point( x, target_y ) );
+    const int waypoint_x = data.has_turn_goal ? NAV_MAP_SIZE_X - NAV_MAP_SIZE_Y / 2 : OMT_SIZE;
+    data.goal_points[0] = point( waypoint_x, target_y );
+    data.goal_points[1] = goal_transform.transform( point( goal_x, target_y ) );
 }
 
 void vehicle::autodrive_controller::compute_driver_and_vehicle_caps( map &here )
@@ -753,8 +737,13 @@ void vehicle::autodrive_controller::precompute_data( map &here )
     const tripoint_abs_omt next_omt = driver.mind().omt_path.back();
     const tripoint_abs_omt next_next_omt = driver.mind().omt_path.size() >= 2 ?
                                            driver.mind().omt_path[driver.mind().omt_path.size() - 2] : next_omt;
+    const bool corridor_drift = current_omt == data.current_omt && data.corridor_anchored &&
+                                ( !data.nav_bounds.contains(
+                                      data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() ) ) ||
+                                  data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() ).x >=
+                                  NAV_MAP_SIZE_X - OMT_SIZE / 2 );
     if( current_omt != data.current_omt || next_omt != data.next_omt ||
-        next_next_omt != data.next_next_omt ) {
+        next_next_omt != data.next_next_omt || corridor_drift ) {
         data.current_omt = current_omt;
         data.next_omt = next_omt;
         data.next_next_omt = next_next_omt;
