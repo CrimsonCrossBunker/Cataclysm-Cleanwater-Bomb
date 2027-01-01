@@ -178,10 +178,10 @@ void apply_thin_frame_narrowing( const vehicle &veh, const point_rel_ms &mount,
     if( !frame_sz ) {
         return;
     }
-    if( frame_sz->x <= 2 ) {
+    if( frame_sz->x <= 2 && ( frame_sz->y <= 2 || sz.y >= sz.x ) ) {
         sz.x = std::min( sz.x, std::max( 1, frame_sz->x ) );
     }
-    if( frame_sz->y <= 2 ) {
+    if( frame_sz->y <= 2 && ( frame_sz->x <= 2 || sz.x >= sz.y ) ) {
         sz.y = std::min( sz.y, std::max( 1, frame_sz->y ) );
     }
 }
