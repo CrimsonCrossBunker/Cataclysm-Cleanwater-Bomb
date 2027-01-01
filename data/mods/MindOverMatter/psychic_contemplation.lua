@@ -183,10 +183,13 @@ hooks.define {
         end
         local selected = id("proficiency", text(character, selected_proficiency))
         local state = checked(services.proficiencies.get(character, selected))
-        local total = services.proficiencies.definition(selected).time_to_learn
+        local total = services.proficiencies.definition(selected).time_to_learn.turns
+        if total <= 0 then
+            return
+        end
         local practiced = state.practiced.turns
-        local percent = practiced * 100 / total.turns + services.random.native_int(0, 4) / 66
-        local target = math.modf((total * percent).turns / 100)
+        local percent = practiced * 100 / total + services.random.native_int(0, 4) / 66
+        local target = math.modf(total * percent / 100)
         local added = target - practiced
         if added > 0 then
             checked(services.proficiencies.practice(character, selected, services.time.duration(added, "turn")))
