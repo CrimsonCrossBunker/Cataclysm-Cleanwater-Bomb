@@ -218,6 +218,10 @@ struct auto_navigation_data {
     cata::mdarray<bool, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> is_dynamic_hazard;
     // soft clearance cost around wrecks, walls, and living creatures
     cata::mdarray<uint8_t, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> clearance_penalty;
+    // true where terrain is paved/hard road surface (kept on slanted/curved roads)
+    cata::mdarray<bool, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> is_paved_surface;
+    bool has_paved_road_corridor = false;
+    int road_center_y = OMT_SIZE / 2;
     // z-level of where the ground is per point on the view map
     // Almost always same as the OMT's z, but might differ per mapsquare if we are driving up or down ramps
     cata::mdarray<int, point, NAV_VIEW_SIZE_X, NAV_VIEW_SIZE_Y> ground_z;
@@ -327,6 +331,7 @@ class vehicle::autodrive_controller
         void compute_obstacles( map &here );
         void refresh_dynamic_obstacles( map &here );
         void compute_clearance_field();
+        bool is_paved_road_at( map &here, const tripoint_bub_ms &pt ) const;
         void enqueue_if_ramp( vehicle_autodrive_detail::point_queue &ramp_points, const map &here,
                               const tripoint_bub_ms &p ) const;
         void compute_obstacles_from_enqueued_ramp_points( vehicle_autodrive_detail::point_queue

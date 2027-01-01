@@ -45,6 +45,7 @@ scored_address vehicle::autodrive_controller::compute_node_score( const node_add
     constexpr int side_dist_mult = 8;
     constexpr int angle_mult = 2;
     constexpr int oncoming_lane_penalty = 4;
+    constexpr int off_road_heuristic_penalty = 18;
     scored_address ret{ addr, 0, node.cost };
     ret.score += cost_mult * node.cost;
     if( node.is_goal ) {
@@ -53,9 +54,12 @@ scored_address vehicle::autodrive_controller::compute_node_score( const node_add
     const point view_pt = data.nav_to_view.transform( addr.get_point() );
     if( data.view_bounds.contains( view_pt ) ) {
         ret.score += data.clearance_penalty[view_pt];
-    }
-    if( data.right_lane_bias && addr.y < OMT_SIZE / 2 ) {
-        ret.score += oncoming_lane_penalty;
+        if( data.has_paved_road_corridor && !data.is_paved_surface[view_pt] ) {
+            ret.score += off_road_heuristic_penalty;
+        }
+        if( data.right_lane_bias && data.is_paved_surface[view_pt] && addr.y < data.road_center_y ) {
+            ret.score += oncoming_lane_penalty;
+        }
     }
     const int omt_index = std::min( std::max( addr.x / OMT_SIZE, 0 ),
                                     static_cast<int>( data.goal_points.size() ) - 1 );
@@ -125,11 +129,16 @@ const
         next_node.prev = addr;
         next_node.tileray_steps = num_tiles_to_move + ( !steer ? node.tileray_steps : 0 );
         const point view_next = data.nav_to_view.transform( next_addr.get_point() );
-        const int step_clearance = data.view_bounds.contains( view_next ) ?
+        const bool in_view = data.view_bounds.contains( view_next );
+        const int step_clearance = in_view ?
                                    static_cast<int>( data.clearance_penalty[view_next] ) / 2 : 0;
-        const int lane_cost = ( data.right_lane_bias && next_addr.y < OMT_SIZE / 2 ) ? 4 : 0;
+        const bool off_road = data.has_paved_road_corridor && in_view &&
+                              !data.is_paved_surface[view_next];
+        const int off_road_cost = off_road ? 18 * num_tiles_to_move : 0;
+        const int lane_cost = ( data.right_lane_bias && in_view && data.is_paved_surface[view_next] &&
+                                next_addr.y < data.road_center_y ) ? 4 : 0;
         next_node.cost = node.cost + move_cost * num_tiles_to_move +
-                         ( steer ? steering_cost : 0 ) + step_clearance + lane_cost;
+                         ( steer ? steering_cost : 0 ) + step_clearance + off_road_cost + lane_cost;
         next_node.speed = next_speed;
         next_node.target_speed_tps = target_speed_tps;
         next_node.is_goal = goal_found;

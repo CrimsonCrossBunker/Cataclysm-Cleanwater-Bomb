@@ -164,11 +164,14 @@ float sample_corridor_surface_factor( const vehicle &veh, map &here,
     const double grip = veh.wheelcache.empty() ? 0.85 : veh.tire_grip( here, false );
     const float wet_scale = std::clamp( static_cast<float>( 0.72 + 0.22 * ( grip / 0.85 ) ),
                                         0.68f, 0.94f );
+    bool has_paved_samples = false;
     float sum = 0.0f;
     int samples = 0;
+    float fallback_sum = 0.0f;
+    int fallback_samples = 0;
     const int z = data.current_omt.z();
     for( int mx = 2; mx < NAV_MAP_SIZE_X; mx += 4 ) {
-        for( int my = OMT_SIZE / 4; my < OMT_SIZE * 3 / 4 + 2; my += 3 ) {
+        for( int my = 1; my < OMT_SIZE - 1; my += 2 ) {
             const point view_pt = data.nav_to_view.transform( point( mx, my ) );
             if( !data.view_bounds.contains( view_pt ) || data.is_obstacle[view_pt] ) {
                 continue;
@@ -178,20 +181,26 @@ float sample_corridor_surface_factor( const vehicle &veh, map &here,
             const ter_id &tid = here.ter( bub );
             if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THICK_ICE, bub ) ||
                 here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THIN_ICE, bub ) ) {
-                sum += std::clamp( static_cast<float>( 0.30 + 0.25 * ( grip / 0.85 ) ), 0.28f, 0.55f );
-            } else if( tid->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
-                       ( tid->has_flag( ter_furn_flag::TFLAG_FLAT ) &&
-                         !tid->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) ) {
+                const float val = std::clamp( static_cast<float>( 0.30 + 0.25 * ( grip / 0.85 ) ), 0.28f, 0.55f );
+                fallback_sum += val;
+                ++fallback_samples;
+            } else if( data.is_paved_surface[view_pt] ) {
                 sum += ( raining && here.is_outside( bub ) ) ? wet_scale : 1.0f;
+                ++samples;
+                has_paved_samples = true;
             } else if( tid->movecost <= 2 ) {
-                sum += std::clamp( 0.58f + 0.22f * offroad_rating, 0.55f, 0.82f );
+                fallback_sum += std::clamp( 0.58f + 0.22f * offroad_rating, 0.55f, 0.82f );
+                ++fallback_samples;
             } else {
-                sum += std::clamp( 0.34f + 0.28f * offroad_rating, 0.30f, 0.68f );
+                fallback_sum += std::clamp( 0.34f + 0.28f * offroad_rating, 0.30f, 0.68f );
+                ++fallback_samples;
             }
-            ++samples;
         }
     }
-    return samples > 0 ? sum / samples : 0.75f;
+    if( has_paved_samples && samples > 0 ) {
+        return sum / samples;
+    }
+    return fallback_samples > 0 ? fallback_sum / fallback_samples : 0.75f;
 }
 
 bool has_hazardous_item_for_wheels( const vehicle &veh, map &here, const tripoint_bub_ms &pt )
@@ -406,23 +415,48 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     return true;
 }
 
+bool vehicle::autodrive_controller::is_paved_road_at( map &here, const tripoint_bub_ms &pt ) const
+{
+    if( !data.land_ok || data.is_flying ) {
+        return false;
+    }
+    const ter_id &tid = here.ter( pt );
+    if( tid == ter_str_id::NULL_ID() ) {
+        return false;
+    }
+    return tid->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+           ( tid->has_flag( ter_furn_flag::TFLAG_FLAT ) &&
+             !tid->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) &&
+             !tid->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+             tid->movecost == 2 );
+}
+
 void vehicle::autodrive_controller::compute_obstacles( map &here )
 {
     const int z = data.current_omt.z();
     point_queue ramp_points;
+    int paved_in_nav = 0;
     for( int dx = 0; dx < NAV_VIEW_SIZE_X; dx++ ) {
         for( int dy = 0; dy < NAV_VIEW_SIZE_Y; dy++ ) {
             const tripoint_abs_ms abs_map_pt( data.view_to_map.transform( point( dx, dy ), z ) );
             const tripoint_bub_ms p = here.get_bub( abs_map_pt );
             bool dynamic_hazard = false;
             const bool blocked = !check_drivable( here, p, &dynamic_hazard );
+            const bool paved = is_paved_road_at( here, p );
             data.is_obstacle[dx][dy] = blocked;
             data.is_dynamic_hazard[dx][dy] = dynamic_hazard;
             data.is_static_obstacle[dx][dy] = blocked && !dynamic_hazard;
+            data.is_paved_surface[dx][dy] = paved;
             data.ground_z[dx][dy] = z;
+            if( paved && !blocked &&
+                dx >= NAV_VIEW_PADDING && dx < NAV_VIEW_PADDING + NAV_MAP_SIZE_X &&
+                dy >= NAV_VIEW_PADDING && dy < NAV_VIEW_PADDING + NAV_MAP_SIZE_Y ) {
+                ++paved_in_nav;
+            }
             enqueue_if_ramp( ramp_points, here, p );
         }
     }
+    data.has_paved_road_corridor = paved_in_nav >= 24;
     compute_obstacles_from_enqueued_ramp_points( ramp_points, here );
 }
 
@@ -438,6 +472,7 @@ void vehicle::autodrive_controller::refresh_dynamic_obstacles( map &here )
             data.is_obstacle[dx][dy] = blocked;
             data.is_dynamic_hazard[dx][dy] = dynamic_hazard;
             data.is_static_obstacle[dx][dy] = blocked && !dynamic_hazard;
+            data.is_paved_surface[dx][dy] = is_paved_road_at( here, p );
         }
     }
     compute_clearance_field();
@@ -524,6 +559,7 @@ void vehicle::autodrive_controller::compute_obstacles_from_enqueued_ramp_points(
             data.is_obstacle[pt_view] = false;
             data.is_static_obstacle[pt_view] = false;
             data.is_dynamic_hazard[pt_view] = false;
+            data.is_paved_surface[pt_view] = is_paved_road_at( here, p );
             enqueue_if_ramp( ramp_points, here, p );
         }
     };
@@ -570,36 +606,55 @@ void vehicle::autodrive_controller::compute_goal_zone()
     }
     constexpr int max_turns = NUM_ORIENTATIONS / 8 + 1;
     const int x = 2 * OMT_SIZE - 1;
-    int right_sum_y = 0;
-    int right_count = 0;
-    int left_sum_y = 0;
-    int left_count = 0;
+    std::vector<int> straight_all_ys;
+    std::vector<int> straight_paved_ys;
+    int paved_min_y = OMT_SIZE;
+    int paved_max_y = -1;
     for( int turns = -max_turns; turns <= max_turns; turns++ ) {
         const orientation dir = orientation::d0 + turns;
         static_assert( NAV_MAP_SIZE_Y == OMT_SIZE, "Unexpected nav map size" );
         for( int y = 0; y < OMT_SIZE; y++ ) {
             const point pt( x, y );
             const node_address addr = goal_transform.transform( pt, dir );
-            if( data.valid_position( addr ) ) {
-                data.goal_zone.insert( addr );
-                if( turns == 0 ) {
-                    if( addr.y >= OMT_SIZE / 2 ) {
-                        right_sum_y += addr.y;
-                        ++right_count;
-                    } else {
-                        left_sum_y += addr.y;
-                        ++left_count;
-                    }
-                }
+            if( !data.valid_position( addr ) ) {
+                continue;
+            }
+            data.goal_zone.insert( addr );
+            if( turns != 0 ) {
+                continue;
+            }
+            straight_all_ys.push_back( addr.y );
+            const point view_pt = data.nav_to_view.transform( addr.get_point() );
+            if( data.view_bounds.contains( view_pt ) && data.is_paved_surface[view_pt] ) {
+                straight_paved_ys.push_back( addr.y );
+                paved_min_y = std::min( paved_min_y, addr.y );
+                paved_max_y = std::max( paved_max_y, addr.y );
             }
         }
     }
+    const bool use_paved = data.has_paved_road_corridor && !straight_paved_ys.empty();
+    const std::vector<int> &chosen = use_paved ? straight_paved_ys : straight_all_ys;
+    const int mid_y = use_paved ? ( paved_min_y + paved_max_y ) / 2 : OMT_SIZE / 2;
+    data.road_center_y = mid_y;
+    int right_sum_y = 0;
+    int right_count = 0;
+    int left_sum_y = 0;
+    int left_count = 0;
+    for( int y : chosen ) {
+        if( y >= mid_y ) {
+            right_sum_y += y;
+            ++right_count;
+        } else {
+            left_sum_y += y;
+            ++left_count;
+        }
+    }
     const point veh_nav = data.nav_to_map.inverse().transform( driven_veh.pos_abs().raw().xy() );
-    // In nav coords (+x is forward), y >= OMT_SIZE/2 is the right-hand carriageway.
-    data.right_lane_bias = veh_nav.y >= OMT_SIZE / 2 && right_count > 0;
+    // Bias to the right-hand half of the actual road (paved when available), never into grass.
+    data.right_lane_bias = use_paved && veh_nav.y >= mid_y && right_count > 0;
     const int target_y = data.right_lane_bias ? ( right_sum_y / right_count ) :
                          ( left_count > 0 ? ( left_sum_y / left_count ) :
-                           ( right_count > 0 ? ( right_sum_y / right_count ) : OMT_SIZE / 2 ) );
+                           ( right_count > 0 ? ( right_sum_y / right_count ) : mid_y ) );
     data.goal_points[0] = point( OMT_SIZE, target_y );
     data.goal_points[1] = goal_transform.transform( point( x, target_y ) );
 }
