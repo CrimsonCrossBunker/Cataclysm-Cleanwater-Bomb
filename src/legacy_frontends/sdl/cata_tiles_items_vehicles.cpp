@@ -360,7 +360,7 @@ SDL_Rect cata_tiles::vehicle_preview_selection_rect( const point_rel_ms &first,
 bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const vehicle &veh,
                                        const point_rel_ms &cursor_vp_mount, int &cpart,
                                        const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection,
-                                       int deck, bool coarse )
+                                       int deck, bool coarse, bool show_anchors )
 {
     if( is_isometric() ) {
         return false;
@@ -394,7 +394,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
 
     if( veh.is_subtile() ) {
         return draw_subtile_vehicle_preview( w_disp, veh, cursor_vp_mount, cpart, selection,
-                                             deck, win_px_beg, win_px_size, coarse );
+                                             deck, win_px_beg, win_px_size, coarse, show_anchors );
     }
 
     int center_part = -1;

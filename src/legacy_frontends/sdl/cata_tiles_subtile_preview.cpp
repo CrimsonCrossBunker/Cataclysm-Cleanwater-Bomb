@@ -127,7 +127,7 @@ void draw_subtile_preview_overlays(
     const vehicle &veh, const point_rel_ms &cursor_vp_mount, const int cpart,
     const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection,
     const int deck, const point &center_px, const int tile_width, const int tile_height,
-    const int mounts_per_tile, bool coarse )
+    const int mounts_per_tile, bool coarse, bool show_anchors )
 {
     if( selection ) {
         const point sel_cell( std::max( 1, tile_width / mounts_per_tile ),
@@ -168,7 +168,7 @@ void draw_subtile_preview_overlays(
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
     const double step_w = static_cast<double>( tile_width ) / mounts_per_tile;
     const double step_h = static_cast<double>( tile_height ) / mounts_per_tile;
-    if( !coarse ) {
+    if( !coarse && show_anchors ) {
         for( int idx = 0; idx < veh.part_count(); ++idx ) {
             const vehicle_part &vp = veh.part( idx );
             if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != deck ||
@@ -196,7 +196,9 @@ void draw_subtile_preview_overlays(
         const SDL_Rect fp_rect{ part_ctr.x - fp_w / 2, part_ctr.y - fp_h / 2, fp_w, fp_h };
         SetRenderDrawColor( renderer, 80, 210, 255, 210 );
         RenderDrawRect( renderer, &fp_rect );
-        draw_anchor_marker( renderer, geometry, part_ctr, cell_w, cell_h, true );
+        if( show_anchors ) {
+            draw_anchor_marker( renderer, geometry, part_ctr, cell_w, cell_h, true );
+        }
     }
     geometry->rect( renderer, cell_rect, SDL_Color{ 255, 225, 40, 72 } );
     SetRenderDrawColor( renderer, 255, 235, 60, 255 );
@@ -310,7 +312,7 @@ bool cata_tiles::draw_subtile_vehicle_preview(
     const catacurses::window &w_disp, const vehicle &veh,
     const point_rel_ms &cursor_vp_mount, int &cpart,
     const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, const int deck,
-    const point &win_px_beg, const point &win_px_size, bool coarse )
+    const point &win_px_beg, const point &win_px_size, bool coarse, bool show_anchors )
 {
     ( void )w_disp;
     // Magnify the fine preview so individual 0.125 m parts are clear.
@@ -404,7 +406,8 @@ bool cata_tiles::draw_subtile_vehicle_preview(
 
     flush_sprite_shader_for_untextured_draw();
     draw_subtile_preview_overlays( renderer, geometry, veh, cursor_vp_mount, cpart, selection,
-                                   deck, center_px, tile_width, tile_height, mounts_per_tile, coarse );
+                                   deck, center_px, tile_width, tile_height, mounts_per_tile, coarse,
+                                   show_anchors );
     return true;
 }
 

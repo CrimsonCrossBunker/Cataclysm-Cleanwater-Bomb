@@ -113,6 +113,7 @@ class veh_interact
         point_rel_ms cursor_vp_mount = point_rel_ms::zero;
         int cursor_level = 0;
         bool coarse_preview = false;
+        bool show_preview_anchors = true;
         bool handle_preview_input( map &here, const std::string &action );
         void display_preview_grid_hint() const;
         void change_deck( map &here, int dz );
