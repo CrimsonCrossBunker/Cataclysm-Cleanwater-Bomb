@@ -482,7 +482,8 @@ const comfort_data &comfort_data::human()
         data.add_sleep_aids = true;
         data.was_loaded = true;
         return data;
-    }();
+    }
+    ();
     return human_comfort;
 }
 
