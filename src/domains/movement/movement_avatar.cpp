@@ -42,6 +42,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/movement/walking.h"
@@ -281,12 +282,58 @@ bool check_amigara_constraint( Character &you, const map &m, const tripoint_bub_
     return true;
 }
 
+bool can_share_subtile_tile_with_npc(
+    const Character &you, const map &m, const tripoint_bub_ms &you_pos,
+    const tripoint_bub_ms &dest_loc, const npc &np,
+    const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan )
+{
+    using ccb::domains::vehicles::subtile::evaluate_vehicle_step;
+    using ccb::domains::vehicles::subtile::step_actor_ctx;
+    using ccb::domains::vehicles::subtile::step_verdict;
+    using ccb::domains::vehicles::subtile::subtile_step_plan;
+
+    if( np.is_enemy() ) {
+        return false;
+    }
+    std::optional<subtile_step_plan> local_plan;
+    const subtile_step_plan *plan_ptr = subtile_plan;
+    if( plan_ptr == nullptr && you_pos.z() == dest_loc.z() ) {
+        const optional_vpart_position vp_dst = m.veh_at( dest_loc );
+        const optional_vpart_position vp_src = m.veh_at( you_pos );
+        if( ( vp_dst && vp_dst->vehicle().is_subtile() ) ||
+            ( vp_src && vp_src->vehicle().is_subtile() ) ) {
+            step_actor_ctx ctx;
+            ctx.ch = &you;
+            ctx.allow_interior_slide = true;
+            ctx.allow_threshold_step = true;
+            ctx.assume_inside_if_on_boardable = false;
+            local_plan = evaluate_vehicle_step( m, you_pos, dest_loc, ctx );
+            plan_ptr = &*local_plan;
+        }
+    }
+    if( plan_ptr == nullptr || plan_ptr->verdict != step_verdict::clear ||
+        plan_ptr->target_vehicle == nullptr || plan_ptr->target_part_idx < 0 ||
+        plan_ptr->target_part_idx >= plan_ptr->target_vehicle->part_count() ) {
+        return false;
+    }
+    const vehicle &tveh = *plan_ptr->target_vehicle;
+    const int npc_part = tveh.find_passenger_part( np );
+    return npc_part >= 0 && npc_part != plan_ptr->target_part_idx &&
+           tveh.get_passenger( plan_ptr->target_part_idx ) == nullptr;
+}
+
 bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker &creatures,
                                        const tripoint_bub_ms &dest_loc, const bool local_input,
-                                       bool &out_stop_here )
+                                       bool &out_stop_here,
+                                       const ccb::domains::vehicles::subtile::subtile_step_plan *const subtile_plan = nullptr )
 {
     out_stop_here = false;
+    const tripoint_bub_ms you_pos = you.pos_bub( m );
     if( monster *const mon_ptr = creatures.creature_at<monster>( dest_loc, true ) ) {
+        if( ccb::domains::vehicles::subtile::has_subtile_melee_barrier(
+                m, you_pos, dest_loc, &you, nullptr ) ) {
+            return true;
+        }
         monster &critter = *mon_ptr;
         if( critter.is_underwater() && m.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, dest_loc ) ) {
             // Walk over submerged creature below bridge/walkway.
@@ -337,6 +384,11 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
         }
     }
     if( npc *const np_ = creatures.creature_at<npc>( dest_loc ) ) {
+        if( ccb::domains::vehicles::subtile::has_subtile_melee_barrier(
+                m, you_pos, dest_loc, &you, np_ ) ||
+            can_share_subtile_tile_with_npc( you, m, you_pos, dest_loc, *np_, subtile_plan ) ) {
+            return true;
+        }
         out_stop_here = true;
         npc &np = *np_;
         if( you.is_auto_moving() ) {
@@ -694,6 +746,57 @@ bool confirm_water_affect_items_for( Character &you )
     return true;
 }
 
+static bool resolve_avatar_subtile_and_door_precheck(
+    Character &you, map &m, creature_tracker &creatures, const tripoint_bub_ms &dest_loc,
+    const walk_move_choices *const choices, const bool local_input, const tripoint_abs_ms &origin,
+    const std::function<bool()> &at_origin, const character_action_guard &lifetime,
+    ccb::sim::WorldMutationLog *const log,
+    const std::optional<ccb::domains::vehicles::subtile::subtile_step_plan> &subtile_plan,
+    tripoint_bub_ms &effective_dest, bool &is_same_tile_slide, bool &has_clear_subtile,
+    std::string &door_name, bool &out_result )
+{
+    has_clear_subtile =
+        subtile_plan.has_value() &&
+        subtile_plan->verdict == ccb::domains::vehicles::subtile::step_verdict::clear;
+    is_same_tile_slide = has_clear_subtile && subtile_plan->is_same_tile_slide;
+    effective_dest = has_clear_subtile
+                     ? ( subtile_plan->is_threshold_step ? subtile_plan->landing_tile
+                         : ( is_same_tile_slide ? you.pos_bub( m ) : dest_loc ) )
+                     : dest_loc;
+    if( has_clear_subtile && subtile_plan->is_threshold_step && effective_dest != dest_loc ) {
+        bool threshold_stop = false;
+        if( !m.inbounds( effective_dest ) ||
+            !handle_avatar_creature_collision(
+                you, m, creatures, effective_dest, local_input, threshold_stop,
+                &*subtile_plan ) ||
+            threshold_stop ) {
+            out_result = false;
+            return true;
+        }
+    }
+    if( !is_same_tile_slide ) {
+        bool vw_handled = false;
+        bool vw_result = false;
+        if( try_avatar_vehicle_or_water_step(
+                you, m, m, effective_dest, choices, local_input, origin,
+                at_origin, lifetime, log, vw_handled, vw_result ) &&
+            vw_handled ) {
+            out_result = vw_result;
+            return true;
+        }
+    }
+    door_name = ccb::domains::maps::obstacle_name( m, effective_dest );
+    if( !is_same_tile_slide && !has_clear_subtile ) {
+        bool step_door_result = false;
+        if( try_avatar_open_step_door(
+                you, m, effective_dest, at_origin, door_name, step_door_result ) ) {
+            out_result = step_door_result;
+            return true;
+        }
+    }
+    return false;
+}
+
 protocol::CommandResult MovementSystem::execute( const protocol::WorldCommand &cmd,
         Character &actor, map &here, ccb::sim::WorldMutationLog *const log ) const
 {
@@ -767,7 +870,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return false;
     }
 
-    const bool attacking = creatures.creature_at( dest_loc ) != nullptr;
+    const Creature *const target_critter = creatures.creature_at( dest_loc );
+    const bool attacking = target_critter != nullptr &&
+                           !ccb::domains::vehicles::subtile::has_subtile_melee_barrier(
+                               m, you_pos, dest_loc, &you, target_critter->as_character() );
     if( !you.move_effects( attacking ) ) {
         if( lifetime ) {
             you.set_moves( 0 );
@@ -787,34 +893,34 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     }
 
     bool subtile_result = false;
+    std::optional<ccb::domains::vehicles::subtile::subtile_step_plan> subtile_plan;
     if( avatar_action::handle_subtile_vehicle_step( you, m, you.pos_bub( m ), dest_loc,
-            choices, local_input, at_origin, subtile_result ) ) {
+            choices, local_input, at_origin, subtile_result, &subtile_plan ) ) {
         return subtile_result;
     }
-    bool vw_handled = false;
-    bool vw_result = false;
-    if( try_avatar_vehicle_or_water_step( you, m, m, dest_loc, choices, local_input, origin,
-                                          at_origin, lifetime, log, vw_handled, vw_result ) &&
-        vw_handled ) {
-        return vw_result;
-    }
-
-    const std::string door_name = ccb::domains::maps::obstacle_name( m, dest_loc );
-    bool step_door_result = false;
-    if( try_avatar_open_step_door( you, m, dest_loc, at_origin, door_name, step_door_result ) ) {
-        return step_door_result;
+    tripoint_bub_ms effective_dest = dest_loc;
+    bool is_same_tile_slide = false;
+    bool has_clear_subtile = false;
+    std::string door_name;
+    bool precheck_result = false;
+    if( resolve_avatar_subtile_and_door_precheck(
+            you, m, creatures, dest_loc, choices, local_input, origin, at_origin, lifetime, log,
+            subtile_plan, effective_dest, is_same_tile_slide, has_clear_subtile, door_name,
+            precheck_result ) ) {
+        return precheck_result;
     }
 
     const tripoint_abs_ms old_abs_pos = you.pos_abs();
-    const tripoint_abs_ms abs_dest_loc = m.get_abs( dest_loc );
+    const tripoint_abs_ms abs_dest_loc = m.get_abs( effective_dest );
     prof.mark( prof.pre_ms );
-    if( execute_walk( you, dest_loc, via_ramp, false, choices, log ) ) {
+    if( execute_walk( you, effective_dest, via_ramp, false, choices, log, false,
+                      has_clear_subtile ? &*subtile_plan : nullptr ) ) {
         prof.mark( prof.walk_ms );
         if( !lifetime ) {
             return false;
         }
-        const bool peek_ok = handle_avatar_autopeek(
-                                 *this, you, m, dest_loc, old_abs_pos, abs_dest_loc,
+        const bool peek_ok = is_same_tile_slide || handle_avatar_autopeek(
+                                 *this, you, m, effective_dest, old_abs_pos, abs_dest_loc,
                                  via_ramp, local_input, log );
         prof.mark( prof.autopeek_ms );
         return peek_ok;

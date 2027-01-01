@@ -167,8 +167,67 @@ std::vector<deck_collision_data> collect_hull_decks( const vehicle &veh, const i
     return decks;
 }
 
+struct part_obb_entry {
+    int part_idx = -1;
+    bool is_structure = false;
+    ccb::domains::vehicles::subtile::obb_2d obb;
+};
+
+std::vector<part_obb_entry> build_deck_part_obbs( const vehicle &veh, const int idir,
+        const tripoint_rel_ms &dp, const deck_collision_data &deck )
+{
+    std::vector<part_obb_entry> result;
+    result.reserve( deck.hull_parts.size() );
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    const double cos_a = units::cos( veh.pivot_rotation[idir] );
+    const double sin_a = units::sin( veh.pivot_rotation[idir] );
+    const double base_x = static_cast<double>( veh.pos_abs().x() + dp.x() );
+    const double base_y = static_cast<double>( veh.pos_abs().y() + dp.y() );
+    for( const int p : deck.hull_parts ) {
+        const vehicle_part &vp = veh.parts.at( p );
+        const point eff_sz = veh.effective_sub_size( vp );
+        const double hx = std::max( 0.0625, 0.5 * std::max( 1, eff_sz.x ) * inv_scale );
+        const double hy = std::max( 0.0625, 0.5 * std::max( 1, eff_sz.y ) * inv_scale );
+        const bool is_struct =
+            vp.info().location == ccb::internal::vehicle_split::vpart_location_structure;
+        result.push_back( part_obb_entry{ p, is_struct, {
+                base_x + vp.world_offset[idir].x, base_y + vp.world_offset[idir].y,
+                cos_a, sin_a, -sin_a, cos_a, hx, hy
+            }
+        } );
+    }
+    return result;
+}
+
+bool deck_parts_overlap_other( const ccb::domains::vehicles::subtile::obb_2d &box_a,
+                               const ccb::domains::vehicles::subtile::obb_2d &box_b,
+                               const std::vector<part_obb_entry> &other_parts,
+                               const std::vector<part_obb_entry> *self_part_obbs )
+{
+    if( self_part_obbs == nullptr || self_part_obbs->empty() ) {
+        for( const part_obb_entry &eb : other_parts ) {
+            if( ccb::domains::vehicles::subtile::obbs_overlap( box_a, eb.obb ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+    for( const part_obb_entry &ea : *self_part_obbs ) {
+        if( !ccb::domains::vehicles::subtile::obbs_overlap( ea.obb, box_b ) ) {
+            continue;
+        }
+        for( const part_obb_entry &eb : other_parts ) {
+            if( ccb::domains::vehicles::subtile::obbs_overlap( ea.obb, eb.obb ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool box_overlaps_other_vehicle( const ccb::domains::vehicles::subtile::obb_2d &box_a,
-                                 const int za, const vehicle &other )
+                                 const int za, const vehicle &other,
+                                 const std::vector<part_obb_entry> *self_part_obbs = nullptr )
 {
     if( other.is_subtile() ) {
         bool other_empty = true;
@@ -179,7 +238,12 @@ bool box_overlaps_other_vehicle( const ccb::domains::vehicles::subtile::obb_2d &
                 continue;
             }
             const auto box_b = compute_deck_hull_obb( other, 0, tripoint_rel_ms::zero, deck_b.mount_level );
-            if( box_b && ccb::domains::vehicles::subtile::obbs_overlap( box_a, *box_b ) ) {
+            if( !box_b || !ccb::domains::vehicles::subtile::obbs_overlap( box_a, *box_b ) ) {
+                continue;
+            }
+            const std::vector<part_obb_entry> other_parts =
+                build_deck_part_obbs( other, 0, tripoint_rel_ms::zero, deck_b );
+            if( deck_parts_overlap_other( box_a, *box_b, other_parts, self_part_obbs ) ) {
                 return true;
             }
         }
@@ -302,8 +366,14 @@ bool obb_overlaps_map_tile( const vehicle &self, map *here, const int dp_z,
         return true;
     }
     const creature_tracker *creatures = here->world() != nullptr ? here->world()->creatures() : nullptr;
-    if( ( creatures != nullptr && creatures->creature_at( tile, true ) != nullptr ) ||
-        ccb::domains::maps::get_impassable_field_at( *here, pos ).has_value() ) {
+    if( ccb::domains::maps::get_impassable_field_at( *here, pos ).has_value() ) {
+        return true;
+    }
+    const bool has_creature =
+        creatures != nullptr && creatures->creature_at( tile, true ) != nullptr;
+    if( has_creature &&
+        obb_overlaps_circle( box, static_cast<double>( tile.x() ),
+                             static_cast<double>( tile.y() ), 0.30 ) ) {
         return true;
     }
     if( const optional_vpart_position ovp = here->veh_at( pos ); ovp && &ovp->vehicle() != &self ) {
@@ -323,7 +393,7 @@ bool obb_overlaps_map_tile( const vehicle &self, map *here, const int dp_z,
             !furn->has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) &&
             !furn->has_flag( ter_furn_flag::TFLAG_TINY ) ) );
     if( !ter_blocks && !furn_blocks ) {
-        return true;
+        return !has_creature;
     }
     double radius = 0.0;
     if( ter_blocks ) {
@@ -342,6 +412,78 @@ bool obb_overlaps_map_tile( const vehicle &self, map *here, const int dp_z,
     }
     return obb_overlaps_circle( box, static_cast<double>( tile.x() ),
                                 static_cast<double>( tile.y() ), radius );
+}
+
+int select_narrow_phase_hit_part( const vehicle &self, map *here, const tripoint_rel_ms &dp,
+                                  const std::vector<part_obb_entry> &part_obbs,
+                                  const tripoint_abs_ms &tile, std::vector<int> &hit_struct,
+                                  std::vector<int> &hit_any )
+{
+    hit_struct.clear();
+    hit_any.clear();
+    for( const part_obb_entry &pe : part_obbs ) {
+        if( obb_overlaps_map_tile( self, here, dp.z(), pe.obb, tile ) ) {
+            hit_any.push_back( pe.part_idx );
+            if( pe.is_structure ) {
+                hit_struct.push_back( pe.part_idx );
+            }
+        }
+    }
+    if( hit_any.empty() ) {
+        return -1;
+    }
+    const auto &hit_pool = hit_struct.empty() ? hit_any : hit_struct;
+    return choose_nearest_part( self, hit_pool, 1, dp, tile.x(), tile.y() );
+}
+
+void collect_deck_collision_probes(
+    const vehicle &self, map *here, const tripoint_rel_ms &dp,
+    const deck_collision_data &deck,
+    std::vector<ccb::domains::vehicles::subtile::collision_probe> &probes )
+{
+    const auto box = compute_deck_hull_obb( self, 1, dp, deck.mount_level );
+    if( !box ) {
+        return;
+    }
+    const std::vector<part_obb_entry> part_obbs = build_deck_part_obbs( self, 1, dp, deck );
+    const double extent_x = std::abs( box->ux ) * box->hx + std::abs( box->vx ) * box->hy;
+    const double extent_y = std::abs( box->uy ) * box->hx + std::abs( box->vy ) * box->hy;
+    const int tx_min = static_cast<int>( std::floor( box->cx - extent_x - 0.5 ) );
+    const int tx_max = static_cast<int>( std::ceil( box->cx + extent_x + 0.5 ) );
+    const int ty_min = static_cast<int>( std::floor( box->cy - extent_y - 0.5 ) );
+    const int ty_max = static_cast<int>( std::ceil( box->cy + extent_y + 0.5 ) );
+    const auto &cands = deck.struct_parts.empty() ? deck.hull_parts : deck.struct_parts;
+    std::vector<int> hit_struct;
+    std::vector<int> hit_any;
+    for( int ty = ty_min; ty <= ty_max; ++ty ) {
+        for( int tx = tx_min; tx <= tx_max; ++tx ) {
+            if( !ccb::domains::vehicles::subtile::obb_overlaps_tile(
+                    *box, tripoint_abs_ms( tx, ty, 0 ) ) ) {
+                continue;
+            }
+            const int approx_rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
+            const tripoint_abs_ms rep_dest =
+                self.pos_abs() + dp + self.parts.at( approx_rep ).precalc[1];
+            int world_z = rep_dest.z();
+            if( here != nullptr && dp.z() == 0 &&
+                ( tx - rep_dest.x() ) * dp.x() + ( ty - rep_dest.y() ) * dp.y() > 0 ) {
+                const tripoint_bub_ms rep_bub = here->get_bub( rep_dest );
+                if( here->inbounds( rep_bub ) ) {
+                    if( here->has_flag( ter_furn_flag::TFLAG_RAMP_UP, rep_bub ) ) {
+                        world_z += 1;
+                    } else if( here->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, rep_bub ) ) {
+                        world_z -= 1;
+                    }
+                }
+            }
+            const tripoint_abs_ms tile( tx, ty, world_z );
+            const int rep = select_narrow_phase_hit_part(
+                                self, here, dp, part_obbs, tile, hit_struct, hit_any );
+            if( rep >= 0 ) {
+                probes.push_back( { rep, tile } );
+            }
+        }
+    }
 }
 
 } // namespace
@@ -391,43 +533,7 @@ void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
     map *const here = ( self.world() != nullptr && self.world()->active_map_context() != nullptr )
                       ? &self.world()->current_map() : nullptr;
     for( const deck_collision_data &deck : decks ) {
-        const auto box = compute_deck_hull_obb( self, 1, dp, deck.mount_level );
-        if( !box ) {
-            continue;
-        }
-        const double extent_x = std::abs( box->ux ) * box->hx + std::abs( box->vx ) * box->hy;
-        const double extent_y = std::abs( box->uy ) * box->hx + std::abs( box->vy ) * box->hy;
-        const int tx_min = static_cast<int>( std::floor( box->cx - extent_x - 0.5 ) );
-        const int tx_max = static_cast<int>( std::ceil( box->cx + extent_x + 0.5 ) );
-        const int ty_min = static_cast<int>( std::floor( box->cy - extent_y - 0.5 ) );
-        const int ty_max = static_cast<int>( std::ceil( box->cy + extent_y + 0.5 ) );
-        const auto &cands = deck.struct_parts.empty() ? deck.hull_parts : deck.struct_parts;
-        for( int ty = ty_min; ty <= ty_max; ++ty ) {
-            for( int tx = tx_min; tx <= tx_max; ++tx ) {
-                if( !obb_overlaps_tile( *box, tripoint_abs_ms( tx, ty, 0 ) ) ) {
-                    continue;
-                }
-                const int rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
-                const tripoint_abs_ms rep_dest = self.pos_abs() + dp + self.parts.at( rep ).precalc[1];
-                int world_z = rep_dest.z();
-                if( here != nullptr && dp.z() == 0 &&
-                    ( tx - rep_dest.x() ) * dp.x() + ( ty - rep_dest.y() ) * dp.y() > 0 ) {
-                    const tripoint_bub_ms rep_bub = here->get_bub( rep_dest );
-                    if( here->inbounds( rep_bub ) ) {
-                        if( here->has_flag( ter_furn_flag::TFLAG_RAMP_UP, rep_bub ) ) {
-                            world_z += 1;
-                        } else if( here->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, rep_bub ) ) {
-                            world_z -= 1;
-                        }
-                    }
-                }
-                const tripoint_abs_ms tile( tx, ty, world_z );
-                if( !obb_overlaps_map_tile( self, here, dp.z(), *box, tile ) ) {
-                    continue;
-                }
-                probes.push_back( { rep, tile } );
-            }
-        }
+        collect_deck_collision_probes( self, here, dp, deck, probes );
     }
 }
 
@@ -457,7 +563,11 @@ void collect_subtile_vehicle_collisions( const vehicle &self, map &here,
         for( const deck_collision_data &deck_a : self_decks ) {
             const auto box_a = compute_deck_hull_obb( self, 1, dp, deck_a.mount_level );
             const int world_z = self.pos_abs().z() + dp.z() + deck_a.precalc_z;
-            if( !box_a || !box_overlaps_other_vehicle( *box_a, world_z, *other ) ) {
+            if( !box_a ) {
+                continue;
+            }
+            const auto self_parts = build_deck_part_obbs( self, 1, dp, deck_a );
+            if( !box_overlaps_other_vehicle( *box_a, world_z, *other, &self_parts ) ) {
                 continue;
             }
             const auto &cands = deck_a.struct_parts.empty() ? deck_a.hull_parts : deck_a.struct_parts;
@@ -559,7 +669,12 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
         for( const deck_collision_data &deck_a : self_decks ) {
             const auto box_a = compute_deck_hull_obb( *this, 1, dp_this, deck_a.mount_level );
             const int za = pos_abs().z() + dp_this.z() + deck_a.precalc_z;
-            if( box_a && box_overlaps_other_vehicle( *box_a, za, other ) ) {
+            if( !box_a ) {
+                continue;
+            }
+            const std::vector<part_obb_entry> self_parts =
+                build_deck_part_obbs( *this, 1, dp_this, deck_a );
+            if( box_overlaps_other_vehicle( *box_a, za, other, &self_parts ) ) {
                 return true;
             }
         }

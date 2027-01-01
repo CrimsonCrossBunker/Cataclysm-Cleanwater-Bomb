@@ -65,17 +65,13 @@ class JsonOut;
 class effect_source;
 class monster;
 class veh_menu;
-class vehicle;
 enum class ter_furn_flag : int;
 struct RGBColor;
 struct RGBColorPair;
 struct islot_comestible;
 struct itype;
-struct vehicle_part;
-struct vehicle_part_sprite;
 template <typename E> struct enum_traits;
 class item_location;
-
 class vehicle
 {
         friend struct vehicle_ui;
@@ -83,8 +79,8 @@ class vehicle
         vehicle_uid uid_; // persistent unique identifier, survives save/load
         safe_reference_anchor anchor; // NOLINT(cata-serialize)
         vehicle &operator=( const vehicle & ) = default;
-
     public:
+        using subtile_tile_cell = ccb::domains::vehicles::subtile::subtile_world_tile_cell;
         using rackable_vehicle = ::rackable_vehicle;
         using unrackable_vehicle = ::unrackable_vehicle;
         static constexpr int max_deck_level = 10;
@@ -152,6 +148,8 @@ class vehicle
         std::map < point_rel_ms, std::vector < int>> relative_parts; // NOLINT(cata-serialize)
         std::unordered_map < tripoint_rel_ms, std::vector < int>>
                 world_tile_parts; // NOLINT(cata-serialize)
+        std::unordered_map<tripoint_rel_ms, subtile_tile_cell>
+        world_tile_cells; // NOLINT(cata-serialize)
         std::set < label > labels;         // stores labels
         std::set < std::string > tags;     // Properties of the vehicle
         std::map < itype_id, units::energy > fuel_remainder;
@@ -522,6 +520,10 @@ class vehicle
         void init_chassis_ballast( units::mass target_curb_mass );
         units::mass current_chassis_ballast() const;
         void rebuild_world_tile_parts();
+        void refresh_subtile_tile_cells();
+        const subtile_tile_cell *find_world_tile_cell( const tripoint_rel_ms &precalc_pos ) const;
+        bool is_world_tile_core( const tripoint_rel_ms &precalc_pos ) const;
+        bool is_world_tile_fringe( const tripoint_rel_ms &precalc_pos ) const;
         const std::vector<int> &parts_at_world_tile( const tripoint_rel_ms &precalc_pos ) const;
         std::vector<int> cargo_parts_at_world_tile( const tripoint_rel_ms &precalc_pos,
                 bool include_cleaner = false, bool allow_open_door_forward = true ) const;
@@ -595,5 +597,4 @@ class vehicle
 };
 
 #include "domains/vehicles/vehicle_remove_part_handler.h"
-
 #endif // CATA_SRC_VEHICLE_H

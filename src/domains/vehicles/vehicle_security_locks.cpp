@@ -25,6 +25,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_part_location.h"
+#include "domains/vehicles/vehicle_subtile_ray_internal.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/map/map.h"
@@ -377,11 +378,20 @@ int find_melee_blocker_one_way( const vehicle &veh, const map &here,
         }
         const vpart_info &ovpi = ovp.info();
         const bool is_door = is_openable_door_for_melee( ovpi );
-        const bool is_wall = ovpi.has_flag( VPFLAG_OBSTACLE ) && !ovpi.has_flag( VPFLAG_BOARDABLE );
+        const bool is_guard = ovpi.has_flag( "NEEDS_WINDOW" ) && ovpi.has_flag( VPFLAG_ARMOR ) &&
+                              !ccb::internal::vehicle_subtile::mount_has_open_door_local(
+                                  veh, ovp.mount, ovp.mount_level );
+        const bool is_wall = ( ovpi.has_flag( VPFLAG_OBSTACLE ) &&
+                               !ovpi.has_flag( VPFLAG_BOARDABLE ) ) || is_guard;
         if( !is_door && !is_wall ) {
             continue;
         }
         if( is_door && ( ovp.open || door_allows_melee_reach_through( veh, obs_idx ) ) ) {
+            continue;
+        }
+        if( !is_door && ovpi.has_flag( VPFLAG_WINDOW ) && !is_guard &&
+            !has_unbroken_window_guard_for_part( veh, obs_idx ) &&
+            ( ovp.open != 0 || ovp.has_fault( fault_broken_window ) ) ) {
             continue;
         }
         const double ox = static_cast<double>( ovp.mount.x() ) / scale;
@@ -455,6 +465,16 @@ int find_vehicle_melee_blocker( const map &here, const tripoint_bub_ms &from,
             return 0;
         }
     }
+    if( !vp_to && !vp_from && has_nearby_subtile_boundary( here, from, to ) ) {
+        for( const vehicle *const v :
+             ccb::internal::vehicle_subtile::collect_nearby_subtile_vehicles( here, from, to ) ) {
+            const int hit = find_melee_blocker_one_way( *v, here, from, to,
+                            attacker, target, out_blocker_pos );
+            if( hit >= 0 ) {
+                return hit;
+            }
+        }
+    }
     return -1;
 }
 
@@ -463,7 +483,13 @@ bool is_melee_blocked_by_vehicle( const map &here, const tripoint_bub_ms &from,
                                   const Creature *attacker )
 {
     tripoint_bub_ms blocker_pos;
-    return find_vehicle_melee_blocker( here, from, to, target, blocker_pos, attacker ) >= 0;
+    if( find_vehicle_melee_blocker( here, from, to, target, blocker_pos, attacker ) >= 0 ) {
+        return true;
+    }
+    return has_subtile_melee_barrier(
+               here, from, to,
+               attacker != nullptr ? attacker->as_character() : nullptr,
+               target != nullptr ? target->as_character() : nullptr );
 }
 
 } // namespace ccb::domains::vehicles::subtile

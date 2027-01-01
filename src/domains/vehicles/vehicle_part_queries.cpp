@@ -562,59 +562,44 @@ std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_pa
         }
     }
 
-    if( x_parts.size() > 1 ) {
-        std::vector<int> x_ret;
-        // sort by Y-axis, since they're all on the same X-axis
-        const auto x_sorter = [&]( const int lhs, const int rhs ) {
-            return veh_self.parts[lhs].mount.y() > veh_self.parts[rhs].mount.y();
-        };
-        std::sort( x_parts.begin(), x_parts.end(), x_sorter );
-        int first_part = 0;
-        int prev_y = veh_self.parts[ x_parts[ 0 ] ].mount.y();
-        int i;
-        bool found_part = x_parts[ 0 ] == part;
-        for( i = 1; static_cast<size_t>( i ) < x_parts.size(); i++ ) {
-            // if the Y difference is > 1, there's a break in the run
-            if( std::abs( veh_self.parts[ x_parts[ i ] ].mount.y() - prev_y )  > 1 ) {
-                // if we found the part, this is the run we wanted
+    const auto extract_line = [&]( std::vector<int> &axis_parts, const bool along_y ) {
+        if( axis_parts.size() <= 1 ) {
+            return;
+        }
+        std::sort( axis_parts.begin(), axis_parts.end(), [&]( const int lhs, const int rhs ) {
+            return along_y ? veh_self.parts[lhs].mount.y() > veh_self.parts[rhs].mount.y()
+                   : veh_self.parts[lhs].mount.x() > veh_self.parts[rhs].mount.x();
+        } );
+        size_t first_part = 0;
+        int prev_idx = axis_parts[0];
+        bool found_part = axis_parts[0] == part;
+        size_t i = 1;
+        for( ; i < axis_parts.size(); ++i ) {
+            const vehicle_part &prev_vp = veh_self.parts[prev_idx];
+            const vehicle_part &cur_vp = veh_self.parts[axis_parts[i]];
+            const int delta = along_y ? std::abs( cur_vp.mount.y() - prev_vp.mount.y() )
+                              : std::abs( cur_vp.mount.x() - prev_vp.mount.x() );
+            bool contiguous = delta <= 1;
+            if( veh_self.is_subtile() ) {
+                const point prev_sz = veh_self.effective_sub_size( prev_vp );
+                const point cur_sz = veh_self.effective_sub_size( cur_vp );
+                const int eff_sum = along_y ? ( prev_sz.y + cur_sz.y ) : ( prev_sz.x + cur_sz.x );
+                contiguous = 2 * delta <= eff_sum + 2 ||
+                             delta <= std::max( 1, veh_self.grid_scale );
+            }
+            if( !contiguous ) {
                 if( found_part ) {
                     break;
                 }
                 first_part = i;
             }
-            found_part |= x_parts[ i ] == part;
-            prev_y = veh_self.parts[ x_parts[ i ] ].mount.y();
+            found_part |= axis_parts[i] == part;
+            prev_idx = axis_parts[i];
         }
-        for( size_t j = first_part; j < static_cast<size_t>( i ); j++ ) {
-            x_ret.push_back( x_parts[ j ] );
-        }
-        ret_parts.push_back( x_ret );
-    }
-    if( y_parts.size() > 1 ) {
-        std::vector<int> y_ret;
-        const auto y_sorter = [&]( const int lhs, const int rhs ) {
-            return veh_self.parts[lhs].mount.x() > veh_self.parts[rhs].mount.x();
-        };
-        std::sort( y_parts.begin(), y_parts.end(), y_sorter );
-        int first_part = 0;
-        int prev_x = veh_self.parts[ y_parts[ 0 ] ].mount.x();
-        int i;
-        bool found_part = y_parts[ 0 ] == part;
-        for( i = 1; static_cast<size_t>( i ) < y_parts.size(); i++ ) {
-            if( std::abs( veh_self.parts[ y_parts[ i ] ].mount.x() - prev_x )  > 1 ) {
-                if( found_part ) {
-                    break;
-                }
-                first_part = i;
-            }
-            found_part |= y_parts[ i ] == part;
-            prev_x = veh_self.parts[ y_parts[ i ] ].mount.x();
-        }
-        for( size_t j = first_part; j < static_cast<size_t>( i ); j++ ) {
-            y_ret.push_back( y_parts[ j ] );
-        }
-        ret_parts.push_back( y_ret );
-    }
+        ret_parts.emplace_back( axis_parts.begin() + first_part, axis_parts.begin() + i );
+    };
+    extract_line( x_parts, true );
+    extract_line( y_parts, false );
     if( y_parts.size() == 1 && x_parts.size() == 1 ) {
         ret_parts.push_back( x_parts );
     }

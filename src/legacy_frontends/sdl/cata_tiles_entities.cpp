@@ -48,14 +48,24 @@ point resolve_continuous_critter_offset( const render_world_snapshot &snap,
             const bool veh_moved = std::abs( veh->exact_x - veh->prev_exact_x ) > 1e-6 ||
                                    std::abs( veh->exact_y - veh->prev_exact_y ) > 1e-6;
             if( veh_moved || veh_off != point::zero ) {
-                smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
-                                         crit->abs_pos );
+                smooth_creature_snap_to_exact(
+                    static_cast<std::uintptr_t>( crit->stable_id ),
+                    static_cast<double>( crit->abs_pos.x() ) + crit->subtile_dx,
+                    static_cast<double>( crit->abs_pos.y() ) + crit->subtile_dy,
+                    crit->abs_pos.z() );
+                if( crit->has_subtile_offset ||
+                    std::abs( crit->subtile_dx ) > 1e-6 || std::abs( crit->subtile_dy ) > 1e-6 ) {
+                    return veh_off + smooth_subtile_offset_px( crit->subtile_dx, crit->subtile_dy );
+                }
                 return veh_off;
             }
         }
     }
-    return smooth_creature_offset_px_snapshot(
-               crit->stable_id, crit->prev_abs_pos, crit->abs_pos, crit->is_avatar );
+    const bool is_camera_target = crit->is_avatar &&
+                                  snap.header.view_offset == tripoint_rel_ms::zero;
+    return smooth_creature_offset_px_exact(
+               crit->stable_id, crit->prev_abs_pos, crit->prev_subtile_dx, crit->prev_subtile_dy,
+               crit->abs_pos, crit->subtile_dx, crit->subtile_dy, is_camera_target );
 }
 } // namespace ccb::legacy_frontends::sdl_snapshot
 
@@ -140,8 +150,18 @@ bool cata_tiles::apply_critter_animation_offset( const render_world_snapshot &sn
         const std::array<bool, 5> &invisible, point &off, bool &deferred )
 {
     deferred = false;
-    if( snap.monster_overrides().empty() && smooth_entities_enabled() ) {
-        off += ccb::legacy_frontends::sdl_snapshot::resolve_continuous_critter_offset( snap, p );
+    if( snap.monster_overrides().empty() ) {
+        if( smooth_entities_enabled() ) {
+            off += ccb::legacy_frontends::sdl_snapshot::resolve_continuous_critter_offset(
+                       snap, p );
+        } else if( const render_creature_entry *const crit = snap.find_creature( p ) ) {
+            if( crit->has_subtile_offset ||
+                std::abs( crit->subtile_dx ) > 1e-6 || std::abs( crit->subtile_dy ) > 1e-6 ) {
+                off += smooth_subtile_offset_px(
+                           crit->subtile_dx, crit->subtile_dy, tile_width, tile_height,
+                           is_isometric() );
+            }
+        }
     }
     if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
         !m_creature_attack_anims.empty() ) {

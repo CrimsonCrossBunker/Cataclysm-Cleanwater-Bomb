@@ -1,7 +1,9 @@
 #include "domains/game/action.h"
 #include "sim/session/viewport_presentation_port.h"
 
+#include <algorithm>
 #include <climits>
+#include <cstdlib>
 #include <optional>
 #include <string>
 
@@ -13,11 +15,13 @@
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
+#include "domains/systems/game_constants.h"
 #include "domains/items/flag.h"
 #include "domains/systems/input_enums.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/iuse/iuse.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
@@ -27,8 +31,10 @@
 #include "domains/combat/sling.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
+#include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -73,7 +79,7 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     const std::vector<item *> salvage_tools = player_character.items_with( salvage_filter );
     const iuse_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
-        item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
+        item *usable = ccb::domains::items::get_usable_item( *( salvage_tools.front() ),  salvage_string );
         salvage_iuse = usable->get_use( salvage_string )->get_actor_ptr();
     }
 
@@ -82,7 +88,8 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
             if( factor != INT_MIN  || factorD != INT_MIN ) {
                 has_corpse = true;
             }
-        } else if( ccb::domains::character::can_disassemble( player_character,  items_it, crafting_inv ).success() ||
+        } else if( ccb::domains::character::can_disassemble( player_character,  items_it,
+                   crafting_inv ).success() ||
                    ( salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, items_it ) ) ) {
             has_item = true;
         }
@@ -90,30 +97,131 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     return has_corpse || has_item;
 }
 
+static bool is_near_subtile_vehicle( const map &here, const vehicle &v,
+                                     const tripoint_bub_ms &a, const tripoint_bub_ms &b )
+{
+    if( !v.is_subtile() ) {
+        return false;
+    }
+    const tripoint_bub_ms orig = v.pos_bub( here );
+    const int scale = std::max( 1, v.grid_scale );
+    const int rad_x = std::max( std::abs( v.mount_min.x() ), std::abs( v.mount_max.x() ) );
+    const int rad_y = std::max( std::abs( v.mount_min.y() ), std::abs( v.mount_max.y() ) );
+    const int max_rad = ( rad_x + rad_y ) / scale + 2;
+    return std::max( std::abs( a.x() - orig.x() ), std::abs( a.y() - orig.y() ) ) <= max_rad ||
+           std::max( std::abs( b.x() - orig.x() ), std::abs( b.y() - orig.y() ) ) <= max_rad;
+}
+
+static bool has_closed_locked_openable_at( const vehicle &veh, const int part_index )
+{
+    const std::vector<int> parts_here =
+        veh.is_subtile()
+        ? veh.parts_at_world_tile( veh.parts[part_index].precalc[0] )
+        : veh.parts_at_relative(
+            veh.parts[part_index].mount_pos3(), true, true );
+    for( const int elem : parts_here ) {
+        if( elem < 0 || elem >= veh.part_count() ) {
+            continue;
+        }
+        const vehicle_part &vpart = veh.part( elem );
+        const vpart_info &vpi = vpart.info();
+        if( vpi.has_flag( VPFLAG_OPENABLE ) && !vpi.has_flag( "CABIN_WINDOW" ) &&
+            vpart.is_available() && vpart.open == 0 && vpart.locked ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool can_open_or_close_nearby_subtile( map &here, Character &u, const tripoint_bub_ms &p,
+        const tripoint_bub_ms &player_pos, const bool has_vp_at_p, const bool open )
+{
+    using ccb::domains::vehicles::subtile::evaluate_vehicle_step;
+    using ccb::domains::vehicles::subtile::step_actor_ctx;
+    using ccb::domains::vehicles::subtile::step_verdict;
+    using ccb::domains::vehicles::subtile::subtile_step_plan;
+    using ccb::domains::vehicles::subtile::subtile_world_tile_cell;
+
+    if( p.z() != player_pos.z() ) {
+        return false;
+    }
+    bool has_nearby_subtile = false;
+    const int z_min = std::max( -OVERMAP_DEPTH, p.z() - 1 );
+    const int z_max = std::min( OVERMAP_HEIGHT, p.z() + 1 );
+    for( int z = z_min; z <= z_max; ++z ) {
+        const level_cache *const zcache = here.get_cache_lazy( z );
+        if( zcache == nullptr || zcache->vehicle_list.empty() ) {
+            continue;
+        }
+        for( const vehicle *const v : zcache->vehicle_list ) {
+            if( v == nullptr || ( z != p.z() && !v->has_multi_z_parts ) ||
+                !is_near_subtile_vehicle( here, *v, player_pos, p ) ) {
+                continue;
+            }
+            has_nearby_subtile = true;
+            if( !has_vp_at_p ) {
+                const subtile_world_tile_cell *const cell =
+                    v->find_world_tile_cell( p - v->pos_bub( here ) );
+                if( cell != nullptr && ( open ? cell->has_closed_door : cell->has_open_door ) &&
+                    v->find_directional_door_part( u, p.xy() - player_pos.xy(), open ) >= 0 ) {
+                    return true;
+                }
+            }
+        }
+    }
+    if( !open || !has_nearby_subtile || p == player_pos ) {
+        return false;
+    }
+    step_actor_ctx ctx;
+    ctx.ch = &u;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = false;
+    ctx.assume_inside_if_on_boardable = false;
+    const subtile_step_plan plan = evaluate_vehicle_step( here, player_pos, p, ctx );
+    if( plan.verdict != step_verdict::blocked_door || plan.target_vehicle == nullptr ||
+        plan.blocker_part_idx < 0 || plan.blocker_part_idx >= plan.target_vehicle->part_count() ) {
+        return false;
+    }
+    const vehicle_part &bvp = plan.target_vehicle->part( plan.blocker_part_idx );
+    return !bvp.removed && !bvp.is_fake && bvp.is_available() && bvp.open == 0;
+}
+
 static bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms &p,
-                                   const tripoint_bub_ms &player_pos, const bool open )
+                                  const tripoint_bub_ms &player_pos, const bool open )
 {
     const optional_vpart_position vp = here.veh_at( p );
     if( vp ) {
-        const bool outside = veh_pointer_or_null( here.veh_at( player_pos ) ) != &vp->vehicle();
+        const vehicle &veh = vp->vehicle();
+        const bool outside = veh.is_subtile()
+                             ? ( veh.find_passenger_part( u ) < 0 )
+                             : ( veh_pointer_or_null( here.veh_at( player_pos ) ) != &veh );
         const int part = open
                          ? ccb::domains::vehicles::interaction::next_part_to_open(
-                             vp->vehicle(), vp->part_index(), outside )
+                             veh, vp->part_index(), outside )
                          : ccb::domains::vehicles::interaction::next_part_to_close(
-                             vp->vehicle(), vp->part_index(), outside );
+                             veh, vp->part_index(), outside );
         if( part >= 0 ) {
+            return true;
+        }
+        if( open && ( ( outside && ccb::domains::vehicles::interaction::next_part_to_open(
+                            veh, vp->part_index(), false ) >= 0 ) ||
+                      has_closed_locked_openable_at( veh, vp->part_index() ) ) ) {
             return true;
         }
     }
     const bool inside = !here.is_outside( player_pos );
     const bool terrain_ok = open ? here.open_door( u, p, inside, true )
-                                 : here.close_door( p, inside, true );
+                            : here.close_door( p, inside, true );
     if( terrain_ok ) {
         return true;
     }
     const optional_vpart_position vp_player = here.veh_at( player_pos );
-    return vp_player && vp_player->vehicle().is_subtile() &&
-           vp_player->vehicle().find_directional_door_part( u, p.xy() - player_pos.xy(), open ) >= 0;
+    if( vp_player && vp_player->vehicle().is_subtile() &&
+        vp_player->vehicle().find_directional_door_part(
+            u, p.xy() - player_pos.xy(), open ) >= 0 ) {
+        return true;
+    }
+    return can_open_or_close_nearby_subtile( here, u, p, player_pos, vp.has_value(), open );
 }
 
 bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez )

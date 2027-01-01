@@ -400,13 +400,76 @@ void list_items_at_character( const ccb::sim::WorldRuntime &wr, map &here, Chara
     }
 }
 
+bool can_share_subtile_vehicle_seat( const map &here, const tripoint_bub_ms &dest_loc,
+                                     const Character &who, const Character &occupant )
+{
+    const optional_vpart_position vp_dest = here.veh_at( dest_loc );
+    if( !vp_dest || !vp_dest->vehicle().is_subtile() ) {
+        return false;
+    }
+    const vehicle &veh = vp_dest->vehicle();
+    const int occ_part = veh.find_passenger_part( occupant );
+    if( occ_part < 0 ) {
+        return false;
+    }
+    const tripoint_rel_ms rel = dest_loc - veh.pos_bub( here );
+    for( const int idx : veh.parts_at_world_tile( rel ) ) {
+        if( idx == occ_part || !veh.can_stand_on_part( idx ) ) {
+            continue;
+        }
+        const Character *const seat_occ = veh.get_passenger( idx );
+        if( seat_occ == nullptr || seat_occ == &who ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool subtile_tile_has_free_standable( const map &here, const vehicle &veh,
+                                      const tripoint_bub_ms &pos, const Character &who )
+{
+    const tripoint_rel_ms rel = pos - veh.pos_bub( here );
+    for( const int idx : veh.parts_at_world_tile( rel ) ) {
+        if( !veh.can_stand_on_part( idx ) ) {
+            continue;
+        }
+        const Character *const psg = veh.get_passenger( idx );
+        if( psg == nullptr || psg == &who ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool actor_has_vehicle_controls_here( const optional_vpart_position &vp_ctrl,
+                                      const Character &who, const bool include_animal )
+{
+    if( vp_ctrl && vp_ctrl->vehicle().is_subtile() ) {
+        const vehicle &veh = vp_ctrl->vehicle();
+        const int psg_part = veh.find_passenger_part( who );
+        if( psg_part < 0 || psg_part >= veh.part_count() ) {
+            return false;
+        }
+        const tripoint_rel_ms mount_pos = veh.part( psg_part ).mount_pos3();
+        return veh.part_with_feature( mount_pos, "CONTROLS", true ) >= 0 ||
+               ( include_animal &&
+                 veh.part_with_feature( mount_pos, "CONTROL_ANIMAL", true ) >= 0 );
+    }
+    return vp_ctrl.part_with_feature( "CONTROLS", true ).has_value() ||
+           ( include_animal && vp_ctrl.part_with_feature( "CONTROL_ANIMAL", true ).has_value() );
+}
+
 bool apply_post_place_effects( const ccb::sim::WorldRuntime &wr, map &here, Character &who,
                                const character_action_guard &lifetime, bool quick,
                                bool was_in_control_same_pos )
 {
+    const optional_vpart_position vp_here = here.veh_at( who.pos_bub() );
     if( !was_in_control_same_pos &&
-        here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) && !who.is_mounted() ) {
-        ccb::domains::maps::board_vehicle( here, who.pos_bub(), &who );
+        vp_here.part_with_feature( "BOARDABLE", true ) && !who.is_mounted() ) {
+        if( !vp_here->vehicle().is_subtile() ||
+            subtile_tile_has_free_standable( here, vp_here->vehicle(), who.pos_bub(), who ) ) {
+            ccb::domains::maps::board_vehicle( here, who.pos_bub(), &who );
+        }
     }
     ccb::domains::character::search_surroundings( who );
     if( who.is_mounted() ) {
@@ -431,15 +494,14 @@ bool apply_post_place_effects( const ccb::sim::WorldRuntime &wr, map &here, Char
         !here.has_flag( ter_furn_flag::TFLAG_SEALED, who.pos_bub() ) ) {
         list_items_at_character( wr, here, who );
     }
-    if( !was_in_control_same_pos &&
-        ( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROL_ANIMAL", true ) ||
-          here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) ) &&
+    const optional_vpart_position vp_ctrl = here.veh_at( who.pos_bub() );
+    if( !was_in_control_same_pos && actor_has_vehicle_controls_here( vp_ctrl, who, true ) &&
         who.body_state().in_vehicle && !who.is_mounted() ) {
         who.add_msg_if_player( _( "There are vehicle controls here." ) );
         if( !who.has_trait( trait_WAYFARER ) ) {
             who.add_msg_if_player( m_info, _( "%s to drive." ), press_x( ACTION_CONTROL_VEHICLE ) );
         }
-    } else if( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROLS", true ) &&
+    } else if( actor_has_vehicle_controls_here( vp_ctrl, who, false ) &&
                who.body_state().in_vehicle && who.is_mounted() ) {
         who.add_msg_if_player(
             _( "There are vehicle controls here but you cannot reach them whilst mounted." ) );
@@ -528,7 +590,8 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
         return point_rel_sm::zero;
     }
     if( const Character *occupant = wr.creatures()->creature_at<Character>( dest_loc ) ) {
-        if( occupant != &who ) {
+        if( occupant != &who &&
+            !can_share_subtile_vehicle_seat( here, dest_loc, who, *occupant ) ) {
             return point_rel_sm::zero;
         }
     }
@@ -557,6 +620,16 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     if( who.body_state().in_vehicle ) {
         if( who.pos_bub() == dest_loc ) {
             was_in_control_same_pos = true;
+        } else if( const optional_vpart_position vp_from = here.veh_at( who.pos_bub() );
+                   vp_from && vp_from->vehicle().is_subtile() ) {
+            const int psg_part = vp_from->vehicle().find_passenger_part( who );
+            if( psg_part >= 0 ) {
+                ccb::domains::maps::unboard_vehicle(
+                    here, vpart_reference( vp_from->vehicle(), psg_part ), &who );
+            } else {
+                who.body_state().in_vehicle = false;
+                who.body_state().controlling_vehicle = false;
+            }
         } else if( here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             ccb::domains::maps::unboard_vehicle( here, who.pos_bub() );
         } else {

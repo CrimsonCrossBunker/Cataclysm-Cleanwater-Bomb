@@ -646,6 +646,7 @@
     <ClInclude Include="..\src\domains\movement\move_mode.h" />
     <ClInclude Include="..\src\domains\movement\movement_system.h" />
     <ClInclude Include="..\src\domains\movement\movement_walk_feedback.h" />
+    <ClInclude Include="..\src\domains\movement\movement_walk_subtile.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement_internal.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement_ops.h" />
@@ -2059,6 +2060,7 @@
     <ClCompile Include="..\src\domains\movement\movement_vertical_landing.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_walk.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_walk_feedback.cpp" />
+    <ClCompile Include="..\src\domains\movement\movement_walk_subtile.cpp" />
     <ClCompile Include="..\src\domains\movement\vertical_movement.cpp" />
     <ClCompile Include="..\src\domains\movement\vertical_movement_ledge_peek.cpp" />
     <ClCompile Include="..\src\domains\movement\walking.cpp" />

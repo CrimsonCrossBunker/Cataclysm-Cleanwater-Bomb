@@ -57,7 +57,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
@@ -286,6 +288,70 @@ static int calc_monster_filtered_fieldcost( const monster &mon, const field &fld
     return cost;
 }
 
+static int compute_subtile_monster_movecost( const map &here, const tripoint_bub_ms &from,
+        const tripoint_bub_ms &to, const tripoint_bub_ms &where )
+{
+    using ccb::domains::vehicles::subtile::evaluate_vehicle_step;
+    using ccb::domains::vehicles::subtile::step_actor_ctx;
+    using ccb::domains::vehicles::subtile::step_verdict;
+    using ccb::domains::vehicles::subtile::subtile_step_plan;
+    step_actor_ctx ctx;
+    ctx.ch = nullptr;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = true;
+    const subtile_step_plan plan = evaluate_vehicle_step( here, from, to, ctx );
+    if( plan.verdict != step_verdict::clear && where != from ) {
+        return 0;
+    }
+    int part_pen = 0;
+    if( where == to && plan.target_vehicle != nullptr && plan.target_part_idx >= 0 &&
+        plan.target_part_idx < plan.target_vehicle->part_count() ) {
+        part_pen = plan.target_vehicle->part( plan.target_part_idx ).move_penalty();
+    }
+    return std::max( 2, part_pen + 4 );
+}
+
+static bool try_bash_subtile_blocker( monster &mon, map &here, const tripoint_bub_ms &p )
+{
+    const tripoint_bub_ms mon_pos = mon.pos_bub( here );
+    const optional_vpart_position vp_from = here.inbounds( mon_pos ) ? here.veh_at( mon_pos ) :
+                                            optional_vpart_position( std::nullopt );
+    const optional_vpart_position vp_to = here.veh_at( p );
+    if( !( ( vp_from && vp_from->vehicle().is_subtile() ) ||
+           ( vp_to && vp_to->vehicle().is_subtile() ) ||
+           ccb::domains::vehicles::subtile::has_nearby_subtile_boundary( here, mon_pos, p ) ) ) {
+        return false;
+    }
+    ccb::domains::vehicles::subtile::step_actor_ctx ctx;
+    ctx.ch = nullptr;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = true;
+    const ccb::domains::vehicles::subtile::subtile_step_plan plan =
+        ccb::domains::vehicles::subtile::evaluate_vehicle_step( here, mon_pos, p, ctx );
+    if( plan.verdict == ccb::domains::vehicles::subtile::step_verdict::clear ||
+        plan.target_vehicle == nullptr || plan.blocker_part_idx < 0 ) {
+        return false;
+    }
+    vehicle *const bveh =
+        vehicle::find_vehicle_by_uid( here, plan.target_vehicle->uid().get_value() );
+    if( bveh == nullptr || plan.blocker_part_idx >= bveh->part_count() ) {
+        return false;
+    }
+    const tripoint_bub_ms bash_pos = bveh->bub_part_pos( here, plan.blocker_part_idx );
+    const std::map<damage_type_id, int> bashskill =
+        ccb::domains::creatures::group_bash_skill( mon, p );
+    for( const std::pair<const damage_type_id, int> &dam : bashskill ) {
+        ccb::domains::vehicles::collision::damage( *bveh, here, plan.blocker_part_idx, dam.second,
+                dam.first );
+    }
+    sounds::sound( here.world(), bash_pos, 18, sounds::sound_t::combat, _( "crash!" ),
+                   false, "smash_success", "hit_vehicle" );
+    mon.mod_moves( -mon.get_speed() );
+    return true;
+}
+
 static bool calc_monster_tile_movecost( const monster &mon, const map &here,
                                         const tripoint_bub_ms &from, const tripoint_bub_ms &to,
                                         const tripoint_bub_ms &where, const bool force,
@@ -308,6 +374,9 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
         int veh_movecost = vpos.get_movecost();
         if( veh_movecost == 0 && ccb::domains::creatures::can_climb_vehicle_window( mon,  here, where ) ) {
             veh_movecost = vpart_position::window_climb_movecost;
+        }
+        if( veh_movecost <= 0 && veh->is_subtile() ) {
+            veh_movecost = compute_subtile_monster_movecost( here, from, to, where );
         }
         const int fieldcost = calc_monster_filtered_fieldcost( mon, fld );
         if( ( veh_movecost <= 0 || fieldcost < 0 ) && where == from ) {
@@ -483,6 +552,10 @@ bool ccb::domains::creatures::bash_at( monster &mon,  const tripoint_bub_ms &p )
 
     if( mon.type->bash_skill.empty() ) {
         return false;
+    }
+
+    if( try_bash_subtile_blocker( mon, here, p ) ) {
+        return true;
     }
 
     tripoint_bub_ms bash_pos = p;

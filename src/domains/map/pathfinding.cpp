@@ -3,6 +3,7 @@
 #include "domains/map/pathfinding_internal.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -16,6 +17,7 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
@@ -34,6 +36,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/map/map.h"
 
@@ -285,6 +288,147 @@ int terrain_door_or_bash_pass_cost( const map &map_self, const tripoint_bub_ms &
 
     return PF_IMPASSABLE;
 }
+
+std::optional<int> compute_subtile_part_bash_cost( const pathfinding_settings &settings,
+        const vehicle &veh, const int part_idx )
+{
+    const std::map<damage_type_id, int> &bash = settings.bash_strength;
+    if( bash.empty() || part_idx < 0 || part_idx >= veh.part_count() ) {
+        return std::nullopt;
+    }
+    const int damage = std::accumulate( bash.begin(), bash.end(), 0, []( const int so_far,
+    const std::pair<damage_type_id, int> &pr ) {
+        return so_far + static_cast<int>( pr.second * pr.first->bash_conversion_factor );
+    } );
+    if( damage <= 0 ) {
+        return std::nullopt;
+    }
+    int hp = veh.part( part_idx ).hp();
+    if( hp / 20 > damage ) {
+        return std::nullopt;
+    }
+    if( hp / 10 > damage ) {
+        hp *= 2;
+    }
+    return 2 * hp / damage + 8 + 4;
+}
+
+bool can_climb_through_subtile_mount( const vehicle &veh, const int bpart )
+{
+    if( veh.is_moving() || veh.vertical_velocity != 0 ) {
+        return false;
+    }
+    return ccb::domains::vehicles::subtile::can_climb_through_subtile_window_part( veh, bpart );
+}
+
+bool is_subtile_tile_enterable_other_side( const map &map_self, const vehicle *const veh_dst,
+        const tripoint_bub_ms &p )
+{
+    if( veh_dst == nullptr ) {
+        return true;
+    }
+    if( !veh_dst->is_subtile() ) {
+        return false;
+    }
+    const auto *const cell = veh_dst->find_world_tile_cell( p - veh_dst->pos_bub( map_self ) );
+    return cell != nullptr &&
+           ( cell->has_standing_part || cell->has_open_door || cell->has_closed_door );
+}
+
+int evaluate_subtile_door_pass_cost( const pathfinding_settings &settings, const ter_t &terrain,
+                                     const furn_t &furniture, const field &fld,
+                                     const vehicle *const veh_cur, const vehicle *const bveh,
+                                     const int bpart, const bool other_side_ok )
+{
+    if( bveh != nullptr && bpart >= 0 && bpart < bveh->part_count() ) {
+        const vehicle_part &dvp = bveh->part( bpart );
+        const bool is_outside = ( veh_cur != bveh );
+        const bool inside_only = dvp.info().has_flag( "OPENCLOSE_INSIDE" );
+        const bool effectively_locked =
+            dvp.locked && ccb::domains::vehicles::interaction::part_has_lock( *bveh, bpart );
+        if( !effectively_locked && settings.allow_open_doors && ( !is_outside || !inside_only ) ) {
+            return 10;
+        }
+        if( effectively_locked && settings.allow_unlock_doors &&
+            !bveh->part_has_electronic_lock( bpart ) &&
+            ( !is_outside || ( bveh->has_broken_window_for_part( bpart ) &&
+                               !ccb::domains::vehicles::subtile::has_unbroken_window_guard_for_part(
+                                   *bveh, bpart ) ) ) &&
+            ( !is_outside || !inside_only ) ) {
+            return 12;
+        }
+        if( settings.allow_climb_vehicle_windows && terrain.movecost > 0 &&
+            ( !furniture.id || furniture.movecost >= 0 ) && fld.total_move_cost() >= 0 &&
+            can_climb_through_subtile_mount( *bveh, bpart ) ) {
+            return vpart_position::window_climb_movecost;
+        }
+        if( const std::optional<int> bash_cost =
+                compute_subtile_part_bash_cost( settings, *bveh, bpart ) ) {
+            return *bash_cost;
+        }
+    }
+    return ( settings.allow_open_doors || settings.allow_unlock_doors || other_side_ok )
+           ? PF_IMPASSABLE_FROM_HERE
+           : PF_IMPASSABLE;
+}
+
+std::optional<int> evaluate_subtile_pass_cost( const map &map_self, const tripoint_bub_ms &cur,
+        const tripoint_bub_ms &p, const pathfinding_settings &settings,
+        const ter_t &terrain, const furn_t &furniture, const field &fld,
+        const vehicle *const veh_cur, const vehicle *const veh_dst, const int raw_cost )
+{
+    using ccb::domains::vehicles::subtile::evaluate_vehicle_step;
+    using ccb::domains::vehicles::subtile::step_actor_ctx;
+    using ccb::domains::vehicles::subtile::step_verdict;
+    using ccb::domains::vehicles::subtile::subtile_step_plan;
+
+    step_actor_ctx ctx;
+    ctx.ch = nullptr;
+    ctx.allow_interior_slide = false;
+    ctx.allow_threshold_step = true;
+    ctx.assume_inside_if_on_boardable = true;
+
+    const subtile_step_plan plan = evaluate_vehicle_step( map_self, cur, p, ctx );
+    if( plan.verdict == step_verdict::clear ) {
+        if( plan.target_part_idx >= 0 || plan.is_threshold_step ) {
+            const int field_cost = fld.total_move_cost();
+            if( field_cost < 0 ) {
+                return PF_IMPASSABLE;
+            }
+            if( raw_cost > 0 ) {
+                return raw_cost;
+            }
+            int part_pen = 0;
+            if( plan.target_vehicle != nullptr && plan.target_part_idx >= 0 &&
+                plan.target_part_idx < plan.target_vehicle->part_count() ) {
+                part_pen = plan.target_vehicle->part( plan.target_part_idx ).move_penalty();
+            }
+            return std::max( 2, part_pen + 4 ) + field_cost;
+        }
+        return raw_cost > 0 ? std::make_optional( raw_cost ) : std::nullopt;
+    }
+
+    const bool other_side_ok = is_subtile_tile_enterable_other_side( map_self, veh_dst, p );
+    const vehicle *const bveh = plan.target_vehicle;
+    const int bpart = plan.blocker_part_idx;
+    if( plan.verdict == step_verdict::blocked_door ) {
+        return evaluate_subtile_door_pass_cost( settings, terrain, furniture, fld, veh_cur, bveh,
+                                                bpart, other_side_ok );
+    }
+    if( plan.verdict == step_verdict::blocked_window && settings.allow_climb_vehicle_windows &&
+        terrain.movecost > 0 && ( !furniture.id || furniture.movecost >= 0 ) &&
+        fld.total_move_cost() >= 0 && bveh != nullptr && bpart >= 0 && bpart < bveh->part_count() &&
+        can_climb_through_subtile_mount( *bveh, bpart ) ) {
+        return vpart_position::window_climb_movecost;
+    }
+    if( bveh != nullptr && bpart >= 0 && bpart < bveh->part_count() ) {
+        if( const std::optional<int> bash_cost =
+                compute_subtile_part_bash_cost( settings, *bveh, bpart ) ) {
+            return *bash_cost;
+        }
+    }
+    return other_side_ok ? PF_IMPASSABLE_FROM_HERE : PF_IMPASSABLE;
+}
 } // namespace
 
 int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_ms &cur,
@@ -295,12 +439,27 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     constexpr PathfindingFlags non_normal = PathfindingFlag::Slow |
                                             PathfindingFlag::Obstacle | PathfindingFlag::Vehicle | PathfindingFlag::DangerousTrap |
                                             PathfindingFlag::Sharp;
-    if( !( p_special & non_normal ) ) {
+    const bool has_non_normal = static_cast<bool>( p_special & non_normal );
+    int cur_part = -1;
+    const vehicle *veh_cur = nullptr;
+    const level_cache *zcache = nullptr;
+    if( cur.z() == p.z() ) {
+        zcache = map_self.get_cache_lazy( cur.z() );
+        if( zcache != nullptr && !zcache->vehicle_list.empty() ) {
+            veh_cur = ccb::domains::maps::veh_at_internal( map_self, cur, cur_part );
+        }
+    }
+    const bool cur_is_subtile = veh_cur != nullptr && veh_cur->is_subtile();
+    const bool near_subtile_boundary =
+        !cur_is_subtile && cur.z() == p.z() &&
+        ccb::domains::vehicles::subtile::has_nearby_subtile_boundary( map_self, cur, p );
+
+    if( !has_non_normal && !cur_is_subtile && !near_subtile_boundary ) {
         // Boring flat dirt - the most common case above the ground
         return 2;
     }
 
-    if( settings.avoid_rough_terrain ) {
+    if( has_non_normal && settings.avoid_rough_terrain ) {
         return PF_IMPASSABLE;
     }
 
@@ -326,6 +485,14 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
 
     const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh,
                      part );
+
+    const bool dst_is_subtile = veh != nullptr && veh->is_subtile();
+    if( cur.z() == p.z() && ( cur_is_subtile || dst_is_subtile || near_subtile_boundary ) ) {
+        if( const std::optional<int> subtile_cost = evaluate_subtile_pass_cost(
+                    map_self, cur, p, settings, terrain, furniture, field, veh_cur, veh, cost ) ) {
+            return *subtile_cost;
+        }
+    }
 
     // If we can just walk into the tile, great. That's the cost.
     if( cost != 0 ) {

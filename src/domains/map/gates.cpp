@@ -36,6 +36,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_health_ops.h"
@@ -461,6 +462,12 @@ doors::opening doors::begin_open( map &here, Character &who, const tripoint_bub_
         return {};
     }
 
+    doors::opening subtile_opening;
+    if( ccb::internal::gates_subtile::try_begin_open_subtile_door(
+            here, who, target, subtile_opening ) ) {
+        return subtile_opening;
+    }
+
     if( const optional_vpart_position vp = here.veh_at( target ) ) {
         vehicle &veh = vp->vehicle();
         // Keep the existing ownership/consent interaction at activity start,
@@ -488,12 +495,6 @@ doors::opening doors::begin_open( map &here, Character &who, const tripoint_bub_
                 here, who, target, veh, *vp );
         }
         return {};
-    }
-
-    doors::opening subtile_opening;
-    if( ccb::internal::gates_subtile::try_begin_open_subtile_door(
-            here, who, target, subtile_opening ) ) {
-        return subtile_opening;
     }
 
     if( here.open_door( who, target, !here.is_outside( who.pos_bub( here ) ), true ) ) {
@@ -595,6 +596,51 @@ void Character::on_gate_hit_message( const std::string &door_name ) const
     }
 }
 
+static bool subtile_passenger_clear_of_open_doors( const map &here, const tripoint_bub_ms &bub_p,
+        const Creature &mon )
+{
+    const optional_vpart_position vp = here.veh_at( bub_p );
+    const Character *const ch = mon.as_character();
+    if( !vp || !vp->vehicle().is_subtile() || ch == nullptr ) {
+        return false;
+    }
+    const vehicle &veh = vp->vehicle();
+    const int psg_part = veh.find_passenger_part( *ch );
+    if( psg_part < 0 || psg_part >= veh.part_count() ) {
+        return false;
+    }
+    const tripoint_rel_ms rel = bub_p - veh.pos_bub( here );
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    const double px = static_cast<double>( veh.parts[psg_part].mount.x() ) * inv_scale;
+    const double py = static_cast<double>( veh.parts[psg_part].mount.y() ) * inv_scale;
+    bool has_open_subtile_door = false;
+    for( const int idx : veh.parts_at_world_tile( rel ) ) {
+        if( idx < 0 || idx >= veh.part_count() ) {
+            continue;
+        }
+        const vehicle_part &dvp = veh.parts[idx];
+        if( dvp.removed || dvp.is_fake || !dvp.is_available() || dvp.open == 0 ) {
+            continue;
+        }
+        const vpart_info &dvpi = dvp.info();
+        if( !ccb::domains::vehicles::subtile::is_openable_door_part( dvpi ) &&
+            !( dvpi.has_flag( VPFLAG_OPENABLE ) && !dvpi.has_flag( "ENGINE_HOOD" ) ) ) {
+            continue;
+        }
+        has_open_subtile_door = true;
+        if( psg_part == idx ) {
+            return false;
+        }
+        const ccb::domains::vehicles::subtile::part_subtile_box box =
+            ccb::domains::vehicles::subtile::local_part_box( veh, dvp );
+        if( px >= box.min_x - 1e-4 && px <= box.max_x + 1e-4 &&
+            py >= box.min_y - 1e-4 && py <= box.max_y + 1e-4 ) {
+            return false;
+        }
+    }
+    return has_open_subtile_door;
+}
+
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
 {
     const ccb::sim::WorldRuntime *const wr = who.world();
@@ -602,11 +648,18 @@ bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms 
         return false;
     }
     const Creature *const mon = wr->creatures()->creature_at( p );
-    if( mon ) {
-        who.add_msg_if_player( m_info, mon->blocking_gate_message() );
-        return true;
+    if( mon == nullptr ) {
+        return false;
     }
-    return false;
+    if( wr->active_map_context() != nullptr ) {
+        const map &here = wr->current_map();
+        const tripoint_bub_ms bub_p = here.get_bub( p );
+        if( here.inbounds( bub_p ) && subtile_passenger_clear_of_open_doors( here, bub_p, *mon ) ) {
+            return false;
+        }
+    }
+    who.add_msg_if_player( m_info, mon->blocking_gate_message() );
+    return true;
 }
 
 // If you update this, look at doors::can_lock_door too.

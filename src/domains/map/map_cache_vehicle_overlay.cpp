@@ -75,6 +75,119 @@ void cache_vehicle_part_with_bounds(
     entry.max_smy = std::max( entry.max_smy, smy );
 }
 
+void apply_subtile_cell_overlay(
+    map &map_self, vehicle &v,
+    const ccb::domains::vehicles::subtile::subtile_world_tile_cell &cell,
+    const tripoint_bub_ms &tile_pos, const bool write_above )
+{
+    if( cell.tier != ccb::domains::vehicles::subtile::tile_occupancy_tier::core ) {
+        return;
+    }
+    level_cache &zch = map_self.get_cache( tile_pos.z() );
+    if( cell.opaque_sealed ) {
+        zch.transparency_cache[tile_pos.x()][tile_pos.y()] = LIGHT_TRANSPARENCY_SOLID;
+        zch.outside_cache[tile_pos.x()][tile_pos.y()] = false;
+    }
+    bool is_inside_tile = cell.roof_covered;
+    if( !is_inside_tile && cell.has_standing_part ) {
+        for( const int idx : cell.part_indices ) {
+            if( idx >= 0 && idx < v.part_count() && v.part( idx ).inside &&
+                v.can_stand_on_part( idx ) ) {
+                is_inside_tile = true;
+                break;
+            }
+        }
+    }
+    if( is_inside_tile ) {
+        zch.outside_cache[tile_pos.x()][tile_pos.y()] = false;
+    }
+    if( cell.has_standing_part ) {
+        zch.vehicle_roof_cache[tile_pos.x()][tile_pos.y()] = true;
+    }
+    if( write_above && tile_pos.z() < map_self.max_z() &&
+        ( cell.roof_covered || cell.opaque_sealed ) ) {
+        level_cache &above = map_self.get_cache( tile_pos.z() + 1 );
+        above.vehicle_roof_cache[tile_pos.x()][tile_pos.y()] = true;
+    }
+}
+
+void ensure_subtile_cells_ready( vehicle &v )
+{
+    if( v.world_tile_cells.empty() && !v.parts.empty() ) {
+        v.rebuild_world_tile_parts();
+    }
+    v.refresh_insides();
+}
+
+void cache_subtile_vehicle_tracked(
+    map &map_self, vehicle &v, const int z, const int map_sz, VehicleOverlayCacheEntry &entry )
+{
+    ensure_subtile_cells_ready( v );
+    const tripoint_bub_ms origin_bub = v.pos_bub( map_self );
+    for( const auto &[rel, cell] : v.world_tile_cells ) {
+        if( cell.tier != ccb::domains::vehicles::subtile::tile_occupancy_tier::core ) {
+            continue;
+        }
+        const tripoint_bub_ms tile_pos = origin_bub + rel;
+        if( !map_self.inbounds( tile_pos ) ) {
+            continue;
+        }
+        apply_subtile_cell_overlay( map_self, v, cell, tile_pos, true );
+        if( tile_pos.z() > z ) {
+            entry.spans_above = true;
+        }
+        const std::uint8_t smx =
+            static_cast<std::uint8_t>( std::clamp( tile_pos.x() / SEEX, 0, map_sz - 1 ) );
+        const std::uint8_t smy =
+            static_cast<std::uint8_t>( std::clamp( tile_pos.y() / SEEY, 0, map_sz - 1 ) );
+        entry.min_smx = std::min( entry.min_smx, smx );
+        entry.max_smx = std::max( entry.max_smx, smx );
+        entry.min_smy = std::min( entry.min_smy, smy );
+        entry.max_smy = std::max( entry.max_smy, smy );
+    }
+}
+
+void cache_subtile_vehicle_dirty_submaps(
+    map &map_self, vehicle &v,
+    const std::array<std::bitset<MAPSIZE *MAPSIZE>, OVERMAP_LAYERS> &dirty_transp_sm )
+{
+    ensure_subtile_cells_ready( v );
+    const tripoint_bub_ms origin_bub = v.pos_bub( map_self );
+    for( const auto &[rel, cell] : v.world_tile_cells ) {
+        if( cell.tier != ccb::domains::vehicles::subtile::tile_occupancy_tier::core ) {
+            continue;
+        }
+        const tripoint_bub_ms tile_pos = origin_bub + rel;
+        if( !map_self.inbounds( tile_pos ) ) {
+            continue;
+        }
+        const int part_layer = map_self.layer_for_z( tile_pos.z() );
+        if( part_layer < 0 || part_layer >= OVERMAP_LAYERS ) {
+            continue;
+        }
+        const int smx = tile_pos.x() / SEEX;
+        const int smy = tile_pos.y() / SEEY;
+        if( dirty_transp_sm[part_layer].test( smx * MAPSIZE + smy ) ) {
+            apply_subtile_cell_overlay( map_self, v, cell, tile_pos, false );
+        }
+    }
+}
+
+void cache_subtile_vehicle_full( map &map_self, vehicle &v )
+{
+    ensure_subtile_cells_ready( v );
+    const tripoint_bub_ms origin_bub = v.pos_bub( map_self );
+    for( const auto &[rel, cell] : v.world_tile_cells ) {
+        if( cell.tier != ccb::domains::vehicles::subtile::tile_occupancy_tier::core ) {
+            continue;
+        }
+        const tripoint_bub_ms tile_pos = origin_bub + rel;
+        if( map_self.inbounds( tile_pos ) ) {
+            apply_subtile_cell_overlay( map_self, v, cell, tile_pos, true );
+        }
+    }
+}
+
 void do_vehicle_caching_tracked(
     map &map_self, const int z, std::vector<VehicleOverlayCacheEntry> &entries )
 {
@@ -91,12 +204,16 @@ void do_vehicle_caching_tracked(
             static_cast<std::uint8_t>( map_sz ), 0,
             static_cast<std::uint8_t>( map_sz ), 0, false
         };
-        for( const vpart_reference &vp : v->get_all_parts_with_fakes() ) {
-            const tripoint_bub_ms part_pos = v->bub_part_pos( map_self, vp.part() );
-            if( !map_self.inbounds( part_pos.xy() ) ) {
-                continue;
+        if( v->is_subtile() ) {
+            cache_subtile_vehicle_tracked( map_self, *v, z, map_sz, entry );
+        } else {
+            for( const vpart_reference &vp : v->get_all_parts_with_fakes() ) {
+                const tripoint_bub_ms part_pos = v->bub_part_pos( map_self, vp.part() );
+                if( !map_self.inbounds( part_pos.xy() ) ) {
+                    continue;
+                }
+                cache_vehicle_part_with_bounds( map_self, vp, *v, part_pos, z, map_sz, entry );
             }
-            cache_vehicle_part_with_bounds( map_self, vp, *v, part_pos, z, map_sz, entry );
         }
         if( entry.min_smx > entry.max_smx ) {
             entry.min_smx = 1;
@@ -133,6 +250,10 @@ void do_vehicle_caching_dirty_submaps(
             continue;
         }
         vehicle *const v = const_cast<vehicle *>( entry.veh );
+        if( v->is_subtile() ) {
+            cache_subtile_vehicle_dirty_submaps( map_self, *v, dirty_transp_sm );
+            continue;
+        }
         for( const vpart_reference &vp : v->get_all_parts_with_fakes() ) {
             const tripoint_bub_ms part_pos = v->bub_part_pos( map_self, vp.part() );
             if( !map_self.inbounds( part_pos.xy() ) ) {
@@ -181,6 +302,10 @@ void ccb::domains::maps::do_vehicle_caching( map &map_self, const int z )
         return;
     }
     for( vehicle *const v : ch->vehicle_list ) {
+        if( v->is_subtile() ) {
+            cache_subtile_vehicle_full( map_self, *v );
+            continue;
+        }
         for( const vpart_reference &vp : v->get_all_parts_with_fakes() ) {
             const tripoint_bub_ms part_pos = v->bub_part_pos( map_self, vp.part() );
             if( !map_self.inbounds( part_pos.xy() ) ) {

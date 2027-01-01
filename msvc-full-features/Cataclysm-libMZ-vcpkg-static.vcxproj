@@ -220,6 +220,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_selector.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_sleep.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_subtile.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_subtile_ray_internal.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_tool_use.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_toolstation.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_topology_ops.h" />
@@ -776,6 +777,9 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_collision.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_geom.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_interior.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_interior_queries.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_step.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_tile_cells.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_theft_faction.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_tool_use.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_toolstation.cpp" />

@@ -102,6 +102,11 @@ static void cache_vehicle_parts_impl( map &map_self, vehicle &veh,
 {
     erase_cached_vehicle_ladders( map_self.cached_veh_ladders, &veh );
     veh.rebuild_world_tile_parts();
+    const bool has_any_core_cell = veh.is_subtile() && std::any_of(
+    veh.world_tile_cells.begin(), veh.world_tile_cells.end(), []( const auto & kv ) {
+        return kv.second.tier == ccb::domains::vehicles::subtile::tile_occupancy_tier::core &&
+               !kv.second.part_indices.empty();
+    } );
 
     std::set<tripoint_bub_ms> cached_tiles;
     // Get parts
@@ -115,6 +120,16 @@ static void cache_vehicle_parts_impl( map &map_self, vehicle &veh,
         }
         if( occupied_levels_out != nullptr ) {
             occupied_levels_out->insert( p.z() );
+        }
+        if( has_any_core_cell ) {
+            const auto *cell = veh.find_world_tile_cell( vpr.part().precalc[0] );
+            if( cell != nullptr &&
+                cell->tier != ccb::domains::vehicles::subtile::tile_occupancy_tier::core ) {
+                if( map_self.inbounds( p ) ) {
+                    map_self.set_transparency_cache_dirty( p );
+                }
+                continue;
+            }
         }
         if( cached_tiles.insert( p ).second ) {
             level_cache &ch = map_self.get_cache( p.z() );
@@ -458,12 +473,26 @@ void ccb::domains::maps::on_vehicle_moved( map &map_self,  const int smz )
 void ccb::domains::maps::on_vehicle_opening_changed( map &map_self,  vehicle &veh,
         const tripoint_abs_ms &part )
 {
+    if( veh.is_subtile() ) {
+        veh.refresh_subtile_tile_cells();
+    }
+    if( veh.map_cache_revision < UINT64_MAX ) {
+        ++veh.map_cache_revision;
+    }
+    std::set<int> dirty_z { veh.sm_pos.z(), part.z() };
     for( const tripoint_abs_ms &position : veh.get_points() ) {
+        dirty_z.insert( position.z() );
         if( map_self.inbounds( position ) ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( map_self, map_self.get_bub( position ), true );
         }
     }
-    map_self.set_transparency_cache_dirty( veh.sm_pos.z() );
+    for( const int zlev : dirty_z ) {
+        if( map_self.inbounds_z( zlev ) ) {
+            map_self.set_transparency_cache_dirty( zlev );
+            map_self.set_outside_cache_dirty( zlev );
+            map_self.set_pathfinding_cache_dirty( zlev );
+        }
+    }
     map_self.set_seen_cache_dirty( map_self.get_bub( part ) );
     ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  veh, veh.sm_pos, nullptr );
 }

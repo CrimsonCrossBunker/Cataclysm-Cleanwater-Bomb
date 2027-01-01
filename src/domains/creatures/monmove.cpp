@@ -50,6 +50,7 @@
 #include "domains/systems/units.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_bionics_ops.h"
@@ -139,28 +140,77 @@ static bool z_is_valid( const map &here, const int z )
 }
 
 static bool can_monster_enter_vehicle_tile( const monster &mon, map &here,
-        const tripoint_bub_ms &p )
+        const tripoint_bub_ms &p, bool &out_subtile_clear )
 {
+    using ccb::domains::vehicles::subtile::can_climb_through_subtile_window_part;
+    using ccb::domains::vehicles::subtile::evaluate_vehicle_step;
+    using ccb::domains::vehicles::subtile::has_nearby_subtile_boundary;
+    using ccb::domains::vehicles::subtile::step_actor_ctx;
+    using ccb::domains::vehicles::subtile::step_verdict;
+    using ccb::domains::vehicles::subtile::subtile_step_plan;
+
+    out_subtile_clear = false;
+    const tripoint_bub_ms cur = mon.pos_bub( here );
+    const optional_vpart_position vp_cur = here.inbounds( cur ) ? here.veh_at( cur ) :
+                                           optional_vpart_position( std::nullopt );
     const optional_vpart_position vp_dst = here.veh_at( p );
-    if( !vp_dst ) {
+    vehicle *const veh_cur = vp_cur ? &vp_cur->vehicle() : nullptr;
+    vehicle *const veh_dst = vp_dst ? &vp_dst->vehicle() : nullptr;
+
+    const bool nearby_subtile =
+        here.inbounds( cur ) && cur.z() == p.z() && rl_dist( cur, p ) == 1 &&
+        has_nearby_subtile_boundary( here, cur, p );
+    if( veh_cur == nullptr && veh_dst == nullptr && !nearby_subtile ) {
         return true;
     }
-    vehicle &veh_dst = vp_dst->vehicle();
-    const tripoint_bub_ms cur = mon.pos_bub( here );
-    bool same_veh = false;
-    if( here.inbounds( cur ) ) {
-        if( const optional_vpart_position vp_cur = here.veh_at( cur ) ) {
-            same_veh = &vp_cur->vehicle() == &veh_dst;
-        }
-    }
-    const bool cur_enclosed = same_veh && veh_dst.enclosed_at( &here, cur );
-    const bool dst_enclosed = veh_dst.enclosed_at( &here, p );
-    const bool moving = veh_dst.is_moving() || veh_dst.vertical_velocity != 0;
+
+    const bool same_veh = veh_cur != nullptr && veh_cur == veh_dst;
+    const bool cur_enclosed = veh_cur != nullptr && veh_cur->enclosed_at( &here, cur );
+    const bool dst_enclosed = veh_dst != nullptr && veh_dst->enclosed_at( &here, p );
+    const bool dst_moving = veh_dst != nullptr &&
+                            ( veh_dst->is_moving() || veh_dst->vertical_velocity != 0 );
 
     // Never allow ground/swimming monsters to enter an enclosed or obstructed moving vehicle from outside.
-    if( moving && !mon.flies() && ( !same_veh || !cur_enclosed ) &&
+    if( dst_moving && !mon.flies() && ( !same_veh || !cur_enclosed ) &&
         ( dst_enclosed || vp_dst.obstacle_at_part() ) ) {
         return false;
+    }
+
+    const bool involves_subtile = ( veh_cur != nullptr && veh_cur->is_subtile() ) ||
+                                  ( veh_dst != nullptr && veh_dst->is_subtile() ) ||
+                                  nearby_subtile;
+    if( involves_subtile && here.inbounds( cur ) && cur.z() == p.z() && rl_dist( cur, p ) == 1 ) {
+        step_actor_ctx ctx;
+        ctx.ch = nullptr;
+        ctx.allow_interior_slide = false;
+        ctx.allow_threshold_step = true;
+        ctx.assume_inside_if_on_boardable = true;
+
+        const subtile_step_plan plan = evaluate_vehicle_step( here, cur, p, ctx );
+        if( plan.verdict == step_verdict::clear ) {
+            if( dst_moving && !mon.flies() && ( !same_veh || !cur_enclosed ) &&
+                plan.is_vehicle_entry ) {
+                return false;
+            }
+            if( plan.target_vehicle != nullptr || plan.is_vehicle_entry ||
+                plan.is_vehicle_exit || plan.is_threshold_step ) {
+                out_subtile_clear = true;
+            }
+            return true;
+        }
+        if( ( plan.verdict == step_verdict::blocked_door ||
+              plan.verdict == step_verdict::blocked_window ) && !dst_moving &&
+            mon.get_pathfinding_settings().allow_climb_vehicle_windows &&
+            here.passable_ter_furn( p ) &&
+            plan.target_vehicle != nullptr && plan.blocker_part_idx >= 0 &&
+            can_climb_through_subtile_window_part( *plan.target_vehicle, plan.blocker_part_idx ) ) {
+            return true;
+        }
+        return mon.flies() && !cur_enclosed && !dst_enclosed;
+    }
+
+    if( veh_dst == nullptr ) {
+        return true;
     }
 
     if( cur.z() == p.z() && !mon.flies() && ( !same_veh || dst_enclosed ) &&
@@ -170,23 +220,6 @@ static bool can_monster_enter_vehicle_tile( const monster &mon, map &here,
         const bool b1 = !here.passable_ter_furn( c1 ) || here.veh_at( c1 ).obstacle_at_part();
         const bool b2 = !here.passable_ter_furn( c2 ) || here.veh_at( c2 ).obstacle_at_part();
         if( ( here.veh_at( c1 ) || here.veh_at( c2 ) ) && b1 && b2 ) {
-            return false;
-        }
-    }
-
-    if( veh_dst.is_subtile() && ( !same_veh || !cur_enclosed ) &&
-        here.inbounds( cur ) && cur.z() == p.z() && rl_dist( cur, p ) <= 2 ) {
-        int blocking_door = -1;
-        bool blocked_solid = false;
-        const int entry_part = veh_dst.find_entry_seat_and_door( cur, here, p,
-                               blocking_door, blocked_solid );
-        if( blocked_solid && !mon.flies() ) {
-            return false;
-        }
-        if( blocking_door >= 0 ) {
-            return !moving && ccb::domains::creatures::can_climb_vehicle_window( mon,  here, p );
-        }
-        if( moving && !mon.flies() && entry_part < 0 && vp_dst.standing_part() ) {
             return false;
         }
     }
@@ -209,7 +242,8 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
         north_america::sheer_slope( *here, pos_bub( *here ), p ) ) {
         return false;
     }
-    if( here != nullptr && !can_monster_enter_vehicle_tile( *this, *here, p ) ) {
+    bool subtile_clear = false;
+    if( here != nullptr && !can_monster_enter_vehicle_tile( *this, *here, p, subtile_clear ) ) {
         return false;
     }
     const map_movement_query tile( *here, p );
@@ -237,7 +271,11 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
         return false;
     }
 
-    if( ( !tile.passable_skip_fields() &&
+    const bool passable_base = subtile_clear
+                               ? ( ( here != nullptr && here->veh_at( p ).standing_part() ) ||
+                                   ( here != nullptr && here->passable_ter_furn( p ) ) )
+                               : tile.passable_skip_fields();
+    if( ( !passable_base &&
           !ccb::domains::creatures::can_climb_vehicle_window( *this,  *here, p ) ) ||
         tile.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
         ( has_impassable_fields && !immune_to_impassable_fields() ) ) {
