@@ -124,9 +124,9 @@ ccb.runtime.on("character_ready", "sky_raid_horde_ready")
 hooks.define {
     id = "skyisland:raid_challenge.horde_trait_gained",
     kind = "action",
-    params = { actor = "character", trait = "string?" },
+    params = { actor = "character?", trait = "string?" },
     run = function(p)
-        if p.trait == "CHALLENGE_MODE_HORDES" then
+        if p.actor and p.trait == "CHALLENGE_MODE_HORDES" then
             wake_horde(p.actor)
             return true
         end
@@ -135,9 +135,14 @@ hooks.define {
 }
 
 ccb.runtime.handler("sky_raid_horde_trait_gained", function(event)
+    local trait = event and event.data and event.data.trait or nil
+    local actor = event and event.actors and event.actors.character or nil
+    if trait ~= "CHALLENGE_MODE_HORDES" or not actor then
+        return false
+    end
     return hooks.call("skyisland:raid_challenge.horde_trait_gained", {
-        actor = event.actors.character,
-        trait = event.data and event.data.trait or nil,
+        actor = actor,
+        trait = trait,
     })
 end)
 ccb.runtime.on("game:gains_mutation", "sky_raid_horde_trait_gained")
