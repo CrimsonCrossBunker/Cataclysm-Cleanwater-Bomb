@@ -402,13 +402,13 @@ tripoint_abs_ms auto_navigation_data::adjust_z( const tripoint_abs_ms &p ) const
 bool vehicle::autodrive_controller::record_progress_or_check_stall( const vehicle &veh )
 {
     const tripoint_abs_ms cur_pos = veh.pos_abs();
-    if( veh.velocity != 0 || cur_pos != last_stall_pos ) {
+    if( cur_pos != last_stall_pos ) {
         zero_speed_turns = 0;
         last_stall_pos = cur_pos;
         return false;
     }
     ++zero_speed_turns;
-    return ( veh.cruise_velocity == 0 && zero_speed_turns >= 6 ) || zero_speed_turns >= 10;
+    return ( veh.cruise_velocity == 0 && zero_speed_turns >= 6 ) || zero_speed_turns >= 12;
 }
 
 bool vehicle::autodrive_controller::has_creature_hazard_near(

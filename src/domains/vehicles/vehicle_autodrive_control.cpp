@@ -320,7 +320,8 @@ collision_check_result vehicle::autodrive_controller::check_collision_zone( map 
         }
         tdir.advance();
         offset += point_rel_ms( tdir.dx(), tdir.dy() );
-        for( const point_rel_ms &p : profile.collision_points ) {
+        const vehicle_profile &step_profile = data.profile( prev_step_dir );
+        for( const point_rel_ms &p : step_profile.collision_points ) {
             const point_rel_ms cell = p + offset;
             collision_zone.insert( cell );
             if( check_adjacent_creatures && i <= creature_buffer_steps ) {
@@ -622,9 +623,9 @@ autodrive_result handle_slow_down_replan(
         veh_self.cruise_velocity = std::min(
                                        veh_self.cruise_velocity, replanned->target_speed_tps * VMIPH_PER_TPS );
     } else {
-        // Keep creeping slowly along the freshly replanned path when immediate step is clear,
-        // so the vehicle can recover instead of freezing forever at 0 km/h.
-        veh_self.cruise_velocity = veh_self.velocity == 0 ?
+        // Keep crawling at MIN_SPEED_TPS when already at or below crawl speed so a
+        // 0 -> 400 -> 200 -> 0 brake/accel cycle cannot freeze the vehicle in place.
+        veh_self.cruise_velocity = veh_self.velocity <= MIN_SPEED_TPS * VMIPH_PER_TPS ?
                                    MIN_SPEED_TPS * VMIPH_PER_TPS : 0;
     }
     return autodrive_result::ok;
