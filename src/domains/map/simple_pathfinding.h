@@ -145,6 +145,7 @@ struct omt_score {
 };
 
 using omt_scoring_fn = std::function<omt_score( tripoint_abs_omt )>;
+using omt_edge_cost_fn = std::function<int( const tripoint_abs_omt &, const tripoint_abs_omt & )>;
 
 /**
  * Uses A* to find an approximately-cheapest path from source to destination (in 3D).
@@ -154,11 +155,15 @@ using omt_scoring_fn = std::function<omt_score( tripoint_abs_omt )>;
  * @param radius Maximum search radius
  * @param scorer function that returns the omt_score for the given OMT
  * @param max_cost Maximum path cost (optional)
+ * @param allow_diagonal Whether diagonal OMT transitions are allowed
+ * @param edge_cost_fn Optional extra edge cost (return < 0 to forbid transition)
+ * @param prefer_straight When true, avoid discounting 90-degree turns and add a small turn penalty
  */
 simple_path<tripoint_abs_omt> find_overmap_path( const tripoint_abs_omt &source,
         const tripoint_abs_omt &dest, int radius, const omt_scoring_fn &scorer,
         const std::function<void( size_t, size_t )> &progress_fn,
-        const std::optional<int> &max_cost = std::nullopt, bool allow_diagonal = false );
+        const std::optional<int> &max_cost = std::nullopt, bool allow_diagonal = false,
+        const omt_edge_cost_fn &edge_cost_fn = nullptr, bool prefer_straight = false );
 
 } // namespace pf
 

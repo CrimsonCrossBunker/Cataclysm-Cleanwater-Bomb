@@ -307,6 +307,7 @@ struct node_address_hasher {
 struct scored_address {
     struct node_address addr;
     int32_t score;
+    int32_t g_cost = 0;
     bool operator> ( const scored_address &other ) const {
         return score > other.score;
     }
@@ -497,109 +498,161 @@ const omt_score omt_score::rejected( -1 );
 omt_score::omt_score( int node_cost, bool allow_z_change ) : node_cost( node_cost ),
     allow_z_change( allow_z_change ) {}
 
+namespace
+{
+
+simple_path<tripoint_abs_omt> reconstruct_overmap_path(
+    const std::unordered_map<node_address, navigation_node, node_address_hasher> &known_nodes,
+    const node_address &start, const node_address &goal, const tripoint_abs_omt &source )
+{
+    simple_path<tripoint_abs_omt> ret;
+    const navigation_node &goal_node = known_nodes.at( goal );
+    ret.dist = omt_cost_to_cross( 24, direction::CENTER, goal_node.get_prev_dir() );
+    node_address addr = goal;
+    const navigation_node *next_node = nullptr;
+    while( !( addr == start ) ) {
+        const navigation_node &node = known_nodes.at( addr );
+        if( next_node != nullptr ) {
+            ret.dist += omt_cost_to_cross( 24, node.get_prev_dir(),
+                                           reverse_direction( next_node->get_prev_dir() ) );
+        }
+        next_node = &node;
+        ret.points.emplace_back( addr.to_tripoint( source ) );
+        addr = addr.displace( node.get_prev_dir() );
+    }
+    ret.points.emplace_back( addr.to_tripoint( source ) );
+    if( next_node != nullptr ) {
+        ret.dist += omt_cost_to_cross( 24, direction::CENTER, next_node->get_prev_dir() );
+    }
+    ret.cost = goal_node.cumulative_cost + omt_cost_to_cross( goal_node.node_cost, direction::CENTER,
+               goal_node.get_prev_dir() );
+    return ret;
+}
+
+int compute_overmap_estimated_cost( int cumulative_cost, int node_cost,
+                                    const tripoint_abs_omt &next_point,
+                                    const tripoint_abs_omt &dest )
+{
+    const int xy_score = octile_dist( next_point.xy(), dest.xy(), 24 );
+    // Z travel is much faster than X/Y travel.
+    const int z_score = std::abs( next_point.z() - dest.z() ) * 4;
+    return cumulative_cost + node_cost + xy_score + z_score;
+}
+
+void relax_overmap_neighbor(
+    std::unordered_map<node_address, navigation_node, node_address_hasher> &known_nodes,
+    std::priority_queue<scored_address, std::vector<scored_address>, std::greater<>> &open_set,
+    const node_address &next_addr, const tripoint_abs_omt &next_point,
+    const tripoint_abs_omt &dest, const point_abs_omt &source_point, int radius,
+    int cumulative_cost, direction rev_dir, int max_search_count,
+    const omt_scoring_fn &scorer, const std::optional<int> &max_cost )
+{
+    auto iter = known_nodes.find( next_addr );
+    if( iter != known_nodes.end() ) {
+        navigation_node &next_node = iter->second;
+        if( next_node.cumulative_cost <= cumulative_cost ) {
+            return;
+        }
+        const int est = compute_overmap_estimated_cost( cumulative_cost, next_node.node_cost,
+                        next_point, dest );
+        if( max_cost && est > *max_cost ) {
+            return;
+        }
+        next_node.cumulative_cost = cumulative_cost;
+        next_node.prev_dir = static_cast<int8_t>( rev_dir );
+        open_set.push( scored_address{ next_addr, est, cumulative_cost } );
+        return;
+    }
+    if( known_nodes.size() >= static_cast<std::size_t>( max_search_count ) ||
+        octile_dist( source_point, next_point.xy() ) > radius ) {
+        return;
+    }
+    const omt_score next_score = scorer( next_point );
+    if( next_score.node_cost < 0 ) {
+        return;
+    }
+    const int est = compute_overmap_estimated_cost( cumulative_cost, next_score.node_cost,
+                    next_point, dest );
+    if( max_cost && est > *max_cost ) {
+        return;
+    }
+    navigation_node &next_node = known_nodes[next_addr];
+    next_node.cumulative_cost = cumulative_cost;
+    next_node.node_cost = next_score.node_cost;
+    next_node.prev_dir = static_cast<int8_t>( rev_dir );
+    next_node.allow_z_change = next_score.allow_z_change;
+    open_set.push( scored_address{ next_addr, est, cumulative_cost } );
+}
+
+} // namespace
+
 simple_path<tripoint_abs_omt> find_overmap_path( const tripoint_abs_omt &source,
         const tripoint_abs_omt &dest, const int radius, const omt_scoring_fn &scorer,
         const std::function<void( size_t, size_t )> &progress_fn, const std::optional<int> &max_cost,
-        bool allow_diagonal )
+        bool allow_diagonal, const omt_edge_cost_fn &edge_cost_fn, bool prefer_straight )
 {
     cata_assert( progress_fn != nullptr );
-    simple_path<tripoint_abs_omt> ret;
     const omt_score start_score = scorer( source );
     const omt_score end_score = scorer( dest );
     if( start_score.node_cost < 0 || end_score.node_cost < 0 ) {
-        return ret;
+        return {};
     }
     std::unordered_map<node_address, navigation_node, node_address_hasher> known_nodes;
     std::priority_queue<scored_address, std::vector<scored_address>, std::greater<>> open_set;
     const node_address start( tripoint::zero );
     known_nodes.emplace( start, navigation_node{0, static_cast<int16_t>( start_score.node_cost ), static_cast<int8_t>( direction::CENTER ), start_score.allow_z_change} );
-    open_set.push( scored_address{ start, 0 } );
+    open_set.push( scored_address{ start, 0, 0 } );
     const point_abs_omt source_point = source.xy();
     constexpr int max_search_count = 100000;
-
     constexpr std::chrono::milliseconds report_period = std::chrono::milliseconds( 100 );
     std::chrono::steady_clock::time_point report_next = std::chrono::steady_clock::now();
     int progress = 0;
     while( !open_set.empty() ) {
-        const node_address cur_addr = open_set.top().addr;
+        const scored_address top_entry = open_set.top();
+        const node_address cur_addr = top_entry.addr;
         open_set.pop();
+        const navigation_node &cur_node = known_nodes.at( cur_addr );
+        if( top_entry.g_cost > cur_node.cumulative_cost ) {
+            continue;
+        }
         if( progress++ >= 100 ) { // stagger progress checks to 1 in 100 nodes
             progress = 0;
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-            if( now > report_next ) { // report progress every `report_period`
+            if( now > report_next ) {
                 progress_fn( open_set.size(), known_nodes.size() );
                 report_next = now + report_period;
             }
         }
         const tripoint_abs_omt cur_point = cur_addr.to_tripoint( source );
-        const navigation_node &cur_node = known_nodes.at( cur_addr );
         if( cur_point == dest ) {
-            ret.dist = omt_cost_to_cross( 24, direction::CENTER, cur_node.get_prev_dir() );
-            node_address addr = cur_addr;
-            const navigation_node *next_node = nullptr;
-            while( !( addr == start ) ) {
-                const navigation_node &node = known_nodes.at( addr );
-                if( next_node != nullptr ) {
-                    ret.dist += omt_cost_to_cross( 24, node.get_prev_dir(),
-                                                   reverse_direction( next_node->get_prev_dir() ) );
-                }
-                next_node = &node;
-                ret.points.emplace_back( addr.to_tripoint( source ) );
-                addr = addr.displace( node.get_prev_dir() );
-            }
-            ret.points.emplace_back( addr.to_tripoint( source ) );
-            if( next_node != nullptr ) {
-                ret.dist += omt_cost_to_cross( 24, direction::CENTER,
-                                               next_node->get_prev_dir() ); // this direction is reversed but that doesn't change the result
-            }
-            // total path cost is the cost to reach an edge of the final node plus the cost to reach the center of that node
-            ret.cost = cur_node.cumulative_cost + omt_cost_to_cross( cur_node.node_cost, direction::CENTER,
-                       cur_node.get_prev_dir() );
-            return ret;
+            return reconstruct_overmap_path( known_nodes, start, cur_addr, source );
         }
         for( direction dir : enumerate_directions( cur_node.allow_z_change, allow_diagonal ) ) {
             if( dir == cur_node.prev_dir ) {
-                continue; // don't go back the way we just came
+                continue;
             }
             const direction rev_dir = reverse_direction( dir );
             const node_address next_addr = cur_addr.displace( dir );
-            const int cumulative_cost = cur_node.cumulative_cost + omt_cost_to_cross( cur_node.node_cost,
-                                        cur_node.get_prev_dir(), dir );
-            auto iter = known_nodes.find( next_addr );
-            if( iter != known_nodes.end() ) {
-                navigation_node &next_node = iter->second;
-                if( next_node.cumulative_cost > cumulative_cost ) {
-                    next_node.cumulative_cost = cumulative_cost;
-                    next_node.prev_dir = static_cast<int8_t>( rev_dir );
-                }
-            } else if( known_nodes.size() < max_search_count ) {
-                const tripoint_abs_omt next_point = next_addr.to_tripoint( source );
-                if( octile_dist( source_point, next_point.xy() ) > radius ) {
-                    continue;
-                }
-                const omt_score next_score = scorer( next_point );
-                if( next_score.node_cost < 0 ) {
-                    // TODO: add to closed set to avoid re-visiting
-                    continue;
-                }
-                // TODO: pass in the 24 (default terrain cost)
-                const int xy_score = octile_dist( next_point.xy(), dest.xy(), 24 );
-                const int z_score = std::abs( next_point.z() - dest.z() ) *
-                                    4; // Z travel is much faster than X/Y travel
-                const int estimated_total_cost = cumulative_cost + next_score.node_cost + xy_score + z_score;
-                if( max_cost && estimated_total_cost > *max_cost ) {
-                    continue;
-                }
-                navigation_node &next_node = known_nodes[next_addr];
-                next_node.cumulative_cost = cumulative_cost;
-                next_node.node_cost = next_score.node_cost;
-                next_node.prev_dir = static_cast<int8_t>( rev_dir );
-                next_node.allow_z_change = next_score.allow_z_change;
-                open_set.push( scored_address{ next_addr, estimated_total_cost } );
+            const tripoint_abs_omt next_point = next_addr.to_tripoint( source );
+            int step_cost = omt_cost_to_cross( cur_node.node_cost, cur_node.get_prev_dir(), dir );
+            if( prefer_straight && is_cardinal( cur_node.get_prev_dir() ) && is_cardinal( dir ) &&
+                cur_node.get_prev_dir() != rev_dir ) {
+                // Keep vehicles from favoring 90-degree zigzags (diagonal-half discount).
+                step_cost = cur_node.node_cost + 2;
             }
+            if( edge_cost_fn != nullptr ) {
+                const int extra = edge_cost_fn( cur_point, next_point );
+                if( extra < 0 ) {
+                    continue;
+                }
+                step_cost += extra;
+            }
+            relax_overmap_neighbor( known_nodes, open_set, next_addr, next_point, dest,
+                                    source_point, radius, cur_node.cumulative_cost + step_cost,
+                                    rev_dir, max_search_count, scorer, max_cost );
         }
     }
-    return ret;
+    return {};
 }
 
 } // namespace pf
