@@ -1,6 +1,12 @@
 #include "map_internal.h"
 #include "domains/character/character.h"
+#include "domains/map/clzones.h"
+#include "domains/npc/faction.h"
 #include "domains/vehicles/vehicle.h"
+#include "sim/world/world_runtime.h"
+
+static const zone_type_id zone_type_CRAFTING_STORAGE( "CRAFTING_STORAGE" );
+static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
 
 
 namespace
@@ -216,6 +222,86 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::reachable_item_points( const ma
     }
 
     return reachable_pts;
+}
+
+
+std::vector<tripoint_bub_ms> ccb::domains::maps::crafting_storage_zone_points(
+    const map &map_self, const tripoint_bub_ms &origin, const Character *who )
+{
+    std::vector<tripoint_bub_ms> out;
+    const ccb::sim::WorldRuntime *const wr = map_self.world();
+    const zone_manager *const mgr = wr != nullptr ? wr->zones() : nullptr;
+    if( mgr == nullptr ) {
+        return out;
+    }
+    const faction *const owner_fac = who != nullptr ? who->get_faction() : nullptr;
+    const faction_id fac = owner_fac != nullptr ? owner_fac->id : your_fac;
+    if( !mgr->has_defined( zone_type_CRAFTING_STORAGE, fac ) ) {
+        return out;
+    }
+    const tripoint_abs_ms abs_origin = map_self.get_abs( origin );
+    std::optional<zone_query_context> query_opt;
+    if( who != nullptr ) {
+        query_opt = zone_query_context::for_character( *who, abs_origin );
+    }
+    const zone_query_context *const query_ptr = query_opt ? &*query_opt : nullptr;
+
+    const std::unordered_set<tripoint_abs_ms> near_abs =
+        mgr->get_near( zone_type_CRAFTING_STORAGE, abs_origin,
+                       crafting_storage_zone_range, nullptr, fac, query_ptr );
+    if( near_abs.empty() ) {
+        return out;
+    }
+    out.reserve( near_abs.size() );
+    for( const tripoint_abs_ms &abs_pt : near_abs ) {
+        const tripoint_bub_ms p = map_self.get_bub( abs_pt );
+        if( !map_self.inbounds( p ) || std::abs( p.z() - origin.z() ) > 1 ||
+            rl_dist( origin.xy(), p.xy() ) > crafting_storage_zone_range ) {
+            continue;
+        }
+        const field &tile_fields = map_self.field_at( p );
+        const bool has_dangerous_field = std::any_of(
+                                             tile_fields.begin(), tile_fields.end(),
+        []( const auto & pr ) {
+            return pr.second.is_dangerous();
+        } );
+        if( mgr->has( zone_type_LOOT_IGNORE, abs_pt, fac, query_ptr ) ||
+            has_dangerous_field ||
+            !ccb::domains::maps::accessible_items( map_self, p ) ) {
+            continue;
+        }
+        out.push_back( p );
+    }
+    std::sort( out.begin(), out.end(), [&origin]( const tripoint_bub_ms & a,
+    const tripoint_bub_ms & b ) {
+        const int da = rl_dist( origin.xy(), a.xy() );
+        const int db = rl_dist( origin.xy(), b.xy() );
+        if( da != db ) {
+            return da < db;
+        }
+        const int za = std::abs( a.z() - origin.z() );
+        const int zb = std::abs( b.z() - origin.z() );
+        if( za != zb ) {
+            return za < zb;
+        }
+        return a < b;
+    } );
+    return out;
+}
+
+
+void ccb::domains::maps::append_crafting_storage_zone_points(
+    const map &map_self, const tripoint_bub_ms &origin, const int requested_range,
+    const Character *who, std::vector<tripoint_bub_ms> &pts )
+{
+    if( requested_range < pickup_range - 1 ) {
+        return;
+    }
+    for( const tripoint_bub_ms &p : crafting_storage_zone_points( map_self, origin, who ) ) {
+        if( std::find( pts.begin(), pts.end(), p ) == pts.end() ) {
+            pts.push_back( p );
+        }
+    }
 }
 
 
