@@ -221,6 +221,12 @@ bool LuaDomainScriptPortAdapter::reload_active_mods( std::string &error )
     return cata::lua_platform::reload_active_mods( error );
 }
 
+bool LuaDomainScriptPortAdapter::reset_active_mods_for_world_setup(
+    ccb::sim::WorldRuntime *const world, std::string &error )
+{
+    return cata::lua_platform::reset_active_mods_for_world_setup( world, error );
+}
+
 bool LuaDomainScriptPortAdapter::execute_console(
     const std::string &mod_id, const std::string &source,
     std::string &output, std::string &error )

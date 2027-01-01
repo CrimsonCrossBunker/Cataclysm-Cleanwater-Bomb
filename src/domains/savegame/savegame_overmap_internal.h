@@ -2,13 +2,16 @@
 #ifndef CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_OVERMAP_INTERNAL_H
 #define CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_OVERMAP_INTERNAL_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "domains/map/coords_fwd.h"
@@ -18,13 +21,16 @@
 #include "domains/worldgen/overmap_structures.h"
 #include "domains/worldgen/overmap_types.h"
 
+class JsonArray;
 class JsonObject;
 class JsonOut;
 class basecamp;
 struct city;
 class horde_map;
+struct map_layer;
 struct mapgen_arguments;
 class npc;
+class overmap;
 struct mongroup;
 struct pp_resolved_generator;
 class scent_trace;
@@ -100,6 +106,37 @@ void serialize_overmap_mapgen_metadata(
     const std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index,
     const std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
     overmap_save_cache &cache );
+
+void unserialize_overmap_from_string( overmap &om, std::string payload );
+void unserialize_overmap_view_from_string( overmap &om, std::string payload );
+
+bool try_stream_unserialize_overmap_layers(
+    overmap &om, std::string_view json_body,
+    std::size_t &out_layers_val_begin, std::size_t &out_layers_val_end,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::vector<tripoint_abs_omt> &camps_to_place,
+    bool &out_had_layer_migrations );
+bool unserialize_overmap_layers(
+    overmap &om, const JsonObject &jsobj,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::vector<tripoint_abs_omt> &camps_to_place );
+void unserialize_overmap_cities( const JsonArray &cities_json, std::vector<city> &cities );
+void unserialize_overmap_rivers( const JsonArray &rivers_json,
+                                 std::vector<overmap_river_node> &rivers );
+void unserialize_overmap_roads_out( const JsonArray &roads_json,
+                                    std::vector<tripoint_om_omt> &roads_out );
+void unserialize_overmap_radios( const JsonArray &radios_json,
+                                 std::vector<radio_tower> &radios );
+void unserialize_overmap_special_placements(
+    const JsonArray &special_placements_json,
+    std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
+    std::unordered_set<tripoint_om_omt> &safe_at_worldgen,
+    bool &had_migrations );
+void unserialize_overmap_predecessors(
+    overmap &om, const JsonArray &predecessors_json,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
+    bool &had_migrations );
 
 } // namespace ccb::internal::overmap_save_split
 

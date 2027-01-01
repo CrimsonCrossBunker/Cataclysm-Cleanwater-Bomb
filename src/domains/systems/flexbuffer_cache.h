@@ -2,11 +2,14 @@
 #ifndef CATA_SRC_FLEXBUFFER_CACHE_H
 #define CATA_SRC_FLEXBUFFER_CACHE_H
 
+#include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <iosfwd>
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <flatbuffers/flexbuffers.h>
 
@@ -48,6 +51,24 @@ struct parsed_flexbuffer {
 class flexbuffer_disk_cache;
 struct flexbuffer_storage;
 
+struct flexbuffer_parallel_item {
+    std::filesystem::path lexically_normal_json_path;
+    std::filesystem::path disk_path;
+    std::string root_relative_key;
+    std::filesystem::path cache_parent_dir;
+    std::filesystem::path existing_fb_path;
+    std::int64_t existing_mtime_ms = 0;
+    bool has_existing = false;
+    std::uint64_t file_size = 0;
+    std::int64_t file_mtime_ms = 0;
+    bool stat_ok = false;
+    bool stale_cache_entry = false;
+    std::filesystem::path new_fb_write_path;
+    bool wrote_new_fb = false;
+    std::shared_ptr<parsed_flexbuffer> parsed;
+    std::exception_ptr error;
+};
+
 class flexbuffer_cache
 {
         using shared_flexbuffer = std::shared_ptr<parsed_flexbuffer>;
@@ -62,8 +83,13 @@ class flexbuffer_cache
                                         size_t offset = 0 ) noexcept( false );
         shared_flexbuffer parse_and_cache( std::filesystem::path lexically_normal_json_source_path,
                                            size_t offset = 0 ) noexcept( false ) ;
+        void prepare_parallel_item( flexbuffer_parallel_item &item ) const;
+        static void execute_parallel_item( flexbuffer_parallel_item &item ) noexcept;
+        void commit_parallel_item( flexbuffer_parallel_item &item );
 
         static shared_flexbuffer parse_buffer( std::string buffer ) noexcept( false );
+        static shared_flexbuffer parse_buffer_at_offset( std::string buffer,
+                size_t offset ) noexcept( false );
         static shared_flexbuffer wrap_flexbuffer( std::vector<uint8_t> buffer ) noexcept;
         static shared_flexbuffer wrap_flexbuffer_slice( std::shared_ptr<const std::string> owner,
                 size_t offset, size_t size ) noexcept;

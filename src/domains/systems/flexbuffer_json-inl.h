@@ -4,8 +4,11 @@
 
 // IWYU pragma: private, include "flexbuffer_json.h"
 
+#include <limits>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include <flatbuffers/flexbuffers.h>
@@ -20,6 +23,55 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/string_id.h"
 
+inline JsonPath &JsonPath::push_back( size_t idx )
+{
+    if( idx < std::numeric_limits<index_type>::max() ) {
+        path_.push_back( static_cast<index_type>( idx ) );
+    } else {
+        throw std::runtime_error( "Json index out of range of uint32_t" );
+    }
+    return *this;
+}
+
+inline void JsonValue::string_error( const std::string &message ) const noexcept( false )
+{
+    string_error( 0, message );
+}
+
+inline void JsonValue::string_error( int offset,
+                                     const std::string &message ) const noexcept( false )
+{
+    JsonPath p;
+    if( parent_path_ ) {
+        p = *parent_path_ + path_index_;
+    }
+    string_error( p, offset, message );
+}
+
+inline void JsonValue::throw_error( const std::string &message ) const noexcept( false )
+{
+    throw_error( 0, message );
+}
+
+inline void JsonValue::throw_error( int offset,
+                                    const std::string &message ) const noexcept( false )
+{
+    JsonPath p;
+    if( parent_path_ ) {
+        p = *parent_path_ + path_index_;
+    }
+    throw_error( p, offset, message );
+}
+
+inline void JsonValue::throw_error_after( const std::string &message ) const noexcept( false )
+{
+    JsonPath p;
+    if( parent_path_ ) {
+        p = *parent_path_ + path_index_;
+    }
+    throw_error_after( p, message );
+}
+
 // The iterators have to come first because clang requires complete definitions when we call begin/end in definitions later in the header.
 class JsonArray::const_iterator
 {
@@ -33,7 +85,7 @@ class JsonArray::const_iterator
             return *this;
         }
 
-        bool operator==( const const_iterator  &other ) const {
+        bool operator==( const const_iterator &other ) const {
             return pos_ == other.pos_ && &array_ == &other.array_;
         }
 
@@ -43,7 +95,6 @@ class JsonArray::const_iterator
 
         JsonValue operator*() const {
             array_.mark_visited( pos_ );
-
             return array_[pos_];
         }
 
@@ -108,6 +159,15 @@ inline auto JsonObject::end() const -> const_iterator
     return const_iterator( *this, keys_.size() );
 }
 
+inline std::string_view JsonValue::get_string_view() const
+{
+    if( json_.IsString() ) {
+        const flexbuffers::String s = json_.AsString();
+        return std::string_view( s.c_str(), s.size() );
+    }
+    throw_error( "Expected a string, got " + flexbuffer_type_to_string( json_.GetType() ) );
+}
+
 inline JsonValue::operator std::string() const
 {
     if( json_.IsString() ) {
@@ -135,7 +195,6 @@ inline JsonValue::operator int64_t() const
 inline JsonValue::operator unsigned() const
 {
     if( json_.IsIntOrUint() ) {
-        // These are always stored as signed ints.
         int64_t signed_value = json_.AsInt64();
         if( signed_value >= 0 ) {
             return static_cast<unsigned int>( signed_value );
@@ -264,27 +323,25 @@ inline JsonObject JsonValue::get_object() const
     return static_cast<JsonObject>( *this );
 }
 
-// This is for the string_id type
+// Zero-allocation read for string_id<T> directly from FlexBuffer string view
 template <typename T>
 auto JsonValue::read( string_id<T> &thing, bool throw_on_error ) const -> bool
 {
-    std::string tmp;
-    if( !read( tmp, throw_on_error ) ) {
-        return false;
+    if( !test_string() ) {
+        return error_or_false( throw_on_error, "Syntax error.  Expected string" );
     }
-    thing = string_id<T>( tmp );
+    thing = string_id<T>( get_string_view() );
     return true;
 }
 
-// This is for the int_id type
+// Zero-allocation read for int_id<T> directly from FlexBuffer string view
 template <typename T>
 auto JsonValue::read( int_id<T> &thing, bool throw_on_error ) const -> bool
 {
-    std::string tmp;
-    if( !read( tmp, throw_on_error ) ) {
-        return false;
+    if( !test_string() ) {
+        return error_or_false( throw_on_error, "Syntax error.  Expected string" );
     }
-    thing = int_id<T>( tmp );
+    thing = int_id<T>( get_string_view() );
     return true;
 }
 
@@ -323,9 +380,8 @@ auto JsonValue::read( T &v, bool throw_on_error ) const -> decltype( v.deseriali
 template<typename T, std::enable_if_t<std::is_enum_v<T>, int>>
 bool JsonValue::read( T &val, bool throw_on_error ) const
 {
-    int i;
-    if( read( i, false ) ) {
-        val = static_cast<T>( i );
+    if( json_.IsIntOrUint() ) {
+        val = static_cast<T>( static_cast<int>( json_.AsInt64() ) );
         return true;
     }
     std::string s;
@@ -407,7 +463,7 @@ bool JsonValue::read( std::array<T, N> &v, bool throw_on_error ) const
         size_t i = 0;
         for( JsonValue jv : ja ) {
             if( !jv.read( v[ i ], throw_on_error ) ) {
-                return false; // invalid entry
+                return false;
             }
             ++i;
         }
@@ -421,7 +477,6 @@ bool JsonValue::read( std::array<T, N> &v, bool throw_on_error ) const
 }
 
 // object ~> containers with matching key_type and value_type
-// set, unordered_set ~> object
 template <typename T, std::enable_if_t<
               std::is_same_v<typename T::key_type, typename T::value_type>> *>
 bool JsonValue::read( T &v, bool throw_on_error ) const

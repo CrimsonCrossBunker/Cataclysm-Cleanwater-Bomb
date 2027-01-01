@@ -1,6 +1,7 @@
 #include "sim/session/viewport_presentation_port.h"
 
 #include "domains/savegame/savegame.h"
+#include "domains/savegame/savegame_overmap_internal.h"
 
 #include <string>
 #include <type_traits>
@@ -205,6 +206,11 @@ static void unserialize_array_from_compacted_sequence( JsonArray &ja, MdArray &a
                 if( sequence.size() > 2 ) {
                     sequence.throw_error( "Too many values for compacted sequence" );
                 }
+                if( i == 0 && j == 0 &&
+                    static_cast<size_t>( count ) == MdArray::size_x * MdArray::size_y ) {
+                    array.fill( value );
+                    return;
+                }
             }
             count--;
             array[i][j] = value;
@@ -217,7 +223,7 @@ void overmap::unserialize_view( const cata_path &file_name, std::istream &fin )
 {
     const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
     size_t json_offset = savegame_detail::chkversion( fin );
-    JsonValue jsin = json_loader::from_path_at_offset( file_name, json_offset );
+    JsonValue jsin = json_loader::from_path_uncached( file_name.get_unrelative_path(), json_offset );
     unserialize_view( jsin.get_object() );
 }
 
@@ -229,6 +235,15 @@ void overmap::unserialize_view( std::istream &fin )
                    std::istreambuf_iterator<char>() };
     JsonValue jsin = json_loader::from_string( std::move( s ) );
     unserialize_view( jsin.get_object() );
+}
+
+void ccb::internal::overmap_save_split::unserialize_overmap_view_from_string(
+    overmap &om, std::string payload )
+{
+    const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
+    const size_t json_offset = savegame_detail::chkversion_buffer( payload );
+    JsonValue jsin = json_loader::from_string_at_offset( std::move( payload ), json_offset );
+    om.unserialize_view( jsin.get_object() );
 }
 
 namespace
@@ -269,7 +284,7 @@ void overmap::unserialize_view( const JsonObject &jsobj )
 {
     bool view_had_migrations = ( savegame_loading_version != savegame_version );
     for( JsonMember view_member : jsobj ) {
-        const std::string name = view_member.name();
+        const std::string_view name = view_member.name_view();
         if( name == "visible" ) {
             JsonArray visible_json = view_member;
             for( int z = 0; z < OVERMAP_LAYERS; ++z ) {

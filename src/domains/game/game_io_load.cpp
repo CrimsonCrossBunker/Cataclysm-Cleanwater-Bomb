@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <iosfwd>
 #include <memory>
@@ -154,12 +155,17 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
         sw.u.get_str_bonus(), sw.u.get_dex_bonus(),
         sw.u.get_per_bonus(), sw.u.get_int_bonus()
     };
+    static const bool profile_load = std::getenv( "CCB_LOAD_PROFILE" ) != nullptr;
+    using pclock = std::chrono::steady_clock;
+    const pclock::time_point t_f0 = profile_load ? pclock::now() : pclock::time_point{};
     sw.u.reset();
+    const pclock::time_point t_f1 = profile_load ? pclock::now() : pclock::time_point{};
     auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
     script_port.on_world_ready_with_callback( &wr, false, [&sw]() {
         sw.u.recalculate_enchantment_cache();
         sw.u.enchantment_cache->activate_passive( sw.u );
     } );
+    const pclock::time_point t_f2 = profile_load ? pclock::now() : pclock::time_point{};
     restore_loaded_stat_bonus_residuals( sw.u, saved_bonuses );
     for( const cata::event &event : wr.stats()->take_restored_avatar_events() ) {
         script_port.on_restored_avatar_event( event );
@@ -179,7 +185,18 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     }
 
     ccb::domains::character::init_existing_character( sw.u );
+    const pclock::time_point t_f3 = profile_load ? pclock::now() : pclock::time_point{};
     ccb::domains::maps::build_map_cache( here, here.get_abs_sub().z() );
+    if( profile_load ) {
+        const auto ms = []( pclock::time_point a, pclock::time_point b ) {
+            return std::chrono::duration<double, std::milli>( b - a ).count();
+        };
+        DebugLog( D_WARNING, D_MAIN )
+                << "[load_profile] finalize_caches: u_reset_ms=" << ms( t_f0, t_f1 )
+                << " lua_world_ready_ms=" << ms( t_f1, t_f2 )
+                << " events_init_ms=" << ms( t_f2, t_f3 )
+                << " build_map_cache_ms=" << ms( t_f3, pclock::now() );
+    }
 
     if( wr.services().apply_loaded_session_ui_zoom != nullptr ) {
         wr.services().apply_loaded_session_ui_zoom( wr );
@@ -192,15 +209,27 @@ bool load_character_save_entry( ccb::sim::WorldRuntime &wr, const save_t &name,
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     sw.u = Character();
+    sw.u.bind_world( &wr );
     ccb::domains::character::set_save_id( sw.u, name.decoded_name() );
 
     if( cur->has_compression_enabled() ) {
         std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
-        return z.has_value() &&
-               read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
-        [&wr]( std::string_view sv ) {
-            unserialize( wr, std::string{ sv } );
-        } );
+        if( !z.has_value() ) {
+            return false;
+        }
+        const std::string entry_name =
+            save_file_path.get_unrelative_path().filename().generic_u8string();
+        std::string payload;
+        if( !z->get_file_string( entry_name, payload ) ) {
+            return false;
+        }
+        try {
+            unserialize( wr, std::move( payload ) );
+            return true;
+        } catch( const std::exception &err ) {
+            debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), entry_name.c_str(), err.what() );
+            return false;
+        }
     }
     return read_from_file( save_file_path, [&wr, &save_file_path]( std::istream & is ) {
         unserialize( wr, is, save_file_path );
@@ -258,6 +287,7 @@ bool restore_pending_dimension_rollback( ccb::sim::WorldRuntime &wr,
         wr.overmaps()->clear();
     }
     ccb::internal::game_split::sim_world_ref( wr ).m = map();
+    ccb::internal::game_split::sim_world_ref( wr ).m.bind_world( &wr );
 
     const bool ok = recovering_transition
                     ? save_snapshot::recover_dimension_transition( worldpath )
@@ -331,9 +361,18 @@ bool run_character_load_stages( ccb::sim::WorldRuntime &wr, const save_t &name,
         }
     };
 
+    static const bool profile_load = std::getenv( "CCB_LOAD_PROFILE" ) != nullptr;
     for( const named_entry &e : entries ) {
         ccb::sim::session::loading_ui_show( _( "Loading the save…" ), e.first );
+        const auto t0 = profile_load ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
         e.second();
+        if( profile_load ) {
+            const double dt = std::chrono::duration<double, std::milli>(
+                                  std::chrono::steady_clock::now() - t0 ).count();
+            DebugLog( D_WARNING, D_MAIN )
+                    << "[load_profile] stage " << e.first << ": " << dt << " ms";
+        }
         if( abort ) {
             ccb::sim::session::loading_ui_done();
             return false;

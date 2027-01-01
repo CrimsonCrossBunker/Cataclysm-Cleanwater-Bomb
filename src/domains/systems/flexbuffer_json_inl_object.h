@@ -4,7 +4,118 @@
 
 // IWYU pragma: private, include "flexbuffer_json.h"
 
-// When the body is ifdef'd out, this tidy lint fires.
+namespace ccb::detail
+{
+template<typename T>
+struct is_string_or_int_id : std::false_type {};
+template<typename U>
+struct is_string_or_int_id<string_id<U>> : std::true_type {};
+template<typename U>
+struct is_string_or_int_id<int_id<U>> : std::true_type {};
+} // namespace ccb::detail
+
+inline const std::shared_ptr<const parsed_flexbuffer> &JsonObject::empty_object_()
+{
+    static const std::shared_ptr<const parsed_flexbuffer> empty_object =
+        flexbuffer_cache::parse_buffer( "{}" );
+    return empty_object;
+}
+
+inline JsonObject::JsonObject()
+    : JsonWithPath( empty_object_(), flexbuffer_root_from_storage( empty_object_()->get_storage() ),
+{} )
+{
+    init( json_ );
+}
+
+inline JsonObject::JsonObject(
+    std::shared_ptr<const parsed_flexbuffer> root,
+    flexbuffer json,
+    JsonPath &&path,
+    ccb::sim::WorldRuntime *world )
+    : JsonWithPath( std::move( root ), json, std::move( path ), world )
+{
+    init( json_ );
+}
+
+inline JsonObject::JsonObject( const JsonObject &rhs ) : JsonWithPath( rhs )
+{
+    init( json_ );
+}
+
+inline JsonObject &JsonObject::operator=( const JsonObject &rhs )
+{
+    JsonWithPath::operator=( rhs );
+    init( json_ );
+    visited_fields_bitset_.clear_all();
+    return *this;
+}
+
+inline JsonObject::JsonObject( JsonObject &&rhs ) noexcept
+    : JsonWithPath( std::move( static_cast<JsonWithPath &>( rhs ) ) )
+{
+    init( json_, &rhs.visited_fields_bitset_ );
+    rhs.visited_fields_bitset_.set_all();
+}
+
+inline JsonObject &JsonObject::operator=( JsonObject &&rhs ) noexcept
+{
+    JsonWithPath::operator=( std::move( static_cast<JsonWithPath &>( rhs ) ) );
+    init( json_, &rhs.visited_fields_bitset_ );
+    rhs.visited_fields_bitset_.set_all();
+    return *this;
+}
+
+inline void JsonObject::init( const flexbuffer &json, tiny_bitset *moved_visited_fields )
+{
+    flexbuffers::Map json_map = json.AsMap();
+    keys_ = json_map.Keys();
+    values_ = json_map.Values();
+    if( moved_visited_fields ) {
+        using namespace std;
+        swap( visited_fields_bitset_, *moved_visited_fields );
+    } else {
+        visited_fields_bitset_.resize( keys_.size() );
+    }
+}
+
+inline flexbuffers::Reference JsonObject::find_value_ref( const std::string_view key ) const
+{
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        return values_[ idx ];
+    }
+    return flexbuffers::Reference();
+}
+
+inline bool JsonObject::find_map_key_idx( const std::string_view key,
+        const flexbuffers::TypedVector &keys,
+        size_t &idx ) noexcept
+{
+    std::make_signed_t<size_t> low = 0;
+    std::make_signed_t<size_t> high = static_cast<std::make_signed_t<size_t>>( keys.size() ) - 1;
+    const char *const key_data = key.data();
+    const size_t key_len = key.size();
+    while( low <= high ) {
+        const std::make_signed_t<size_t> mid = ( high - low ) / 2 + low;
+        const char *const test_key = keys[ mid ].AsKey();
+        int res = key_len == 0 ? static_cast<unsigned char>( test_key[0] )
+                  : std::strncmp( test_key, key_data, key_len );
+        if( res == 0 && test_key[key_len] != '\0' ) {
+            res = 1;
+        }
+        if( res == 0 ) {
+            idx = static_cast<size_t>( mid );
+            return true;
+        } else if( res < 0 ) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return false;
+}
+
 //NOLINTNEXTLINE(modernize-use-equals-default)
 inline JsonObject::~JsonObject()
 {
@@ -15,17 +126,33 @@ inline JsonObject::~JsonObject()
 #endif
 }
 
+inline std::string_view JsonObject::get_string_view( const std::string_view key ) const
+{
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsString() ) {
+            const flexbuffers::String s = r.AsString();
+            return std::string_view( s.c_str(), s.size() );
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_string_view();
+    }
+    error_no_member( key );
+}
+
 inline std::string JsonObject::get_string( const std::string &key ) const
 {
-    return get_string( key.c_str() );
+    return get_string( std::string_view( key ) );
 }
 inline std::string JsonObject::get_string( const char *key ) const
 {
-    return get_member( key );
+    return get_string( std::string_view( key ) );
 }
 inline std::string JsonObject::get_string( std::string_view key ) const
 {
-    return get_member( key );
+    const std::string_view sv = get_string_view( key );
+    return std::string( sv.data(), sv.size() );
 }
 
 template<typename T, typename std::enable_if_t<std::is_convertible_v<T, std::string>>*>
@@ -38,48 +165,97 @@ template<typename T, typename std::enable_if_t<std::is_convertible_v<T, std::str
 std::string JsonObject::get_string( const char *key, T &&fallback ) const
 {
     size_t idx = 0;
-    bool found = find_map_key_idx( key, keys_, idx );
-    if( found ) {
-        return get_string( key );
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsString() ) {
+            return r.AsString().str();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_string();
     }
     return std::forward<T>( fallback );
 }
 
-// Vanilla accessors. Just return the named member and use it's conversion function.
 inline int JsonObject::get_int( const std::string_view key ) const
 {
-    return get_member( key );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsIntOrUint() ) {
+            return static_cast<int>( r.AsInt64() );
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_int();
+    }
+    error_no_member( key );
 }
 
 inline int64_t JsonObject::get_int64( const std::string_view key ) const
 {
-    return get_member( key );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsIntOrUint() ) {
+            return r.AsInt64();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_int64();
+    }
+    error_no_member( key );
 }
 
 inline double JsonObject::get_float( const std::string_view key ) const
 {
-    return get_member( key );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsNumeric() ) {
+            return r.AsDouble();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_float();
+    }
+    error_no_member( key );
 }
 
 inline bool JsonObject::get_bool( const std::string_view key ) const
 {
-    return get_member( key );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsBool() ) {
+            return r.AsBool();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_bool();
+    }
+    error_no_member( key );
 }
 
 inline JsonArray JsonObject::get_array( const std::string_view key ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( key );
-    if( member_opt.has_value() ) {
-        return std::move( *member_opt );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsAnyVector() && !r.IsMap() ) {
+            return JsonArray( root_, r, path_ + idx, world_ );
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_array();
     }
     return JsonArray{};
 }
 
 inline JsonObject JsonObject::get_object( const std::string_view key ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( key );
-    if( member_opt.has_value() ) {
-        return std::move( *member_opt );
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsMap() ) {
+            return JsonObject( root_, r, path_ + idx, world_ );
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_object();
     }
     return JsonObject{};
 }
@@ -125,8 +301,8 @@ inline std::vector<int> JsonObject::get_int_array( const std::string_view name )
     std::vector<int> ret;
     JsonArray ja = get_array( name );
     ret.reserve( ja.size() );
-    for( JsonValue jv : get_array( name ) ) {
-        ret.emplace_back( jv );
+    for( size_t i = 0, n = ja.size(); i < n; ++i ) {
+        ret.emplace_back( ja.get_int( i ) );
     }
     return ret;
 }
@@ -135,8 +311,8 @@ inline std::vector<std::string> JsonObject::get_string_array( const std::string_
     std::vector<std::string> ret;
     JsonArray ja = get_array( name );
     ret.reserve( ja.size() );
-    for( JsonValue jv : get_array( name ) ) {
-        ret.emplace_back( jv );
+    for( size_t i = 0, n = ja.size(); i < n; ++i ) {
+        ret.emplace_back( ja.get_string( i ) );
     }
     return ret;
 }
@@ -146,8 +322,8 @@ inline std::vector<std::string> JsonObject::get_as_string_array( const std::stri
     if( has_array( name ) ) {
         JsonArray ja = get_array( name );
         ret.reserve( ja.size() );
-        for( JsonValue jv : get_array( name ) ) {
-            ret.emplace_back( jv );
+        for( size_t i = 0, n = ja.size(); i < n; ++i ) {
+            ret.emplace_back( ja.get_string( i ) );
         }
     } else {
         ret.emplace_back( get_string( name ) );
@@ -159,8 +335,8 @@ inline std::set<std::string> JsonObject::get_as_string_set( const std::string &n
     std::set<std::string> ret;
     if( has_array( name ) ) {
         JsonArray ja = get_array( name );
-        for( JsonValue jv : get_array( name ) ) {
-            ret.insert( jv );
+        for( size_t i = 0, n = ja.size(); i < n; ++i ) {
+            ret.insert( ja.get_string( i ) );
         }
     } else if( has_string( name ) ) {
         ret.insert( get_string( name ) );
@@ -170,7 +346,7 @@ inline std::set<std::string> JsonObject::get_as_string_set( const std::string &n
 
 inline bool JsonObject::has_member( const std::string_view key ) const
 {
-    size_t idx;
+    size_t idx = 0;
     return find_map_key_idx( key, keys_, idx );
 }
 
@@ -220,42 +396,52 @@ inline bool JsonObject::has_object( const std::string_view key ) const
     return ref.IsMap();
 }
 
-// Fallback accessors. Test if the named member exists, and if yes, return it,
-// else will return the fallback value. Does *not* test the member is the type
-// being requested.
 inline int JsonObject::get_int( const std::string_view key, int fallback ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( key );
-    if( member_opt.has_value() ) {
-        return *member_opt;
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsIntOrUint() ) {
+            return static_cast<int>( r.AsInt64() );
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_int();
     }
     return fallback;
 }
 
 inline double JsonObject::get_float( const std::string_view key, double fallback ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( key );
-    if( member_opt.has_value() ) {
-        return *member_opt;
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsNumeric() ) {
+            return r.AsDouble();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_float();
     }
     return fallback;
 }
 
 inline bool JsonObject::get_bool( const std::string_view key, bool fallback ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( key );
-    if( member_opt.has_value() ) {
-        return *member_opt;
+    size_t idx = 0;
+    if( find_map_key_idx( key, keys_, idx ) ) {
+        mark_visited( idx );
+        const flexbuffers::Reference r = values_[ idx ];
+        if( r.IsBool() ) {
+            return r.AsBool();
+        }
+        return JsonValue{ root_, r, &path_, idx, world_ }.get_bool();
     }
     return fallback;
 }
 
-// Tries to get the member, and if found, calls it visited.
 inline std::optional<JsonValue> JsonObject::get_member_opt( const std::string_view key ) const
 {
     size_t idx = 0;
-    bool found = find_map_key_idx( key, keys_, idx );
-    if( found ) {
+    if( find_map_key_idx( key, keys_, idx ) ) {
         mark_visited( idx );
         return JsonValue{ root_, values_[ idx ], &path_, idx, world_ };
     }
@@ -264,12 +450,8 @@ inline std::optional<JsonValue> JsonObject::get_member_opt( const std::string_vi
 
 inline JsonValue JsonObject::get_member( const std::string_view key ) const
 {
-    // Manually bsearch for the key idx to store in visited_fields_bitset_.
-    // flexbuffers::Map::operator[] will probably be faster but won't give us the idx,
-    // which we need to track visited fields.
     size_t idx = 0;
-    bool found = find_map_key_idx( key, keys_, idx );
-    if( found ) {
+    if( find_map_key_idx( key, keys_, idx ) ) {
         mark_visited( idx );
         return JsonValue{ root_, values_[ idx ], &path_, idx, world_ };
     }
@@ -285,11 +467,63 @@ inline JsonValue JsonObject::operator[]( const std::string_view key ) const
 template <typename T>
 bool JsonObject::read( std::string_view name, T &t, bool throw_on_error ) const
 {
-    std::optional<JsonValue> member_opt = get_member_opt( name );
-    if( !member_opt.has_value() ) {
+    size_t idx = 0;
+    if( !find_map_key_idx( name, keys_, idx ) ) {
         return false;
     }
-    return ( *member_opt ).read( t, throw_on_error );
+    mark_visited( idx );
+    const flexbuffers::Reference r = values_[ idx ];
+    if constexpr( std::is_same_v<T, bool> ) {
+        if( r.IsBool() ) {
+            t = r.AsBool();
+            return true;
+        }
+    } else if constexpr( std::is_same_v<T, int> ) {
+        if( r.IsIntOrUint() ) {
+            t = static_cast<int>( r.AsInt64() );
+            return true;
+        }
+    } else if constexpr( std::is_same_v<T, int64_t> ) {
+        if( r.IsIntOrUint() ) {
+            t = r.AsInt64();
+            return true;
+        }
+    } else if constexpr( std::is_same_v<T, uint64_t> ) {
+        if( r.IsUInt() ) {
+            t = r.AsUInt64();
+            return true;
+        }
+        if( r.IsInt() ) {
+            const int64_t v = r.AsInt64();
+            if( v >= 0 ) {
+                t = static_cast<uint64_t>( v );
+                return true;
+            }
+        }
+    } else if constexpr( std::is_same_v<T, float> ) {
+        if( r.IsNumeric() ) {
+            t = static_cast<float>( r.AsDouble() );
+            return true;
+        }
+    } else if constexpr( std::is_same_v<T, double> ) {
+        if( r.IsNumeric() ) {
+            t = r.AsDouble();
+            return true;
+        }
+    } else if constexpr( std::is_same_v<T, std::string> ) {
+        if( r.IsString() ) {
+            const flexbuffers::String s = r.AsString();
+            t.assign( s.c_str(), s.size() );
+            return true;
+        }
+    } else if constexpr( ccb::detail::is_string_or_int_id<T>::value ) {
+        if( r.IsString() ) {
+            const flexbuffers::String s = r.AsString();
+            t = T( std::string_view( s.c_str(), s.size() ) );
+            return true;
+        }
+    }
+    return JsonValue{ root_, r, &path_, idx, world_ }.read( t, throw_on_error );
 }
 
 template <typename T, typename Res>
@@ -300,20 +534,14 @@ Res JsonObject::get_tags( const std::string_view name ) const
     if( !member_opt.has_value() ) {
         return res;
     }
-
     JsonValue &member = *member_opt;
-
-    // allow single string as tag
     if( member.test_string() ) {
         res.insert( T{ static_cast<std::string>( member ) } );
         return res;
     }
-
-    // otherwise assume it's an array and error if it isn't.
     for( const std::string line : static_cast<JsonArray>( member ) ) {
         res.insert( T( line ) );
     }
-
     return res;
 }
 
@@ -337,8 +565,9 @@ void deserialize( std::optional<T> &obj, const JsonValue &jsin )
 inline void add_array_to_set( std::set<std::string> &s, const JsonObject &json,
                               const std::string_view name )
 {
-    for( const std::string line : json.get_array( name ) ) {
-        s.insert( line );
+    JsonArray ja = json.get_array( name );
+    for( size_t i = 0, n = ja.size(); i < n; ++i ) {
+        s.insert( ja.get_string( i ) );
     }
 }
 

@@ -33,7 +33,7 @@ ret_val<void> jmapgen_piece_with_has_vehicle_collision::has_vehicle_collision(
     const tripoint_rel_ms &p ) const
 {
     const optional_vpart_position &vp = dat.m.veh_at( tripoint_bub_ms( p.x(), p.y(),
-        dat.zlevel() + p.z() ) );
+                                        dat.zlevel() + p.z() ) );
     if( vp.has_value() ) {
         return ret_val<void>::make_failure( vp.value().vehicle().disp_name() );
     } else {
@@ -377,9 +377,11 @@ class jmapgen_variable : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            ccb::internal::mapgen_split::queued_points[name] =
-                dat.m.get_abs( tripoint_bub_ms( int( x.val ), int( y.val ),
-                                                dat.zlevel() + z.get( dat.m.world() ) ) );
+            if( dat.m.world() != nullptr ) {
+                ccb::internal::mapgen_split::queued_points[name] =
+                    dat.m.get_abs( tripoint_bub_ms( int( x.val ), int( y.val ),
+                                                    dat.zlevel() + z.get( dat.m.world() ) ) );
+            }
         }
 };
 

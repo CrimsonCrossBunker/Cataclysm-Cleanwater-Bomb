@@ -27,17 +27,137 @@
 
 using namespace zzip_detail;
 
+namespace
+{
+bool find_flex_map_value( const flexbuffers::Map &map, const std::string_view key,
+                          flexbuffers::Reference &out_val ) noexcept
+{
+    const flexbuffers::TypedVector keys = map.Keys();
+    std::make_signed_t<size_t> low = 0;
+    std::make_signed_t<size_t> high = static_cast<std::make_signed_t<size_t>>( keys.size() ) - 1;
+    const char *const key_data = key.data();
+    const size_t key_len = key.size();
+    while( low <= high ) {
+        const std::make_signed_t<size_t> mid = ( high - low ) / 2 + low;
+        const char *const test_key = keys[mid].AsKey();
+        int res = key_len == 0 ? static_cast<unsigned char>( test_key[0] )
+                  : std::strncmp( test_key, key_data, key_len );
+        if( res == 0 && test_key[key_len] != '\0' ) {
+            res = 1;
+        }
+        if( res == 0 ) {
+            out_val = map.Values()[static_cast<size_t>( mid )];
+            return true;
+        }
+        if( res < 0 ) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return false;
+}
+} // namespace
+
+std::optional<zzip::entry_range> zzip::find_entry_range(
+    const std::string_view entry_name ) const noexcept
+{
+    const mmap_file *const mf = active_file();
+    if( !mf || mf->len() < kFooterChecksumFrameSize + 4U ) {
+        return std::nullopt;
+    }
+    const flexbuffers::Reference root =
+        flexbuffers::GetRoot( static_cast<const uint8_t *>( mf->base() ), mf->len() );
+    if( !root.IsMap() ) {
+        return std::nullopt;
+    }
+    flexbuffers::Reference entries_ref;
+    if( !find_flex_map_value( root.AsMap(), kEntriesKey, entries_ref ) || !entries_ref.IsMap() ) {
+        return std::nullopt;
+    }
+    flexbuffers::Reference entry_ref;
+    if( !find_flex_map_value( entries_ref.AsMap(), entry_name, entry_ref ) || !entry_ref.IsMap() ) {
+        return std::nullopt;
+    }
+    const flexbuffers::Map entry_map = entry_ref.AsMap();
+    flexbuffers::Reference off_ref;
+    flexbuffers::Reference len_ref;
+    if( !find_flex_map_value( entry_map, kEntryOffsetKey, off_ref ) ||
+        !find_flex_map_value( entry_map, kEntryLenKey, len_ref ) ||
+        !off_ref.IsIntOrUint() || !len_ref.IsIntOrUint() ) {
+        return std::nullopt;
+    }
+    return entry_range{
+        static_cast<size_t>( off_ref.AsInt64() ),
+        static_cast<size_t>( len_ref.AsInt64() )
+    };
+}
+
+bool zzip::extract_entry_range_to_string_with_dctx(
+    const entry_range range, std::string &out, void *const dctx_void ) const
+{
+    ZSTD_DCtx *const dctx = static_cast<ZSTD_DCtx *>( dctx_void );
+    const mmap_file *const mf = active_file();
+    if( !dctx || !mf || range.offset >= mf->len() ||
+        range.len > file_capacity_at( range.offset ) ) {
+        return false;
+    }
+    const void *file_base = ro_file_base_plus( range.offset );
+    size_t file_len = range.len;
+    std::optional<uint64_t> checksum_opt;
+    std::tie( file_base, file_len ) = read_and_skip_entry_metadata(
+                                          file_base, file_len, nullptr, &checksum_opt );
+    if( !file_base || file_len == 0 || !checksum_opt.has_value() ) {
+        return false;
+    }
+    if( XXH64( file_base, file_len, kCheckumSeed ) != *checksum_opt ) {
+        return false;
+    }
+    unsigned long long content_size = ZSTD_getFrameContentSize( file_base, file_len );
+    if( content_size == ZSTD_CONTENTSIZE_ERROR ) {
+        return false;
+    }
+    if( content_size == ZSTD_CONTENTSIZE_UNKNOWN ) {
+        content_size = ZSTD_decompressBound( file_base, file_len );
+        if( ZSTD_isError( content_size ) ) {
+            return false;
+        }
+    }
+    out.resize( static_cast<size_t>( content_size ) );
+    if( content_size == 0 ) {
+        return true;
+    }
+    const size_t actual = ZSTD_decompressDCtx(
+                              dctx, out.data(), out.size(), file_base, file_len );
+    if( ZSTD_isError( actual ) ) {
+        out.clear();
+        return false;
+    }
+    out.resize( actual );
+    return true;
+}
+
+bool zzip::get_file_string_with_dctx( const std::string_view entry_name,
+                                      std::string &out, void *const dctx ) const
+{
+    const std::optional<entry_range> range = find_entry_range( entry_name );
+    return range.has_value() && extract_entry_range_to_string_with_dctx( *range, out, dctx );
+}
+
+bool zzip::get_file_string( const std::string_view entry_name, std::string &out ) const
+{
+    return ctx_ != nullptr && get_file_string_with_dctx( entry_name, out, ctx_->dctx );
+}
+
 bool zzip::has_file( std::filesystem::path const &zzip_relative_path ) const
 {
-    zzip_footer footer{ footer_ };
-    std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
-    return fparams.has_value();
+    return find_entry_range( zzip_relative_path.generic_u8string() ).has_value();
 }
 
 size_t zzip::get_file_size( std::filesystem::path const &zzip_relative_path ) const
 {
-    zzip_footer footer{ footer_ };
-    std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
+    const std::optional<entry_range> fparams =
+        find_entry_range( zzip_relative_path.generic_u8string() );
     const mmap_file *const mf = active_file();
     if( !mf || !fparams.has_value() || fparams->offset >= mf->len() ||
         fparams->len > file_capacity_at( fparams->offset ) ) {
@@ -58,12 +178,9 @@ size_t zzip::get_file_size( std::filesystem::path const &zzip_relative_path ) co
 
 size_t zzip::get_entry_size( std::filesystem::path const &zzip_relative_path ) const
 {
-    zzip_footer footer{ footer_ };
-    std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
-    if( !fparams.has_value() ) {
-        return 0;
-    }
-    return fparams->len;
+    const std::optional<entry_range> fparams =
+        find_entry_range( zzip_relative_path.generic_u8string() );
+    return fparams.has_value() ? fparams->len : 0;
 }
 
 std::vector<std::byte> zzip::get_file( std::filesystem::path const &zzip_relative_path ) const
@@ -81,8 +198,8 @@ size_t zzip::get_file_to_with_dctx( std::filesystem::path const &zzip_relative_p
                                     std::byte *dest, size_t dest_len, void *dctx_void ) const
 {
     ZSTD_DCtx *dctx = static_cast<ZSTD_DCtx *>( dctx_void );
-    zzip_footer footer{ footer_ };
-    std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
+    const std::optional<entry_range> fparams =
+        find_entry_range( zzip_relative_path.generic_u8string() );
     const mmap_file *const mf = active_file();
     if( !dctx || !mf || !fparams.has_value() || fparams->offset >= mf->len() ) {
         return 0;

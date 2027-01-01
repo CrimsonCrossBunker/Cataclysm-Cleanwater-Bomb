@@ -2,8 +2,10 @@
 #ifndef CATA_SRC_CATA_IO_H
 #define CATA_SRC_CATA_IO_H
 
+#include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "domains/systems/json.h"
@@ -143,7 +145,7 @@ struct has_archive_tag : std::false_type {
     static void write( JsonOut &stream, const S &value ) {
         stream.write( value );
     }
-    static bool read( const JsonObject &obj, const std::string &key, T &value ) {
+    static bool read( const JsonObject &obj, const std::string_view key, T &value ) {
         return obj.read( key, value );
     }
     static bool read( JsonArray &arr, T &value ) {
@@ -196,11 +198,38 @@ class JsonObjectInputArchive : public JsonObject
 
         explicit JsonObjectInputArchive( const JsonObject &jo )
             : JsonObject( jo ) {
+            init_key_filter();
         }
         /** Create archive from next object in the given Json array. */
         explicit JsonObjectInputArchive( JsonArray & );
         /** Create archive from named member object in the given Json object. */
         JsonObjectInputArchive( const JsonObject &, std::string_view key );
+
+    private:
+        std::uint64_t key_char_mask_ = 0;
+        bool has_empty_key_ = false;
+
+        void init_key_filter() noexcept {
+            const size_t n = keys_.size();
+            for( size_t i = 0; i < n; ++i ) {
+                const char *const k = keys_[i].AsKey();
+                if( k[0] == '\0' ) {
+                    has_empty_key_ = true;
+                } else {
+                    key_char_mask_ |= std::uint64_t{ 1 } << ( static_cast<unsigned char>( k[0] ) & 63U );
+                }
+            }
+        }
+
+        bool may_have_key( const std::string_view name ) const noexcept {
+            if( name.empty() ) {
+                return has_empty_key_;
+            }
+            return ( key_char_mask_ &
+                     ( std::uint64_t{ 1 } << ( static_cast<unsigned char>( name[0] ) & 63U ) ) ) != 0;
+        }
+
+    public:
 
         /**
          * @name Deserialization
@@ -216,7 +245,10 @@ class JsonObjectInputArchive : public JsonObject
          * If the archive does not have the requested member, the value is not changed at all.
          */
         template<typename T>
-        bool io( const std::string &name, T &value ) {
+        bool io( const std::string_view name, T &value ) {
+            if( !may_have_key( name ) ) {
+                return false;
+            }
             return io::detail::has_archive_tag<T>::read( *this, name, value );
         }
         /**
@@ -224,7 +256,7 @@ class JsonObjectInputArchive : public JsonObject
          * The function still returns false if the default value had been used.
          */
         template<typename T>
-        bool io( const std::string &name, T &value, const T &default_value ) {
+        bool io( const std::string_view name, T &value, const T &default_value ) {
             if( io( name, value ) ) {
                 return true;
             }
@@ -236,7 +268,7 @@ class JsonObjectInputArchive : public JsonObject
          * Roughly equivalent to \code io<T>( name, value, T() ); \endcode
          */
         template<typename T>
-        bool io( const std::string &name, T &value, default_tag ) {
+        bool io( const std::string_view name, T &value, default_tag ) {
             static const T default_value = T();
             return io( name, value, default_value );
         }
@@ -245,7 +277,7 @@ class JsonObjectInputArchive : public JsonObject
          * value, this may be used for containers (e.g. std::map).
          */
         template<typename T>
-        bool io( const std::string &name, T &value, empty_default_tag ) {
+        bool io( const std::string_view name, T &value, empty_default_tag ) {
             if( io( name, value ) ) {
                 return true;
             }
@@ -284,7 +316,7 @@ class JsonObjectInputArchive : public JsonObject
          * JsonOutputArchive, so it can be used when the archive type is a template parameter.
          */
         template<typename T>
-        bool io( const std::string &name, T *&pointer,
+        bool io( const std::string_view name, T *&pointer,
                  const std::function<void( const std::string & )> &load,
                  const std::function<std::string( const T & )> &save, bool required = false ) {
             // Only used by the matching function in the output archive classes.
@@ -292,7 +324,7 @@ class JsonObjectInputArchive : public JsonObject
             std::string ident;
             if( !io( name, ident ) ) {
                 if( required ) {
-                    JsonObject::throw_error( std::string( "required member is missing: " ) + name );
+                    JsonObject::throw_error( std::string( "required member is missing: " ).append( name ) );
                 }
                 pointer = nullptr;
                 return false;
@@ -304,7 +336,7 @@ class JsonObjectInputArchive : public JsonObject
          * The 'I-give-up' template for gun variant data
          */
         template<typename T, typename LoadFunc, typename SaveFunc>
-        bool io( const std::string &name, T &pointer,
+        bool io( const std::string_view name, T &pointer,
                  const LoadFunc &load,
                  const SaveFunc &save, bool required = false ) {
             // Only used by the matching function in the output archive classes.
@@ -312,7 +344,7 @@ class JsonObjectInputArchive : public JsonObject
             std::string ident;
             if( !io( name, ident ) ) {
                 if( required ) {
-                    JsonObject::throw_error( std::string( "required member is missing: " ) + name );
+                    JsonObject::throw_error( std::string( "required member is missing: " ).append( name ) );
                 }
                 pointer = nullptr;
                 return false;
@@ -321,7 +353,7 @@ class JsonObjectInputArchive : public JsonObject
             return true;
         }
         template<typename T>
-        bool io( const std::string &name, T *&pointer,
+        bool io( const std::string_view name, T *&pointer,
                  const std::function<void( const std::string & )> &load,
                  const std::function<std::string( const T & )> &save, required_tag ) {
             return io<T>( name, pointer, load, save, true );
@@ -363,10 +395,16 @@ inline JsonArrayInputArchive::JsonArrayInputArchive( const JsonObject &obj,
     : JsonArray( obj.get_array( key ) ) { }
 
 inline JsonObjectInputArchive::JsonObjectInputArchive( JsonArray &arr )
-    : JsonObject( arr.next_object() ) { }
+    : JsonObject( arr.next_object() )
+{
+    init_key_filter();
+}
 inline JsonObjectInputArchive::JsonObjectInputArchive( const JsonObject &obj,
         const std::string_view key )
-    : JsonObject( obj.get_object( key ) ) { }
+    : JsonObject( obj.get_object( key ) )
+{
+    init_key_filter();
+}
 
 /**
  * Output archive matching the input archive @ref JsonObjectInputArchive.
@@ -410,19 +448,19 @@ class JsonObjectOutputArchive
             return false;
         }
         template<typename T>
-        bool io( const std::string &name, const T &value, const T &default_value ) {
+        bool io( const std::string_view name, const T &value, const T &default_value ) {
             if( value == default_value ) {
                 return false;
             }
             return io( name, value );
         }
         template<typename T>
-        bool io( const std::string &name, const T &value, default_tag ) {
+        bool io( const std::string_view name, const T &value, default_tag ) {
             static const T default_value = T();
             return io<T>( name, value, default_value );
         }
         template<typename T>
-        bool io( const std::string &name, const T &value, empty_default_tag ) {
+        bool io( const std::string_view name, const T &value, empty_default_tag ) {
             if( !value.empty() ) {
                 io<T>( name, value );
             }
@@ -439,12 +477,12 @@ class JsonObjectOutputArchive
          * @ref JsonObjectInputArchive, so it can be used when the archive type is a template parameter.
          */
         template<typename T>
-        bool io( const std::string &name, const T *pointer,
+        bool io( const std::string_view name, const T *pointer,
                  const std::function<void( const std::string & )> &,
                  const std::function<std::string( const T & )> &save, bool required = false ) {
             if( pointer == nullptr ) {
                 if( required ) {
-                    throw JsonError( "a required member is null: " + name );
+                    throw JsonError( std::string( "a required member is null: " ).append( name ) );
                 }
                 return false;
             }
@@ -454,19 +492,19 @@ class JsonObjectOutputArchive
          * The I-give-up load function for gun variants
          */
         template<typename T, typename LoadFunc, typename SaveFunc>
-        bool io( const std::string &name, const T &pointer,
+        bool io( const std::string_view name, const T &pointer,
                  const LoadFunc &,
                  const SaveFunc &save, bool required = false ) {
             if( pointer == nullptr ) {
                 if( required ) {
-                    throw JsonError( "a required member is null: " + name );
+                    throw JsonError( std::string( "a required member is null: " ).append( name ) );
                 }
                 return false;
             }
             return io( name, save( pointer ) );
         }
         template<typename T>
-        bool io( const std::string &name, const T *pointer,
+        bool io( const std::string_view name, const T *pointer,
                  const std::function<void( const std::string & )> &load,
                  const std::function<std::string( const T & )> &save, required_tag ) {
             return io<T>( name, pointer, load, save, true );

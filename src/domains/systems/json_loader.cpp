@@ -3,11 +3,15 @@
 #include <filesystem>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include "domains/systems/filesystem.h"
 #include "domains/systems/flexbuffer_cache.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
+#include "sim/world/opaque_sync.h"
 
 namespace
 {
@@ -77,15 +81,12 @@ std::unordered_map<std::string, std::unique_ptr<flexbuffer_cache>> save_caches;
 // but doesn't disk-cache the parsed flatbuffer.
 flexbuffer_cache &cache_for_save( const cata_path &path )
 {
-    // Assume lexically normal path
-    auto path_it = path.get_relative_path().begin();
-    // First path element is the world name
-    std::filesystem::path worldname_path = *path_it;
-    std::string worldname_str = worldname_path.u8string();
-    ++path_it;
-    // Next element is either a file, a character folder, or the maps folder
-    std::string folder_or_file = path_it->u8string();
-    ++path_it;
+    // Assume lexically normal path; first path element is the world name
+    const std::filesystem::path &rel_path = path.get_relative_path();
+    const auto path_it = rel_path.begin();
+    const std::filesystem::path worldname_path =
+        path_it != rel_path.end() ? *path_it : std::filesystem::path{};
+    const std::string worldname_str = worldname_path.u8string();
 
     auto it = save_caches.find( worldname_str );
     if( it == save_caches.end() ) {
@@ -180,9 +181,89 @@ JsonValue json_loader::from_path( const cata_path &source_file ) noexcept( false
     return from_path_at_offset( source_file, 0 );
 }
 
+void json_loader::preload_paths_batch( const std::vector<cata_path> &source_files,
+                                       const std::size_t begin_idx, const std::size_t end_idx,
+                                       std::vector<preloaded_json_file> &out )
+{
+    out.clear();
+    if( begin_idx >= end_idx || end_idx > source_files.size() ) {
+        return;
+    }
+    const std::size_t count = end_idx - begin_idx;
+    std::vector<flexbuffer_parallel_item> items( count );
+    std::vector<flexbuffer_cache *> caches( count, nullptr );
+    std::unordered_set<std::string> ensured_dirs;
+
+    for( std::size_t k = 0; k < count; ++k ) {
+        const cata_path norm = source_files[begin_idx + k].lexically_normal();
+        flexbuffer_parallel_item &item = items[k];
+        item.lexically_normal_json_path = norm.get_unrelative_path();
+        item.disk_path = native_file_path( item.lexically_normal_json_path );
+        if( norm.get_logical_root() != cata_path::root_path::unknown ) {
+            flexbuffer_cache &cache = cache_for_lexically_normal_path( norm );
+            caches[k] = &cache;
+            cache.prepare_parallel_item( item );
+            if( !item.cache_parent_dir.empty() ) {
+                const std::string dir_key = item.cache_parent_dir.generic_u8string();
+                if( ensured_dirs.insert( dir_key ).second ) {
+                    assure_dir_exist( item.cache_parent_dir );
+                }
+            }
+        }
+    }
+
+    if( count == 1U ) {
+        flexbuffer_cache::execute_parallel_item( items[0] );
+    } else {
+        ccb::sim::parallel_for_compute_dynamic(
+            static_cast<int>( count ),
+        [&items]( const int idx ) {
+            flexbuffer_cache::execute_parallel_item( items[static_cast<std::size_t>( idx )] );
+        } );
+    }
+
+    out.resize( count );
+    for( std::size_t k = 0; k < count; ++k ) {
+        flexbuffer_parallel_item &item = items[k];
+        if( caches[k] != nullptr ) {
+            caches[k]->commit_parallel_item( item );
+        }
+        preloaded_json_file &dst = out[k];
+        dst.disk_path = std::move( item.disk_path );
+        dst.file_size = item.file_size;
+        dst.file_mtime_ms = item.file_mtime_ms;
+        dst.stat_ok = item.stat_ok;
+        dst.error = item.error;
+        if( !dst.error && item.parsed ) {
+            flexbuffers::Reference root =
+                flexbuffer_root_from_storage( item.parsed->get_storage() );
+            dst.value.emplace( std::move( item.parsed ), root, nullptr, 0 );
+        }
+    }
+}
+
+JsonValue json_loader::from_path_uncached( const std::filesystem::path &source_file,
+        const size_t offset ) noexcept( false )
+{
+    std::shared_ptr<parsed_flexbuffer> buffer = flexbuffer_cache::parse( source_file, offset );
+    if( !buffer ) {
+        throw JsonError( "Json file " + source_file.generic_u8string() +
+                         " did not contain valid json" );
+    }
+    flexbuffers::Reference buffer_root = flexbuffer_root_from_storage( buffer->get_storage() );
+    return JsonValue( std::move( buffer ), buffer_root, nullptr, 0 );
+}
+
 JsonValue json_loader::from_string( std::string data ) noexcept( false )
 {
-    std::shared_ptr<parsed_flexbuffer> buffer = flexbuffer_cache::parse_buffer( std::move( data ) );
+    return from_string_at_offset( std::move( data ), 0 );
+}
+
+JsonValue json_loader::from_string_at_offset( std::string data,
+        const size_t offset ) noexcept( false )
+{
+    std::shared_ptr<parsed_flexbuffer> buffer =
+        flexbuffer_cache::parse_buffer_at_offset( std::move( data ), offset );
     if( !buffer ) {
         throw JsonError( "Failed to parse string into json" );
     }

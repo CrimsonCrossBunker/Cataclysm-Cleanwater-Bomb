@@ -43,6 +43,7 @@
 #include "domains/systems/global_vars.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/game/init.h"
+#include "domains/items/ammo.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
@@ -59,6 +60,7 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
+#include "domains/systems/mod_id_compat.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/mongroup.h"
 #include "sim/world/world_session_hooks.h"
@@ -85,6 +87,7 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/stats_tracker.h"
 #include "domains/dialogue/talker.h"
+#include "domains/crafting/requirements.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/timed_event.h"
 #include "activities/tool_activity_target.h"
@@ -145,6 +148,75 @@ void toggle_language_to_en( ccb::sim::WorldRuntime &wr )
     ( void )wr;
 #endif
 }
+namespace
+{
+
+std::string active_setup_language()
+{
+#if defined(LOCALIZE)
+    return TranslationManager::GetInstance().GetCurrentLanguage();
+#else
+    return "en";
+#endif
+}
+
+std::vector<mod_id> resolve_canonical_world_mods( const mod_manager &mman, const WORLD &cur )
+{
+    std::vector<mod_id> mods = cur.active_mod_order;
+    canonicalize_mod_list( mods );
+    if( std::none_of( mods.begin(), mods.end(), [&mman]( const mod_id & e ) {
+    const MOD_INFORMATION *const mod_info = mman.find_mod( e );
+        return mod_info != nullptr && mod_info->core;
+    } ) ) {
+        mods.insert( mods.begin(), mod_id( "ccb" ) );
+    }
+    return mods;
+}
+
+bool world_has_custom_mod_dir( const ccb::sim::WorldRuntime &wr, const WORLD &cur )
+{
+    static_cast<void>( wr );
+    const std::filesystem::path custom_mods =
+        ( cur.folder_path() / "mods" ).get_unrelative_path();
+    return dir_exist( custom_mods ) || file_exist( custom_mods );
+}
+
+void clear_world_entities_before_setup( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld &sw )
+{
+    if( wr.zones() != nullptr ) {
+        wr.zones()->clear();
+    }
+    if( wr.submaps() != nullptr ) {
+        wr.submaps()->clear();
+    }
+    if( wr.overmaps() != nullptr ) {
+        wr.overmaps()->clear();
+    }
+    sw.m = map();
+    sw.m.bind_world( &wr );
+    sw.u = Character();
+    sw.u.bind_world( &wr );
+    reset_game_state( wr );
+}
+
+void reapply_mod_world_options_for_reuse(
+    options_manager *const opts, const mod_manager &mman,
+    const std::vector<mod_id> &canonical_mods )
+{
+    if( opts == nullptr ) {
+        return;
+    }
+    opts->restore_mod_world_options();
+    for( const mod_id &mod : canonical_mods ) {
+        const MOD_INFORMATION *const mod_info = mman.find_mod( mod );
+        if( mod_info != nullptr ) {
+            opts->apply_mod_world_options( mod.str(), mod_info->lua_world_options );
+        }
+    }
+}
+
+} // namespace
+
 /*
  * Initialize more stuff after mapbuffer is loaded.
  */
@@ -153,9 +225,6 @@ bool setup( ccb::sim::WorldRuntime &wr )
     if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         debugmsg( "Failed to flush pending async saves before world setup." );
     }
-    // Establish durable world identity before replacing the current registries.
-    // Menu/load callers already handle setup failures; activation itself stays
-    // free of I/O and cannot publish an identity whose write failed.
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     worldfactory *wf = wr.worlds();
     WORLD *cur = wr.current_world();
@@ -164,35 +233,76 @@ bool setup( ccb::sim::WorldRuntime &wr )
     }
     cur->identity();
     sw.new_game = true;
-    // A full world setup replaces every finalized registry.  Retire the
-    // previous world's Platform states while their world and native content
-    // are still valid, before load_core_data() unloads those registries.
-    ccb::sim::scripting::domain_script_port( &wr ).shutdown();
+
+    // Tear down all live map/overmap/character entities while current content
+    // registries are still valid so no item/monster/vehicle holds dangling
+    // itype/mtype pointers across unload_data().
+    clear_world_entities_before_setup( wr, sw );
+
+    const mod_manager &mman = wf->get_mod_manager();
+    if( !mman.check_mods_list( cur ) ) {
+        return false;
+    }
+
+    DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    options_manager *const opts = wr.options();
+    if( opts != nullptr ) {
+        opts->restore_mod_world_options();
+    }
+    const std::vector<mod_id> canonical_mods = resolve_canonical_world_mods( mman, *cur );
+    const bool has_custom_mods = world_has_custom_mod_dir( wr, *cur );
+    const std::string lang = active_setup_language();
+    const std::string base_options_sig =
+        DynamicDataLoader::compute_setup_options_signature( opts, cur );
+    auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
+
+    if( loader.can_reuse_finalized_setup( canonical_mods, has_custom_mods, lang,
+                                          base_options_sig ) ) {
+        std::string lua_reset_err;
+        if( script_port.reset_active_mods_for_world_setup( &wr, lua_reset_err ) ) {
+            cur->active_mod_order = canonical_mods;
+            ammunition_type::set_mod_load_order( canonical_mods );
+            requirement_data::set_mod_load_order( canonical_mods );
+            reapply_mod_world_options_for_reuse( opts, mman, canonical_mods );
+            calendar::set_eternal_season( wr, options_manager::get_option<bool>( opts,
+                                          "ETERNAL_SEASON" ) );
+            calendar::set_season_length( wr, options_manager::get_option<int>( opts,
+                                         "SEASON_LENGTH" ) );
+            ccb::sim::session::panel_manager_init();
+            sw.m = map();
+            sw.m.bind_world( &wr );
+            reset_game_state( wr );
+            return true;
+        }
+    }
+
+    // Full world setup: retire active Platform states before load_core_data()
+    // unloads finalized native registries.
+    script_port.shutdown();
     ccb::sim::prompts::with_gameplay_static_popup(
         _( "Please wait while the world data loads…\nLoading core data" ),
     [&]() {
         load_core_data( wr );
     } );
 
-    // invalidate calendar caches in case we were previously playing
-    // a different world
-    calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
+    calendar::set_eternal_season( wr, options_manager::get_option<bool>( opts,
                                   "ETERNAL_SEASON" ) );
     // must be called before load_world_modfiles() #81904
-    calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
+    calendar::set_season_length( wr, options_manager::get_option<int>( opts,
                                  "SEASON_LENGTH" ) );
 
-    if( !wf->get_mod_manager().check_mods_list( cur ) ) {
-        return false;
-    }
     load_world_modfiles( wr );
+    loader.record_reusable_setup_stamp(
+        resolve_canonical_world_mods( mman, *cur ), has_custom_mods,
+        active_setup_language(), base_options_sig );
+
     // Panel manager needs JSON data to be loaded before init
     ccb::sim::session::panel_manager_init();
 
     sw.m = map();
+    sw.m.bind_world( &wr );
 
     reset_game_state( wr );
-    // back to menu for save loading, new game etc
     return true;
 }
 
@@ -342,6 +452,7 @@ bool reload_active_save( ccb::sim::WorldRuntime &wr, const save_t &save_file )
     wr.overmaps()->clear();
 
     sw.m = map();
+    sw.m.bind_world( &wr );
 
     // Reset all per-game runtime state to a clean slate (sets new_game = true,
     // resets ID counters, trackers, EOC queues, global variables, etc.).

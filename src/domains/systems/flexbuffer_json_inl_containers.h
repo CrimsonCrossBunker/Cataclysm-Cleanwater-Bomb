@@ -112,7 +112,17 @@ bool JsonValue::read( T &m, bool throw_on_error ) const
         m.clear();
         for( JsonMember jm : get_object() ) {
             using key_type = typename T::key_type;
-            key_type key = key_from_json_string<key_type>()( jm.name() );
+            key_type key = [&jm]() -> key_type {
+                if constexpr( !std::is_same_v<key_type, std::string> &&
+                              std::is_constructible_v<key_type, std::string_view> )
+                {
+                    return key_type( jm.name_view() );
+                } else
+                {
+                    return key_from_json_string<key_type>()( jm.name() );
+                }
+            }
+            ();
             typename T::mapped_type element;
             if( jm.read( element, throw_on_error ) ) {
                 m[ std::move( key ) ] = std::move( element );

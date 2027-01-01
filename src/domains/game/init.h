@@ -296,6 +296,21 @@ class DynamicDataLoader
             return finalized;
         }
 
+        static std::string compute_setup_options_signature(
+            const options_manager *opts, const WORLD *cur );
+        void record_reusable_setup_stamp( std::vector<mod_id> canonical_mods,
+                                          bool has_custom_world_mods,
+                                          std::string language,
+                                          std::string options_signature );
+        bool can_reuse_finalized_setup( const std::vector<mod_id> &canonical_mods,
+                                        bool has_custom_world_mods,
+                                        std::string_view language,
+                                        std::string_view options_signature ) const noexcept;
+        bool has_reusable_setup_stamp() const noexcept {
+            return finalized && reusable_setup_stamp_.valid;
+        }
+        void invalidate_reusable_setup_stamp() noexcept;
+
         /**
          * Get a possibly cached stream for deferred data loading. If the cached
          * stream is still in use by outside code, this returns a new stream to
@@ -329,6 +344,14 @@ class DynamicDataLoader
         static void run_consistency_batch_2();
         static void unload_gameplay_and_creature_data();
         const mod_manager *resolve_mod_manager( const mod_manager *explicit_mman = nullptr ) const noexcept;
+        struct reusable_setup_stamp {
+            bool valid = false;
+            bool has_custom_world_mods = false;
+            std::vector<mod_id> canonical_mods;
+            std::string language;
+            std::string options_signature;
+        };
+        reusable_setup_stamp reusable_setup_stamp_;
         options_manager *options_ = nullptr;
         const mod_manager *mod_manager_ = nullptr;
         const WORLD *bound_world_ = nullptr;

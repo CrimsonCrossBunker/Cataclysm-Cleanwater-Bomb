@@ -1,6 +1,8 @@
 #include "domains/savegame/savegame_internal.h"
 
+#include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -98,20 +100,76 @@ void mm_submap::serialize( JsonOut &jsout ) const
     jsout.end_array();
 }
 
-static std::string migrate_memorized_terrain( const std::string &ter_id )
+static ter_str_id migrate_memorized_terrain_id( const std::string_view ter_sv )
 {
-    if( auto it = ccb::internal::savegame_split::ter_migrations().find( ter_str_id( ter_id ) );
-        it != ccb::internal::savegame_split::ter_migrations().end() ) {
-        return it->second.first.str();
+    const ter_str_id tid( ter_sv );
+    const auto &migrations = ccb::internal::savegame_split::ter_migrations();
+    if( !migrations.empty() ) {
+        if( const auto it = migrations.find( tid ); it != migrations.end() ) {
+            return it->second.first;
+        }
     }
-    return ter_id;
+    return tid;
 }
 
 void mm_submap::deserialize( int version, const JsonArray &ja )
 {
+    if( version >= 1 ) {
+        const size_t num_runs = ja.size();
+        size_t tile_idx = 0;
+        constexpr size_t kSubmapTiles = static_cast<size_t>( SEEX ) * static_cast<size_t>( SEEY );
+        for( size_t run_i = 0; run_i < num_runs && tile_idx < kSubmapTiles; ++run_i ) {
+            const JsonArray ja_tile = ja.get_array( run_i );
+            const int run_len_raw = ja_tile.get_int( 0 );
+            if( run_len_raw <= 0 ) {
+                continue;
+            }
+            const size_t run_end =
+                std::min( kSubmapTiles, tile_idx + static_cast<size_t>( run_len_raw ) );
+            const size_t entry_sz = ja_tile.size();
+            const auto sym = static_cast<char32_t>( ja_tile.get_int( 1 ) );
+            const std::string_view ter_sv = ja_tile.get_string_view( 2 );
+            const int ter_sub = ja_tile.get_int( 3 );
+            const int ter_rot = ja_tile.get_int( 4 );
+            if( entry_sz <= 5 && sym == 0 && ter_sv.empty() && ter_sub == 0 && ter_rot == 0 ) {
+                tile_idx = run_end;
+                continue;
+            }
+
+            memorized_tile run_tile;
+            run_tile.symbol = sym;
+            run_tile.ter_id = migrate_memorized_terrain_id( ter_sv );
+            run_tile.ter_subtile = static_cast<int8_t>( ter_sub );
+            run_tile.ter_rotation = static_cast<int8_t>( ter_rot );
+            if( entry_sz > 5 ) {
+                const std::string_view dec_sv = ja_tile.get_string_view( 5 );
+                run_tile.dec_id.assign( dec_sv.data(), dec_sv.size() );
+                run_tile.dec_subtile = static_cast<int8_t>( ja_tile.get_int( 6 ) );
+                run_tile.dec_rotation = static_cast<int8_t>( ja_tile.get_int( 7 ) );
+                if( entry_sz > 8 ) {
+                    std::vector<vehicle_part_sprite> parts;
+                    ja_tile.read( 8, parts );
+                    run_tile.set_vehicle_parts( parts );
+                }
+            }
+            if( run_tile != mm_submap::default_tile ) {
+                if( tiles.empty() ) {
+                    tiles.reserve( kSubmapTiles );
+                    tiles.resize( kSubmapTiles, default_tile );
+                }
+                std::fill( tiles.begin() + static_cast<std::ptrdiff_t>( tile_idx ),
+                           tiles.begin() + static_cast<std::ptrdiff_t>( run_end ), run_tile );
+                dirty = true;
+                ++dirty_rev;
+            }
+            tile_idx = run_end;
+        }
+        return;
+    }
+
     size_t submap_array_idx = 0;
 
-    // Uses RLE for compression.
+    // Legacy version 0 fallback (remove after 0.H comes out).
     memorized_tile tile;
     size_t remaining = 0;
 
@@ -121,58 +179,33 @@ void mm_submap::deserialize( int version, const JsonArray &ja )
                 remaining -= 1;
             } else {
                 const JsonArray ja_tile = ja.get_array( submap_array_idx++ );
-                if( version < 1 ) { // legacy, remove after 0.H comes out
-                    std::string id = ja_tile.get_string( 0 );
-                    if( string_starts_with( id, "t_" ) ) {
-                        tile.set_ter_id( migrate_memorized_terrain( id ) );
-                        tile.set_ter_subtile( ja_tile.get_int( 1 ) );
-                        tile.set_ter_rotation( ja_tile.get_int( 2 ) );
-                        tile.set_dec_id( "" );
-                        tile.set_dec_subtile( 0 );
-                        tile.set_dec_rotation( 0 );
-                    } else {
-                        tile.set_ter_id( "" );
-                        tile.set_ter_subtile( 0 );
-                        tile.set_ter_rotation( 0 );
-                        tile.set_dec_id( std::move( id ) );
-                        tile.set_dec_subtile( ja_tile.get_int( 1 ) );
-                        const int legacy_rotation = ja_tile.get_int( 2 );
-                        if( string_starts_with( tile.dec_id, "vp_" ) ) {
-                            // legacy vehicle rotation needs to be converted from 0-360 degrees
-                            // to 0-3 tileset rotation
-                            const units::angle legacy_angle = units::from_degrees( legacy_rotation );
-                            tile.set_dec_rotation( angle_to_dir4( legacy_angle - 270_degrees ) );
-                        } else {
-                            tile.set_dec_rotation( legacy_rotation );
-                        }
-                    }
-                    tile.symbol = ja_tile.get_int( 3 );
-                    if( ja_tile.size() > 4 ) {
-                        remaining = ja_tile.get_int( 4 ) - 1;
-                    }
+                std::string id = ja_tile.get_string( 0 );
+                if( string_starts_with( id, "t_" ) ) {
+                    tile.ter_id = migrate_memorized_terrain_id( id );
+                    tile.set_ter_subtile( ja_tile.get_int( 1 ) );
+                    tile.set_ter_rotation( ja_tile.get_int( 2 ) );
+                    tile.set_dec_id( "" );
+                    tile.set_dec_subtile( 0 );
+                    tile.set_dec_rotation( 0 );
                 } else {
-                    remaining = ja_tile.get_int( 0 ) - 1;
-                    tile.symbol = ja_tile.get_int( 1 );
-                    tile.set_ter_id( migrate_memorized_terrain( ja_tile.get_string( 2 ) ) );
-                    tile.ter_subtile = ja_tile.get_int( 3 );
-                    tile.ter_rotation = ja_tile.get_int( 4 );
-                    if( ja_tile.size() > 5 ) {
-                        tile.set_dec_id( ja_tile.get_string( 5 ) );
-                        tile.dec_subtile = ja_tile.get_int( 6 );
-                        tile.dec_rotation = ja_tile.get_int( 7 );
-                        if( ja_tile.size() > 8 ) {
-                            std::vector<vehicle_part_sprite> parts;
-                            ja_tile.read( 8, parts );
-                            tile.set_vehicle_parts( parts );
-                        }
+                    tile.set_ter_id( "" );
+                    tile.set_ter_subtile( 0 );
+                    tile.set_ter_rotation( 0 );
+                    tile.set_dec_id( id );
+                    tile.set_dec_subtile( ja_tile.get_int( 1 ) );
+                    const int legacy_rotation = ja_tile.get_int( 2 );
+                    if( string_starts_with( tile.dec_id, "vp_" ) ) {
+                        const units::angle legacy_angle = units::from_degrees( legacy_rotation );
+                        tile.set_dec_rotation( angle_to_dir4( legacy_angle - 270_degrees ) );
                     } else {
-                        tile.set_dec_id( "" );
-                        tile.dec_subtile = 0;
-                        tile.dec_rotation = 0;
+                        tile.set_dec_rotation( legacy_rotation );
                     }
                 }
+                tile.symbol = ja_tile.get_int( 3 );
+                if( ja_tile.size() > 4 ) {
+                    remaining = ja_tile.get_int( 4 ) - 1;
+                }
             }
-            // Try to avoid assigning to save up on memory
             if( tile != mm_submap::default_tile ) {
                 set_tile( point_sm_ms( x, y ), tile );
             }

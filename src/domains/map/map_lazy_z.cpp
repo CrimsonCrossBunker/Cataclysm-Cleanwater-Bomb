@@ -407,7 +407,7 @@ bool restore_saved_omt_missing_levels_without_mapgen(
             for( int gy = 0; gy <= 1; ++gy ) {
                 const tripoint_abs_sm sm_pos = level_base + point_rel_sm{ gx, gy };
                 if( mb.get_submap_if_loaded( sm_pos ) == nullptr ) {
-                    mb.generate_uniform( sm_pos, final_ter );
+                    mb.generate_uniform_known_missing( sm_pos, final_ter );
                 }
             }
         }

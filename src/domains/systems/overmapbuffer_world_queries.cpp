@@ -14,6 +14,7 @@
 #include "domains/camp/basecamp.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_id.h"
 #include "domains/worldgen/city.h"
@@ -73,15 +74,28 @@ std::vector<overmap *> overmapbuffer::get_overmaps_near( const point_abs_sm &p,
     const point_abs_om start = project_to<coords::om>( p + point( -radius, -radius ) );
     const point_abs_om end = project_to<coords::om>( p + point( radius, radius ) );
     const point_rel_om offset = end - start;
+    const size_t total_candidates =
+        static_cast<size_t>( offset.x() + 1 ) * static_cast<size_t>( offset.y() + 1 );
 
-    std::vector<overmap *> result;
-    result.reserve( static_cast<size_t>( offset.x() + 1 ) * static_cast<size_t>( offset.y() + 1 ) );
-
+    std::vector<point_abs_om> candidates;
+    candidates.reserve( total_candidates );
     for( int x = start.x(); x <= end.x(); ++x ) {
         for( int y = start.y(); y <= end.y(); ++y ) {
-            if( overmap *existing_om = get_existing( point_abs_om( x, y ) ) ) {
-                result.emplace_back( existing_om );
-            }
+            candidates.emplace_back( x, y );
+        }
+    }
+    if( candidates.size() >= 2U ) {
+        preload_existing_overmaps_batch( candidates );
+    }
+    on_out_of_scope clear_preloaded( [this]() {
+        clear_preloaded_overmaps();
+    } );
+
+    std::vector<overmap *> result;
+    result.reserve( total_candidates );
+    for( const point_abs_om &om_pos : candidates ) {
+        if( overmap *existing_om = get_existing( om_pos ) ) {
+            result.emplace_back( existing_om );
         }
     }
 

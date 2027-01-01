@@ -16,6 +16,7 @@
 
 #include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
+#include "domains/savegame/savegame_overmap_internal.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/json.h"
 #include "sim/world/opaque_sync.h"
@@ -89,73 +90,6 @@ bool can_skip_clean_ter_async( const overmap &om,
     om.compute_dynamic_digest( dyn_hash, dyn_size );
     return dyn_hash == cache.last_saved_dynamic_hash &&
            dyn_size == cache.last_saved_dynamic_size;
-}
-
-void mark_loaded_view_clean_state(
-    const overmap &om,
-    const ccb::domains::savegame::async_save_writer *const writer,
-    const cata_path &plr_path )
-{
-    overmap_save_cache &cache = om.save_cache();
-    if( cache.loaded_view_had_migrations || cache.last_loaded_view_version != savegame_version ) {
-        return;
-    }
-    cache.clean_loaded_view_on_disk = true;
-    cache.last_saved_view_path = plr_path.get_unrelative_path();
-    cache.last_saved_view_failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
-}
-
-void mark_loaded_overmap_clean_state(
-    const overmap &om,
-    const ccb::domains::savegame::async_save_writer *const writer,
-    const cata_path &loaded_ter_path )
-{
-    overmap_save_cache &cache = om.save_cache();
-    if( cache.loaded_had_migrations || cache.last_loaded_save_version != savegame_version ) {
-        return;
-    }
-    cache.clean_loaded_ter_on_disk = true;
-    cache.clean_loaded_horde_version = om.hordes.mutation_version();
-    cache.last_saved_ter_path = loaded_ter_path.get_unrelative_path();
-    cache.last_saved_ter_failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
-    std::uint64_t dyn_hash = 0;
-    std::size_t dyn_size = 0;
-    om.compute_dynamic_digest( dyn_hash, dyn_size );
-    cache.has_saved_dynamic_hash = true;
-    cache.last_saved_dynamic_hash = dyn_hash;
-    cache.last_saved_dynamic_size = dyn_size;
-    cache.last_saved_static_version = cache.static_sections_version;
-}
-
-enum class overmap_load_source {
-    missing,
-    from_disk,
-    from_pending,
-};
-
-template<typename Callback>
-overmap_load_source load_pending_or_read_file(
-    ccb::domains::savegame::async_save_writer *const writer,
-    const cata_path &file_path, Callback &&cb )
-{
-    if( writer != nullptr ) {
-        std::shared_ptr<const std::string> pending;
-        const ccb::domains::savegame::pending_lookup_status pstatus =
-            writer->lookup_pending( file_path.get_unrelative_path(), {}, pending );
-        if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-            std::istringstream is{ *pending };
-            cb( is, /*from_pending=*/true );
-            return overmap_load_source::from_pending;
-        }
-        if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
-            return overmap_load_source::missing;
-        }
-    }
-    const bool read_ok = read_from_file_optional(
-    file_path, [&]( std::istream & is ) {
-        cb( is, /*from_pending=*/false );
-    } );
-    return read_ok ? overmap_load_source::from_disk : overmap_load_source::missing;
 }
 
 [[nodiscard]] bool enqueue_overmap_async_payloads(
@@ -479,107 +413,6 @@ void execute_overmap_assemble_phase(
 }
 
 } // namespace
-
-void overmap::open( overmap_special_batch &enabled_specials )
-{
-    ccb::domains::savegame::async_save_writer *const writer =
-        ccb::domains::savegame::find_async_save_writer( world() );
-    const cata_path plrfilename = overmapbuffer::player_filename( world(), loc );
-    auto load_view = [this, writer, &plrfilename]() {
-        const overmap_load_source src = load_pending_or_read_file(
-                                            writer, plrfilename,
-        [this, &plrfilename]( std::istream & is, const bool from_pending ) {
-            if( from_pending ) {
-                unserialize_view( is );
-            } else {
-                unserialize_view( plrfilename, is );
-            }
-        } );
-        if( src == overmap_load_source::from_disk ) {
-            mark_loaded_view_clean_state( *this, writer, plrfilename );
-        } else if( src == overmap_load_source::from_pending ) {
-            overmap_save_cache &cache = save_cache();
-            cache.clean_loaded_view_on_disk = false;
-            cache.view_dirty = true;
-        }
-    };
-
-    if( overmap_compression_enabled( *this ) ) {
-        assure_dir_exist( PATH_INFO::current_dimension_save_path( world() ) /
-                          zzip_overmap_directory );
-        const std::string terfilename = overmapbuffer::terrain_filename( loc );
-        const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
-        const cata_path zzip_path = PATH_INFO::current_dimension_save_path( world() ) /
-                                    zzip_overmap_directory / terfilename_path + zzip_suffix;
-        bool loaded_from_pending = false;
-        if( writer != nullptr ) {
-            std::shared_ptr<const std::string> pending_ter;
-            const ccb::domains::savegame::pending_lookup_status pstatus =
-                writer->lookup_pending( zzip_path.get_unrelative_path(), terfilename_path, pending_ter );
-            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-                std::istringstream is{ *pending_ter };
-                unserialize( is );
-                loaded_from_pending = true;
-            } else if( pstatus != ccb::domains::savegame::pending_lookup_status::pending_delete &&
-                       writer->has_pending_path( zzip_path.get_unrelative_path() ) ) {
-                if( !writer->flush_path( zzip_path.get_unrelative_path() ) ) {
-                    debugmsg( "Failed to flush pending overmap archive %s before opening",
-                              zzip_path.get_unrelative_path().generic_u8string() );
-                }
-            }
-        }
-        if( loaded_from_pending ) {
-            save_cache().clean_loaded_ter_on_disk = false;
-            load_view();
-            return;
-        }
-        if( file_exist( zzip_path ) ) {
-            std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                                ( PATH_INFO::world_base_save_path( world() ) / "overmaps.dict" ).get_unrelative_path()
-                                              );
-
-            if( z && read_from_zzip_optional( *z, terfilename_path, [this]( std::string_view sv ) {
-            std::istringstream is{ std::string( sv ) };
-            unserialize( is );
-            } ) ) {
-                mark_loaded_overmap_clean_state( *this, writer, zzip_path );
-                load_view();
-                return;
-            }
-        }
-    } else {
-        const cata_path terfilename = PATH_INFO::current_dimension_save_path( world() ) /
-                                      overmapbuffer::terrain_filename( loc );
-
-        const overmap_load_source src = load_pending_or_read_file(
-                                            writer, terfilename,
-        [this, &terfilename]( std::istream & is, const bool from_pending ) {
-            if( from_pending ) {
-                unserialize( is );
-            } else {
-                unserialize( terfilename, is );
-            }
-        } );
-        if( src != overmap_load_source::missing ) {
-            if( src == overmap_load_source::from_disk ) {
-                mark_loaded_overmap_clean_state( *this, writer, terfilename );
-            } else {
-                save_cache().clean_loaded_ter_on_disk = false;
-            }
-            load_view();
-            return;
-        }
-    }
-
-    // pointers look like (north, south, west, east)
-    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
-    std::vector<const overmap *> neighbors;
-    neighbors.reserve( four_adjacent_offsets.size() );
-    for( const point &adjacent : four_adjacent_offsets ) {
-        neighbors.emplace_back( omb != nullptr ? omb->get_existing( loc + adjacent ) : nullptr );
-    }
-    generate( neighbors, enabled_specials );
-}
 
 // Note: this may throw io errors from std::ofstream
 void overmap::save( const bool async_io ) const

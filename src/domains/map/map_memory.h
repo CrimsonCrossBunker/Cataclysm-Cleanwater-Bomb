@@ -244,6 +244,10 @@ class map_memory
         /** Find, load or allocate a submap. @returns the submap. */
         shared_ptr_fast<mm_submap> fetch_submap( const tripoint_abs_sm &sm_pos,
                 std::shared_ptr<zzip_stack> &reader, const ccb::sim::WorldRuntime *world );
+        /** Preload and deserialize all unloaded regions intersecting [sm_min, sm_max] in parallel. */
+        void preload_regions_batch( const tripoint_abs_sm &sm_min, const tripoint_abs_sm &sm_max,
+                                    std::shared_ptr<zzip_stack> &reader,
+                                    const ccb::sim::WorldRuntime *world );
         /** Find submap amongst the loaded submaps. @returns nullptr if failed. */
         shared_ptr_fast<mm_submap> find_submap( const tripoint_abs_sm &sm_pos );
         /** Load submap from disk. @returns nullptr if failed. */

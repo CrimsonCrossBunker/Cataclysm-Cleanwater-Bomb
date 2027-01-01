@@ -645,7 +645,80 @@ bool reload_active_mods( std::string &error )
         }
     }
     hot_swap_active_runtimes( replacement, reload_world );
+    stash_baseline_states_if_active( s );
     loader_detail::replace_runtime_states( s.active_states, std::move( s.prepared_states ) );
+    ++s.generation_counter;
+    s.prepared_states.clear();
+    s.candidate_is_prepared = false;
+    s.candidate_content_is_applied = false;
+    s.candidate_content_is_finalized = false;
+    error.clear();
+    return true;
+}
+
+bool reset_active_mods_for_world_setup( ccb::sim::WorldRuntime *const world, std::string &error )
+{
+    loader_detail::loader_session_state &s = loader_detail::session_state();
+    if( s.script_reload_in_progress ) {
+        error = "Lua script reload is already in progress; retry after it returns";
+        return false;
+    }
+    if( s.active_states.empty() ) {
+        clear_active_runtimes();
+        set_active_runtimes( {}, world );
+        error.clear();
+        return true;
+    }
+
+    std::ostringstream active_fingerprint;
+    std::vector<mod_source> sources;
+    sources.reserve( s.active_states.size() );
+    for( const loader_detail::runtime_state &state : s.active_states ) {
+        lua_Debug frame;
+        if( lua_getstack( state.lua->lua_state(), 0, &frame ) != 0 ) {
+            error = "Lua code is still executing for Mod '" + state.id +
+                    "'; retry world setup after it returns";
+            return false;
+        }
+        active_fingerprint << state.id.size() << ':' << state.id << ':'
+                           << runtime_fingerprint( state.platform ) << ';';
+        sources.push_back( { state.id, state.root, state.entry, state.type } );
+    }
+
+    const restore_on_out_of_scope<bool> restore_reload_flag( s.script_reload_in_progress );
+    s.script_reload_in_progress = true;
+    if( !prepare_mods( sources, error, *s.active_states.front().selected_mod_ids ) ) {
+        return false;
+    }
+    if( prepared_content_fingerprint() != active_fingerprint.str() ) {
+        discard_prepared_mods();
+        error = "requires_full_data_reload: Lua-first static content changed";
+        return false;
+    }
+
+    for( std::size_t i = 0; i < s.prepared_states.size() && i < s.active_states.size(); ++i ) {
+        const std::shared_ptr<runtime> &old_rt = s.active_states[i].platform;
+        const std::shared_ptr<runtime> &new_rt = s.prepared_states[i].platform;
+        if( old_rt && new_rt && old_rt->mod_id == new_rt->mod_id &&
+            !detail::is_protected_test_baseline_runtime( old_rt ) ) {
+            new_rt->tileset_registry_generation = old_rt->tileset_registry_generation;
+            old_rt->tileset_registry_generation.reset();
+        }
+    }
+    for( const loader_detail::runtime_state &state : s.prepared_states ) {
+        seal_runtime_content( state.platform );
+    }
+    clear_active_runtimes();
+    stash_baseline_states_if_active( s );
+    loader_detail::replace_runtime_states( s.active_states, std::move( s.prepared_states ) );
+    std::vector<std::shared_ptr<runtime>> active;
+    active.reserve( s.active_states.size() );
+    for( const loader_detail::runtime_state &state : s.active_states ) {
+        if( state.type == mod_source_type::mod ) {
+            active.push_back( state.platform );
+        }
+    }
+    set_active_runtimes( active, world );
     ++s.generation_counter;
     s.prepared_states.clear();
     s.candidate_is_prepared = false;

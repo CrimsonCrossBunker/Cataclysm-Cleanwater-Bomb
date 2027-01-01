@@ -270,6 +270,62 @@ size_t chkversion( std::istream &fin )
     }
     return static_cast<size_t>( position );
 }
+
+size_t chkversion_buffer( const std::string_view buf )
+{
+    if( buf.empty() || buf.front() != '#' ) {
+        return 0;
+    }
+    const size_t nl = buf.find( '\n' );
+    std::string_view line = nl == std::string_view::npos ? buf : buf.substr( 0, nl );
+    if( !line.empty() && line.back() == '\r' ) {
+        line.remove_suffix( 1 );
+    }
+    const auto is_ws = []( const char c ) noexcept {
+        return c == ' ' || c == '\t' || c == '\r';
+    };
+    size_t pos = 0;
+    while( pos < line.size() && is_ws( line[pos] ) ) {
+        ++pos;
+    }
+    while( pos < line.size() && !is_ws( line[pos] ) ) {
+        ++pos;
+    }
+    while( pos < line.size() && is_ws( line[pos] ) ) {
+        ++pos;
+    }
+    const size_t ver_kw_start = pos;
+    while( pos < line.size() && !is_ws( line[pos] ) ) {
+        ++pos;
+    }
+    const std::string_view tmpver = line.substr( ver_kw_start, pos - ver_kw_start );
+    while( pos < line.size() && is_ws( line[pos] ) ) {
+        ++pos;
+    }
+    if( tmpver == "version" && pos < line.size() ) {
+        bool neg = false;
+        if( line[pos] == '-' || line[pos] == '+' ) {
+            neg = ( line[pos] == '-' );
+            ++pos;
+        }
+        int savedver = 0;
+        bool any_digit = false;
+        while( pos < line.size() && line[pos] >= '0' && line[pos] <= '9' ) {
+            any_digit = true;
+            savedver = savedver * 10 + ( line[pos] - '0' );
+            ++pos;
+        }
+        if( any_digit ) {
+            if( neg ) {
+                savedver = -savedver;
+            }
+            if( savedver != -1 ) {
+                savegame_loading_version = savedver;
+            }
+        }
+    }
+    return nl == std::string_view::npos ? buf.size() : ( nl + 1 );
+}
 } // namespace savegame_detail
 
 /*
@@ -435,8 +491,11 @@ void unserialize( ccb::sim::WorldRuntime &wr, std::istream &fin, const cata_path
 void unserialize( ccb::sim::WorldRuntime &wr, std::string fin )
 {
     try {
-        JsonObject data = json_loader::from_string( std::move( fin ) );
-        savegame_loading_version = data.get_int( "savegame_loading_version" );
+        const size_t json_file_offset = savegame_detail::chkversion_buffer( fin );
+        JsonObject data = json_loader::from_string_at_offset( std::move( fin ), json_file_offset );
+        if( data.has_member( "savegame_loading_version" ) ) {
+            data.read( "savegame_loading_version", savegame_loading_version );
+        }
         unserialize_impl( wr, data );
     } catch( const std::exception & ) {
         wr.transient_state().save_loading_failed = true;

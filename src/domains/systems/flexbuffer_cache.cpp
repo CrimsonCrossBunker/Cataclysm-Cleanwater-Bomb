@@ -19,9 +19,13 @@
 #include <vector>
 
 #include <flatbuffers/flexbuffers.h>
-#include <flatbuffers/idl.h>
+
+#if !defined(_WIN32)
+    #include <sys/stat.h>
+#endif
 
 #include "domains/systems/cata_utility.h"
+#include "domains/systems/fast_flexbuffer_parser.h"
 #include "domains/systems/filesystem.h"
 #include "domains/game/init.h"
 #include "domains/systems/json.h"
@@ -33,19 +37,43 @@
 namespace
 {
 
-void try_find_and_throw_json_error( TextJsonValue &jv )
+bool stat_source_file_fast( const std::filesystem::path &disk_path,
+                            std::uint64_t &size_out,
+                            std::int64_t &mtime_ms_out )
 {
-    if( jv.test_object() ) {
-        TextJsonObject jo = jv.get_object();
-        for( TextJsonMember jm : jo ) {
-            try_find_and_throw_json_error( jm );
-        }
-    } else if( jv.test_array() ) {
-        TextJsonArray ja = jv.get_array();
-        for( TextJsonValue jav : ja ) {
-            try_find_and_throw_json_error( jav );
-        }
+#if !defined(_WIN32)
+    struct stat st {};
+    if( ::stat( disk_path.c_str(), &st ) != 0 || !S_ISREG( st.st_mode ) ) {
+        return false;
     }
+    size_out = static_cast<std::uint64_t>( st.st_size );
+#if defined(__APPLE__)
+    const std::int64_t sec = static_cast<std::int64_t>( st.st_mtimespec.tv_sec );
+    const std::int64_t nsec = static_cast<std::int64_t>( st.st_mtimespec.tv_nsec );
+#else
+    const std::int64_t sec = static_cast<std::int64_t>( st.st_mtim.tv_sec );
+    const std::int64_t nsec = static_cast<std::int64_t>( st.st_mtim.tv_nsec );
+#endif
+    mtime_ms_out = sec * 1000LL + nsec / 1000000LL;
+    return true;
+#else
+    std::error_code ec;
+    if( !std::filesystem::is_regular_file( disk_path, ec ) || ec ) {
+        return false;
+    }
+    const std::uintmax_t raw_size = std::filesystem::file_size( disk_path, ec );
+    const std::filesystem::file_time_type raw_mtime =
+        ec ? std::filesystem::file_time_type{} :
+        std::filesystem::last_write_time( disk_path, ec );
+    if( ec ) {
+        return false;
+    }
+    size_out = static_cast<std::uint64_t>( raw_size );
+    mtime_ms_out = static_cast<std::int64_t>(
+                       std::chrono::duration_cast<std::chrono::milliseconds>(
+                           raw_mtime.time_since_epoch() ).count() );
+    return true;
+#endif
 }
 
 std::filesystem::file_time_type get_file_mtime_millis( const std::filesystem::path &path,
@@ -59,78 +87,6 @@ std::filesystem::file_time_type get_file_mtime_millis( const std::filesystem::pa
     ret = std::filesystem::file_time_type( std::chrono::milliseconds(
             std::chrono::duration_cast<std::chrono::milliseconds>( ret.time_since_epoch() ).count() ) );
     return ret;
-}
-
-std::vector<uint8_t> parse_json_to_flexbuffer_(
-    const char *buffer,
-    const char *source_filename_opt ) noexcept( false )
-{
-    flatbuffers::IDLOptions opts;
-    opts.strict_json = true;
-    opts.use_flexbuffers = true;
-    opts.no_warnings = true;
-    flatbuffers::Parser parser{ opts };
-    flexbuffers::Builder fbb;
-
-    if( !parser.ParseFlexBuffer( buffer, source_filename_opt, &fbb ) ) {
-        std::istringstream is{ buffer };
-        TextJsonIn jsin{ is, source_filename_opt ? source_filename_opt : "<unknown source file>" };
-
-        if( fbb.HasDuplicateKeys() ) {
-            // The error from the parser isn't very informative. TextJsonObject can detect the
-            // condition but we have to deep scan to find it.
-            TextJsonValue jv = jsin.get_value();
-            try_find_and_throw_json_error( jv );
-            // If we didn't find and throw it, reset the stream.
-            is.seekg( 0, std::ios_base::beg );
-        }
-
-        size_t line = 0;
-        size_t col = 0;
-        size_t error_offset = 0;
-        if( ( error_offset = parser.error_.find( "EOF:" ) ) == std::string::npos ) {
-            // Try to extract line and col to position TextJsonIn at an appropriate location.
-            // %n modifier returns number of characters consumed by sscanf to skip the text
-            // in the error that the flexbuffer parser returns, because TextJsonIn will add it.
-            // Format is "(filename:)?(EOF:|line:col:) message"
-            // But filename might be C:something
-            int scanned_chars = 0;
-            // NOLINTNEXTLINE(cert-err34-c,bugprone-unchecked-string-to-number-conversion)
-            if( sscanf( parser.error_.c_str(), "%*[^:]:%*[^:]:%zu:%zu: %n", &line, &col,
-                        &scanned_chars ) != 2 &&
-                // NOLINTNEXTLINE(cert-err34-c,bugprone-unchecked-string-to-number-conversion)
-                sscanf( parser.error_.c_str(), "%*[^:]:%zu:%zu: %n", &line, &col, &scanned_chars ) != 2 &&
-                // NOLINTNEXTLINE(cert-err34-c,bugprone-unchecked-string-to-number-conversion)
-                sscanf( parser.error_.c_str(), "%zu:%zu: %n", &line, &col, &scanned_chars ) != 2 ) {
-                line = 0;
-                col = 0;
-            }
-            error_offset = scanned_chars;
-        } else {
-            error_offset += 5; // skip "EOF: " because find returns the offset of the start.
-        }
-
-        constexpr const char *kErrorPrefix = "error: ";
-        if( strncmp( parser.error_.c_str() + error_offset, kErrorPrefix, strlen( kErrorPrefix ) ) == 0 ) {
-            error_offset += strlen( kErrorPrefix );
-        }
-
-        if( line != 0 ) {
-            // Lines are 1 indexed.
-            while( line > 1 ) {
-                is.ignore( std::numeric_limits<std::streamsize>::max(), '\n' );
-                --line;
-            }
-        } else {
-            // Seek to end.
-            is.seekg( 0, std::ios_base::end );
-            // Force EOF state
-            is.peek();
-        }
-        jsin.error( col ? col - 1 : 0, parser.error_.substr( error_offset ) );
-    }
-
-    return std::move( fbb ).GetBuffer();
 }
 
 } // namespace
@@ -237,9 +193,11 @@ struct file_flexbuffer : parsed_flexbuffer {
 namespace
 {
 struct string_flexbuffer : parsed_flexbuffer {
-        string_flexbuffer( std::shared_ptr<flexbuffer_storage> &&storage, std::string &&source )
+        string_flexbuffer( std::shared_ptr<flexbuffer_storage> &&storage, std::string &&source,
+                           size_t offset = 0 )
             : parsed_flexbuffer{ std::move( storage ) },
-              source_{ std::move( source ) } {}
+              source_{ std::move( source ) },
+              offset_{ offset } {}
 
         ~string_flexbuffer() override = default;
 
@@ -250,7 +208,11 @@ struct string_flexbuffer : parsed_flexbuffer {
         std::unique_ptr<std::istream> get_source_stream() const override {
             // This makes a copy but it should only be called in error conditions, and
             // strings parsed to json at runtime tend to be short anyway.
-            return std::make_unique<std::istringstream>( source_ );
+            auto stream = std::make_unique<std::istringstream>( source_ );
+            if( offset_ > 0 ) {
+                stream->seekg( static_cast<std::streamoff>( offset_ ) );
+            }
+            return stream;
         }
 
         std::filesystem::path get_source_path() const noexcept override {
@@ -259,6 +221,7 @@ struct string_flexbuffer : parsed_flexbuffer {
 
     private:
         std::string source_;
+        size_t offset_ = 0;
 };
 
 struct owned_buffer_flexbuffer : parsed_flexbuffer {
@@ -466,9 +429,63 @@ class flexbuffer_disk_cache
             }
 
             fb.close();
-            cached_flexbuffers_[json_source_path_string] = disk_cache_entry{ flexbuffer_path, mtime };
+            cached_flexbuffers_[lexically_normal_json_source_path.lexically_relative(
+                                    root_path_ ).lexically_normal().u8string()] =
+                                        disk_cache_entry{ flexbuffer_path, mtime };
 
             return true;
+        }
+
+        void prepare_parallel_item( flexbuffer_parallel_item &item ) const {
+            const std::filesystem::path rel_path =
+                item.lexically_normal_json_path.lexically_relative( root_path_ ).lexically_normal();
+            item.root_relative_key = rel_path.u8string();
+            item.cache_parent_dir = ( cache_path_ / rel_path ).remove_filename();
+            const auto it = cached_flexbuffers_.find( item.root_relative_key );
+            if( it != cached_flexbuffers_.end() ) {
+                item.has_existing = true;
+                item.existing_fb_path = it->second.flexbuffer_path;
+                item.existing_mtime_ms =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        it->second.mtime.time_since_epoch() ).count();
+            }
+        }
+
+        void commit_parallel_item( const flexbuffer_parallel_item &item ) {
+            if( item.stale_cache_entry ) {
+                const auto disk_entry = cached_flexbuffers_.find( item.root_relative_key );
+                if( disk_entry != cached_flexbuffers_.end() ) {
+#ifndef NO_STALE_DATA_WARN
+                    const std::filesystem::path rel_path =
+                        std::filesystem::u8path( item.root_relative_key );
+                    const bool stale_game_data =
+                        !rel_path.empty() &&
+                        *rel_path.begin() != std::filesystem::u8path( "config" ) &&
+                        *rel_path.begin() != std::filesystem::u8path( "achievements" ) &&
+                        *rel_path.begin() != std::filesystem::u8path( "templates" );
+                    if( stale_game_data ) {
+                        if( options_manager::get_option<bool>(
+                                DynamicDataLoader::get_instance().options(),
+                                "WARN_ON_MODIFIED" ) ) {
+                            debugmsg( "Stale game data detected at %s, did you overwrite old files?  When updating the game you must install to a fresh folder, overwriting old files will cause errors.",
+                                      disk_entry->first );
+                        } else {
+                            DebugLog( D_WARNING, D_MAIN )
+                                    << "Stale game data detected (error disabled by user): "
+                                    << disk_entry->first;
+                        }
+                    }
+#endif
+                    remove_file( disk_entry->second.flexbuffer_path.u8string() );
+                    cached_flexbuffers_.erase( disk_entry );
+                }
+            }
+            if( item.wrote_new_fb ) {
+                const std::filesystem::file_time_type mtime(
+                    std::chrono::milliseconds( item.existing_mtime_ms ) );
+                cached_flexbuffers_[item.root_relative_key] =
+                    disk_cache_entry{ item.new_fb_write_path, mtime };
+            }
         }
 
     private:
@@ -510,16 +527,9 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse( std::filesystem::pat
         throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
     }
     const char *json_text = reinterpret_cast<const char *>( json_source->base() ) + offset;
-
-    // ParseFlexBuffer() takes a C string with no length parameter and relies on a '\0'
-    // terminator, which a read-only mmap view does not provide. The OS only zero-fills the
-    // unused tail of the last mapped page, so a file whose size is an exact multiple of the
-    // page size (4096 on Windows/x86) has no readable terminator and the parser runs off the
-    // end of the mapping, crashing in flatbuffers::Parser::Next. Copying into a std::string
-    // guarantees the terminator; the copy happens once per parsed file, not per read.
-    std::string json_source_copy( json_text, json_source->len() - offset );
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_source_copy.c_str(),
-                              json_source_path_string.c_str() );
+    const size_t json_len = json_source->len() - offset;
+    std::vector<uint8_t> fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                                  json_text, json_len, nullptr, json_source_path_string.c_str() );
 
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
 
@@ -555,18 +565,30 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_and_cache(
     }
 
     std::string json_source_path_string = lexically_normal_json_source_path.generic_u8string();
-    std::optional<std::string> json_file_contents = read_whole_file(
-                lexically_normal_json_source_path );
-    if( !json_file_contents.has_value() || json_file_contents->empty() ) {
-        throw std::runtime_error( "Failed to read " + json_source_path_string );
+    std::vector<uint8_t> fb;
+    if( std::shared_ptr<const mmap_file> mapped = mmap_file::map_file(
+                lexically_normal_json_source_path ) ) {
+        if( offset >= mapped->len() ) {
+            throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
+        }
+        const char *json_text = reinterpret_cast<const char *>( mapped->base() ) + offset;
+        fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                 json_text, mapped->len() - offset, nullptr, json_source_path_string.c_str() );
+    } else {
+        std::optional<std::string> json_file_contents = read_whole_file(
+                    lexically_normal_json_source_path );
+        if( !json_file_contents.has_value() || json_file_contents->empty() ) {
+            throw std::runtime_error( "Failed to read " + json_source_path_string );
+        }
+        std::string &json_source = *json_file_contents;
+        if( offset >= json_source.size() ) {
+            throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
+        }
+        const char *json_text = json_source.c_str() + offset;
+        fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                 json_text, json_source.size() - offset, json_text,
+                 json_source_path_string.c_str() );
     }
-    std::string &json_source = *json_file_contents;
-
-    if( offset >= json_source.size() ) {
-        throw std::runtime_error( "JSON offset is outside " + json_source_path_string );
-    }
-    const char *json_text = reinterpret_cast<const char *>( json_source.c_str() ) + offset;
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_text, json_source_path_string.c_str() );
 
     if( disk_cache_ && offset == 0 ) {
         disk_cache_->save_to_disk( lexically_normal_json_source_path, fb );
@@ -586,11 +608,113 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_and_cache(
             mtime, offset );
 }
 
+void flexbuffer_cache::prepare_parallel_item( flexbuffer_parallel_item &item ) const
+{
+    if( disk_cache_ ) {
+        disk_cache_->prepare_parallel_item( item );
+    }
+}
+
+void flexbuffer_cache::execute_parallel_item( flexbuffer_parallel_item &item ) noexcept
+{
+    try {
+        item.stat_ok = stat_source_file_fast( item.disk_path, item.file_size, item.file_mtime_ms );
+        if( !item.stat_ok ) {
+            throw JsonError( item.lexically_normal_json_path.generic_u8string() +
+                             " does not exist." );
+        }
+        std::error_code mtime_ec;
+        const std::filesystem::file_time_type mtime =
+            get_file_mtime_millis( item.disk_path, mtime_ec );
+        const std::int64_t fs_mtime_ms =
+            mtime_ec ? item.file_mtime_ms :
+            static_cast<std::int64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    mtime.time_since_epoch() ).count() );
+        if( item.has_existing ) {
+            if( !mtime_ec && item.existing_mtime_ms == fs_mtime_ms ) {
+                if( std::shared_ptr<const mmap_file> mmap_handle =
+                        mmap_file::map_file( item.existing_fb_path ) ) {
+                    auto storage = std::make_shared<flexbuffer_mmap_storage>( mmap_handle );
+                    item.parsed = std::make_shared<file_flexbuffer>(
+                                      std::move( storage ),
+                                      std::filesystem::path( item.lexically_normal_json_path ),
+                                      mtime, 0 );
+                    return;
+                }
+            } else {
+                item.stale_cache_entry = true;
+            }
+        }
+
+        const std::string src_str = item.lexically_normal_json_path.generic_u8string();
+        std::vector<uint8_t> fb;
+        if( std::shared_ptr<const mmap_file> mapped =
+                mmap_file::map_file( item.disk_path ) ) {
+            const char *json_text = reinterpret_cast<const char *>( mapped->base() );
+            fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                     json_text, mapped->len(), nullptr, src_str.c_str() );
+        } else {
+            std::optional<std::string> contents = read_whole_file( item.disk_path );
+            if( !contents.has_value() || contents->empty() ) {
+                throw std::runtime_error( "Failed to read " + src_str );
+            }
+            fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                     contents->c_str(), contents->size(), contents->c_str(), src_str.c_str() );
+        }
+
+        if( !mtime_ec && !item.cache_parent_dir.empty() ) {
+            std::filesystem::path fb_filename = item.lexically_normal_json_path.filename();
+            fb_filename += std::filesystem::u8path(
+                               "." + std::to_string( fs_mtime_ms ) + ".fb" );
+            std::filesystem::path fb_out_path = item.cache_parent_dir / fb_filename;
+            std::ofstream out( fb_out_path, std::ofstream::binary );
+            if( out.good() ) {
+                out.write( reinterpret_cast<const char *>( fb.data() ),
+                           static_cast<std::streamsize>( fb.size() ) );
+                if( out.good() ) {
+                    out.close();
+                    item.existing_mtime_ms = fs_mtime_ms;
+                    item.new_fb_write_path = std::move( fb_out_path );
+                    item.wrote_new_fb = true;
+                }
+            }
+        }
+
+        auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
+        item.parsed = std::make_shared<file_flexbuffer>(
+                          std::move( storage ),
+                          std::filesystem::path( item.lexically_normal_json_path ),
+                          mtime, 0 );
+    } catch( ... ) {
+        item.error = std::current_exception();
+    }
+}
+
+void flexbuffer_cache::commit_parallel_item( flexbuffer_parallel_item &item )
+{
+    if( disk_cache_ ) {
+        disk_cache_->commit_parallel_item( item );
+    }
+}
+
 std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_buffer( std::string buffer )
 {
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( buffer.c_str(), nullptr );
+    return parse_buffer_at_offset( std::move( buffer ), 0 );
+}
+
+std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse_buffer_at_offset(
+    std::string buffer, const size_t offset )
+{
+    if( offset > buffer.size() ) {
+        throw std::runtime_error( "JSON offset is outside in-memory buffer" );
+    }
+    const char *json_text = buffer.c_str() + offset;
+    std::vector<uint8_t> fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                                  json_text, buffer.size() - offset, json_text, nullptr );
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
-    return std::make_shared<string_flexbuffer>( std::move( storage ), std::move( buffer ) );
+    return std::make_shared<string_flexbuffer>( std::move( storage ), std::move( buffer ),
+            offset );
 }
 
 std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::wrap_flexbuffer( std::vector<uint8_t> buffer )
@@ -615,7 +739,9 @@ JsonValue json_from_owned_buffer( std::shared_ptr<const char[]> buffer )
     if( !buffer ) {
         throw JsonError( "Cannot parse a null source buffer" );
     }
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( buffer.get(), nullptr );
+    const char *raw = buffer.get();
+    std::vector<uint8_t> fb = ccb::systems::parse_json_slice_to_flexbuffer(
+                                  raw, std::strlen( raw ), raw, nullptr );
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
     auto parsed = std::make_shared<owned_buffer_flexbuffer>( std::move( storage ),
                   std::move( buffer ) );

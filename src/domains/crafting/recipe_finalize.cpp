@@ -278,7 +278,7 @@ void recipe::finalize( build_reqs_lookup_cache *const bp_cache )
     if( bp_autocalc ) {
         bp_build_reqs = calculate_all_blueprint_reqs( blueprint, bp_parameter_names, bp_cache );
     } else if( test_mode && check_blueprint_needs ) {
-        check_blueprint_requirements();
+        check_blueprint_requirements( bp_cache );
     }
 
     if( !blueprint.is_empty() ) {
@@ -486,10 +486,11 @@ std::string recipe::get_consistency_error() const
     return std::string();
 }
 
-void recipe::check_blueprint_requirements()
+void recipe::check_blueprint_requirements( build_reqs_lookup_cache *const bp_cache )
 {
     build_reqs total_reqs =
-        get_build_reqs_for_furn_ter_ids( get_changed_ids_from_update( nullptr, blueprint, {} ) );
+        get_build_reqs_for_furn_ter_ids(
+            get_changed_ids_from_update( nullptr, blueprint, {} ), bp_cache );
     if( bp_build_reqs->reqs_by_parameters.size() != 1 ) {
         debugmsg( "Cannot check blueprint reqs for blueprints with parameters" );
         return;
