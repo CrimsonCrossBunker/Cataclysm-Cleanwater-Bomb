@@ -42,6 +42,7 @@
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/vehicles/vehicle_palette.h"
+#include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
@@ -479,8 +480,11 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
 
 using fuel_containment_cache = std::map<std::pair<const itype *, itype_id>, bool>;
 
-void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
-        vehicle_prototype::part_def &pt, fuel_containment_cache &fuel_cache )
+void validate_prototype_part_ammo_and_fuel(
+    const vehicle_prototype &proto, vehicle_prototype::part_def &pt,
+    const fuel_containment_cache &shared_fuel_cache,
+    fuel_containment_cache &fallback_fuel_cache,
+    ccb::sim::OpaqueMutex &fallback_fuel_mutex )
 {
     std::vector<itype_id> migrated;
     for( auto it = pt.ammo_types.begin(); it != pt.ammo_types.end(); ) {
@@ -530,15 +534,22 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
             debugmsg( "init_vehicles: engine %s specified invalid fuel %s in %s",
                       pt.part.c_str(), pt.fuel.c_str(), proto.id.str() );
         }
-    } else {
+    } else if( !pt.fuel.is_null() ) {
         bool can_store_fuel = static_cast<bool>( base->magazine );
         if( !can_store_fuel ) {
             const auto cache_key = std::make_pair( base, pt.fuel );
-            const auto [it, inserted] = fuel_cache.emplace( cache_key, false );
-            if( inserted ) {
-                it->second = ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success();
+            const auto shared_it = shared_fuel_cache.find( cache_key );
+            if( shared_it != shared_fuel_cache.end() ) {
+                can_store_fuel = shared_it->second;
+            } else {
+                ccb::sim::OpaqueLock lock( fallback_fuel_mutex );
+                const auto [it, inserted] = fallback_fuel_cache.emplace( cache_key, false );
+                if( inserted ) {
+                    it->second = ccb::domains::items::can_contain(
+                                     item( &*base ), item( pt.fuel ) ).success();
+                }
+                can_store_fuel = it->second;
             }
-            can_store_fuel = it->second;
         }
         if( can_store_fuel ) {
             if( !item::type_is_defined( pt.fuel ) ) {
@@ -546,16 +557,17 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
                           pt.part.c_str(), proto.id.str() );
             }
         } else {
-            if( !pt.fuel.is_null() ) {
-                debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
-                          pt.part.c_str(), proto.id.str() );
-            }
+            debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
+                      pt.part.c_str(), proto.id.str() );
         }
     }
 }
 
-void finalize_single_vehicle_prototype( vehicle_prototype &proto, map &here,
-                                        fuel_containment_cache &fuel_cache )
+void finalize_single_vehicle_prototype(
+    vehicle_prototype &proto, map &here,
+    const fuel_containment_cache &shared_fuel_cache,
+    fuel_containment_cache &fallback_fuel_cache,
+    ccb::sim::OpaqueMutex &fallback_fuel_mutex )
 {
     // Saved vehicles bypass prototype fitting and retain their original parts and mounts.
     ccb::internal::veh_type_split::fit_prototype_perimeter_panels( proto );
@@ -579,7 +591,8 @@ void finalize_single_vehicle_prototype( vehicle_prototype &proto, map &here,
         if( !install_prototype_part_on_blueprint( here, proto, blueprint, pt ) ) {
             continue;
         }
-        validate_prototype_part_ammo_and_fuel( proto, pt, fuel_cache );
+        validate_prototype_part_ammo_and_fuel(
+            proto, pt, shared_fuel_cache, fallback_fuel_cache, fallback_fuel_mutex );
 
         if( pt.part.obj().has_flag( VPFLAG_CARGO ) ) {
             cargo_spots.insert( tripoint_rel_ms( pt.pos, pt.mount_level ) );
@@ -635,15 +648,43 @@ void vehicles::finalize_prototypes()
     if( all_protos.empty() ) {
         return;
     }
+    for( const vpart_info &vpi : vehicles::parts::get_all() ) {
+        ( void )vpi.name();
+        if( !vpi.location.is_empty() && vpi.location.is_valid() ) {
+            ( void )vpi.location->name.translated();
+        }
+    }
+    fuel_containment_cache shared_fuel_cache;
     for( const vehicle_prototype &proto : all_protos ) {
         ( void )proto.name.translated();
+        for( const vehicle_prototype::part_def &pt : proto.parts ) {
+            if( pt.fuel.is_null() ) {
+                continue;
+            }
+            const vpart_migration *const migration = vpart_migration::find_migration( pt.part );
+            const vpart_id effective_part = migration != nullptr ? migration->part_id_new : pt.part;
+            if( !effective_part.is_valid() || effective_part->engine_info ) {
+                continue;
+            }
+            const itype *const base = item::find_type( effective_part->base_item );
+            if( base == nullptr || base->magazine ) {
+                continue;
+            }
+            const auto cache_key = std::make_pair( base, pt.fuel );
+            const auto [it, inserted] = shared_fuel_cache.emplace( cache_key, false );
+            if( inserted ) {
+                it->second = ccb::domains::items::can_contain(
+                                 item( &*base ), item( pt.fuel ) ).success();
+            }
+        }
     }
+    fuel_containment_cache fallback_fuel_cache;
+    ccb::sim::OpaqueMutex fallback_fuel_mutex;
     const int total_protos = static_cast<int>( all_protos.size() );
     const int worker_tasks = std::min( total_protos, 32 );
     std::atomic<int> next_proto_idx{ 0 };
     ccb::sim::parallel_for_compute_indices( worker_tasks, [&]( int ) {
         map worker_here;
-        fuel_containment_cache worker_fuel_cache;
         for( ;; ) {
             const int idx = next_proto_idx.fetch_add( 1, std::memory_order_relaxed );
             if( idx >= total_protos ) {
@@ -651,7 +692,8 @@ void vehicles::finalize_prototypes()
             }
             vehicle_prototype &proto =
                 const_cast<vehicle_prototype &>( all_protos[static_cast<std::size_t>( idx )] );
-            finalize_single_vehicle_prototype( proto, worker_here, worker_fuel_cache );
+            finalize_single_vehicle_prototype(
+                proto, worker_here, shared_fuel_cache, fallback_fuel_cache, fallback_fuel_mutex );
         }
     } );
     flush_worker_debugmsgs();
