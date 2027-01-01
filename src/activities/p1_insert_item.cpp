@@ -195,15 +195,71 @@ ret_val<void> try_insert_single_item( item_location &holster, item &it,
     ret = holster.parents_can_contain_recursive( &it );
     if( !ret.success() && carrier != nullptr && carrier->world() != nullptr &&
         carrier == carrier->world()->primary_character() ) {
-        const std::string prompt_msg = string_format(
-                                           _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
-                                           holster->tname() );
-        const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( carrier->world(),
-                    ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit", prompt_msg ) );
-        if( ans && ans->confirmed && !ans->cancelled && carrier->wield( *holster.get_item() ) ) {
-            holster = carrier->get_wielded_item();
-            ret = holster.parents_can_contain_recursive( &it );
+        const bool unworn_armor_container =
+            holster->is_armor() && !carrier->is_worn( *holster );
+        const ret_val<void> wear_check = unworn_armor_container
+                                         ? carrier->can_wear( *holster )
+                                         : ret_val<void>::make_failure();
+        const bool can_wear_container = unworn_armor_container && wear_check.success();
+        const bool can_wield_container = !carrier->is_wielding( it );
+
+        if( can_wear_container ) {
+            std::vector<ccb::protocol::ChoiceOption> opts;
+            opts.push_back( {
+                "wear",
+                string_format( _( "Wear %s first and store item" ), holster->tname() ),
+                true
+            } );
+            if( can_wield_container ) {
+                opts.push_back( {
+                    "wield",
+                    string_format( _( "Wield %s first and store item" ), holster->tname() ),
+                    true
+                } );
+            }
+            const std::string prompt_msg = string_format(
+                                               _( "The parent container does not have enough space to fit %1$s into %2$s.  How would you like to proceed?" ),
+                                               it.tname(), holster->tname() );
+            const std::optional<ccb::protocol::ChoiceAnswer> ans =
+                ccb::sim::ChoiceSession::consume_active(
+                    carrier->world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "activity::wear_or_wield_to_fit", prompt_msg, std::move( opts ) ) );
+            if( ans && !ans->cancelled ) {
+                const bool chose_wear = ans->selected_id == "wear" ||
+                                        ( ans->selected_id.empty() && ans->selected_index &&
+                                          *ans->selected_index == 0 );
+                const bool chose_wield = !chose_wear && can_wield_container &&
+                                         ( ans->selected_id == "wield" ||
+                                           ( ans->selected_index && *ans->selected_index == 1 ) );
+                if( chose_wear ) {
+                    const std::optional<bool> theft_ok =
+                        holster->is_owned_by( *carrier, true )
+                        ? std::optional<bool>( true )
+                        : std::nullopt;
+                    if( std::optional<std::list<item>::iterator> worn_it =
+                            carrier->wear( holster, /*interactive=*/true, theft_ok ) ) {
+                        holster = item_location( *carrier, & **worn_it );
+                        ret = holster.parents_can_contain_recursive( &it );
+                    }
+                } else if( chose_wield && carrier->wield( *holster.get_item() ) ) {
+                    holster = carrier->get_wielded_item();
+                    ret = holster.parents_can_contain_recursive( &it );
+                }
+            }
+        } else if( can_wield_container ) {
+            const std::string prompt_msg = string_format(
+                                               _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
+                                               holster->tname() );
+            const std::optional<ccb::protocol::ChoiceAnswer> ans =
+                ccb::sim::ChoiceSession::consume_active( carrier->world(),
+                        ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit", prompt_msg ) );
+            if( ans && ans->confirmed && !ans->cancelled && carrier->wield( *holster.get_item() ) ) {
+                holster = carrier->get_wielded_item();
+                ret = holster.parents_can_contain_recursive( &it );
+            }
+        } else if( unworn_armor_container && !wear_check.str().empty() ) {
+            ret = ret_val<void>::make_failure( wear_check.str() );
         }
     }
     if( !ret.success() ) {

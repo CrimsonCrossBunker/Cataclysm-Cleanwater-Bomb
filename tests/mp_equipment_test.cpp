@@ -6,7 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "activities/actor_defs_build_camp.h"
+#include "activities/player_activity.h"
 #include "avatar.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -522,4 +525,65 @@ TEST_CASE( "wearing_filled_bulky_backpack_from_ground_keeps_wielded_weapon",
     REQUIRE( you.get_wielded_item() );
     CHECK( you.get_wielded_item()->typeId() == itype_bat );
     CHECK( you.get_moves() == moves_before_reject );
+}
+
+TEST_CASE( "inserting_wielded_spear_into_backpack_holster_offers_wear_first",
+           "[equipment][wear][holster]" )
+{
+    equipment_fixture fixture;
+    avatar &you = get_avatar();
+    clear_character( you, true );
+    you.set_moves( 1000 );
+    g->runtime().activity_choices().clear();
+
+    auto pack_it = you.wear_item( item( itype_backpack ), false );
+    REQUIRE( pack_it.has_value() );
+    REQUIRE( ( *pack_it )->put_in(
+                 item( itype_id( "spearsling_canvas" ) ), pocket_type::CONTAINER ).success() );
+
+    item *strap_ptr = nullptr;
+    for( item *it : ( *pack_it )->all_items_top( pocket_type::CONTAINER ) ) {
+        if( it->typeId() == itype_id( "spearsling_canvas" ) ) {
+            strap_ptr = it;
+            break;
+        }
+    }
+    REQUIRE( strap_ptr != nullptr );
+    item_location pack_loc( you, & **pack_it );
+    item_location strap_loc( pack_loc, strap_ptr );
+
+    you.set_wielded_item( item( itype_id( "spear_knife" ) ) );
+    REQUIRE( you.get_wielded_item() );
+
+    const ccb::sim::ScopedChoiceSession bind_act(
+        g->runtime(), &g->runtime().activity_choices() );
+
+    you.assign_activity( insert_item_activity_actor(
+    strap_loc, { { you.get_wielded_item(), 1 } } ) );
+    for( int step = 0; step < 30 && you.mind().activity &&
+         !g->runtime().activity_choices().has_pending_choice(); ++step ) {
+        you.mod_moves( you.get_speed() );
+        while( you.get_moves() > 0 && you.mind().activity &&
+               !g->runtime().activity_choices().has_pending_choice() ) {
+            you.mind().activity.do_turn( you );
+        }
+    }
+
+    REQUIRE( g->runtime().activity_choices().pending_choice().has_value() );
+    const ccb::protocol::ChoiceSpec spec = *g->runtime().activity_choices().take_pending_choice();
+    CHECK( spec.choice_id == "activity::wear_or_wield_to_fit" );
+    REQUIRE( spec.options.size() == 1 );
+    CHECK( spec.options[0].id == "wear" );
+
+    ccb::protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    ans.selected_id = "wear";
+    ans.selected_index = 0;
+    g->runtime().activity_choices().push_answer( ans );
+    process_activity( you );
+
+    CHECK_FALSE( static_cast<bool>( you.mind().activity ) );
+    CHECK_FALSE( static_cast<bool>( you.get_wielded_item() ) );
+    CHECK( you.amount_worn( itype_id( "spearsling_canvas" ) ) == 1 );
+    CHECK( you.has_amount( itype_id( "spear_knife" ), 1 ) );
 }
