@@ -33,6 +33,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
+#include "domains/worldgen/overmap_travel_path.h"
 #include "domains/systems/units_utility.h"
 #include "domains/worldgen/mapgen_parameter.h"
 #include "domains/worldgen/north_america.h"
@@ -207,6 +208,8 @@ void overmap_sidebar::draw_settings_info()
 {
     print_hint( "TOGGLE_FAST_SCROLL", uistate.overmap_fast_scroll ? c_pink : c_magenta );
     print_hint( "TOGGLE_OVERMAP_ONLY_TRAVEL", uistate.overmap_only_auto_travel ? c_pink : c_magenta );
+    print_hint( "TOGGLE_AVOID_CITIES",
+                ccb::domains::worldgen::is_overmap_travel_avoid_cities( get_avatar() ) ? c_pink : c_magenta );
 }
 
 void overmap_sidebar::draw_quick_reference()

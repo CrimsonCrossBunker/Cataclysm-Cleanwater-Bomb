@@ -55,6 +55,13 @@ bool is_overmap_travel_driving( const Character &who ) noexcept
     return ps != nullptr && ps->overmap_travel_driving;
 }
 
+bool is_overmap_travel_avoid_cities( const Character &who ) noexcept
+{
+    const ccb::domains::character::PlayerSessionState *const ps =
+        ccb::domains::character::player_session_ptr( who );
+    return ps != nullptr && ps->overmap_travel_avoid_cities;
+}
+
 void set_overmap_travel_metadata( Character &who, const bool direct, const bool driving )
 {
     ccb::domains::character::PlayerSessionState *ps =
@@ -65,6 +72,17 @@ void set_overmap_travel_metadata( Character &who, const bool direct, const bool 
     ps = &ccb::domains::character::player_session( who );
     ps->overmap_travel_direct = direct;
     ps->overmap_travel_driving = driving;
+}
+
+void set_overmap_travel_avoid_cities( Character &who, const bool avoid_cities )
+{
+    ccb::domains::character::PlayerSessionState *ps =
+        ccb::domains::character::player_session_ptr( who );
+    if( ps == nullptr && !avoid_cities ) {
+        return;
+    }
+    ps = &ccb::domains::character::player_session( who );
+    ps->overmap_travel_avoid_cities = avoid_cities;
 }
 
 bool is_controlling_vehicle_for_overmap_travel( const Character &who ) noexcept
@@ -146,6 +164,7 @@ std::vector<tripoint_abs_omt> build_overmap_travel_path(
     if( direct_travel ) {
         params = overmap_path_params::flatten_pathfinding_costs( params );
     }
+    params.avoid_cities = is_overmap_travel_avoid_cities( who );
     const tripoint_abs_omt start_omt_pos = driving ? driven_veh->pos_abs_omt() : player_omt_pos;
     if( dest == start_omt_pos || ( !driving && dest == player_omt_pos ) ) {
         return {};

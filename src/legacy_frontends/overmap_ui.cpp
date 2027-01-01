@@ -137,6 +137,7 @@ void register_overmap_display_context( input_context &ictxt, bool debug_editor )
              "TOGGLE_OVERLAYS", "TOGGLE_HORDES", "TOGGLE_LAND_USE_CODES", "TOGGLE_CITY_LABELS",
              "TOGGLE_MAP_REVEALS", "TOGGLE_EXPLORED", "TOGGLE_FAST_SCROLL",
              "TOGGLE_OVERMAP_WEATHER", "TOGGLE_FOREST_TRAILS", "TOGGLE_FAST_TRAVEL",
+             "TOGGLE_AVOID_CITIES",
              "COLLAPSE_OVERMAP_SIDEBAR_HEADERS", "EXPAND_OVERMAP_SIDEBAR_HEADERS", "MISSIONS"
          } ) {
         ictxt.register_action( act );
@@ -312,6 +313,21 @@ bool handle_overmap_toggle_or_debug_action(
         }
     } else if( action == "TOGGLE_FAST_TRAVEL" ) {
         uistate.overmap_only_auto_travel = !uistate.overmap_only_auto_travel;
+    } else if( action == "TOGGLE_AVOID_CITIES" ) {
+        avatar &player_character = get_avatar();
+        const bool next = !ccb::domains::worldgen::is_overmap_travel_avoid_cities( player_character );
+        ccb::domains::worldgen::set_overmap_travel_avoid_cities( player_character, next );
+        if( !player_character.mind().omt_path.empty() ) {
+            const bool driving =
+                ccb::domains::worldgen::is_controlling_vehicle_for_overmap_travel( player_character );
+            const bool direct = ccb::domains::worldgen::is_overmap_travel_direct( player_character );
+            const tripoint_abs_omt dest = player_character.mind().omt_path.front();
+            std::vector<tripoint_abs_omt> replanned =
+                overmap_ui::get_overmap_path_to( dest, driving, direct );
+            if( !replanned.empty() ) {
+                player_character.mind().omt_path = std::move( replanned );
+            }
+        }
     } else if( action == "SEARCH" ) {
         return overmap_ui::search( ui, om_sidebar, curs, orig );
     } else if( action == "PLACE_TERRAIN" || action == "PLACE_SPECIAL" ) {

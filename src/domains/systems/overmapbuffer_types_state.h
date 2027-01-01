@@ -51,6 +51,7 @@ struct region_settings;
 struct overmap_path_params {
     std::map<oter_travel_cost_type, int> travel_cost_per_type;
     bool avoid_danger = true;
+    bool avoid_cities = false;
     bool only_known_by_player = true;
     bool allow_diagonal = false;
 

@@ -601,7 +601,36 @@ static const oter_str_id oter_atlas_avenue_flank_ew( "atlas_avenue_flank_ew" );
 static const oter_str_id oter_atlas_avenue_flank_ns( "atlas_avenue_flank_ns" );
 static const oter_str_id oter_atlas_highway_east_west( "atlas_highway_east_west" );
 static const oter_str_id oter_atlas_highway_north_south( "atlas_highway_north_south" );
+static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
 static const oter_type_str_id oter_type_road_path( "road" );
+
+static int city_avoid_penalty( overmapbuffer &omb, const tripoint_abs_omt &src,
+                               const tripoint_abs_omt &dest, const tripoint_abs_omt &pos )
+{
+    // Leave immediate departure/arrival zones unpenalized so players can enter or exit towns.
+    if( std::max( std::abs( pos.x() - src.x() ), std::abs( pos.y() - src.y() ) ) <= 3 ||
+        std::max( std::abs( pos.x() - dest.x() ), std::abs( pos.y() - dest.y() ) ) <= 3 ) {
+        return 0;
+    }
+    const overmap_with_local_coords loc = omb.get_existing_om_global( pos );
+    if( !loc ) {
+        return 0;
+    }
+    const oter_id oter = loc.om->ter( loc.local );
+    const bool in_city = loc.om->is_in_city( loc.local );
+    if( oter == oter_atlas_highway_north_south || oter == oter_atlas_highway_east_west ||
+        oter->get_type_id() == oter_type_atlas_raised_bridge_deck ) {
+        return in_city ? 8 : 0;
+    }
+    if( in_city ) {
+        return 56;
+    }
+    if( oter->has_flag( oter_flags::has_sidewalk ) ||
+        oter->get_travel_cost_type() == oter_travel_cost_type::structure ) {
+        return 40;
+    }
+    return 0;
+}
 
 static bool is_ramp( overmapbuffer &omb, const tripoint_abs_omt &omt_pos )
 {
@@ -687,6 +716,8 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
             } else {
                 return pf::omt_score::rejected;
             }
+        } else if( params.avoid_cities ) {
+            cur_cost += city_avoid_penalty( *this, src, dest, pos );
         }
         return pf::omt_score( cur_cost, is_ramp( *this, pos ) );
     };
