@@ -185,6 +185,65 @@ void compute_mounted_run_cost( const Character &char_self, float &movecost,
     } );
 }
 
+void apply_post_footwear_run_cost( const Character &char_self, map *const here,
+                                   const tripoint_bub_ms &cur_pos,
+                                   const std::optional<tripoint_bub_ms> &destination,
+                                   float &movecost,
+                                   std::vector<run_cost_effect> *const effects )
+{
+    if( here != nullptr && char_self.world() != nullptr &&
+        char_self.world()->weather() != nullptr ) {
+        const int penalty = snow_move_penalty( char_self.world()->weather()->get_snow_cover(
+                *here, destination.value_or( cur_pos ) ) );
+        if( penalty > 0 && !char_self.has_flag( json_flag_LEVITATION ) &&
+            !char_self.has_flag( json_flag_SNOWWALKING ) ) {
+            add_run_cost_effect_lazy( movecost, effects, static_cast<float>( penalty ), []() {
+                return _( "Snow" );
+            } );
+        }
+    }
+
+    add_run_cost_effect_lazy(
+        movecost, effects,
+        static_cast<float>( char_self.enchantment_cache->get_value_add(
+                                enchant_vals::mod::MOVE_COST ) ),
+    []() {
+        return _( "Enchantments" );
+    } );
+    mul_run_cost_effect_lazy(
+        movecost, effects,
+        static_cast<float>( std::max( 0.01,
+                                      1.0 + char_self.enchantment_cache->get_value_multiply(
+                                          enchant_vals::mod::MOVE_COST ) ) ),
+    []() {
+        return _( "Enchantments" );
+    } );
+    mul_run_cost_effect_lazy(
+        movecost, effects,
+        1.0f / ccb::domains::character::get_modifier(
+            char_self, character_modifier_stamina_move_cost_mod ),
+    []() {
+        return _( "Stamina" );
+    } );
+    mul_run_cost_effect_lazy(
+        movecost, effects,
+        1.0f / ccb::domains::character::get_modifier(
+            char_self, character_modifier_move_mode_move_cost_mod ),
+    [&char_self]() {
+        return move_mode_effect_label( char_self );
+    } );
+
+    if( !char_self.is_prone() && char_self.has_effect( effect_downed ) ) {
+        mul_run_cost_effect_lazy(
+            movecost, effects,
+            ccb::domains::character::get_modifier(
+                char_self, character_modifier_crawl_speed_movecost_mod ) * 2.5f,
+        []() {
+            return _( "Downed" );
+        } );
+    }
+}
+
 void compute_run_cost( const Character &char_self, float &movecost,
                        const std::optional<tripoint_bub_ms> &destination,
                        std::vector<run_cost_effect> *const effects )
@@ -260,58 +319,7 @@ void compute_run_cost( const Character &char_self, float &movecost,
     }
 
     apply_footwear_run_cost( char_self, here, on_road, movecost, effects );
-
-    if( here != nullptr && char_self.world() != nullptr &&
-        char_self.world()->weather() != nullptr ) {
-        const int penalty = snow_move_penalty( char_self.world()->weather()->get_snow_cover(
-                *here, destination.value_or( cur_pos ) ) );
-        if( penalty > 0 && !char_self.has_flag( json_flag_LEVITATION ) &&
-            !char_self.has_flag( json_flag_SNOWWALKING ) ) {
-            add_run_cost_effect_lazy( movecost, effects, static_cast<float>( penalty ), []() {
-                return _( "Snow" );
-            } );
-        }
-    }
-
-    add_run_cost_effect_lazy(
-        movecost, effects,
-        static_cast<float>( char_self.enchantment_cache->get_value_add(
-                                enchant_vals::mod::MOVE_COST ) ),
-    []() {
-        return _( "Enchantments" );
-    } );
-    mul_run_cost_effect_lazy(
-        movecost, effects,
-        static_cast<float>( std::max( 0.01,
-                                      1.0 + char_self.enchantment_cache->get_value_multiply(
-                                          enchant_vals::mod::MOVE_COST ) ) ),
-    []() {
-        return _( "Enchantments" );
-    } );
-    mul_run_cost_effect_lazy(
-        movecost, effects,
-        1.0f / ccb::domains::character::get_modifier(
-            char_self, character_modifier_stamina_move_cost_mod ),
-    []() {
-        return _( "Stamina" );
-    } );
-    mul_run_cost_effect_lazy(
-        movecost, effects,
-        1.0f / ccb::domains::character::get_modifier(
-            char_self, character_modifier_move_mode_move_cost_mod ),
-    [&char_self]() {
-        return move_mode_effect_label( char_self );
-    } );
-
-    if( !char_self.is_prone() && char_self.has_effect( effect_downed ) ) {
-        mul_run_cost_effect_lazy(
-            movecost, effects,
-            ccb::domains::character::get_modifier(
-                char_self, character_modifier_crawl_speed_movecost_mod ) * 2.5f,
-        []() {
-            return _( "Downed" );
-        } );
-    }
+    apply_post_footwear_run_cost( char_self, here, cur_pos, destination, movecost, effects );
 
     movecost = std::max( 1.0f, movecost );
 }
