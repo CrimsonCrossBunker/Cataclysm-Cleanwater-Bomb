@@ -183,7 +183,10 @@ struct urban_atlas {
         for( city_zone_center &zone : zones ) {
             for( const city_zone_center &other : zones ) {
                 if( zone.zone != other.zone ) {
-                    zone.radius = std::min( zone.radius, square_dist( zone.center, other.center ) / 2 );
+                    const int dist_sq = square_dist( zone.center, other.center );
+                    if( dist_sq > 0 ) {
+                        zone.radius = std::min( zone.radius, dist_sq / 2 );
+                    }
                 }
             }
         }

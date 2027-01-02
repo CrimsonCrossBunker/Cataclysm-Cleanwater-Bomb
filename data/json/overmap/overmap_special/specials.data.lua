@@ -5893,7 +5893,7 @@ ccb.content.define_fixed_overmap_special {
     city_sizes = { 4, -1 },
     priority = 1,
     occurrences = { 45, 100 },
-    flags = { "MILITARY", "GLOBALLY_UNIQUE", "MAN_MADE", "SAFE_AT_WORLDGEN" },
+    flags = { "MILITARY", "GLOBALLY_UNIQUE", "MAN_MADE" },
 }
 
 ccb.content.define_fixed_overmap_special {

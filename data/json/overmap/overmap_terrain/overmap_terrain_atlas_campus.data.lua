@@ -44,5 +44,6 @@ ccb.content.define_overmap_terrain {
     id = "atlas_campus_perimeter",
     copy_from = "atlas_campus_quad",
     looks_like = "park",
+    travel_cost = "structure",
     name = ccb.content.text("university perimeter wall"),
 }

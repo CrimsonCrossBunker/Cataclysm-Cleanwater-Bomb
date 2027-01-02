@@ -1,6 +1,7 @@
 #include "domains/systems/overmapbuffer.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
@@ -75,7 +76,14 @@ std::optional<oter_id> overmapbuffer::atlas_tower_terrain(
     const point_abs_omt anchor = p.xy() - om_direction::rotate( offset, rotation );
     const int low = id.back() == '3' ? 34 : id.back() == '2' ? 20 : 12;
     const int spread = id.back() == '3' ? 31 : id.back() == '2' ? 17 : 9;
-    const int stories = low + static_cast<int>( std::hash<point_abs_omt> {}( anchor ) % spread );
+    std::uint64_t h = static_cast<std::uint64_t>( static_cast<std::int64_t>( anchor.x() ) );
+    h = ( h * 0x9E3779B97F4A7C15ULL ) ^
+        ( static_cast<std::uint64_t>( static_cast<std::int64_t>( anchor.y() ) ) *
+          0xBF58476D1CE4E5B9ULL );
+    h ^= h >> 30;
+    h *= 0xBF58476D1CE4E5B9ULL;
+    h ^= h >> 27;
+    const int stories = low + static_cast<int>( h % static_cast<std::uint64_t>( spread ) );
     const int roof = hotel ? stories : stories / 2 * 2 + 1;
     if( p.z() > roof + 1 ) {
         return std::nullopt;
