@@ -620,13 +620,24 @@ bool pop_extra_button_input( input_event &event )
 
 } // namespace sdltiles_shared
 
+static uint32_t android_virtual_joystick_show_delay( const uint32_t initial_delay )
+{
+    // Delay the virtual joystick (and ANDROID_HIDE_HOLDS shortcut hiding)
+    // past the double-tap detection window so single/double taps do not flash
+    // the joystick or hide the bottom shortcut bar.
+    constexpr uint32_t kMinGraceMs = 80;
+    constexpr uint32_t kMaxGraceMs = 200;
+    const uint32_t grace_ms = std::clamp( initial_delay / 3, kMinGraceMs, kMaxGraceMs );
+    return initial_delay + grace_ms;
+}
+
 void draw_quick_shortcuts()
 {
     if( !android_legacy_shortcuts_enabled() || !quick_shortcuts_enabled ||
         android_keyboard_occludes_shortcuts() ||
         ( get_option<bool>( "ANDROID_HIDE_HOLDS" ) && !is_quick_shortcut_touch && finger_down_time > 0 &&
-          GetTicks() - finger_down_time >= static_cast<uint32_t>(
-              get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) ) {
+          GetTicks() - finger_down_time >= android_virtual_joystick_show_delay(
+              static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) ) ) {
         return;
     }
     const bool shortcut_right = get_option<std::string>( "ANDROID_SHORTCUT_POSITION" ) == "right";
@@ -698,10 +709,11 @@ void draw_quick_shortcuts()
 
 void draw_virtual_joystick()
 {
+    const uint32_t show_delay = android_virtual_joystick_show_delay(
+                                    static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) );
     if( !get_option<bool>( "ANDROID_SHOW_VIRTUAL_JOYSTICK" ) ||
         finger_down_time <= 0 ||
-        GetTicks() - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) )
-        ||
+        GetTicks() - finger_down_time <= show_delay ||
         is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ) {
         return;
     }

@@ -138,6 +138,29 @@ void resolve_terrain_overlay_span( const int rw, int &out_center_x, int &out_ava
     }
 }
 
+float resolve_overlay_scale( const int rw, const int rh )
+{
+#if defined(__ANDROID__)
+    float scale = std::min( static_cast<float>( rw ) / 960.0f,
+                            static_cast<float>( rh ) / 540.0f );
+    int buf_w = 0;
+    int buf_h = 0;
+    get_display_buffer_dims( &buf_w, &buf_h );
+    if( buf_w > 0 && fontwidth > 0 && fontheight > 0 && TERMINAL_WIDTH > 0 && TERMINAL_HEIGHT > 0 ) {
+        const SDL_Rect dst = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
+                             TERMINAL_HEIGHT * fontheight );
+        if( dst.w > 0 ) {
+            scale = std::max( scale, static_cast<float>( dst.w ) / static_cast<float>( buf_w ) );
+        }
+    }
+    return std::clamp( scale, 1.5f, 3.0f );
+#else
+    ( void )rw;
+    ( void )rh;
+    return 1.0f;
+#endif
+}
+
 void draw_loading_progress_overlay()
 {
     const ccb::sim::session::LoadingProgressSnapshot prog =
@@ -145,12 +168,15 @@ void draw_loading_progress_overlay()
     if( !prog.active || !renderer || !font || !geometry ) {
         return;
     }
-    int rw = 0;
-    int rh = 0;
-    GetRenderCoordinateSpaceSize( renderer, &rw, &rh );
-    if( rw <= 0 || rh <= 0 ) {
+    int raw_rw = 0;
+    int raw_rh = 0;
+    GetRenderCoordinateSpaceSize( renderer, &raw_rw, &raw_rh );
+    if( raw_rw <= 0 || raw_rh <= 0 ) {
         return;
     }
+    const float overlay_scale = resolve_overlay_scale( raw_rw, raw_rh );
+    const int rw = std::max( 1, static_cast<int>( std::lround( raw_rw / overlay_scale ) ) );
+    const int rh = std::max( 1, static_cast<int>( std::lround( raw_rh / overlay_scale ) ) );
     const int box_w = std::min( 420, std::max( 220, rw / 2 ) );
     const int box_h = std::max( 52, font->height * 2 + 24 );
     const int x0 = ( rw - box_w ) / 2;
@@ -158,6 +184,9 @@ void draw_loading_progress_overlay()
     SDL_BlendMode prev_blend = SDL_BLENDMODE_NONE;
     GetRenderDrawBlendMode( renderer, prev_blend );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+    if( overlay_scale != 1.0f ) {
+        RenderSetScale( renderer, overlay_scale, overlay_scale );
+    }
     geometry->rect( renderer, SDL_Rect{ x0, y0, box_w, box_h }, SDL_Color{ 14, 18, 28, 225 } );
     SetRenderDrawColor( renderer, 110, 150, 200, 210 );
     const SDL_Rect border{ x0, y0, box_w, box_h };
@@ -178,6 +207,9 @@ void draw_loading_progress_overlay()
         const int fill_w = std::max( 1, static_cast<int>( bar_w * ratio ) );
         geometry->rect( renderer, SDL_Rect{ bar_x, bar_y, fill_w, bar_h },
                         SDL_Color{ 90, 180, 255, 240 } );
+    }
+    if( overlay_scale != 1.0f ) {
+        RenderSetScale( renderer, 1.0f, 1.0f );
     }
     SetRenderDrawBlendMode( renderer, prev_blend );
 }
@@ -229,16 +261,22 @@ void draw_activity_fast_forward_overlay()
     if( !prog.active || !renderer || !font || !geometry ) {
         return;
     }
-    int rw = 0;
-    int rh = 0;
-    GetRenderCoordinateSpaceSize( renderer, &rw, &rh );
-    if( rw <= 0 || rh <= 0 || font->width <= 0 || font->height <= 0 ) {
+    int raw_rw = 0;
+    int raw_rh = 0;
+    GetRenderCoordinateSpaceSize( renderer, &raw_rw, &raw_rh );
+    if( raw_rw <= 0 || raw_rh <= 0 || font->width <= 0 || font->height <= 0 ) {
         return;
     }
 
-    int center_x = rw / 2;
-    int avail_w = rw;
-    resolve_terrain_overlay_span( rw, center_x, avail_w );
+    int raw_center_x = raw_rw / 2;
+    int raw_avail_w = raw_rw;
+    resolve_terrain_overlay_span( raw_rw, raw_center_x, raw_avail_w );
+
+    const float overlay_scale = resolve_overlay_scale( raw_rw, raw_rh );
+    const int rw = std::max( 1, static_cast<int>( std::lround( raw_rw / overlay_scale ) ) );
+    const int rh = std::max( 1, static_cast<int>( std::lround( raw_rh / overlay_scale ) ) );
+    const int center_x = static_cast<int>( std::lround( raw_center_x / overlay_scale ) );
+    const int avail_w = std::max( 1, static_cast<int>( std::lround( raw_avail_w / overlay_scale ) ) );
 
     const int64_t now_ms = ccb::frame_clock::monotonic_now_ms();
     const std::string badge = animated_badge_prefix( prog.sleeping, now_ms );
@@ -274,6 +312,9 @@ void draw_activity_fast_forward_overlay()
     SDL_BlendMode prev_blend = SDL_BLENDMODE_NONE;
     GetRenderDrawBlendMode( renderer, prev_blend );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+    if( overlay_scale != 1.0f ) {
+        RenderSetScale( renderer, overlay_scale, overlay_scale );
+    }
 
     const SDL_Color bg_col = prog.sleeping
                              ? SDL_Color{ 14, 15, 30, 214 }
@@ -320,6 +361,9 @@ void draw_activity_fast_forward_overlay()
         draw_string( *font, renderer, hint, point( x0 + pad_x, y0 + hint_y_off ), hint_color );
     }
 
+    if( overlay_scale != 1.0f ) {
+        RenderSetScale( renderer, 1.0f, 1.0f );
+    }
     SetRenderDrawBlendMode( renderer, prev_blend );
 }
 
