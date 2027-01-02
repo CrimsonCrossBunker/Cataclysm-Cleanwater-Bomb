@@ -8,7 +8,6 @@ ccb.content.define_scenario {
     locations = { "sloc_robot_dispatch" },
     flags = { "CITY_START" },
     requirement = "afs_achievement_many_ruins",
-    hard_requirement = true,
     start_name = "Robot Dispatch",
 }
 
@@ -112,7 +111,6 @@ ccb.content.define_scenario {
     },
     surround_groups = { { group = "GROUP_PIRATE__BOT_AMBUSH", expected_points = 70.0 } },
     requirement = "afs_achievement_crashed_spaceship",
-    hard_requirement = true,
     flags = { "LONE_START" },
 }
 
@@ -127,7 +125,6 @@ ccb.content.define_scenario {
     start_name = "Crashing Ship",
     whitelist_hobbies = true,
     requirement = "afs_achievement_crashed_spaceship",
-    hard_requirement = true,
     hobbies = {
         "bionic_interface",
         "driving_license",
@@ -171,7 +168,6 @@ ccb.content.define_scenario {
         "afs_beauty_genemod",
     },
     requirement = "afs_achievement_chimera",
-    hard_requirement = true,
 }
 
 ccb.content.define_scenario {
@@ -204,6 +200,5 @@ ccb.content.define_scenario {
     },
     flags = { "LONE_START" },
     requirement = "afs_achievement_crashed_spaceship",
-    hard_requirement = true,
     start_name = "Escape Pod",
 }
