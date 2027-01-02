@@ -35,6 +35,7 @@ class map_cursor : public visitable
         tripoint_bub_ms pos_bub( const map &here ) const;
         // Will return tripoint_abs_ms::invalid if neither world nor abs coordinate is bound.
         tripoint_abs_ms pos_abs() const;
+        void mark_items_dirty() const;
 
         // inherited from visitable
         VisitResponse visit_items( const std::function<VisitResponse( item *, item * )> &func ) const

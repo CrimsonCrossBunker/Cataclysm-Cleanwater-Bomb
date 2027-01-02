@@ -143,6 +143,7 @@ map_stack::iterator map::i_rem( const tripoint_bub_ms &p, const map_stack::const
     if( it->is_emissive() ) {
         ccb::domains::maps::set_lightmap_cache_dirty( *this,  p.z() );
     }
+    ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
 
     return current_submap->get_items( l ).erase( it );
 }
@@ -172,6 +173,7 @@ void map::i_clear( const tripoint_bub_ms &p )
     }
     current_submap->set_lum( l, 0 );
     current_submap->get_items( l ).reset();
+    ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
 }
 
 

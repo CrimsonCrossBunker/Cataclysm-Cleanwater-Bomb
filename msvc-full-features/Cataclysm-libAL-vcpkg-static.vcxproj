@@ -1860,6 +1860,7 @@
     <ClCompile Include="..\src\domains\items\item_info_tools_books.cpp" />
     <ClCompile Include="..\src\domains\items\item_insert.cpp" />
     <ClCompile Include="..\src\domains\items\item_location.cpp" />
+    <ClCompile Include="..\src\domains\items\item_location_on_map.cpp" />
     <ClCompile Include="..\src\domains\items\item_location_ops.cpp" />
     <ClCompile Include="..\src\domains\items\item_location_storage.cpp" />
     <ClCompile Include="..\src\domains\items\item_move.cpp" />
