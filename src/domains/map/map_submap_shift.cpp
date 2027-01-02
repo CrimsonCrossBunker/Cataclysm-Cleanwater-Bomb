@@ -110,6 +110,7 @@ void reset_caches_for_shift( map &map_self, const int zmin, const int zmax, cons
         if( level_cache *const cache = map_self.get_cache_lazy( gridz ) ) {
             shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_dec, sp );
             shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_ter, sp );
+            shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_itm, sp );
         }
     }
     map_self.cache_state().bump_memory_dirty_revision();

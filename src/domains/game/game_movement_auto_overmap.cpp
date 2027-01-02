@@ -292,6 +292,7 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_dec.reset();
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_ter.reset();
+    here.access_cache( here.get_abs_sub().z() ).map_memory_cache_itm.reset();
     ccb::sim::session::ScopedLoadingProgress loading_guard( "Loading area...", 0, MAPSIZE );
     const tripoint_abs_sm map_sm_pos = project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE,
                                        HALF_MAPSIZE );

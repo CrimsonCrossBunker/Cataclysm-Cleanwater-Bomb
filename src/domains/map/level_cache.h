@@ -83,6 +83,7 @@ struct level_cache_default_zero_members {
     cata::mdarray<lit_level, point_bub_ms> visibility_cache;
     std::bitset<MAPSIZE_X *MAPSIZE_Y> map_memory_cache_dec;
     std::bitset<MAPSIZE_X *MAPSIZE_Y> map_memory_cache_ter;
+    std::bitset<MAPSIZE_X *MAPSIZE_Y> map_memory_cache_itm;
 };
 // The only way to memset the above without UB is if it is trivially copyable
 // and that all zeros is a valid representation. We can't assert the latter.
@@ -111,8 +112,8 @@ struct level_cache : level_cache_default_zero_members {
         // set from next_cache_generation each time update_visibility_cache
         // recomputes visibility_cache
         uint64_t visibility_generation = 0;
-        // set by any write that dirties map_memory_cache_dec or _ter on this
-        // level; a tiles memorize sweep of this level is due while set
+        // set by any write that dirties map_memory_cache_dec, _ter, or _itm on
+        // this level; a tiles memorize sweep of this level is due while set
         bool map_memory_sweep_pending = true;
         // True when at least one light source on this z-level has non-white color.
         // Used to skip the color blur pass when all lights are white.
