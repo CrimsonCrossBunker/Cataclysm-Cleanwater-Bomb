@@ -23,7 +23,8 @@ TEST_CASE( "android_imgui_touch_capture_legacy_scrollable_windows", "[android][i
     CHECK( android_imgui_touch::should_capture_touch( true, true, false, false, "inventory.main" ) );
     CHECK_FALSE( android_imgui_touch::should_capture_touch( true, true, false, true,
                  "gameplay.choose_direction" ) );
-    CHECK( android_imgui_touch::should_capture_touch( false, true, false, true, "inventory.main" ) );
+    CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, false, true,
+                 "inventory.main" ) );
     CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, true, true,
                  "inventory.main" ) );
     CHECK_FALSE( android_imgui_touch::should_capture_touch( false, true, false, false,
@@ -167,4 +168,52 @@ TEST_CASE( "android_imgui_touch_double_tap_escape_skips_interactive_widgets",
     CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( true, false, 0, 320, 500 ) );
     CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( true, false, 100, 650, 500 ) );
     CHECK_FALSE( android_imgui_touch::should_emit_double_tap_escape( false, false, 100, 320, 500 ) );
+}
+
+TEST_CASE( "android_virtual_joystick_delay_and_activity_tap_interrupt_rules",
+           "[android][imgui][touch]" )
+{
+    CHECK( android_imgui_touch::virtual_joystick_show_delay( 250 ) == 333 );
+    CHECK( android_imgui_touch::virtual_joystick_show_delay( 150 ) == 230 );
+    CHECK( android_imgui_touch::virtual_joystick_show_delay( 1000 ) == 1200 );
+
+    // Same monotonic clock base: single/double tap durations (<= 250 ms) never show the joystick,
+    // including across uint32_t wraparound.
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100080, 250, false, false, false, false ) );
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100333, 250, false, false, false, false ) );
+    CHECK( android_imgui_touch::is_virtual_joystick_hold_active(
+               100000, 100334, 250, false, false, false, false ) );
+    CHECK( android_imgui_touch::is_virtual_joystick_hold_active(
+               0xFFFFFF00U, 0x00000060U, 250, false, false, false, false ) );
+
+    // Suppressed during ongoing activities/auto-move, ImGui direct touch, shortcuts, or multi-touch.
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100500, 250, true, false, false, false ) );
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100500, 250, false, true, false, false ) );
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100500, 250, false, false, true, false ) );
+    CHECK_FALSE( android_imgui_touch::is_virtual_joystick_hold_active(
+                     100000, 100500, 250, false, false, false, true ) );
+
+    CHECK( android_imgui_touch::should_force_tap_interrupt( true, false, false ) );
+    CHECK_FALSE( android_imgui_touch::should_force_tap_interrupt( false, false, false ) );
+    CHECK_FALSE( android_imgui_touch::should_force_tap_interrupt( true, true, false ) );
+    CHECK_FALSE( android_imgui_touch::should_force_tap_interrupt( true, false, true ) );
+
+    // Classic legacy UI hides QUIT (double-tap = Esc), while direct ImGui touch exposes QUIT on bar.
+    CHECK( android_imgui_touch::should_ignore_quit_for_quick_shortcuts( false, false ) );
+    CHECK_FALSE( android_imgui_touch::should_ignore_quit_for_quick_shortcuts( false, true ) );
+
+    float down_x = 100.0F;
+    float down_y = 200.0F;
+    android_imgui_touch::apply_virtual_joystick_follow( down_x, down_y, 250.0F, 200.0F, 100.0F );
+    CHECK( down_x == Approx( 150.0F ) );
+    CHECK( down_y == Approx( 200.0F ) );
+    // Fast swipe (> 2 * max_dist) keeps origin trailing behind finger at max_dist without overshooting.
+    android_imgui_touch::apply_virtual_joystick_follow( down_x, down_y, 500.0F, 200.0F, 100.0F );
+    CHECK( down_x == Approx( 400.0F ) );
+    CHECK( down_y == Approx( 200.0F ) );
 }

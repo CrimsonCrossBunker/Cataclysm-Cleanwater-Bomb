@@ -264,6 +264,7 @@ void reset_display_buffer_scope_for_test();
 bool apply_resize_layout( int w, int h );
 void draw_gamepad_radial_menu();
 void draw_progress_overlays();
+void peek_async_fast_forward_interrupt_events();
 point draw_string( Font &font, const SDL_Renderer_Ptr &renderer,
                    const std::string &str, point p, unsigned char color );
 bool draw_window( Font_Ptr &font, const catacurses::window &w, const point &offset,
@@ -310,6 +311,10 @@ void android_request_imgui_touch_frame();
 void android_cancel_imgui_touch();
 void android_service_imgui_touch( std::uint32_t now );
 void android_apply_imgui_motion( const android_imgui_touch::motion_result &motion );
+void android_handle_imgui_finger_release( std::uint32_t event_ms, std::uint32_t tap_ticks,
+        const ImVec2 &position );
+std::uint32_t android_monotonic_ticks();
+bool android_is_tap_interrupt_busy();
 bool pop_extra_button_input( input_event &event );
 bool check_messages_android_pre_poll( std::uint32_t ticks, bool allow_touch_repeat );
 bool check_messages_android_post_reset_wakeups( std::uint32_t ticks );

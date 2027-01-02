@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "domains/systems/color.h"
 #include "protocol/command.h"
@@ -15,6 +16,10 @@ class WorldRuntime;
 
 namespace ccb::legacy_frontends::menus::choice_ui_detail
 {
+
+bool are_all_enabled_options_selected( const protocol::ChoiceSpec &spec,
+                                       const std::vector<int> &picked );
+void toggle_all_enabled_options( const protocol::ChoiceSpec &spec, std::vector<int> &picked );
 
 bool use_full_interactive_l3_ui( const sim::WorldRuntime *rt ) noexcept;
 

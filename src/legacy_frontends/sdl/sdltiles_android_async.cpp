@@ -16,6 +16,7 @@
 #include "domains/systems/options.h"
 #include "game.h"
 #include "legacy_frontends/game.h"
+#include "legacy_frontends/input/android_imgui_touch.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
@@ -242,6 +243,16 @@ input_event make_swipe_input_event( const float delta_x, const float delta_y )
 
 bool dispatch_finger_direction_or_tap_async( const uint32_t ticks, const bool is_repeat )
 {
+    if( android_imgui_touch::should_force_tap_interrupt(
+            android_is_tap_interrupt_busy(), is_quick_shortcut_touch,
+            is_two_finger_touch || is_three_finger_touch ) ) {
+        const int interrupt_key = android_top_level_state().pause_interrupt_key();
+        last_tap_time = 0;
+        return interrupt_key >= 0
+               ? forward_android_event(
+                   input_event( interrupt_key, input_event_t::keyboard_char ), is_repeat )
+               : true;
+    }
     const float delta_x = finger_curr_x - finger_down_x;
     const float delta_y = finger_curr_y - finger_down_y;
     const float dist = std::hypot( delta_x, delta_y );
@@ -249,15 +260,6 @@ bool dispatch_finger_direction_or_tap_async( const uint32_t ticks, const bool is
                            std::max( WindowWidth, WindowHeight );
     if( dist > deadzone ) {
         return forward_android_event( make_swipe_input_event( delta_x, delta_y ), is_repeat );
-    }
-    if( android_top_level_state().avatar_busy_for_tap_interrupt() ) {
-        const int interrupt_key = android_top_level_state().pause_interrupt_key();
-        last_tap_time = 0;
-        if( interrupt_key >= 0 ) {
-            return forward_android_event(
-                       input_event( interrupt_key, input_event_t::keyboard_char ), is_repeat );
-        }
-        return true;
     }
     const uint32_t initial_delay =
         static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
@@ -452,19 +454,15 @@ bool handle_async_finger_motion( const SDL_Event &ev )
             update_finger_repeat_delay();
         }
         needupdate = true;
-        if( get_option<bool>( "ANDROID_VIRTUAL_JOYSTICK_FOLLOW" ) && !is_two_finger_touch &&
+        if( !android_imgui_touch::should_suppress_virtual_joystick(
+                android_is_tap_interrupt_busy(), false ) &&
+            get_option<bool>( "ANDROID_VIRTUAL_JOYSTICK_FOLLOW" ) && !is_two_finger_touch &&
             !is_three_finger_touch ) {
-            const float dx = finger_curr_x - finger_down_x;
-            const float dy = finger_curr_y - finger_down_y;
-            const float dist = std::hypot( dx, dy );
             const float max_dist = ( get_option<float>( "ANDROID_DEADZONE_RANGE" ) +
                                      get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) ) *
                                    std::max( WindowWidth, WindowHeight );
-            if( dist > max_dist && max_dist > 0.0f ) {
-                const float ratio = ( dist / max_dist ) - 1.0f;
-                finger_down_x += dx * ratio;
-                finger_down_y += dy * ratio;
-            }
+            android_imgui_touch::apply_virtual_joystick_follow(
+                finger_down_x, finger_down_y, finger_curr_x, finger_curr_y, max_dist );
         }
         if( android_ui_mode::is_new_ui_build() && is_two_finger_touch ) {
             update_async_pinch_zoom();
@@ -538,7 +536,8 @@ bool handle_async_finger_up( const SDL_Event &ev, const uint32_t ticks )
                 const SDL_Point touch_point = window_to_display_buffer_coords( raw_touch );
                 right_click.mouse_pos = point( touch_point.x, touch_point.y );
                 keep_draining = forward_android_event( right_click, false, false );
-            } else if( ticks - finger_down_time <= initial_delay ) {
+            } else if( ticks - finger_down_time <= initial_delay ||
+                       android_is_tap_interrupt_busy() ) {
                 keep_draining = dispatch_finger_direction_or_tap_async( ticks, false );
             }
         }
@@ -771,7 +770,7 @@ void pump_android_top_level_post_sdl_events( const uint32_t ticks )
         show_android_toast_async( quick_shortcuts_enabled
                                   ? "Shortcuts visible" : "Shortcuts hidden" );
     }
-    if( !ccb::sim::session::is_top_level_input_ready() ||
+    if( !ccb::sim::session::is_top_level_input_ready() || android_is_tap_interrupt_busy() ||
         is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ||
         finger_down_time == 0 || ticks - finger_down_time <= initial_delay ) {
         return;

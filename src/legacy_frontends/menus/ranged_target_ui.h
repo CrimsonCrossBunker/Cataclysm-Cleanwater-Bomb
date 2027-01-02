@@ -124,6 +124,7 @@ class target_ui
         target_ui &operator=( const target_ui & ) = delete;
 
         target_handler::trajectory run();
+        tripoint_bub_ms preview_initial_target( map &here );
         aim_type get_selected_aim_type() const;
         int get_sight_dispersion() const;
         double get_predicted_recoil() const;

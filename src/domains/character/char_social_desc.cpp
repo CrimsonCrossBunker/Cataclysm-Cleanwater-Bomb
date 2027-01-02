@@ -387,22 +387,19 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures(
                 origin]( const Creature & critter ) -> bool {
         //the call to map.sees is to make sure that even if we can see it through walls
         //via a mutation or cbm we only attack targets with a line of sight
-        bool can_see = ( ( char_self.sees( here, critter ) || ccb::domains::character::sees_with_specials( char_self,  critter ) ) && !ccb::domains::maps::find_clear_path( here,  here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
-        if( can_see && melee )  //handles the case where we can see something with glass in the way for melee attacks
+        bool can_see = ( ( char_self.sees( here, critter ) ||
+                           ccb::domains::character::sees_with_specials( char_self,  critter ) ) &&
+                         !ccb::domains::maps::find_clear_path( here,  here.get_bub( origin ), critter.pos_bub( here ),
+                                 true ).empty() );
+        if( can_see && melee )
         {
-            std::vector < tripoint_bub_ms > path = ccb::domains::maps::find_clear_path( here,
-                    here.get_bub( origin ),
-                    critter.pos_bub( here ) );
-            for( const tripoint_bub_ms &point : path ) {
-                if( here.impassable( point ) &&
-                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
-                       // Fences etc. Spears can stab through those
-                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE,
-                                      point ) ) ) { //this mirrors melee.cpp function reach_attack
-                    can_see = false;
-                    break;
-                }
-            }
+            // Require at least one unobstructed reach-attack Bresenham trajectory
+            // (accounting for glass, thin spear obstacles, closed vehicle doors/windows, and z-floors).
+            bool reach_unblocked = false;
+            ccb::domains::character::find_reach_attack_path(
+                char_self, here, here.get_bub( origin ), critter.pos_bub( here ),
+                &reach_unblocked );
+            can_see = reach_unblocked;
         }
         bool in_range = std::round( rl_dist_exact( origin, critter.pos_abs() ) ) <= range;
         if( melee && !ccb::domains::character::can_reach_attack( char_self,  critter ) )
@@ -411,11 +408,11 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures(
         }
         const std::optional<int> critter_char_id = critter.character_stable_id();
         bool valid_target = ( &char_self ) != &critter && origin != critter.pos_abs() &&
-                            char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
-                            !( critter_char_id && char_self.world() != nullptr &&
-                               char_self.world()->mp_hooks() != nullptr &&
-                               char_self.world()->mp_hooks()->is_partner_npc(
-                                   *char_self.world(), *critter_char_id ) );
+        char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
+        !( critter_char_id && char_self.world() != nullptr &&
+           char_self.world()->mp_hooks() != nullptr &&
+           char_self.world()->mp_hooks()->is_partner_npc(
+               *char_self.world(), *critter_char_id ) );
         return valid_target && in_range && can_see;
     } );
 }

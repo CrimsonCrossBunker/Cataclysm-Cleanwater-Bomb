@@ -111,6 +111,9 @@ void reduce_moves_from_attack( Character &char_self, int forced_movecost, int mo
 bool try_break_relax_gas( Character &char_self, const std::string &msg_success,
                           const std::string &msg_failure );
 bool can_reach_attack( const Character &char_self, const Creature &target );
+std::vector<tripoint_bub_ms> find_reach_attack_path(
+    const Character &char_self, const map &here, const tripoint_bub_ms &source,
+    const tripoint_bub_ms &p, bool *out_unblocked = nullptr );
 // Capture the impact before knockback, death or a map shift can change it.
 // A committed blind swing or obstacle bash has a location but no victim.
 struct melee_impact {

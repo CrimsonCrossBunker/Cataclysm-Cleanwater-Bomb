@@ -271,6 +271,17 @@ void android_handle_three_finger_release()
 
 void android_handle_single_finger_release( const uint32_t ticks, const bool is_default_mode )
 {
+    const bool tap_interrupt_busy = is_default_mode &&
+                                    ( android_is_tap_interrupt_busy() ||
+                                      get_avatar().has_destination() ||
+                                      static_cast<bool>( get_avatar().mind().activity ) );
+    if( android_imgui_touch::should_force_tap_interrupt(
+            tap_interrupt_busy, is_quick_shortcut_touch,
+            is_two_finger_touch || is_three_finger_touch ) ) {
+        android_imgui_touch_state.last_tap_was_imgui = false;
+        handle_finger_input( ticks );
+        return;
+    }
     const float held_distance = std::hypot( finger_curr_x - finger_down_x,
                                             finger_curr_y - finger_down_y );
     const float hold_deadzone = get_option<float>( "ANDROID_DEADZONE_RANGE" ) *
@@ -316,35 +327,6 @@ void android_handle_single_finger_release( const uint32_t ticks, const bool is_d
     }
 }
 
-void android_handle_imgui_finger_release( const uint32_t ticks, const ImVec2 &position )
-{
-    android_imgui_touch_state.pointer_x = position.x;
-    android_imgui_touch_state.pointer_y = position.y;
-    const android_imgui_touch::release_result released =
-        android_imgui_touch_state.gesture.release(
-            position.x, position.y,
-            ticks, android_imgui_touch_state.touch_slop,
-            android_imgui_touch_state.scroll_window != 0 );
-    android_imgui_touch::motion_result final_motion = released.motion;
-    const bool pointer_started_on_release = final_motion.begin_pointer_drag;
-    final_motion.begin_pointer_drag = false;
-    android_apply_imgui_motion( final_motion );
-    if( released.tap ) {
-        android_imgui_touch_state.tap_time = ticks;
-        android_imgui_touch_state.tap_phase = android_imgui_tap_phase::press;
-        android_imgui_touch_state.completed_tap_after_frame = false;
-        android_imgui_touch_state.tap_hit_interactive_item = false;
-        android_request_imgui_touch_frame();
-    } else if( released.release_pointer && !pointer_started_on_release ) {
-        android_process_imgui_pointer( CATA_MOUSEMOTION, position.x, position.y );
-        android_process_imgui_pointer( CATA_MOUSEBUTTONUP, position.x, position.y );
-        android_imgui_touch_state.wake_owner_after_frame = true;
-        android_imgui_touch_state.completed_tap_after_frame = false;
-        android_request_imgui_touch_frame();
-    }
-    android_imgui_touch_state.captures_touch = false;
-}
-
 void android_handle_finger_motion( const SDL_Event &ev )
 {
     const int slot = finger_slot_for( GetFingerID( ev ), false );
@@ -364,18 +346,19 @@ void android_handle_finger_motion( const SDL_Event &ev )
                 update_finger_repeat_delay();
             }
             needupdate = true;
-            if( get_option<bool>( "ANDROID_VIRTUAL_JOYSTICK_FOLLOW" ) && !is_two_finger_touch &&
+            const bool busy = android_is_tap_interrupt_busy() ||
+                              ( touch_input_context.get_category() == "DEFAULTMODE" &&
+                                android_has_active_world() &&
+                                ( get_avatar().has_destination() ||
+                                  static_cast<bool>( get_avatar().mind().activity ) ) );
+            if( !android_imgui_touch::should_suppress_virtual_joystick( busy, false ) &&
+                get_option<bool>( "ANDROID_VIRTUAL_JOYSTICK_FOLLOW" ) && !is_two_finger_touch &&
                 !is_three_finger_touch ) {
-                const float dx = finger_curr_x - finger_down_x;
-                const float dy = finger_curr_y - finger_down_y;
-                const float dist = std::hypot( dx, dy );
                 const float max_dist = ( get_option<float>( "ANDROID_DEADZONE_RANGE" ) +
-                                         get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) ) * std::max( WindowWidth, WindowHeight );
-                if( dist > max_dist ) {
-                    const float ratio = ( dist / max_dist ) - 1.0f;
-                    finger_down_x += dx * ratio;
-                    finger_down_y += dy * ratio;
-                }
+                                         get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) ) *
+                                       std::max( WindowWidth, WindowHeight );
+                android_imgui_touch::apply_virtual_joystick_follow(
+                    finger_down_x, finger_down_y, finger_curr_x, finger_curr_y, max_dist );
             }
         }
         if( android_ui_mode::is_new_ui_build() && is_two_finger_touch ) {
@@ -461,9 +444,8 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
         finger_curr_y = GetFingerY( ev, WindowHeight );
         const bool imgui_touch = android_imgui_touch_state.captures_touch;
         if( imgui_touch ) {
-            android_handle_imgui_finger_release( android_touch_event_time( ev ),
+            android_handle_imgui_finger_release( android_touch_event_time( ev ), ticks,
                                                  android_imgui_touch_position( finger_curr_x, finger_curr_y ) );
-            android_imgui_touch_state.tap_time = ticks;
         } else if( is_quick_shortcut_touch ) {
             input_event *qs = get_quick_shortcut_under_finger();
             if( qs ) {
@@ -745,18 +727,35 @@ bool handle_android_finger_event_in_check_messages( const SDL_Event &ev, const u
 void handle_android_touch_hold_repeat( const uint32_t ticks, const bool allow_touch_repeat,
                                        const bool quit )
 {
+    static uint32_t joystick_shown_for_down_time = 0;
+    if( finger_down_time == 0 ) {
+        joystick_shown_for_down_time = 0;
+    }
     android_service_imgui_touch( GetTicks() );
     if( needupdate ) {
         try_sdl_update();
     }
-    if( ( !allow_touch_repeat && needupdate ) || quit || last_input.type != input_event_t::error ||
-        android_imgui_touch_state.captures_touch || is_quick_shortcut_touch ||
-        is_two_finger_touch || is_three_finger_touch || finger_down_time == 0 ||
-        ticks - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) {
-        return;
-    }
+    const uint32_t initial_delay = static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
     const bool is_default_mode = touch_input_context.get_category() == "DEFAULTMODE" &&
                                  android_has_active_world();
+    const bool busy = is_default_mode &&
+                      ( android_is_tap_interrupt_busy() || get_avatar().has_destination() ||
+                        static_cast<bool>( get_avatar().mind().activity ) );
+    if( joystick_shown_for_down_time != finger_down_time &&
+        android_imgui_touch::is_virtual_joystick_hold_active(
+            finger_down_time, ticks, initial_delay, busy,
+            android_imgui_touch_state.captures_touch, is_quick_shortcut_touch,
+            is_two_finger_touch || is_three_finger_touch ) ) {
+        joystick_shown_for_down_time = finger_down_time;
+        android_request_repaint();
+    }
+    if( ( !allow_touch_repeat && needupdate ) || quit || last_input.type != input_event_t::error ||
+        android_imgui_touch::should_suppress_virtual_joystick(
+            busy, android_imgui_touch_state.captures_touch ) ||
+        is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ||
+        finger_down_time == 0 || ticks - finger_down_time <= initial_delay ) {
+        return;
+    }
     const float held_distance = std::hypot( finger_curr_x - finger_down_x,
                                             finger_curr_y - finger_down_y );
     const float hold_deadzone = get_option<float>( "ANDROID_DEADZONE_RANGE" ) *

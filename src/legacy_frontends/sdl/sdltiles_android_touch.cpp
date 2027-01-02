@@ -24,6 +24,9 @@
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/sdl/android_key_parse.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
+#include "sim/prompts/gameplay_bridge_port.h"
 
 using namespace sdltiles_shared;
 
@@ -582,6 +585,79 @@ void android_apply_imgui_motion( const android_imgui_touch::motion_result &motio
     }
 }
 
+void android_handle_imgui_finger_release( const std::uint32_t event_ms,
+        const std::uint32_t tap_ticks, const ImVec2 &position )
+{
+    android_imgui_touch_state.pointer_x = position.x;
+    android_imgui_touch_state.pointer_y = position.y;
+    const android_imgui_touch::release_result released =
+        android_imgui_touch_state.gesture.release(
+            position.x, position.y, event_ms, android_imgui_touch_state.touch_slop,
+            android_imgui_touch_state.scroll_window != 0 );
+    android_imgui_touch::motion_result final_motion = released.motion;
+    const bool pointer_started_on_release = final_motion.begin_pointer_drag;
+    final_motion.begin_pointer_drag = false;
+    android_apply_imgui_motion( final_motion );
+    if( released.tap ) {
+        android_imgui_touch_state.tap_time = tap_ticks;
+        android_imgui_touch_state.tap_phase = android_imgui_tap_phase::press;
+        android_imgui_touch_state.completed_tap_after_frame = false;
+        android_imgui_touch_state.tap_hit_interactive_item = false;
+        android_request_imgui_touch_frame();
+    } else if( released.release_pointer && !pointer_started_on_release ) {
+        android_process_imgui_pointer( CATA_MOUSEMOTION, position.x, position.y );
+        android_process_imgui_pointer( CATA_MOUSEBUTTONUP, position.x, position.y );
+        android_imgui_touch_state.wake_owner_after_frame = true;
+        android_imgui_touch_state.completed_tap_after_frame = false;
+        android_request_imgui_touch_frame();
+    }
+    android_imgui_touch_state.captures_touch = false;
+    android_imgui_touch_state.tap_time = tap_ticks;
+}
+
+std::uint32_t android_monotonic_ticks()
+{
+    return static_cast<std::uint32_t>( ccb::frame_clock::monotonic_now_ms() );
+}
+
+bool android_is_tap_interrupt_busy()
+{
+    return ccb::sim::session::is_activity_progress_active() ||
+           android_top_level_state().avatar_busy_for_tap_interrupt();
+}
+
 } // namespace sdltiles_shared
+
+void draw_virtual_joystick()
+{
+    const std::uint32_t initial_delay =
+        static_cast<std::uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
+    if( !get_option<bool>( "ANDROID_SHOW_VIRTUAL_JOYSTICK" ) ||
+        !android_imgui_touch::is_virtual_joystick_hold_active(
+            finger_down_time, android_monotonic_ticks(), initial_delay,
+            android_is_tap_interrupt_busy(), android_imgui_touch_state.captures_touch,
+            is_quick_shortcut_touch, is_two_finger_touch || is_three_finger_touch ) ) {
+        return;
+    }
+    SetTextureAlphaMod( touch_joystick,
+                        get_option<int>( "ANDROID_VIRTUAL_JOYSTICK_OPACITY" ) * 0.01f * 255.0f );
+    const float longest_window_edge = std::max( WindowWidth, WindowHeight );
+    SDL_Rect dstrect;
+    dstrect.w = dstrect.h = get_option<float>( "ANDROID_DEADZONE_RANGE" ) * longest_window_edge * 2;
+    dstrect.x = finger_down_x - dstrect.w / 2;
+    dstrect.y = finger_down_y - dstrect.h / 2;
+    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
+
+    dstrect.w = dstrect.h = ( get_option<float>( "ANDROID_DEADZONE_RANGE" ) +
+                              get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) ) * longest_window_edge * 2;
+    dstrect.x = finger_down_x - dstrect.w / 2;
+    dstrect.y = finger_down_y - dstrect.h / 2;
+    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
+
+    dstrect.w = dstrect.h = dstrect.w / 2;
+    dstrect.x = finger_down_x + ( finger_curr_x - finger_down_x ) / 2 - dstrect.w / 2;
+    dstrect.y = finger_down_y + ( finger_curr_y - finger_down_y ) / 2 - dstrect.h / 2;
+    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
+}
 
 #endif // TILES && __ANDROID__

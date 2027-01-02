@@ -19,9 +19,12 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/rng.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/ranged_target_ui.h"
 #include "domains/map/map.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "domains/creatures/monster.h"
@@ -348,4 +351,101 @@ TEST_CASE( "npc_menu_does_not_provoke_an_ally_before_melee_commits",
     CHECK( ally.hit_by_player );
     CHECK( ally.op_of_u.trust == 15 );
     CHECK( ally.op_of_u.anger == 5 );
+}
+
+TEST_CASE( "reach_attack_range_corner_path_and_target_switching",
+           "[combat_system][reach]" )
+{
+    using ccb::internal::combat_split::target_ui;
+    using ccb::protocol::CommandStatus;
+
+    avatar &you = prepare_melee_actor();
+    map &here = get_map();
+    restore_on_out_of_scope restore_trig( trigdist );
+    trigdist = true;
+
+    you.set_wielded_item( item( itype_id( "spear_steel" ) ) );
+    you.set_skill_level( skill_id( "melee" ), 8 );
+    const tripoint_bub_ms origin = you.pos_bub( here );
+
+    // 1. Exact float rl_dist_exact: (2, 2, 0) is ~2.83 tiles (rounds to 3 > reach 2),
+    // whereas (2, 1, 0) is ~2.24 tiles (rounds to 2 <= reach 2).
+    const tripoint_bub_ms diag_out = origin + tripoint_rel_ms{ 2, 2, 0 };
+    const tripoint_bub_ms knight_in = origin + tripoint_rel_ms{ 2, 1, 0 };
+    CHECK( rl_dist_exact( origin, diag_out ) > 2.8f );
+    CHECK( static_cast<int>( std::round( rl_dist_exact( origin, diag_out ) ) ) == 3 );
+    CHECK( static_cast<int>( std::round( rl_dist_exact( origin, knight_in ) ) ) == 2 );
+
+    SECTION( "diagonal (2, 2) target is rejected at reach 2 under circular distance" ) {
+        monster &far_zed = spawn_test_monster( mon_zombie.str(), diag_out );
+        here.invalidate_map_cache( origin.z() );
+        ccb::domains::maps::build_map_cache( here, origin.z() );
+        here.update_visibility_cache( origin.z() );
+
+        const std::vector<Creature *> critters =
+            ccb::domains::character::get_targetable_creatures( you, 2, true );
+        CHECK( std::find( critters.begin(), critters.end(), &far_zed ) == critters.end() );
+
+        ccb::protocol::MeleeAttackCmd attack;
+        attack.action = ccb::protocol::MeleeActionKind::reach;
+        const auto cmd = melee_command( you, here.get_abs( diag_out ), attack );
+        const auto rejected = ccb::domains::combat::default_combat_system().execute( cmd, you, here );
+        CHECK( rejected.status == CommandStatus::rejected );
+        CHECK( rejected.reason_code == "out_of_reach" );
+    }
+
+    SECTION( "corner reach attack takes unobstructed Bresenham offset instead of bashing wall" ) {
+        const tripoint_bub_ms wall_pos = origin + tripoint_rel_ms{ 1, 0, 0 };
+        here.ter_set( wall_pos, ter_id( "t_wall" ) );
+        monster &corner_zed = spawn_test_monster( mon_zombie.str(), knight_in );
+        here.invalidate_map_cache( origin.z() );
+        ccb::domains::maps::build_map_cache( here, origin.z() );
+        here.update_visibility_cache( origin.z() );
+
+        bool unblocked = false;
+        const std::vector<tripoint_bub_ms> path =
+            ccb::domains::character::find_reach_attack_path( you, here, origin, knight_in,
+                    &unblocked );
+        CHECK( unblocked );
+        REQUIRE( path.size() == 2 );
+        CHECK( path[0] == origin + tripoint_rel_ms{ 1, 1, 0 } );
+        CHECK( path[1] == knight_in );
+
+        const std::vector<Creature *> critters =
+            ccb::domains::character::get_targetable_creatures( you, 2, true );
+        CHECK( std::find( critters.begin(), critters.end(), &corner_zed ) != critters.end() );
+
+        you.set_moves( 1000 );
+        const auto impact = ccb::domains::character::reach_attack( you, knight_in );
+        REQUIRE( impact.has_value() );
+        CHECK( impact->position == corner_zed.pos_abs() );
+    }
+
+    SECTION( "reach targeting switches from out-of-range or glass-blocked last_target to nearest enemy" ) {
+        const tripoint_bub_ms near_pos = origin + tripoint_rel_ms{ 1, 0, 0 };
+        const tripoint_bub_ms glass_mid = origin + tripoint_rel_ms{ 0, 1, 0 };
+        const tripoint_bub_ms behind_glass = origin + tripoint_rel_ms{ 0, 2, 0 };
+        here.ter_set( glass_mid, ter_id( "t_window" ) );
+
+        monster &near_zed = spawn_test_monster( mon_zombie.str(), near_pos );
+        monster &glass_zed = spawn_test_monster( mon_zombie.str(), behind_glass );
+        monster &far_zed = spawn_test_monster( mon_zombie.str(), diag_out );
+        here.invalidate_map_cache( origin.z() );
+        ccb::domains::maps::build_map_cache( here, origin.z() );
+        here.update_visibility_cache( origin.z() );
+
+        target_ui ui;
+        ui.you = &you;
+        ui.mode = target_ui::TargetMode::Reach;
+        ui.relevant = &*you.get_wielded_item();
+        ui.range = 2;
+
+        // Previous target moved behind glass: visible, in range 2, but melee-blocked -> switches to near_zed.
+        you.mind().last_target = g->shared_from( glass_zed );
+        CHECK( ui.preview_initial_target( here ) == near_zed.pos_bub() );
+
+        // Previous target moved to (2, 2): > reach 2 -> switches to near_zed.
+        you.mind().last_target = g->shared_from( far_zed );
+        CHECK( ui.preview_initial_target( here ) == near_zed.pos_bub() );
+    }
 }

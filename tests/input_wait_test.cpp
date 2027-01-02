@@ -147,6 +147,15 @@ TEST_CASE( "touch_wait_matches_checkmessages_timers", "[input_wait]" )
             CHECK( touch_wait_ms( t ) == std::optional<uint32_t>( 200 ) );
         }
     }
+    GIVEN( "one finger past initial delay with slow repeat rate before joystick show delay" ) {
+        t.finger_down_time = 1000;
+        t.finger_repeat_time = 1301;
+        t.finger_repeat_delay = 500;
+        t.now = 1320;
+        THEN( "it wakes when the joystick visibility grace threshold expires" ) {
+            CHECK( touch_wait_ms( t ) == std::optional<uint32_t>( 81 ) );
+        }
+    }
     GIVEN( "a quick shortcut held past the hint delay" ) {
         t.quick_shortcut_touch = true;
         t.finger_down_time = 1000;

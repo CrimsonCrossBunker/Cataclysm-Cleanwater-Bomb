@@ -174,7 +174,7 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
                           actor ).first : std::max( 1,
                                   static_cast<int>( actor.calculate_by_enchantment( 1,
                                           enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
-        if( rl_dist( origin_abs, target_abs ) > reach ||
+        if( static_cast<int>( std::round( rl_dist_exact( origin_abs, target_abs ) ) ) > reach ||
             ( victim && !ccb::domains::character::can_reach_attack( actor,  *victim ) ) ) {
             return protocol::CommandResult::rejected( "out_of_reach" );
         }

@@ -180,7 +180,7 @@ void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
 }
 
 std::vector<tripoint_bub_ms> collect_choice_option_locations(
-    const protocol::ChoiceSpec &spec, const bool append_fallback_entry )
+    const protocol::ChoiceSpec &spec, const std::size_t trailing_fallback_entries )
 {
     if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
         return {};
@@ -195,7 +195,7 @@ std::vector<tripoint_bub_ms> collect_choice_option_locations(
     map &here = get_map();
     const tripoint_bub_ms fallback = g->sim_world().u.pos_bub( here );
     std::vector<tripoint_bub_ms> locations;
-    locations.reserve( spec.options.size() + ( append_fallback_entry ? 1 : 0 ) );
+    locations.reserve( spec.options.size() + trailing_fallback_entries );
     for( const protocol::ChoiceOption &opt : spec.options ) {
         if( opt.location ) {
             const tripoint_abs_ms abs_p( opt.location->x, opt.location->y, opt.location->z );
@@ -204,9 +204,7 @@ std::vector<tripoint_bub_ms> collect_choice_option_locations(
             locations.push_back( fallback );
         }
     }
-    if( append_fallback_entry ) {
-        locations.push_back( fallback );
-    }
+    locations.insert( locations.end(), trailing_fallback_entries, fallback );
     return locations;
 }
 
@@ -219,7 +217,7 @@ protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
             choice_ui_detail::try_present_rich_select_one( spec, prompt ) ) {
         return *rich;
     }
-    const std::vector<tripoint_bub_ms> locations = collect_choice_option_locations( spec, false );
+    const std::vector<tripoint_bub_ms> locations = collect_choice_option_locations( spec, 0 );
     std::optional<pointmenu_cb> point_cb;
     uilist menu;
     menu.text = prompt;
@@ -252,21 +250,27 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
 {
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
-    const std::vector<tripoint_bub_ms> locations = collect_choice_option_locations( spec, true );
+    const bool has_enabled = std::any_of( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return option.enabled;
+    } );
+    const std::vector<tripoint_bub_ms> locations =
+        collect_choice_option_locations( spec, has_enabled ? 2 : 1 );
     std::optional<pointmenu_cb> point_cb;
     if( !locations.empty() ) {
         point_cb.emplace( locations );
     }
     std::vector<int> picked;
     int last_idx = 0;
-    for( int iter = 0; iter < 256; ++iter ) {
+    bool has_last_idx = false;
+    while( true ) {
         uilist menu;
         menu.text = prompt;
         configure_choice_menu( menu, spec );
         if( point_cb ) {
             menu.callback = &*point_cb;
         }
-        if( iter > 0 ) {
+        if( has_last_idx ) {
             menu.selected = last_idx;
         }
         for( std::size_t i = 0; i < spec.options.size(); ++i ) {
@@ -276,7 +280,14 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
             menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN,
                                 ( is_picked ? "* " : "" ) + opt.label, opt.description );
         }
-        const int done_ret = static_cast<int>( spec.options.size() );
+        const int toggle_all_ret = static_cast<int>( spec.options.size() );
+        const int done_ret = toggle_all_ret + ( has_enabled ? 1 : 0 );
+        if( has_enabled ) {
+            const bool all_picked =
+                choice_ui_detail::are_all_enabled_options_selected( spec, picked );
+            menu.addentry( toggle_all_ret, true, 't',
+                           all_picked ? _( "Deselect all" ) : _( "Select all" ) );
+        }
         menu.addentry( done_ret, true, 'f', _( "Finish selection" ) );
         menu.query();
         if( menu.ret < 0 ) {
@@ -286,7 +297,12 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
         if( menu.ret == done_ret ) {
             break;
         }
+        has_last_idx = true;
         last_idx = menu.ret;
+        if( has_enabled && menu.ret == toggle_all_ret ) {
+            choice_ui_detail::toggle_all_enabled_options( spec, picked );
+            continue;
+        }
         auto it = std::find( picked.begin(), picked.end(), menu.ret );
         if( it != picked.end() ) {
             picked.erase( it );
@@ -328,6 +344,36 @@ protocol::ChoiceAnswer present_text_input_spec( const protocol::ChoiceSpec &spec
 
 namespace choice_ui_detail
 {
+
+bool are_all_enabled_options_selected( const protocol::ChoiceSpec &spec,
+                                       const std::vector<int> &picked )
+{
+    bool saw_enabled = false;
+    for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+        if( !spec.options[i].enabled ) {
+            continue;
+        }
+        saw_enabled = true;
+        if( std::find( picked.begin(), picked.end(), static_cast<int>( i ) ) == picked.end() ) {
+            return false;
+        }
+    }
+    return saw_enabled;
+}
+
+void toggle_all_enabled_options( const protocol::ChoiceSpec &spec, std::vector<int> &picked )
+{
+    if( are_all_enabled_options_selected( spec, picked ) ) {
+        picked.clear();
+        return;
+    }
+    picked.clear();
+    for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+        if( spec.options[i].enabled ) {
+            picked.push_back( static_cast<int>( i ) );
+        }
+    }
+}
 
 text_input_popup_layout build_text_input_popup_layout(
     const protocol::ChoiceSpec &spec, const std::string &prompt, const int screen_cols )
