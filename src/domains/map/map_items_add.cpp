@@ -382,6 +382,8 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
         return null_item_reference();
     }
 
+    ccb::domains::items::bind_item_world( new_item, world() );
+
     if( process_item && new_item.has_flag( flag_ACT_IN_FIRE ) && get_field( p, fd_fire ) != nullptr ) {
         if( new_item.has_flag( flag_BOMB ) && ccb::domains::items::is_transformable( new_item ) ) {
             //Convert a bomb item into its transformable version, e.g. incendiary grenade -> active incendiary grenade
@@ -407,8 +409,6 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     if( new_item.is_emissive() ) {
         ccb::domains::maps::set_lightmap_cache_dirty( *this,  p.z() );
     }
-
-    ccb::domains::items::bind_item_world( new_item, world() );
 
     // Transfer the original identity into the map; only additional copies are new items.
     const map_stack::iterator new_pos = current_submap->get_items( l ).insert( std::move( new_item ) );

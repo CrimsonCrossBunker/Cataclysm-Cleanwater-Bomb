@@ -103,7 +103,7 @@ bool boobytrap( map &here, const tripoint_bub_ms &p, Creature *c, item * )
                                   _( "<npcname> triggers a booby trap!" ) );
     }
 
-    item grenade( itype_grenade_act );
+    item grenade( itype_grenade_act, calendar::now( here.world() ) );
     grenade.active = true;
     here.add_item( p, grenade );
 

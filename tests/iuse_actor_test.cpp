@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "avatar.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/character/character.h"
@@ -29,6 +30,7 @@
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_selector.h"
+#include "domains/map/trap.h"
 #include "domains/items/material.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
@@ -441,5 +443,61 @@ TEST_CASE( "reveal_map_actor_marks_used_only_when_target_exists_in_range", "[ius
 
     if( added_temp_city ) {
         cur_om.cities.pop_back();
+    }
+}
+
+TEST_CASE( "grenade_countdown_uses_active_world_turn", "[iuse_actor][grenade][transform]" )
+{
+    clear_map();
+    Character &you = get_avatar();
+    clear_avatar();
+    map &here = get_map();
+    ccb::sim::WorldRuntime *const world = you.world();
+    REQUIRE( world != nullptr );
+
+    const time_point saved_turn = calendar::now( world );
+    const time_point active_turn = std::max( saved_turn, calendar::turn_zero + 1_hours );
+    calendar::set_now( *world, active_turn );
+    const on_out_of_scope restore_turn( [&]() {
+        calendar::set_now( *world, saved_turn );
+    } );
+
+    SECTION( "pulling pin on wielded grenade starts 5s countdown from current turn" ) {
+        item grenade( itype_id( "grenade" ), active_turn, -1, world );
+        REQUIRE( you.wield( grenade ) );
+        item_location held = you.get_wielded_item();
+        REQUIRE( held );
+
+        const use_function *use = held->type->get_use( "transform" );
+        REQUIRE( use != nullptr );
+        REQUIRE( use->call( &you, *held, &here, you.pos_bub() ).has_value() );
+        REQUIRE( held->typeId() == itype_id( "grenade_act" ) );
+        CHECK( held->active );
+        CHECK( held->countdown_point == active_turn + 5_seconds );
+
+        CHECK_FALSE( ccb::domains::items::process( *held, here, &you, you.pos_bub() ) );
+        calendar::set_now( *world, active_turn + 4_seconds );
+        CHECK_FALSE( ccb::domains::items::process( *held, here, &you, you.pos_bub() ) );
+        CHECK( held->typeId() == itype_id( "grenade_act" ) );
+    }
+
+    SECTION( "incendiary grenade added into fire starts 5s countdown from current turn" ) {
+        const tripoint_bub_ms fire_pos = you.pos_bub() + tripoint::east;
+        here.add_field( fire_pos, field_type_id( "fd_fire" ), 1 );
+        item &placed = here.add_item( fire_pos, item( itype_id( "grenade_inc" ), active_turn, -1,
+                                      world ) );
+        REQUIRE( placed.typeId() == itype_id( "grenade_inc_act" ) );
+        CHECK( placed.active );
+        CHECK( placed.countdown_point == active_turn + 5_seconds );
+    }
+
+    SECTION( "boobytrap spawns active grenade with 5s countdown from current turn" ) {
+        const tripoint_bub_ms trap_pos = you.pos_bub() + tripoint::west;
+        REQUIRE( trapfunc::boobytrap( here, trap_pos, &you, nullptr ) );
+        REQUIRE_FALSE( here.i_at( trap_pos ).empty() );
+        const item &spawned = here.i_at( trap_pos ).only_item();
+        REQUIRE( spawned.typeId() == itype_id( "grenade_act" ) );
+        CHECK( spawned.active );
+        CHECK( spawned.countdown_point == active_turn + 5_seconds );
     }
 }

@@ -58,13 +58,15 @@ void item_transformation::deserialize( const JsonObject &jo )
 void item_transformation::transform( Character *carrier, item &it, bool dont_take_off ) const
 {
     item obj_copy = it;
+    const ccb::sim::WorldRuntime *const effective_world =
+        ( carrier != nullptr && carrier->world() != nullptr ) ? carrier->world() :
+        it.runtime_state().world;
 
     if( container.is_empty() ) {
         if( !target_group.is_empty() ) {
-            it.convert( item_group::item_from( target_group,
-                                               ( carrier != nullptr ? carrier->world() : nullptr ) ).typeId(), carrier );
+            it.convert( item_group::item_from( target_group, effective_world ).typeId(), carrier );
         } else {
-            it.convert( target );
+            it.convert( target, carrier );
             ccb::domains::items::set_itype_variant( it,  variant_type,
                                                     ( carrier != nullptr ? carrier->world() : nullptr ) );
         }
@@ -92,8 +94,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         }
 
         if( target_timer > 0_seconds ) {
-            it.countdown_point = calendar::now( carrier != nullptr ? carrier->world() : nullptr ) +
-                                 target_timer;
+            it.countdown_point = calendar::now( effective_world ) + target_timer;
         }
 
         it.active = ccb::domains::items::has_temperature( it ) || it.has_flag( json_flag_SPAWN_ACTIVE )  ||
@@ -120,8 +121,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         }
 
         if( target_timer > 0_seconds ) {
-            content.countdown_point = calendar::now( carrier != nullptr ? carrier->world() : nullptr ) +
-                                      target_timer;
+            content.countdown_point = calendar::now( effective_world ) + target_timer;
         }
 
         content.active = ccb::domains::items::has_temperature( content ) ||
