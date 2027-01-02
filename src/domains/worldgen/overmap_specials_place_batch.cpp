@@ -356,9 +356,14 @@ bool overmap::place_special_attempt(
             continue;
         }
         // City check is the fastest => it goes first.
-        if( allows_atlas_military_base( world(), special ) ?
-            approx_distance_to_city( p, 5 ).has_value() :
-            !special.can_belong_to_city( p, nearest_city, *this ) ) {
+        if( allows_atlas_military_base( world(), special ) ) {
+            const std::optional<int> city_dist = approx_distance_to_city( p, 20 );
+            if( ( city_dist && *city_dist <= 5 ) ||
+                ( city_dist && nearest_city &&
+                  !special.get_constraints().city_size.contains( nearest_city.size ) ) ) {
+                continue;
+            }
+        } else if( !special.can_belong_to_city( p, nearest_city, *this ) ) {
             continue;
         }
         candidates.push_back( candidate_order{ special.get_priority(), it } );
@@ -377,7 +382,7 @@ bool overmap::place_special_attempt(
             continue;
         }
 
-        place_special( special, p, rotation, nearest_city, false, must_be_unexplored );
+        place_special( special, p, rotation, nearest_city, must_be_unexplored, false );
 
         // Only this call site participates in deck accounting.
         if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&

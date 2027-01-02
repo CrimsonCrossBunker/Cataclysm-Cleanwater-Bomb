@@ -645,8 +645,9 @@ void overmap::place_atlas_campuses( const std::vector<north_america::road_cell> 
     const overmap_special &campus = *overmap_special_atlas_public_university;
     const point_abs_omt origin = global_base_point();
     const bool mapped = settings->place_roads || settings->overmap_highway.has_value();
+    const bool arterials = settings->city_spec && settings->get_settings_city().city_size > 0;
     const std::vector<unsigned char> main_roads =
-        north_america::wide_highway_footprint( world(), origin, OMAPX, OMAPY, mapped, false );
+        north_america::wide_highway_footprint( world(), origin, OMAPX, OMAPY, mapped, arterials );
     const std::vector<overmap_special_locations> footprint = campus.required_locations();
     for( const point_abs_omt &site : sites ) {
         const point_om_omt center( ( site - origin ).raw() - point( 7, 4 ) );
@@ -666,7 +667,10 @@ void overmap::place_atlas_campuses( const std::vector<north_america::road_cell> 
                 }
                 const int index = tile.y() * OMAPX + tile.x();
                 return coast[( tile.y() + 1 ) * ( OMAPX + 2 ) + tile.x() + 1] != north_america::terrain::land ||
-                       ( mapped && ( network[index].mapped_connections || main_roads[index] ) );
+                       ( mapped && ( network[index].mapped_connections ||
+                                     network[index].arterial_connections ||
+                                     network[index].street_connections ||
+                                     main_roads[index] ) );
             } );
             if( !occupied && can_place_special( campus, start, om_direction::type::north, false ) ) {
                 place_special( campus, start, om_direction::type::north, get_nearest_city( start ),

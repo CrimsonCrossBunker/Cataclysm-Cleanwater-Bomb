@@ -332,7 +332,9 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
             return ret;
         }
         if( atlas_shops && rural_profile.gun_scale == 0 &&
-            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ) ) {
+            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ||
+              ret == overmap_special_id( "mil_surplus" ) || ret == overmap_special_id( "s_hunting" ) ||
+              ret == overmap_special_id( "pawn" ) ) ) {
             continue;
         }
         bool existing_unique;
@@ -630,8 +632,8 @@ std::optional<int> overmap::distance_to_city( const tripoint_om_omt &p,
         // Legacy handling
         const city &nearest_city = get_nearest_city( p );
         if( !!nearest_city ) {
-            // 0 if within city
-            return std::max( 0, nearest_city.get_distance_from( p ) - nearest_city.size );
+            // 0 if within city (get_distance_from already subtracts nearest_city.size)
+            return nearest_city.get_distance_from( p );
         }
     }
     return {};

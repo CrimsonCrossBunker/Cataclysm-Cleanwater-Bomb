@@ -76,7 +76,8 @@ bool try_place_atlas_special(
     const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
     const std::vector<const north_america::place *> &owners,
     std::unordered_set<point_om_omt> &city_tiles,
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> &placed_unique,
+    std::unordered_map<const north_america::place *, std::unordered_set<overmap_special_id>>
+    &placed_unique,
     std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> &footprints,
     double max_relief_m = north_america::floor_height_m )
 {
@@ -85,7 +86,8 @@ bool try_place_atlas_special(
     }
     const overmap_special &special = *id;
     const bool city_unique = special.has_flag( "CITY_UNIQUE" );
-    if( ( city_unique && placed_unique[lot.town].count( id ) ) ||
+    const north_america::place *owner = owners[urban_cell( lot.pos.xy() )];
+    if( ( city_unique && owner != nullptr && placed_unique[owner].count( id ) ) ||
         !special.get_constraints().city_size.contains( lot.town->size ) ) {
         return false;
     }
@@ -135,8 +137,8 @@ bool try_place_atlas_special(
             *lot.town, false, false, margin ) ) {
         city_tiles.insert( used.xy() );
     }
-    if( city_unique ) {
-        placed_unique[lot.town].insert( id );
+    if( city_unique && owner != nullptr ) {
+        placed_unique[owner].insert( id );
     }
     return true;
 }
@@ -149,7 +151,8 @@ struct atlas_lot_placer {
     const std::vector<const north_america::place *> &owners;
     const std::unordered_map<const north_america::place *, urban_region_profile> &city_profiles;
     std::unordered_set<point_om_omt> &city_tiles;
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique = {};
+    std::unordered_map<const north_america::place *, std::unordered_set<overmap_special_id>>
+            placed_unique = {};
     std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints = {};
     std::size_t park_budget = 0;
     std::size_t park_tiles_placed = 0;
@@ -699,7 +702,9 @@ void trim_unbuilt_urban_stubs(
                     const tripoint_om_omt back = p + om_direction::displace( arm );
                     if( overmap::inbounds( back ) &&
                         om.ter( back )->get_type_id() == oter_type_road &&
-                        !special_placements.count( back ) ) {
+                        !special_placements.count( back ) &&
+                        !ramp_points.count( back.xy() ) &&
+                        !( mapped_highways && om.cached_controlled_highway( origin + back.xy().raw(), city_streets ) ) ) {
                         const std::size_t back_links =
                             om.ter( back )->get_line() &
                             ~om_lines::set_segment( 0, om_direction::opposite( arm ) );
