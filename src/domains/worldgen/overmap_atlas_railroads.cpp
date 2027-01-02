@@ -13,6 +13,7 @@ static const oter_str_id oter_atlas_highway_east_west( "atlas_highway_east_west"
 static const oter_str_id oter_atlas_highway_north_south( "atlas_highway_north_south" );
 
 static const oter_type_str_id oter_type_atlas_road_bridge( "atlas_road_bridge" );
+static const oter_type_str_id oter_type_atlas_service_lane( "atlas_service_lane" );
 static const oter_type_str_id oter_type_bridge( "bridge" );
 static const oter_type_str_id oter_type_bridgehead_ground( "bridgehead_ground" );
 static const oter_type_str_id oter_type_bridgehead_ramp( "bridgehead_ramp" );
@@ -31,12 +32,13 @@ bool is_protected_road_tile( const oter_id &id )
         return true;
     }
     const oter_type_str_id type = id->get_type_id();
-    return type == oter_type_atlas_road_bridge || type == oter_type_bridge ||
-           type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp;
+    return type == oter_type_atlas_road_bridge || type == oter_type_atlas_service_lane ||
+           type == oter_type_bridge || type == oter_type_bridgehead_ground ||
+           type == oter_type_bridgehead_ramp;
 }
 
 om_direction::type pick_rail_bridge_dir( const std::size_t links,
-        const std::vector<std::size_t> &grid, const int x, const int y )
+        const std::vector<std::size_t> &halo, const int x, const int y )
 {
     const bool ns = om_lines::has_segment( links, om_direction::type::north ) ||
                     om_lines::has_segment( links, om_direction::type::south );
@@ -48,20 +50,13 @@ om_direction::type pick_rail_bridge_dir( const std::size_t links,
     if( ew && !ns ) {
         return om_direction::type::east;
     }
-    int ns_score = 0;
-    int ew_score = 0;
-    if( y > 0 && grid[( y - 1 ) * OMAPX + x] != 0 ) {
-        ++ns_score;
-    }
-    if( y + 1 < OMAPY && grid[( y + 1 ) * OMAPX + x] != 0 ) {
-        ++ns_score;
-    }
-    if( x > 0 && grid[y * OMAPX + ( x - 1 )] != 0 ) {
-        ++ew_score;
-    }
-    if( x + 1 < OMAPX && grid[y * OMAPX + ( x + 1 )] != 0 ) {
-        ++ew_score;
-    }
+    constexpr int stride = OMAPX + 2;
+    const int hx = x + 1;
+    const int hy = y + 1;
+    const int ns_score = ( halo[( hy - 1 ) * stride + hx] != 0 ? 1 : 0 ) +
+                         ( halo[( hy + 1 ) * stride + hx] != 0 ? 1 : 0 );
+    const int ew_score = ( halo[hy * stride + ( hx - 1 )] != 0 ? 1 : 0 ) +
+                         ( halo[hy * stride + ( hx + 1 )] != 0 ? 1 : 0 );
     return ns_score >= ew_score ? om_direction::type::north : om_direction::type::east;
 }
 
@@ -101,18 +96,20 @@ void overmap::place_atlas_railroads( const std::vector<north_america::terrain> &
         return;
     }
     const point_abs_omt origin = global_base_point();
-    const std::vector<std::size_t> rail_grid = north_america::rail_network( origin, OMAPX, OMAPY );
-    if( std::all_of( rail_grid.begin(), rail_grid.end(),
+    const std::vector<std::size_t> rail_halo = north_america::rail_network(
+                origin - point::south_east, OMAPX + 2, OMAPY + 2 );
+    if( std::all_of( rail_halo.begin(), rail_halo.end(),
     []( const std::size_t links ) {
     return links == 0;
 } ) ) {
         return;
     }
+    constexpr int stride = OMAPX + 2;
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     std::vector<tripoint_om_omt> &out = connections_out[rail_connection];
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
-            const std::size_t links = rail_grid[y * OMAPX + x];
+            const std::size_t links = rail_halo[( y + 1 ) * stride + ( x + 1 )];
             if( links == 0 ) {
                 continue;
             }
@@ -125,7 +122,7 @@ void overmap::place_atlas_railroads( const std::vector<north_america::terrain> &
                 continue;
             }
             if( is_water_rail_site( coast, x, y, existing ) ) {
-                const om_direction::type dir = pick_rail_bridge_dir( links, rail_grid, x, y );
+                const om_direction::type dir = pick_rail_bridge_dir( links, rail_halo, x, y );
                 ter_set( p, oter_type_railroad_bridge->get_rotated( dir ) );
                 record_rail_edge_links( out, p, links );
                 continue;

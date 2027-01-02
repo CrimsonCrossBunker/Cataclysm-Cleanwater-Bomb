@@ -347,7 +347,9 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
                                route_entry.stroke, inside );
         const bool place_rail = ( open_sides >= 1 ) &&
                                 !( sample.auxiliary && open_sides == 1 && stripe == sample.half_width );
-        dat.m.ter_set( pos, ( place_rail ? ter_t_guardrail : ter_t_pavement ).id() );
+        if( !dat.m.has_flag_ter( ter_furn_flag::TFLAG_RAIL, pos ) || sample.controlled_access ) {
+            dat.m.ter_set( pos, ( place_rail ? ter_t_guardrail : ter_t_pavement ).id() );
+        }
         if( dat.m.has_furn( pos ) ) {
             dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
         }
@@ -402,6 +404,9 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
     if( ( sample.controlled_access || clean_vanilla_road || natural_corridor ) ?
         dat.m.has_furn( pos ) : dat.m.furn( pos ) == furn_f_street_light ) {
         dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
+    }
+    if( dat.m.has_flag_ter( ter_furn_flag::TFLAG_RAIL, pos ) && !sample.controlled_access ) {
+        return;
     }
     dat.m.ter_set( pos, pavement );
     if( grade_surface ) {

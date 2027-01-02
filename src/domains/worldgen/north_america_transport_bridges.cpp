@@ -48,6 +48,7 @@ static const oter_type_str_id oter_type_road( "road" );
 
 static const overmap_location_id overmap_location_land( "land" );
 
+static const ter_str_id ter_t_concrete( "t_concrete" );
 static const ter_str_id ter_t_concrete_wall( "t_concrete_wall" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_guardrail( "t_guardrail" );
@@ -306,7 +307,12 @@ void draw_bridge_cell( mapgendata &dat, point absolute, const tripoint_bub_ms &p
     if( !chosen_idx ) {
         if( dry_ground && dat.zlevel() == 0 && embankment.weight == 0 &&
             bridge_pier_at( bridges, absolute ) ) {
-            dat.m.ter_set( p, ter_t_concrete_wall.id() );
+            const ter_id existing = dat.m.ter( p );
+            if( !existing->has_flag( ter_furn_flag::TFLAG_RAIL ) &&
+                !existing->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
+                existing != ter_t_sidewalk.id() && existing != ter_t_concrete.id() ) {
+                dat.m.ter_set( p, ter_t_concrete_wall.id() );
+            }
         }
         if( dry_ground && grade_surface && embankment.weight > 0 ) {
             const double height = embankment.blended_elevation( dat.m.world(), absolute );

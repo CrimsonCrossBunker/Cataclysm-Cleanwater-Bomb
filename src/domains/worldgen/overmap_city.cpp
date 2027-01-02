@@ -34,6 +34,9 @@
 
 
 static const oter_str_id oter_road_nesw( "road_nesw" );
+static const oter_type_str_id oter_type_railroad( "railroad" );
+static const oter_type_str_id oter_type_railroad_bridge( "railroad_bridge" );
+static const oter_type_str_id oter_type_railroad_level_crossing( "railroad_level_crossing" );
 static const oter_type_str_id oter_type_road( "road" );
 
 static const overmap_location_id overmap_location_land( "land" );
@@ -63,7 +66,10 @@ void place_atlas_cities( overmap &om, std::unordered_set<point_om_omt> &city_til
         std::optional<point_om_omt> location;
         for( const point_om_omt &candidate : closest_points_first( center, bounded ? half : 12 ) ) {
             const tripoint_om_omt p( candidate, 0 );
-            if( !overmap::inbounds( p, 1 ) || om.ter( p )->is_water() || city_tiles.count( candidate ) ) {
+            const oter_type_str_id existing_type = om.ter( p )->get_type_id();
+            if( !overmap::inbounds( p, 1 ) || om.ter( p )->is_water() || city_tiles.count( candidate ) ||
+                existing_type == oter_type_railroad || existing_type == oter_type_railroad_bridge ||
+                existing_type == oter_type_railroad_level_crossing ) {
                 continue;
             }
             if( bounded ) {

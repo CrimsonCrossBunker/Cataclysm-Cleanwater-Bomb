@@ -26,6 +26,7 @@ static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_
 static const oter_type_str_id oter_type_bridge( "bridge" );
 static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
 static const oter_type_str_id oter_type_microlab_sub_connector( "microlab_sub_connector" );
+static const oter_type_str_id oter_type_railroad( "railroad" );
 static const oter_type_str_id oter_type_railroad_bridge( "railroad_bridge" );
 static const oter_type_str_id oter_type_road_nesw_manhole( "road_nesw_manhole" );
 static const oter_type_str_id oter_type_sewer_connector( "sewer_connector" );
@@ -442,6 +443,13 @@ bool overmap::generate_over( const int z )
                 if( oter_ground->get_type_id() == oter_type_railroad_bridge ) {
                     ter_set( p, oter_id( "railroad_bridge_overpass" + oter_get_rotation_string( oter_ground ) ) );
                     railroad_bridge_points.push_back( p.xy() );
+                    tripoint_om_omt support_point = p + tripoint::below;
+                    int support_z = 0;
+                    while( ter( support_point )->is_water() && --support_z >= -OVERMAP_DEPTH ) {
+                        ter_set( support_point,
+                                 oter_id( "railroad_bridge" + oter_get_rotation_string( oter_ground ) ) );
+                        support_point += tripoint::below;
+                    }
                 }
             }
         }
@@ -460,33 +468,54 @@ void overmap::generate_bridgeheads( const std::vector<point_om_omt> &bridge_poin
                                     const std::string &bridgehead_ground,
                                     const std::string &bridgehead_ramp )
 {
+    const bool is_rail_atlas = bridge_type == oter_type_railroad_bridge &&
+                               north_america::active( world() );
+    const std::vector<std::size_t> rail_halo = is_rail_atlas
+            ? north_america::rail_network( global_base_point() - point::south_east,
+                                           OMAPX + 2, OMAPY + 2 )
+            : std::vector<std::size_t> {};
+    const auto nbr_bridge = [&]( const point_om_omt & bp, const om_direction::type dir,
+    const bool expect_ns, const bool strict_axis ) {
+        const tripoint_om_omt nbr = tripoint_om_omt( bp, 0 ) + om_direction::displace( dir );
+        if( !overmap::inbounds( nbr ) ) {
+            if( is_rail_atlas ) {
+                const int idx = ( nbr.y() + 1 ) * ( OMAPX + 2 ) + ( nbr.x() + 1 );
+                return om_lines::has_segment( rail_halo[idx], om_direction::opposite( dir ) );
+            }
+            const oter_id self_ter = ter( tripoint_om_omt( bp, 0 ) );
+            return ( oter_get_rotation( self_ter ) % 2 == 0 ) == expect_ns;
+        }
+        const oter_id nt = ter( nbr );
+        return nt->get_type_id() == bridge_type &&
+               ( !strict_axis || ( oter_get_rotation( nt ) % 2 == 0 ) == expect_ns );
+    };
     std::vector<std::pair<point_om_omt, std::string>> bridgehead_points;
     for( const point_om_omt &bp : bridge_points ) {
-        //const oter_id oter_ground = ter( tripoint_om_omt( bp, 0 ) );
-        const oter_id oter_ground_north = ter( tripoint_om_omt( bp, 0 ) + tripoint::north );
-        const oter_id oter_ground_south = ter( tripoint_om_omt( bp, 0 ) + tripoint::south );
-        const oter_id oter_ground_east = ter( tripoint_om_omt( bp, 0 ) + tripoint::east );
-        const oter_id oter_ground_west = ter( tripoint_om_omt( bp, 0 ) + tripoint::west );
-        const bool is_bridge_north = ( oter_ground_north->get_type_id() == bridge_type )
-                                     && ( oter_get_rotation( oter_ground_north ) % 2 == 0 );
-        const bool is_bridge_south = ( oter_ground_south->get_type_id() == bridge_type )
-                                     && ( oter_get_rotation( oter_ground_south ) % 2 == 0 );
-        const bool is_bridge_east = ( oter_ground_east->get_type_id() == bridge_type )
-                                    && ( oter_get_rotation( oter_ground_east ) % 2 == 1 );
-        const bool is_bridge_west = ( oter_ground_west->get_type_id() == bridge_type )
-                                    && ( oter_get_rotation( oter_ground_west ) % 2 == 1 );
-
-        if( is_bridge_north ^ is_bridge_south || is_bridge_east ^ is_bridge_west ) {
-            std::string ramp_facing;
-            if( is_bridge_north ) {
-                ramp_facing = "_south";
-            } else if( is_bridge_south ) {
-                ramp_facing = "_north";
-            } else if( is_bridge_east ) {
-                ramp_facing = "_west";
-            } else {
-                ramp_facing = "_east";
+        const bool is_bridge_north = nbr_bridge( bp, om_direction::type::north, true, !is_rail_atlas );
+        const bool is_bridge_south = nbr_bridge( bp, om_direction::type::south, true, !is_rail_atlas );
+        const bool is_bridge_east = nbr_bridge( bp, om_direction::type::east, false, !is_rail_atlas );
+        const bool is_bridge_west = nbr_bridge( bp, om_direction::type::west, false, !is_rail_atlas );
+        if( is_rail_atlas && !is_bridge_north && !is_bridge_south &&
+            !is_bridge_east && !is_bridge_west ) {
+            const bool ns = oter_get_rotation( ter( tripoint_om_omt( bp, 0 ) ) ) % 2 == 0;
+            const om_direction::type d0 = ns ? om_direction::type::north : om_direction::type::west;
+            const om_direction::type d1 = om_direction::opposite( d0 );
+            const tripoint_om_omt p0 = tripoint_om_omt( bp, 0 ) + om_direction::displace( d0 );
+            const tripoint_om_omt p1 = tripoint_om_omt( bp, 0 ) + om_direction::displace( d1 );
+            if( overmap::inbounds( p0 ) && !overmap_special_placements.count( p0 ) &&
+                ter( p0 )->get_type_id() == oter_type_railroad ) {
+                bridgehead_points.emplace_back( p0.xy(), ns ? "_north" : "_west" );
             }
+            if( overmap::inbounds( p1 ) && !overmap_special_placements.count( p1 ) &&
+                ter( p1 )->get_type_id() == oter_type_railroad ) {
+                bridgehead_points.emplace_back( p1.xy(), ns ? "_south" : "_east" );
+            }
+            continue;
+        }
+        if( ( is_bridge_north ^ is_bridge_south ) != ( is_bridge_east ^ is_bridge_west ) ) {
+            const char *ramp_facing = is_bridge_north ? "_south" :
+                                      ( is_bridge_south ? "_north" :
+                                        ( is_bridge_east ? "_west" : "_east" ) );
             bridgehead_points.emplace_back( bp, ramp_facing );
         }
     }
