@@ -864,6 +864,7 @@ TEST_CASE( "mp_native_item_activation_transforms_once",
     CHECK( remote.get_wielded_item()->typeId() == itype_id( "grenade_act" ) );
     const int moves = remote.get_moves();
     const auto countdown = remote.get_wielded_item()->countdown_point;
+    CHECK( countdown == calendar::turn + 5_seconds );
     fixture.run( remote, request );
     CHECK( remote.get_moves() == moves );
     CHECK( remote.get_wielded_item()->countdown_point == countdown );

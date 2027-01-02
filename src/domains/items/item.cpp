@@ -447,7 +447,9 @@ item &item::convert( const itype_id &new_type, Character *carrier )
         charges = new_type->charges_default();
     }
 
-    const time_point now = calendar::now( carrier != nullptr ? carrier->world() : nullptr );
+    const ccb::sim::WorldRuntime *const effective_world =
+        ( carrier != nullptr && carrier->world() != nullptr ) ? carrier->world() : runtime_state_.world;
+    const time_point now = calendar::now( effective_world );
     if( temp.type->countdown_interval > 0_seconds ) {
         countdown_point = now + type->countdown_interval;
         active = true;
