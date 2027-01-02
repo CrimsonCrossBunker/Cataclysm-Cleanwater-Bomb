@@ -5,9 +5,6 @@
 #include "activities/actor_defs_combat_tech.h"
 #include "legacy_frontends/tileset_bridge.h"
 
-static const trap_str_id tr_practice_target( "tr_practice_target" );
-static const trap_str_id tr_target_spinner( "tr_target_spinner" );
-
 namespace ccb::internal::combat_split
 {
 
@@ -207,7 +204,9 @@ bool target_ui::compute_target_z_and_trajectory( const tripoint_bub_ms &new_pos,
         ccb::domains::maps::build_map_cache(
             here, ccb::domains::maps::observer_position( here, *you ).z() );
     }
-    new_traj = ccb::domains::maps::find_clear_path( here, src, valid_pos );
+    new_traj = mode == TargetMode::Reach
+               ? ccb::domains::character::find_reach_attack_path( *you, here, src, valid_pos )
+               : ccb::domains::maps::find_clear_path( here, src, valid_pos );
     if( range == 1 ) {
         if( square_dist( src, valid_pos ) > 1 ) {
             valid_pos = new_traj[0];
@@ -323,9 +322,13 @@ bool target_ui::set_cursor_pos( const tripoint_bub_ms &new_pos )
 
     map &here = get_map();
     dst = valid_pos;
-    traj = ( new_pos == valid_pos ) ?
-           std::move( new_traj ) :
-           ccb::domains::maps::find_clear_path( here, src, dst );
+    if( new_pos == valid_pos ) {
+        traj = std::move( new_traj );
+    } else {
+        traj = mode == TargetMode::Reach
+               ? ccb::domains::character::find_reach_attack_path( *you, here, src, dst )
+               : ccb::domains::maps::find_clear_path( here, src, dst );
+    }
 
     if( snap_to_target ) {
         set_view_offset( dst - you->pos_bub() );
@@ -347,102 +350,6 @@ void target_ui::on_range_ammo_changed()
 {
     update_status();
     update_target_list();
-}
-
-void target_ui::update_target_list()
-{
-    if( range == 0 ) {
-        targets.clear();
-        return;
-    }
-
-    // Get targets in range and sort them by distance (targets[0] is the closest)
-    if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Vehicles ) {
-        for( vehicle *target : ccb::domains::character::get_visible_vehicles( *( you ),  range ) ) {
-            targets.push_back( target->pos_bub( get_map() ) );
-        }
-    }
-    if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Creatures ) {
-        for( Creature *target : ccb::domains::character::get_targetable_creatures( *( you ),  range,
-                mode == TargetMode::Reach ) ) {
-            targets.push_back( target->pos_bub() );
-        }
-    }
-    // Sort hostile creatures first, then by distance within each group.
-    creature_tracker &creatures = get_creature_tracker();
-    std::sort( targets.begin(), targets.end(), [&]( const tripoint_bub_ms lhs,
-    const tripoint_bub_ms rhs ) {
-        const Creature *cl = creatures.creature_at( lhs, true );
-        const Creature *cr = creatures.creature_at( rhs, true );
-        const bool lhs_hostile = cl && cl->attitude_to( *you ) == Creature::Attitude::HOSTILE;
-        const bool rhs_hostile = cr && cr->attitude_to( *you ) == Creature::Attitude::HOSTILE;
-        if( lhs_hostile != rhs_hostile ) {
-            return lhs_hostile;
-        }
-        return rl_dist_exact( lhs, src ) < rl_dist_exact( rhs, src );
-    } );
-}
-
-tripoint_bub_ms target_ui::choose_initial_target()
-{
-    map &here = get_map();
-
-    // Try previously targeted creature
-    shared_ptr_fast < Creature > cr = you->mind().last_target.lock();
-    if( cr && !cr->is_dead_state() && pl_sees( *cr ) && dist_fn( cr->pos_bub() ) <= range ) {
-        return cr->pos_bub();
-    }
-
-    // Try closest creature
-    if( !targets.empty() ) {
-        return targets[0];
-    }
-
-    // Try closest practice/spinner target
-    std::optional < tripoint_bub_ms > target_spot = find_point_closest_first( src, 0, range, [this,
-    &here]( const tripoint_bub_ms & pt ) {
-        return ( here.tr_at( pt ).id == tr_practice_target || here.tr_at( pt ).id == tr_target_spinner ) &&
-               this->you->sees( here, pt );
-    } );
-
-    if( target_spot != std::nullopt ) {
-        return *target_spot;
-    }
-
-    // We've got nothing.
-    return src;
-}
-
-bool target_ui::try_reacquire_target( bool critter, tripoint_bub_ms &new_dst )
-{
-    if( critter ) {
-        // Try to re-acquire the creature
-        shared_ptr_fast < Creature > cr = you->mind().last_target.lock();
-        if( cr && cr->is_dead_state() ) {
-            new_dst = choose_initial_target();
-            return false;
-        }
-        if( cr && pl_sees( *cr ) && dist_fn( cr->pos_bub() ) <= range ) {
-            new_dst = cr->pos_bub();
-            return true;
-        }
-    }
-
-    if( !you->mind().last_target_pos.has_value() ) {
-        // This shouldn't happen
-        return false;
-    }
-
-    // Try to re-acquire target tile or tile where the target creature used to be
-    tripoint_bub_ms local_lt = get_map().get_bub( *you->mind().last_target_pos );
-    if( dist_fn( local_lt ) <= range ) {
-        new_dst = local_lt;
-        // Abort aiming if a creature moved in
-        return !critter && !get_creature_tracker().creature_at( local_lt, true );
-    }
-
-    // We moved out of range
-    return false;
 }
 
 void target_ui::update_status()

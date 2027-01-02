@@ -370,17 +370,24 @@ bool ccb::domains::character::can_reach_attack( const Character &char_self,
 
 namespace
 {
-bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_bub_ms &source,
-                               const tripoint_bub_ms &p )
+bool is_reach_step_terrain_blocked( const Character &char_self, const map &here,
+                                    const tripoint_bub_ms &step )
 {
-    if( source.z() == p.z() ) {
+    return here.impassable( step ) &&
+           !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
+              here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, step ) );
+}
+
+bool is_reach_floor_transition_blocked( const map &here, const tripoint_bub_ms &source,
+                                        const std::vector<tripoint_bub_ms> &full_path )
+{
+    if( full_path.empty() || source.z() == full_path.back().z() ) {
         return false;
     }
     tripoint_bub_ms previous = source;
-    for( const tripoint_bub_ms &step : line_to( source, p ) ) {
+    for( const tripoint_bub_ms &step : full_path ) {
         if( previous.z() != step.z() &&
             !ccb::domains::maps::valid_move( here, previous, step, false, true ) ) {
-            char_self.add_msg_if_player( _( "Something blocks your attack." ) );
             return true;
         }
         previous = step;
@@ -388,28 +395,63 @@ bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_b
     return false;
 }
 
+bool is_reach_vehicle_transition_blocked( const map &here, const Character &char_self,
+        const tripoint_bub_ms &source, const std::vector<tripoint_bub_ms> &intermediate_path,
+        const tripoint_bub_ms &target_pos, const Creature *critter )
+{
+    tripoint_bub_ms prev_point = source;
+    for( const tripoint_bub_ms &path_point : intermediate_path ) {
+        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+                here, prev_point, path_point, nullptr,
+                prev_point == source ? &char_self : nullptr ) ) {
+            return true;
+        }
+        prev_point = path_point;
+    }
+    return ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
+               here, prev_point, target_pos, critter,
+               prev_point == source ? &char_self : nullptr );
+}
+
+bool reach_path_has_friendly_intervenor( const Character &attacker,
+        const std::vector<tripoint_bub_ms> &full_path )
+{
+    if( attacker.world() == nullptr || attacker.world()->creatures() == nullptr ) {
+        return false;
+    }
+    for( std::size_t i = 0; i + 1 < full_path.size(); ++i ) {
+        const Creature *const inter = attacker.world()->creatures()->creature_at( full_path[i] );
+        if( inter == nullptr ) {
+            continue;
+        }
+        const npc *const person = inter->as_npc();
+        if( inter->has_effect( effect_pet ) || ( person != nullptr && person->is_friendly( attacker ) ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_bub_ms &source,
+                               const std::vector<tripoint_bub_ms> &full_path )
+{
+    if( !is_reach_floor_transition_blocked( here, source, full_path ) ) {
+        return false;
+    }
+    char_self.add_msg_if_player( _( "Something blocks your attack." ) );
+    return true;
+}
+
 bool reach_vehicle_path_blocked( const map &here, Character &char_self,
                                  const tripoint_bub_ms &source,
                                  const std::vector<tripoint_bub_ms> &path,
                                  const tripoint_bub_ms &target_pos, const Creature *critter )
 {
-    tripoint_bub_ms prev_point = source;
-    for( const tripoint_bub_ms &path_point : path ) {
-        if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-                here, prev_point, path_point, nullptr,
-                prev_point == source ? &char_self : nullptr ) ) {
-            char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
-            return true;
-        }
-        prev_point = path_point;
+    if( !is_reach_vehicle_transition_blocked( here, char_self, source, path, target_pos, critter ) ) {
+        return false;
     }
-    if( ccb::domains::vehicles::subtile::is_melee_blocked_by_vehicle(
-            here, prev_point, target_pos, critter,
-            prev_point == source ? &char_self : nullptr ) ) {
-        char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
-        return true;
-    }
-    return false;
+    char_self.add_msg_if_player( m_info, _( "You can't attack through the closed door or window." ) );
+    return true;
 }
 
 bool allow_reach_interception( Character &attacker, const Creature &inter,
@@ -431,6 +473,89 @@ bool allow_reach_interception( Character &attacker, const Creature &inter,
 
 } // namespace
 
+std::vector<tripoint_bub_ms> ccb::domains::character::find_reach_attack_path(
+    const Character &char_self, const map &here, const tripoint_bub_ms &source,
+    const tripoint_bub_ms &p, bool *const out_unblocked )
+{
+    if( source == p ) {
+        if( out_unblocked != nullptr ) {
+            *out_unblocked = false;
+        }
+        return {};
+    }
+    const Creature *const critter =
+        ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr )
+        ? char_self.world()->creatures()->creature_at( p )
+        : nullptr;
+    const point d( p.xy().raw() - source.xy().raw() );
+    const point a( std::abs( d.x ) * 2, std::abs( d.y ) * 2 );
+    const int dominant = std::max( a.x, a.y );
+    const int minor = std::min( a.x, a.y );
+    const int ideal_start_offset = minor - dominant / 2;
+    const int start_sign = ( ideal_start_offset > 0 ) - ( ideal_start_offset < 0 );
+    const int max_start_offset = std::abs( ideal_start_offset ) * 2 + 1;
+
+    std::vector<int> offsets = { 0 };
+    for( int horizontal_offset = -1; horizontal_offset <= max_start_offset; ++horizontal_offset ) {
+        const int candidate_offset = horizontal_offset * ( start_sign == 0 ? 1 : start_sign );
+        if( std::find( offsets.begin(), offsets.end(), candidate_offset ) == offsets.end() ) {
+            offsets.push_back( candidate_offset );
+        }
+    }
+
+    int best_score = -1;
+    std::vector<tripoint_bub_ms> best_path;
+    const int los_range = rl_dist( source, p );
+    for( const int candidate_offset : offsets ) {
+        std::vector<tripoint_bub_ms> candidate = line_to( source, p, candidate_offset, 0 );
+        if( candidate.empty() || candidate.back() != p ||
+            is_reach_floor_transition_blocked( here, source, candidate ) ) {
+            continue;
+        }
+        bool terrain_blocked = false;
+        for( std::size_t i = 0; i + 1 < candidate.size(); ++i ) {
+            if( is_reach_step_terrain_blocked( char_self, here, candidate[i] ) ) {
+                terrain_blocked = true;
+                break;
+            }
+        }
+        if( terrain_blocked ) {
+            continue;
+        }
+        std::vector<tripoint_bub_ms> intermediate( candidate.begin(), candidate.end() - 1 );
+        if( is_reach_vehicle_transition_blocked(
+                here, char_self, source, intermediate, p, critter ) ) {
+            continue;
+        }
+        int score = 1;
+        int los_slope = candidate_offset;
+        if( here.sees( source, p, los_range, los_slope, true, false ) ) {
+            score += 4;
+        }
+        if( !reach_path_has_friendly_intervenor( char_self, candidate ) ) {
+            score += 2;
+        }
+        if( candidate_offset == 0 ) {
+            score += 1;
+        }
+        if( score > best_score ) {
+            best_score = score;
+            best_path = std::move( candidate );
+        }
+    }
+
+    if( best_score >= 0 ) {
+        if( out_unblocked != nullptr ) {
+            *out_unblocked = true;
+        }
+        return best_path;
+    }
+    if( out_unblocked != nullptr ) {
+        *out_unblocked = false;
+    }
+    return line_to( source, p, 0, 0 );
+}
+
 std::optional<ccb::domains::character::melee_impact> ccb::domains::character::reach_attack(
     Character &char_self, const tripoint_bub_ms &p, int forced_movecost,
     std::optional<bool> allow_collateral )
@@ -438,7 +563,11 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
     // Blind attacks are allowed, but a weapon cannot cross a solid floor.
     const tripoint_bub_ms source = char_self.pos_bub();
     map &here = target_map( char_self );
-    if( source == p || reach_floor_path_blocked( here, char_self, source, p ) ) {
+    if( source == p ) {
+        return std::nullopt;
+    }
+    std::vector<tripoint_bub_ms> path = find_reach_attack_path( char_self, here, source, p );
+    if( path.empty() || reach_floor_path_blocked( here, char_self, source, path ) ) {
         return std::nullopt;
     }
 
@@ -468,8 +597,6 @@ std::optional<ccb::domains::character::melee_impact> ccb::domains::character::re
 
     int move_cost = char_self.attack_speed( char_self.inventory_state().weapon );
     float skill = std::min( 10.0f, char_self.get_skill_level( skill_melee ) );
-    int t = 0;
-    std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), p, t, 0 );
     path.pop_back(); // Last point is our critter
     if( reach_vehicle_path_blocked( here, char_self, source, path, p, critter ) ) {
         return std::nullopt;
