@@ -36,7 +36,13 @@ final class StoragePaths {
     static final String ASSET_MANIFEST_NAME = ".installed-assets.txt";
     static final String VERSION_FILE_NAME = "VERSION.txt";
 
+    interface MigrationProgressListener {
+        void onProgress(int copiedFiles);
+    }
+
     private static final int COPY_BUFFER_BYTES = 65536;
+    private static final int PROGRESS_REPORT_FILE_INTERVAL = 20;
+    private static final long PROGRESS_REPORT_MIN_INTERVAL_MS = 80L;
     private static final List<String> USER_SUBDIRECTORIES = Collections.unmodifiableList(Arrays.asList(
         "save", "mods", "sound", "gfx", "font", "config", "templates", "memorial", "graveyard"
     ));
@@ -116,6 +122,19 @@ final class StoragePaths {
     }
 
     static void prepareActiveUserDirectory(Context context) {
+        prepareActiveUserDirectory(context, null);
+    }
+
+    static boolean needsLegacyMigration(Context context) {
+        Context appContext = context.getApplicationContext();
+        if (useLegacyStorage(appContext) || !hasPublicStoragePermission(appContext)) {
+            return false;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(appContext);
+        return !prefs.getBoolean(PREF_PUBLIC_STORAGE_MIGRATED, false);
+    }
+
+    static void prepareActiveUserDirectory(Context context, MigrationProgressListener listener) {
         Context appContext = context.getApplicationContext();
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(appContext);
         if (!useLegacyStorage(appContext)) {
@@ -125,7 +144,7 @@ final class StoragePaths {
             File publicDir = getPublicUserDirectory();
             ensureUserSubdirectories(publicDir);
             if (!prefs.getBoolean(PREF_PUBLIC_STORAGE_MIGRATED, false)) {
-                migrateLegacyUserData(appContext.getExternalFilesDir(null), publicDir);
+                migrateLegacyUserData(appContext.getExternalFilesDir(null), publicDir, listener);
                 prefs.edit()
                     .putBoolean(PREF_USE_LEGACY_STORAGE, false)
                     .putBoolean(PREF_PUBLIC_STORAGE_MIGRATED, true)
@@ -173,6 +192,13 @@ final class StoragePaths {
     }
 
     static int migrateLegacyUserData(File legacyDir, File publicDir) {
+        return migrateLegacyUserData(legacyDir, publicDir, null);
+    }
+
+    static int migrateLegacyUserData(
+            File legacyDir,
+            File publicDir,
+            MigrationProgressListener listener) {
         if (legacyDir == null || publicDir == null || !legacyDir.isDirectory()) {
             return 0;
         }
@@ -184,12 +210,14 @@ final class StoragePaths {
         }
 
         ensureUserSubdirectories(publicDir);
-        int copiedFiles = 0;
+        int[] copiedFiles = new int[] { 0 };
+        long[] lastReportMs = new long[] { 0L };
 
         for (String folderName : MIGRATABLE_USER_DIRECTORIES) {
             File source = new File(legacyDir, folderName);
             if (source.isDirectory()) {
-                copiedFiles += copyMissingRecursive(source, new File(publicDir, folderName));
+                copyMissingRecursive(
+                    source, new File(publicDir, folderName), copiedFiles, lastReportMs, listener);
             }
         }
 
@@ -197,7 +225,7 @@ final class StoragePaths {
             File source = new File(legacyDir, fileName);
             File target = new File(publicDir, fileName);
             if (source.isFile() && !target.exists() && copySingleFile(source, target)) {
-                copiedFiles++;
+                recordCopiedFile(copiedFiles, lastReportMs, listener);
             }
         }
 
@@ -211,16 +239,22 @@ final class StoragePaths {
             if (children != null && !stockGfxTopFolders.isEmpty()) {
                 for (File child : children) {
                     if (child.isDirectory() && !stockGfxTopFolders.contains(child.getName())) {
-                        copiedFiles += copyMissingRecursive(
+                        copyMissingRecursive(
                             child,
-                            new File(new File(publicDir, "gfx"), child.getName())
+                            new File(new File(publicDir, "gfx"), child.getName()),
+                            copiedFiles,
+                            lastReportMs,
+                            listener
                         );
                     }
                 }
             }
         }
 
-        return copiedFiles;
+        if (listener != null) {
+            listener.onProgress(copiedFiles[0]);
+        }
+        return copiedFiles[0];
     }
 
     static Set<String> readInstalledGfxTopFolders(File manifestFile) {
@@ -320,25 +354,48 @@ final class StoragePaths {
         return tempFile.renameTo(versionFile);
     }
 
-    private static int copyMissingRecursive(File source, File target) {
+    private static void recordCopiedFile(
+            int[] copiedFiles,
+            long[] lastReportMs,
+            MigrationProgressListener listener) {
+        copiedFiles[0]++;
+        if (listener == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (copiedFiles[0] == 1
+                || copiedFiles[0] % PROGRESS_REPORT_FILE_INTERVAL == 0
+                || now - lastReportMs[0] >= PROGRESS_REPORT_MIN_INTERVAL_MS) {
+            lastReportMs[0] = now;
+            listener.onProgress(copiedFiles[0]);
+        }
+    }
+
+    private static void copyMissingRecursive(
+            File source,
+            File target,
+            int[] copiedFiles,
+            long[] lastReportMs,
+            MigrationProgressListener listener) {
         if (source.isDirectory()) {
             if (!target.exists() && !target.mkdirs() && !target.isDirectory()) {
-                return 0;
+                return;
             }
             File[] children = source.listFiles();
             if (children == null) {
-                return 0;
+                return;
             }
-            int count = 0;
             for (File child : children) {
-                count += copyMissingRecursive(child, new File(target, child.getName()));
+                copyMissingRecursive(
+                    child, new File(target, child.getName()), copiedFiles, lastReportMs, listener);
             }
-            return count;
+            return;
         }
         if (source.isFile() && !target.exists()) {
-            return copySingleFile(source, target) ? 1 : 0;
+            if (copySingleFile(source, target)) {
+                recordCopiedFile(copiedFiles, lastReportMs, listener);
+            }
         }
-        return 0;
     }
 
     private static boolean copySingleFile(File source, File target) {
@@ -348,8 +405,11 @@ final class StoragePaths {
         }
         byte[] buffer = new byte[COPY_BUFFER_BYTES];
         File tempTarget = new File(target.getPath() + ".migrating");
+        if (tempTarget.exists()) {
+            tempTarget.delete();
+        }
         try (InputStream in = new FileInputStream(source);
-             OutputStream out = new FileOutputStream(tempTarget)) {
+             OutputStream out = new FileOutputStream(tempTarget, false)) {
             int read;
             while ((read = in.read(buffer)) != -1) {
                 out.write(buffer, 0, read);

@@ -20,8 +20,8 @@ local function can_use_gateway_slot(actor, slot)
         return true
     end
     local lvl = helpers.spell_level(actor, "teleport_gateway")
-    local mem = 1 + (helpers.has_trait(actor, "GOODMEMORY") * 0.2)
-    local forg = 1 + (helpers.has_trait(actor, "FORGETFUL") * 0.33)
+    local mem = 1 + (helpers.has_trait(actor, "GOODMEMORY") and 0.2 or 0)
+    local forg = 1 + (helpers.has_trait(actor, "FORGETFUL") and 0.33 or 0)
     return (((lvl * mem) / forg) / 3) >= (slot - 1)
 end
 

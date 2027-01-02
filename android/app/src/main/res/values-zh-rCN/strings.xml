@@ -2,6 +2,7 @@
 <resources>
     <string name="installTitle">正在安装游戏数据……</string>
     <string name="upgradeTitle">正在合并游戏数据……</string>
+    <string name="migratingUserDataTitle">正在迁移旧版存档与模组……</string>
     <string name="helpTitle">帮助及设置</string>
     <string name="helpMessage">[滑动] 按方向移动（[长按] 显示虚拟手柄）。
 [短按] 确认菜单选项 或 等待一回合（[长按] 等待多回合）。

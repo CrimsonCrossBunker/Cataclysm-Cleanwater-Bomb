@@ -185,6 +185,24 @@ static void test_pure_craft_progress_and_butchery_math()
     assert( done.next_counter == 10000000 );
     assert( done.reached_completion );
 
+    // Zero-duration scripted recipes and large turn moves must saturate instead of overflowing int.
+    const CraftProgressDelta zero_dur = compute_craft_turn_progress(
+                                            0, 300, 0.0, 0.0, 0.0 );
+    assert( zero_dur.next_counter == 10000000 );
+    assert( zero_dur.reached_completion );
+
+    const CraftProgressDelta fast_dur = compute_craft_turn_progress(
+                                            0, 500, 1.0, 1.0, 0.0 );
+    assert( fast_dur.next_counter == 10000000 );
+    assert( fast_dur.reached_completion );
+
+    // Previously overflowed negative counters recover cleanly on the next turn.
+    const CraftProgressDelta recovered = compute_craft_turn_progress(
+            -2147483648, 300, 0.0, 0.0, 0.0 );
+    assert( recovered.next_counter == 10000000 );
+    assert( recovered.five_percent_steps == 20 );
+    assert( recovered.reached_completion );
+
     assert( apply_butchery_unusable_deduction( 1000, 1000, true, false, false, false, false ) == 250 );
     assert( apply_butchery_unusable_deduction( 1000, 1000, false, true, false, false, false ) == 150 );
     assert( apply_butchery_unusable_deduction( 1000, 1000, false, false, true, false, true ) == 600 );

@@ -175,22 +175,24 @@ CraftProgressDelta compute_craft_turn_progress(
     const double total_practice_ticks )
 {
     CraftProgressDelta out;
+    const int safe_old = std::max( 0, old_counter );
     const double safe_base = std::max( 1.0, base_total_moves );
     const double safe_cur = std::max( 1.0, cur_total_moves );
     out.delta_moves = static_cast<double>( spent_moves ) * safe_base / safe_cur;
     const double current_progress =
-        static_cast<double>( old_counter ) * safe_base / 10000000.0 + out.delta_moves;
+        static_cast<double>( safe_old ) * safe_base / 10000000.0 + out.delta_moves;
+    const double raw_next_counter =
+        std::round( current_progress / safe_base * 10000000.0 );
     out.next_counter = static_cast<int>(
-                           std::round( current_progress / safe_base * 10000000.0 ) );
-    out.next_counter = std::min( out.next_counter, 10000000 );
+                           std::clamp( raw_next_counter, 0.0, 10000000.0 ) );
     if( total_practice_ticks > 0.0 ) {
         const int ticks_per_practice = static_cast<int>( 10000000.0 / total_practice_ticks );
         if( ticks_per_practice > 0 ) {
             out.practice_ticks =
-                out.next_counter / ticks_per_practice - old_counter / ticks_per_practice;
+                out.next_counter / ticks_per_practice - safe_old / ticks_per_practice;
         }
     }
-    out.five_percent_steps = out.next_counter / 500000 - old_counter / 500000;
+    out.five_percent_steps = out.next_counter / 500000 - safe_old / 500000;
     out.reached_completion = out.next_counter >= 10000000;
     return out;
 }

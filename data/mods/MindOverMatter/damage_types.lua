@@ -30,10 +30,10 @@ ccb.runtime.handler("mom_photokinetic_on_damage", function(payload)
     end
     local blind = services.types.id("effect", "blind")
     if services.random.native_probability(2, 5) then
-        value(services.effects.add(target, blind, services.time.duration(3)))
+        value(services.effects.add(target, blind, services.time.duration(3, "turn")))
     end
     if services.random.native_probability(1, 20) then
-        value(services.effects.add(target, blind, services.time.duration(10)))
+        value(services.effects.add(target, blind, services.time.duration(10, "turn")))
     end
 end, 1)
 
@@ -53,14 +53,14 @@ ccb.runtime.handler("mom_telekinetic_on_damage", function(payload)
         value(services.effects.add(
             target,
             services.types.id("effect", "downed"),
-            services.time.duration(1)
+            services.time.duration(1, "turn")
         ))
     end
     if services.random.native_probability(2 + concussive * 2, 5) then
         value(services.effects.add(
             target,
             services.types.id("effect", "staggered"),
-            services.time.duration(2)
+            services.time.duration(2, "turn")
         ))
     end
 end, 1)
@@ -108,21 +108,21 @@ ccb.runtime.handler("mom_telepathic_on_damage", function(payload)
             value(services.effects.add(
                 target,
                 services.types.id("effect", "psi_stunned"),
-                services.time.duration(1)
+                services.time.duration(1, "turn")
             ))
         end
         if services.random.native_probability(2, 3) then
             value(services.effects.add(
                 target,
                 services.types.id("effect", "psi_dazed"),
-                services.time.duration(2)
+                services.time.duration(2, "turn")
             ))
         end
         if services.random.native_probability(1, 20) then
             value(services.effects.add(
                 target,
                 services.types.id("effect", "downed"),
-                services.time.duration(1)
+                services.time.duration(1, "turn")
             ))
         end
     end
@@ -131,7 +131,7 @@ ccb.runtime.handler("mom_telepathic_on_damage", function(payload)
         value(services.effects.add(
             target,
             services.types.id("effect", "psi_stunned"),
-            services.time.duration(5)
+            services.time.duration(5, "turn")
         ))
     end
 end, 1)

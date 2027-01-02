@@ -63,6 +63,7 @@ public class SplashScreen extends Activity {
     private boolean waitingForManageStorage = false;
     private boolean showingStoragePermissionDialog = false;
     private boolean installInProgress = false;
+    private boolean storagePrepInProgress = false;
 
     private LinearLayout progressContainer;
     private TextView progressText;
@@ -295,7 +296,7 @@ public class SplashScreen extends Activity {
             }
         }
 
-        if (installInProgress || showingStoragePermissionDialog) {
+        if (installInProgress || showingStoragePermissionDialog || storagePrepInProgress) {
             return;
         }
         installOrRun();
@@ -366,13 +367,105 @@ public class SplashScreen extends Activity {
                 return;
             }
 
-            StoragePaths.prepareActiveUserDirectory(getApplicationContext());
+            if (storagePrepInProgress) {
+                return;
+            }
+            storagePrepInProgress = true;
+            new PrepareStorageTask().execute();
+        }
+    }
 
-            Intent intent = new Intent(SplashScreen.this, CataclysmDDA.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-            startActivity(intent);
-            finish();
-            overridePendingTransition(0, 0);
+    private void launchGameActivityNow() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        Intent intent = new Intent(SplashScreen.this, CataclysmDDA.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        startActivity(intent);
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
+    private class PrepareStorageTask extends AsyncTask<Void, Integer, Exception> {
+        private boolean showProgress = false;
+        private String baseTitle = "";
+
+        @Override
+        protected void onPreExecute() {
+            showProgress = StoragePaths.needsLegacyMigration(getApplicationContext());
+            if (showProgress) {
+                baseTitle = getString(R.string.migratingUserDataTitle);
+                progressText.setText(baseTitle);
+                progressBar.setIndeterminate(true);
+                progressContainer.setVisibility(View.VISIBLE);
+            }
+        }
+
+        @Override
+        protected Exception doInBackground(Void... params) {
+            try {
+                StoragePaths.prepareActiveUserDirectory(
+                    getApplicationContext(),
+                    new StoragePaths.MigrationProgressListener() {
+                        @Override
+                        public void onProgress(int copiedFiles) {
+                            if (showProgress) {
+                                publishProgress(copiedFiles);
+                            }
+                        }
+                    }
+                );
+                return null;
+            } catch (Exception e) {
+                Log.e(TAG, "Storage preparation failed", e);
+                return e;
+            }
+        }
+
+        @Override
+        protected void onProgressUpdate(Integer... values) {
+            if (isFinishing() || isDestroyed() || !showProgress || values == null || values.length == 0) {
+                return;
+            }
+            int copied = values[0];
+            if (copied > 0) {
+                progressText.setText(baseTitle + " (" + copied + ")");
+            }
+        }
+
+        @Override
+        protected void onPostExecute(Exception error) {
+            storagePrepInProgress = false;
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (showProgress) {
+                progressContainer.setVisibility(View.GONE);
+            }
+            if (error == null) {
+                launchGameActivityNow();
+            } else {
+                new AlertDialog.Builder(SplashScreen.this)
+                    .setTitle(getString(R.string.storagePermissionTitle))
+                    .setCancelable(false)
+                    .setMessage(error.getMessage() != null ? error.getMessage() : error.toString())
+                    .setPositiveButton(getString(R.string.fallbackToAppStorage),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                StoragePaths.setUseLegacyStorage(getApplicationContext(), true);
+                                startGameActivity(false);
+                            }
+                        })
+                    .setNegativeButton(getString(R.string.cancel),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                SplashScreen.this.finish();
+                            }
+                        })
+                    .show();
+            }
         }
     }
 
