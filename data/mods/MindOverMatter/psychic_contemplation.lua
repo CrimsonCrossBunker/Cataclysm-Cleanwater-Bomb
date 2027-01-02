@@ -249,9 +249,10 @@ hooks.define {
         local character = p.actor
         local difficulty = p.difficulty
         local skill = checked(services.skills.level(character, "metaphysics"))
+        local skill_int = math.modf(skill)
         local intelligence = checked(services.characters.snapshot(character, 1)).stats.intelligence
         local proficiency = text(character, selected_proficiency)
-        local roll = math.max(services.random.native_int(math.min(0, skill), math.max(0, skill)), skill / 2)
+        local roll = math.max(services.random.native_int(math.min(0, skill_int), math.max(0, skill_int)), skill / 2)
             + services.random.native_int(0, math.floor(intelligence / 2 + 0.5))
             + (checked(services.proficiencies.has_id_text(character, proficiency)) and 5 or 0)
             + services.random.native_float(-2, 8) + services.random.native_float(-2, 8)
