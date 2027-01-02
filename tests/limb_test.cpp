@@ -269,14 +269,18 @@ TEST_CASE( "Limb_consumption", "[limb]" )
     const item liquid( itype_test_liquid );
     clear_character( dude, true );
     // Normal chars are normal
-    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_liquid_consume_mod ) == 1.0f );
-    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_solid_consume_mod ) == 1.0f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,
+             character_modifier_liquid_consume_mod ) == 1.0f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,
+             character_modifier_solid_consume_mod ) == 1.0f );
     const time_duration base_solid = ccb::domains::character::get_consume_time( dude,  solid );
     const time_duration base_liquid = ccb::domains::character::get_consume_time( dude,  liquid );
     create_bird_char( dude );
     // Testbird chars are birdy
-    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_liquid_consume_mod ) == 2.0f );
-    REQUIRE( ccb::domains::character::get_modifier( dude,  character_modifier_solid_consume_mod ) == 0.5f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,
+             character_modifier_liquid_consume_mod ) == 2.0f );
+    REQUIRE( ccb::domains::character::get_modifier( dude,
+             character_modifier_solid_consume_mod ) == 0.5f );
     CHECK( ccb::domains::character::get_consume_time( dude,  liquid ) == base_liquid * 2 );
     CHECK( ccb::domains::character::get_consume_time( dude,  solid ) == base_solid / 2 );
 }
@@ -289,7 +293,8 @@ TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
     item bird_boots( itype_test_bird_boots );
 
     REQUIRE( ccb::domains::items::covers( test_jumpsuit_cotton,  body_part_arm_l ) );
-    REQUIRE( ccb::domains::items::portion_for_bodypart( test_jumpsuit_cotton,  body_part_arm_l )->coverage == 95 );
+    REQUIRE( ccb::domains::items::portion_for_bodypart( test_jumpsuit_cotton,
+             body_part_arm_l )->coverage == 95 );
 
     clear_character( dude, true );
     create_bird_char( dude );
@@ -300,21 +305,26 @@ TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
 
     // Explicitly-defined armor covers custom limbs
     CHECK( ccb::domains::items::covers( wing_covers,  body_part_test_bird_wing_l ) );
-    CHECK( ccb::domains::items::portion_for_bodypart( wing_covers,  body_part_test_bird_wing_l )->coverage == 100 );
+    CHECK( ccb::domains::items::portion_for_bodypart( wing_covers,
+            body_part_test_bird_wing_l )->coverage == 100 );
 
     // Armor covering a base BP covers derived bodyparts, but not non-derived ones
     CHECK( ccb::domains::items::covers( test_shackles,  body_part_test_bird_wing_l ) );
     CHECK( ccb::domains::items::covers( test_shackles,  body_part_test_bird_wing_r ) );
-    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_bird_wing_l )->coverage == 100 );
-    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_bird_wing_r )->coverage == 100 );
+    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,
+            body_part_test_bird_wing_l )->coverage == 100 );
+    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,
+            body_part_test_bird_wing_r )->coverage == 100 );
     CHECK( !ccb::domains::items::covers( test_jumpsuit_cotton,  body_part_test_bird_wing_l ) );
 
     // Sublimb substitution works the same
     CHECK( ccb::domains::items::covers( bird_boots,  sub_body_part_sub_limb_test_bird_foot_l ) );
     CHECK( ccb::domains::items::covers( bird_boots,  sub_body_part_sub_limb_test_bird_foot_r ) );
-    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,  sub_body_part_sub_limb_test_bird_foot_l )->coverage ==
+    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,
+            sub_body_part_sub_limb_test_bird_foot_l )->coverage ==
            100 );
-    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,  sub_body_part_sub_limb_test_bird_foot_r )->coverage ==
+    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,
+            sub_body_part_sub_limb_test_bird_foot_r )->coverage ==
            100 );
     // Backwards population of coverage works as well
     CHECK( ccb::domains::items::covers( bird_boots,  body_part_test_bird_foot_l ) );
@@ -328,9 +338,10 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
     SECTION( "fixture wiring" ) {
         // Partial wing picked up via similar_bodypart with scaled coverage
         REQUIRE( ccb::domains::items::covers( test_shackles,  body_part_test_partial_wing_l ) );
-        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_partial_wing_l ) );
-        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles, 
-                     body_part_test_partial_wing_l )->coverage == 25 );
+        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles,
+                 body_part_test_partial_wing_l ) );
+        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles,
+                 body_part_test_partial_wing_l )->coverage == 25 );
     }
 
     SECTION( "default human sees only own body parts" ) {
@@ -363,4 +374,65 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
         // Default uses player character which now has alt arms
         CHECK( ccb::domains::items::get_avg_coverage( longshirt, &g->runtime() ) == 90 );
     }
+}
+
+TEST_CASE( "limb_score_effects_and_zero_alloc_run_cost_preserve_exact_values",
+           "[limb][move_cost]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    Character &u = get_player_character();
+
+    const limb_score_id ls_vision( "vision" );
+    const limb_score_id ls_manip( "manip" );
+    const limb_score_id ls_footing( "footing" );
+    const efftype_id eff_glare( "glare" );
+    const efftype_id eff_no_power_leg( "test_no_power_leg_r" );
+
+    const float base_vision = u.get_limb_score( ls_vision );
+    const float base_manip = u.get_limb_score( ls_manip );
+    const float base_footing = u.get_limb_score( ls_footing );
+    REQUIRE( base_vision > 0.0f );
+    REQUIRE( base_manip > 0.0f );
+    REQUIRE( base_footing > 0.0f );
+
+    // Local effect on a non-vision limb must not scale vision, while eyes glare halves vision.
+    u.add_effect( eff_glare, 10_turns, bodypart_str_id( "arm_l" ) );
+    CHECK( u.get_limb_score( ls_vision ) == Approx( base_vision ) );
+
+    u.add_effect( eff_glare, 10_turns, bodypart_str_id( "eyes" ) );
+    CHECK( u.get_limb_score( ls_vision ) == Approx( base_vision * 0.5f ) );
+    u.clear_effects();
+
+    // Global limb-score effect scales footing cleanly.
+    u.add_effect( eff_no_power_leg, 10_turns );
+    CHECK( u.get_limb_score( ls_footing ) == Approx( base_footing * 0.5f ) );
+    u.clear_effects();
+
+    // Zero-allocation run_cost must match run_cost_effects across barefoot, shod, and diagonal steps.
+    auto check_run_cost_matches_effects = [&]( int base_cost, bool diag, bool expect_effects ) {
+        float fx_cost = static_cast<float>( base_cost );
+        if( diag ) {
+            fx_cost /= M_SQRT2;
+        }
+        const std::vector<run_cost_effect> fx =
+            ccb::domains::character::run_cost_effects( u, fx_cost );
+        CHECK( !fx.empty() == expect_effects );
+        if( diag ) {
+            fx_cost *= M_SQRT2;
+        }
+        CHECK( ccb::domains::character::run_cost( u, base_cost, diag ) ==
+               static_cast<int>( fx_cost ) );
+    };
+
+    check_run_cost_matches_effects( 100, false, true );
+    check_run_cost_matches_effects( 141, true, true );
+
+    u.wear_item( item( itype_id( "sneakers" ) ), false );
+    check_run_cost_matches_effects( 100, false, false );
+    check_run_cost_matches_effects( 141, true, false );
+
+    u.set_part_hp_cur( bodypart_str_id( "leg_l" ), 10 );
+    check_run_cost_matches_effects( 100, false, true );
+    check_run_cost_matches_effects( 180, false, true );
 }

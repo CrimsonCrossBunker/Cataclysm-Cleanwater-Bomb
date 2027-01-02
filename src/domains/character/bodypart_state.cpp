@@ -74,8 +74,8 @@ bool bodypart::is_limb_overencumbered( const Creature &mon ) const
 
 bool bodypart::has_conditional_flag( const Creature &mon, const json_character_flag &flag ) const
 {
-    return id->conditional_flags.count( flag ) > 0 && hp_cur > id->health_limit &&
-           !is_limb_overencumbered( mon );
+    return !id->conditional_flags.empty() && id->conditional_flags.count( flag ) > 0 &&
+           hp_cur > id->health_limit && !is_limb_overencumbered( mon );
 }
 
 std::set<matec_id> bodypart::get_limb_techs( const Creature &mon ) const
@@ -102,12 +102,9 @@ std::vector<bp_onhit_effect> bodypart::get_onhit_effects( damage_type_id dtype )
 
 float bodypart::wound_adjusted_limb_value( const float val, const limb_score_id &score ) const
 {
-    double percent = static_cast<double>( get_hp_cur() ) /
-                     static_cast<double>( get_hp_max() );
-
     float wound_score_penalty = 0.f;
 
-    if( id->has_limb_score( score ) ) {
+    if( !wounds.empty() && id->has_limb_score( score ) ) {
         for( const wound &wd : wounds ) {
             for( const wound_limb_score &s : wd.type->get_limb_scores() ) {
                 if( s.score == score ) {
@@ -117,6 +114,8 @@ float bodypart::wound_adjusted_limb_value( const float val, const limb_score_id 
         }
     }
 
+    double percent = static_cast<double>( get_hp_cur() ) /
+                     static_cast<double>( get_hp_max() );
     if( percent > 0.75 ) {
         return val * ( 1 - wound_score_penalty );
     }
@@ -128,11 +127,14 @@ float bodypart::encumb_adjusted_limb_value( const Creature &mon, const float val
 {
     int enc = get_final_encumbrance( mon );
     // Check if we're over our encumbrance limit, return 0 if so
-    if( is_limb_overencumbered( mon ) ) {
+    if( enc >= id->encumbrance_limit ) {
         return 0;
     }
     // Reduce encumbrance by the limb's encumbrance threshold, limiting to 0
-    enc = std::max( 0, ( enc - get_encumbrance_threshold() ) );
+    enc -= get_encumbrance_threshold();
+    if( enc <= 0 ) {
+        return val;
+    }
     // This is designed to get a 5% adjustment for an increase of 3 encumbrance, with further
     // adjustments decreasing to avoid a multiplier of 0 (or infinity if reciprocal).
     return val * 19.0f / ( 19.0f + enc / 3.0f );
@@ -148,12 +150,14 @@ float bodypart::get_limb_score( const Creature &mon, const limb_score_id &score,
                                 int override_encumb,
                                 int override_wounds ) const
 {
-    bool process_wounds = override_wounds == 1 || ( override_wounds == -1 &&
-                          score->affected_by_wounds() );
-    bool process_encumb = override_encumb == 1 || ( override_encumb == -1 &&
-                          score->affected_by_encumb() );
-
     float sc = id->get_limb_score( score );
+    if( sc == 0.0f ) {
+        return 0.0f;
+    }
+    const bool process_wounds = override_wounds == 1 || ( override_wounds == -1 &&
+                                score->affected_by_wounds() );
+    const bool process_encumb = override_encumb == 1 || ( override_encumb == -1 &&
+                                score->affected_by_encumb() );
     if( process_wounds ) {
         sc = wound_adjusted_limb_value( sc, score );
     }

@@ -191,11 +191,6 @@ bool _trim_overmapbuffer( std::filesystem::path const &dep, tripoint_range<tripo
            oms.is_point_inside( _from_OM_string( fname.substr( 2 ) ) );
 }
 
-bool _discard_temporary( std::filesystem::path const &dep )
-{
-    return !dep.has_extension() || dep.extension() != std::filesystem::u8path( ".temp" );
-}
-
 bool archive_mmr_entries( const ccb::sim::WorldRuntime *const rt,
                           const tripoint_range<tripoint> &regs, tgz_archiver &tgz,
                           const std::filesystem::path &save_root,
@@ -260,7 +255,14 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
 
     f_validate_t const mb_validate = [&segs, &regs, &oms]( std::filesystem::path const & dep,
     rdi_t & iter ) {
-        return _discard_temporary( dep ) && _trim_mapbuffer( dep, iter, segs, regs ) &&
+        bool disable_recursion = false;
+        if( debug_menu::should_exclude_from_min_archive( dep, disable_recursion ) ) {
+            if( disable_recursion ) {
+                iter.disable_recursion_pending();
+            }
+            return false;
+        }
+        return _trim_mapbuffer( dep, iter, segs, regs ) &&
                _trim_overmapbuffer( dep, oms );
     };
 
@@ -293,6 +295,28 @@ std::string first_word( const std::string &str )
 
 namespace debug_menu
 {
+
+bool should_exclude_from_min_archive( const std::filesystem::path &dep, bool &disable_recursion )
+{
+    disable_recursion = false;
+    if( dep.has_extension() && dep.extension() == std::filesystem::u8path( ".temp" ) ) {
+        return true;
+    }
+    auto comp_it = dep.begin();
+    if( comp_it == dep.end() ) {
+        return false;
+    }
+    // Skip the top-level world directory name itself in case the world is named "snapshots".
+    ++comp_it;
+    for( ; comp_it != dep.end(); ++comp_it ) {
+        const std::string name = comp_it->generic_u8string();
+        if( name == "snapshots" || name == ".snapshot_restore_backup" ) {
+            disable_recursion = true;
+            return true;
+        }
+    }
+    return false;
+}
 
 const std::vector<trait_id> &get_setup_traits()
 {

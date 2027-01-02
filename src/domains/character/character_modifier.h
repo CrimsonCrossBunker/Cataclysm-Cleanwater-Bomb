@@ -29,6 +29,16 @@ struct character_modifier {
             MULT
         };
 
+        enum class builtin_fn : unsigned char {
+            none = 0,
+            limb_run_cost_modifier,
+            move_mode_move_cost_modifier,
+            stamina_move_cost_modifier,
+            aim_speed_dex_modifier,
+            aim_speed_skill_modifier,
+            unknown
+        };
+
         static void load_character_modifiers( const JsonObject &jo, const std::string &src );
         static void finalize_all();
         static void reset();
@@ -76,6 +86,8 @@ struct character_modifier {
         int override_encumb = -1;
         int override_wounds = -1;
         std::string builtin;
+        builtin_fn builtin_kind = builtin_fn::none;
+        bool has_lua_evaluator = false;
         bool was_loaded = false;
         friend class generic_factory<character_modifier>;
         friend class cata::lua_platform::content_transaction;

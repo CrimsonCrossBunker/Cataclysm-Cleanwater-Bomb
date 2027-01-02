@@ -23,6 +23,9 @@ static const bodypart_str_id body_part_all( "all" );
 template<typename TKey>
 double enchant_cache::get_value( const TKey &value, const std::map<TKey, double> &value_map ) const
 {
+    if( value_map.empty() ) {
+        return 0;
+    }
     const auto found = value_map.find( value );
     if( found == value_map.cend() ) {
         return 0;
@@ -320,6 +323,9 @@ double enchant_cache::get_custom_value_add( const std::string &value ) const
 
 int enchant_cache::get_encumbrance_add( const bodypart_str_id &value ) const
 {
+    if( encumbrance_values_add.empty() ) {
+        return 0;
+    }
     return get_value<bodypart_str_id>( value,
                                        encumbrance_values_add ) + get_value<bodypart_str_id>( body_part_all, encumbrance_values_add );
 }
@@ -353,6 +359,9 @@ double enchant_cache::get_limb_score_add( const limb_score_id &score ) const
 double enchant_cache::get_limb_score_bp_add( const bodypart_str_id &bp,
         const limb_score_id &score ) const
 {
+    if( limb_score_bp_add.empty() ) {
+        return 0.0;
+    }
     return get_value<std::pair<bodypart_str_id, limb_score_id>>( std::make_pair( bp, score ),
             limb_score_bp_add );
 }
@@ -374,6 +383,9 @@ double enchant_cache::get_custom_value_multiply( const std::string &value ) cons
 
 double enchant_cache::get_encumbrance_multiply( const bodypart_str_id &value ) const
 {
+    if( encumbrance_values_multiply.empty() ) {
+        return 0.0;
+    }
     return get_value<bodypart_str_id>( value,
                                        encumbrance_values_multiply ) + get_value<bodypart_str_id>( body_part_all,
                                                encumbrance_values_multiply );
@@ -409,6 +421,9 @@ double enchant_cache::get_limb_score_multiply( const limb_score_id &score ) cons
 double enchant_cache::get_limb_score_bp_multiply( const bodypart_str_id &bp,
         const limb_score_id &score ) const
 {
+    if( limb_score_bp_multiply.empty() ) {
+        return 0.0;
+    }
     return get_value<std::pair<bodypart_str_id, limb_score_id>>( std::make_pair( bp, score ),
             limb_score_bp_multiply );
 }
@@ -536,6 +551,9 @@ double enchant_cache::modify_melee_damage( const damage_type_id &mod_val, double
 
 double enchant_cache::modify_encumbrance( const bodypart_str_id &mod_val, double value ) const
 {
+    if( encumbrance_values_add.empty() && encumbrance_values_multiply.empty() ) {
+        return value;
+    }
     value += get_encumbrance_add( mod_val );
     value *= 1.0 + get_encumbrance_multiply( mod_val );
     return value;
@@ -627,14 +645,16 @@ bool enchant_cache::operator==( const enchant_cache &rhs ) const
         iter_mult2++;
     }
     if( active_conditions != rhs.active_conditions ||
-        ( active_conditions.second == condition::DIALOG_CONDITION && behavior_source != rhs.behavior_source ) ||
+        ( active_conditions.second == condition::DIALOG_CONDITION &&
+          behavior_source != rhs.behavior_source ) ||
         special_vision_vector.size() != rhs.special_vision_vector.size() ) {
         return false;
     }
     for( std::size_t index = 0; index < special_vision_vector.size(); ++index ) {
         const special_vision &left = special_vision_vector[index];
         const special_vision &right = rhs.special_vision_vector[index];
-        if( left.definition_source != right.definition_source || left.definition_index != right.definition_index ) {
+        if( left.definition_source != right.definition_source ||
+            left.definition_index != right.definition_index ) {
             return false;
         }
     }

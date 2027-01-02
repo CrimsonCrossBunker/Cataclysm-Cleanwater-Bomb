@@ -416,7 +416,7 @@ void observe_explored_items_unchecked( Character &who, const map &here,
 
 void observe_explored_items_at( Character &who, const map &here, const tripoint_bub_ms &p )
 {
-    if( who.is_npc() || who.is_blind() || !is_explored_item_search_enabled( who ) ) {
+    if( who.is_npc() || !is_explored_item_search_enabled( who ) || who.is_blind() ) {
         return;
     }
     observe_explored_items_unchecked( who, here, p );
@@ -424,7 +424,7 @@ void observe_explored_items_at( Character &who, const map &here, const tripoint_
 
 void refresh_visible_explored_items( Character &who, map &here )
 {
-    if( who.is_npc() || who.is_blind() || !is_explored_item_search_enabled( who ) ) {
+    if( who.is_npc() || !is_explored_item_search_enabled( who ) || who.is_blind() ) {
         return;
     }
     const int z = who.posz();

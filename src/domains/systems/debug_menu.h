@@ -3,6 +3,7 @@
 #define CATA_SRC_DEBUG_MENU_H
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -52,6 +53,7 @@ void open_console();
 void export_save_archive_and_game_report( ccb::sim::WorldRuntime *rt );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 void export_save_archive_and_game_report();
+bool should_exclude_from_min_archive( const std::filesystem::path &dep, bool &disable_recursion );
 void show_game_report( const ccb::sim::WorldRuntime *rt );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 void show_game_report();
