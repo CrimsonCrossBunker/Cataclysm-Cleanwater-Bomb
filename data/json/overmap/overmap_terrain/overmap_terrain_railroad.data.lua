@@ -16,13 +16,15 @@ ccb.content.define_overmap_terrain {
     symbol = "│",
     color = "white",
     see_cost = "none",
+    travel_cost = "water",
+    flags = { "BRIDGE" },
 }
 
 ccb.content.define_overmap_terrain {
     id = "railroad_bridge",
     copy_from = "generic_railroad_bridge",
     color = "light_cyan",
-    flags = { "RIVER" },
+    extend = { flags = { "RIVER" } },
 }
 
 ccb.content.define_overmap_terrain {
@@ -48,11 +50,13 @@ ccb.content.define_overmap_terrain {
 
 ccb.content.define_overmap_terrain {
     id = "railroad_level_crossing",
+    copy_from = "road_abstract",
     name = ccb.content.text("railroad level crossing"),
     symbol = "┼",
     color = "red",
     see_cost = "none",
     extras = "road",
+    flags = { "ROAD" },
 }
 
 ccb.content.define_overmap_terrain {

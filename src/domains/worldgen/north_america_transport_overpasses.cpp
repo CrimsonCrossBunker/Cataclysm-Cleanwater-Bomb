@@ -486,7 +486,8 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
     std::vector<wide_route> routes;
     visit_wide_routes( world, origin, side, side, true, false, false,
     [&routes]( wide_route route ) {
-        if( route.end < route.begin ) {
+        const point delta = route.end - route.begin;
+        if( std::abs( delta.x ) >= std::abs( delta.y ) ? delta.x < 0 : delta.y < 0 ) {
             std::swap( route.begin, route.end );
         }
         routes.push_back( route );

@@ -195,11 +195,11 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
     if( atlas && !place_north_american_water( atlas_water ) ) {
         // A single crossing can span multiple overmaps with no dry tiles.
         if( atlas_transport ) {
-            place_atlas_roads(
-                north_america::road_network( world(), global_base_point(), OMAPX, OMAPY, false ),
-                atlas_water );
+            place_atlas_roads( north_america::road_network(
+                                   world(), global_base_point(), OMAPX, OMAPY, false ), atlas_water );
         }
         place_atlas_railroads( atlas_water );
+        generate_over( 1 );
         return;
     }
     std::vector<Highway_path> highway_paths;

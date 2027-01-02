@@ -216,8 +216,10 @@ ter_id resolve_bridge_ground( mapgendata &dat, point absolute,
         const marking_adjustment mark = resolve_corridor_markings( corridors, chosen_idx,
                                         absolute, chosen_proj, &bridges, dat.zlevel() );
         out_paint_stripe = static_cast<int>( mark.stripe_distance );
-        const bool dashed = static_cast<int>( std::abs( ( absolute.x + 0.5 ) * stroke.east +
-                                              ( absolute.y + 0.5 ) * stroke.south ) ) % 6 < 3;
+        const int dash_step = static_cast<int>( std::floor(
+                ( absolute.x + 0.5 ) * stroke.east +
+                ( absolute.y + 0.5 ) * stroke.south ) );
+        const bool dashed = ( ( dash_step % 6 ) + 6 ) % 6 < 3;
         ground = highway_lane_surface( chosen->lanes, out_paint_stripe, dashed,
                                        chosen->controlled_access, elevated, stroke.half_width,
                                        chosen->ramp, chosen->auxiliary, mark.stripe_distance,

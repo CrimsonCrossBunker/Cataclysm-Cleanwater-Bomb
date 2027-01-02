@@ -75,6 +75,7 @@ ccb.content.define_overmap_terrain {
     copy_from = "road_abstract",
     name = ccb.content.text("highway"),
     symbol = "║",
+    travel_cost = "highway",
     looks_like = "road",
     flags = { "NO_ROTATE", "ROAD" },
     mapgen = { { layout = { fill_terrain = "t_grass" } } },
@@ -151,7 +152,7 @@ ccb.content.define_overmap_terrain {
     copy_from = "generic_bridge",
     color = "blue",
     travel_cost = "water",
-    flags = { "RIVER", "REQUIRES_PREDECESSOR" },
+    extend = { flags = { "RIVER", "REQUIRES_PREDECESSOR" } },
 }
 
 ccb.content.define_overmap_terrain {

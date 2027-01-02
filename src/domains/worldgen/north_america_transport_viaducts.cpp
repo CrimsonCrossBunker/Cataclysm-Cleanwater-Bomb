@@ -107,7 +107,8 @@ void collect_urban_viaduct_routes( viaduct_graph &graph )
         const point offset = point( SEEX, SEEY ) + highway_alignment( seg );
         wide_route route{ seg.begin *road_span + offset, seg.end *road_span + offset,
                           seg.lanes, true };
-        if( route.end < route.begin ) {
+        const point delta = route.end - route.begin;
+        if( std::abs( delta.x ) >= std::abs( delta.y ) ? delta.x < 0 : delta.y < 0 ) {
             std::swap( route.begin, route.end );
         }
         if( !route_touches_urban_box( route, 4 ) ) {

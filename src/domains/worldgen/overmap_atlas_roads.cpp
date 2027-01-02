@@ -449,7 +449,13 @@ void stamp_atlas_highway_cell( overmap &om, const atlas_road_context &ctx,
             const std::size_t links = om_lines::set_segment(
                                           om_lines::set_segment( 0, forward ), om_direction::opposite( forward ) );
             if( !bridge.elevated_underpass || om.ter( position )->get_type_id() != oter_type_road ) {
-                om.ter_set( position, oter_type_bridge->get_rotated( forward ) );
+                const oter_id support = oter_type_bridge->get_rotated( forward );
+                om.ter_set( position, support );
+                for( tripoint_om_omt below = position + tripoint::below;
+                     overmap::inbounds( below ) && om.ter( below )->is_water();
+                     below += tripoint::below ) {
+                    om.ter_set( below, support );
+                }
             }
             om.ter_set( position + tripoint::above, oter_type_atlas_raised_bridge_deck->get_linear( links ) );
         }
@@ -466,7 +472,13 @@ void stamp_atlas_highway_cell( overmap &om, const atlas_road_context &ctx,
             ctx.network[position.y() * OMAPX + position.x()].mapped_wide_connections == 0 ) {
             return;
         }
-        om.ter_set( position, oter_type_bridge->get_rotated( axis ) );
+        const oter_id support = oter_type_bridge->get_rotated( axis );
+        om.ter_set( position, support );
+        for( tripoint_om_omt below = position + tripoint::below;
+             overmap::inbounds( below ) && om.ter( below )->is_water();
+             below += tripoint::below ) {
+            om.ter_set( below, support );
+        }
         const std::size_t links = om_lines::set_segment(
                                       om_lines::set_segment( 0, axis ), om_direction::opposite( axis ) );
         om.ter_set( position + tripoint::above, oter_type_atlas_raised_bridge_deck->get_linear( links ) );

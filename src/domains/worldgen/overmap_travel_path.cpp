@@ -189,13 +189,13 @@ overmap_path_sync_result sync_or_replan_overmap_travel_path(
     if( driving ) {
         const auto veh_on_path = std::find_if(
                                      omt_path.rbegin(), omt_path.rend(),
-        [xy = origin.xy()]( const tripoint_abs_omt & step ) {
-            return step.xy() == xy;
+        [origin]( const tripoint_abs_omt & step ) {
+            return step == origin;
         } );
         if( veh_on_path != omt_path.rend() ) {
             omt_path.erase( ( veh_on_path + 1 ).base(), omt_path.end() );
             if( pop_current_origin ) {
-                while( !omt_path.empty() && omt_path.back().xy() == origin.xy() ) {
+                while( !omt_path.empty() && omt_path.back() == origin ) {
                     omt_path.pop_back();
                 }
             }
@@ -231,7 +231,7 @@ overmap_path_sync_result sync_or_replan_overmap_travel_path(
         omt_path = std::move( replanned );
         set_overmap_travel_metadata( who, direct, true );
         if( pop_current_origin ) {
-            while( !omt_path.empty() && omt_path.back().xy() == origin.xy() ) {
+            while( !omt_path.empty() && omt_path.back() == origin ) {
                 omt_path.pop_back();
             }
         }

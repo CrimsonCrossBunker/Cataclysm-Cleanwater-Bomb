@@ -377,7 +377,7 @@ bool overmap::place_special_attempt(
             continue;
         }
 
-        place_special( special, p, rotation, nearest_city, false, must_be_unexplored );
+        place_special( special, p, rotation, nearest_city, must_be_unexplored, false );
 
         // Only this call site participates in deck accounting.
         if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&

@@ -602,7 +602,21 @@ static const oter_str_id oter_atlas_avenue_flank_ns( "atlas_avenue_flank_ns" );
 static const oter_str_id oter_atlas_highway_east_west( "atlas_highway_east_west" );
 static const oter_str_id oter_atlas_highway_north_south( "atlas_highway_north_south" );
 static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
+static const oter_type_str_id oter_type_atlas_road_bridge( "atlas_road_bridge" );
+static const oter_type_str_id oter_type_atlas_service_lane( "atlas_service_lane" );
+static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
+static const oter_type_str_id oter_type_rail_bh_ground( "railroad_bridgehead_ground" );
+static const oter_type_str_id oter_type_rail_bh_ramp( "railroad_bridgehead_ramp" );
+static const oter_type_str_id oter_type_rail_level_crossing( "railroad_level_crossing" );
 static const oter_type_str_id oter_type_road_path( "road" );
+
+static bool is_routable_surface_road( const oter_type_str_id &tid )
+{
+    return tid == oter_type_road_path || tid == oter_type_atlas_service_lane ||
+           tid == oter_type_atlas_road_bridge || tid == oter_type_bridge_road ||
+           tid == oter_type_bridgehead_ground || tid == oter_type_bridgehead_ramp ||
+           tid == oter_type_rail_level_crossing;
+}
 
 static int city_avoid_penalty( overmapbuffer &omb, const tripoint_abs_omt &src,
                                const tripoint_abs_omt &dest, const tripoint_abs_omt &pos )
@@ -634,9 +648,9 @@ static int city_avoid_penalty( overmapbuffer &omb, const tripoint_abs_omt &src,
 
 static bool is_ramp( overmapbuffer &omb, const tripoint_abs_omt &omt_pos )
 {
-    const oter_id &oter = omb.ter_existing( omt_pos );
-    return ( oter->get_type_id() == oter_type_bridgehead_ground ) ||
-           ( oter->get_type_id() == oter_type_bridgehead_ramp );
+    const oter_type_str_id tid = omb.ter_existing( omt_pos )->get_type_id();
+    return tid == oter_type_bridgehead_ground || tid == oter_type_bridgehead_ramp ||
+           tid == oter_type_rail_bh_ground || tid == oter_type_rail_bh_ramp;
 }
 
 static bool is_divided_road_flank( const oter_id &oter, bool &is_ns )
@@ -679,8 +693,8 @@ static int land_vehicle_edge_penalty( overmapbuffer &omb, const tripoint_abs_omt
     const bool moving_ns = dir == om_direction::type::north || dir == om_direction::type::south;
     const oter_id from_ter = omb.ter_existing( from );
     const oter_id to_ter = omb.ter_existing( to );
-    const bool from_road = from_ter->get_type_id() == oter_type_road_path;
-    const bool to_road = to_ter->get_type_id() == oter_type_road_path;
+    const bool from_road = is_routable_surface_road( from_ter->get_type_id() );
+    const bool to_road = is_routable_surface_road( to_ter->get_type_id() );
     bool from_ns = false;
     bool to_ns = false;
     const bool from_flank = is_divided_road_flank( from_ter, from_ns );

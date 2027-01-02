@@ -383,7 +383,8 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
         }
         return;
     }
-    const bool dashed = static_cast<int>( std::abs( sample.along ) ) % 6 < 3;
+    const int dash_step = static_cast<int>( std::floor( sample.along ) );
+    const bool dashed = ( ( dash_step % 6 ) + 6 ) % 6 < 3;
     const route_projection chosen_proj{ sample.raw_along, sample.distance, sample.perp,
                                         sample.on_segment };
     const marking_adjustment mark = resolve_corridor_markings( grid.corridors, sample.route_index,

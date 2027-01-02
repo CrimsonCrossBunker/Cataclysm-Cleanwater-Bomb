@@ -630,8 +630,8 @@ std::optional<int> overmap::distance_to_city( const tripoint_om_omt &p,
         // Legacy handling
         const city &nearest_city = get_nearest_city( p );
         if( !!nearest_city ) {
-            // 0 if within city
-            return std::max( 0, nearest_city.get_distance_from( p ) - nearest_city.size );
+            // 0 if within city (get_distance_from already subtracts nearest_city.size)
+            return nearest_city.get_distance_from( p );
         }
     }
     return {};
