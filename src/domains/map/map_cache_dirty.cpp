@@ -131,7 +131,11 @@ void ccb::domains::maps::memory_cache_dec_set_dirty( const map &map_self,
     }
     level_cache *const cache = value ? map_self.get_cache_lazy( p.z() ) : &map_self.get_cache( p.z() );
     if( cache != nullptr ) {
-        cache->map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y] = !value;
+        const size_t idx = static_cast<size_t>( p.x() + p.y() * MAPSIZE_Y );
+        cache->map_memory_cache_dec[idx] = !value;
+        if( value ) {
+            cache->map_memory_cache_itm[idx] = false;
+        }
     }
     if( value ) {
         map_self.cache_state().bump_memory_dirty_revision();
@@ -159,7 +163,39 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,
     }
     level_cache *const cache = value ? map_self.get_cache_lazy( p.z() ) : &map_self.get_cache( p.z() );
     if( cache != nullptr ) {
-        cache->map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y] = !value;
+        const size_t idx = static_cast<size_t>( p.x() + p.y() * MAPSIZE_Y );
+        cache->map_memory_cache_ter[idx] = !value;
+        if( value ) {
+            cache->map_memory_cache_itm[idx] = false;
+        }
+    }
+    if( value ) {
+        map_self.cache_state().bump_memory_dirty_revision();
+    }
+}
+
+bool ccb::domains::maps::memory_cache_itm_is_dirty( const map &map_self,
+        const tripoint_bub_ms &p )
+{
+    if( !map_self.inbounds( p ) ) {
+        debugmsg( "memory_cache_itm_is_dirty called on out of bounds position" );
+        return true;
+    }
+    const level_cache *const cache = map_self.get_cache_lazy( p.z() );
+    return cache == nullptr || !cache->map_memory_cache_itm[p.x() + p.y() * MAPSIZE_Y];
+}
+
+void ccb::domains::maps::memory_cache_itm_set_dirty( const map &map_self,
+        const tripoint_bub_ms &p,
+        bool value )
+{
+    if( !map_self.inbounds( p ) ) {
+        debugmsg( "memory_cache_itm_set_dirty called on out of bounds position" );
+        return;
+    }
+    level_cache *const cache = value ? map_self.get_cache_lazy( p.z() ) : &map_self.get_cache( p.z() );
+    if( cache != nullptr ) {
+        cache->map_memory_cache_itm[p.x() + p.y() * MAPSIZE_Y] = !value;
     }
     if( value ) {
         map_self.cache_state().bump_memory_dirty_revision();
@@ -188,6 +224,7 @@ void ccb::domains::maps::invalidate_map_memory_cache( map &map_self )
         if( cache ) {
             cache->map_memory_cache_ter.reset();
             cache->map_memory_cache_dec.reset();
+            cache->map_memory_cache_itm.reset();
         }
     }
     map_self.cache_state().bump_memory_dirty_revision();

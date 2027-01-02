@@ -130,6 +130,9 @@ std::list<item> map::use_amount_square( const tripoint_bub_ms &p, const itype_id
         }
     }
     std::list<item> tmp = use_amount_stack( world(), i_at( p ), type, quantity, filter );
+    if( !tmp.empty() ) {
+        ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
+    }
     ret.splice( ret.end(), tmp );
     return ret;
 }
@@ -410,6 +413,9 @@ std::list<item> map::use_charges( const std::vector<tripoint_bub_ms> &reachable_
     for( const tripoint_bub_ms &p : reachable_pts ) {
         if( ccb::domains::maps::accessible_items( *this,  p ) ) {
             std::list<item> tmp = i_at( p ).use_charges( *this, type, quantity, p, filter, in_tools );
+            if( !tmp.empty() ) {
+                ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
+            }
             ret.splice( ret.end(), tmp );
             if( quantity <= 0 ) {
                 return ret;
@@ -457,6 +463,9 @@ std::list<item> map::use_charges( const tripoint_bub_ms &origin, const int range
         if( ccb::domains::maps::accessible_items( *this, p ) ) {
             std::list<item> tmp = i_at( p ).use_charges( *this, type, quantity, p, filter,
                                   in_tools );
+            if( !tmp.empty() ) {
+                ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
+            }
             ret.splice( ret.end(), tmp );
             if( quantity <= 0 ) {
                 return ret;

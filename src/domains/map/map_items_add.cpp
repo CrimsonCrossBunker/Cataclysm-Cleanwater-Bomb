@@ -91,6 +91,7 @@ bool place_charge_slice_on_tile( map &map_self, const tripoint_bub_ms &e, item &
     for( item &it : map_self.i_at( e ) ) {
         if( ccb::domains::items::merge_charges( it, slice ) ) {
             placed = &it;
+            ccb::domains::maps::memory_cache_itm_set_dirty( map_self, e, true );
             break;
         }
     }
@@ -415,6 +416,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     while( --copies > 0 ) {
         current_submap->get_items( l ).insert( *new_pos );
     }
+    ccb::domains::maps::memory_cache_itm_set_dirty( *this, p, true );
 
     if( current_submap->active_items.add( *new_pos, l ) ) {
         // TODO: fix point types

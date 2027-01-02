@@ -4,10 +4,15 @@
 #include <optional>
 #include <vector>
 
+#include "domains/items/item_pockets_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/submap.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/rng.h"
+#include "item.h"
 #include "sim/world/world_runtime.h"
 
 map_selector::map_selector( map &here, const tripoint_bub_ms &pos, int radius, bool accessible )
@@ -118,4 +123,79 @@ tripoint_bub_ms map_cursor::pos_bub( const map &here ) const
 tripoint_abs_ms map_cursor::pos_abs() const
 {
     return pos_abs_;
+}
+
+void map_cursor::mark_items_dirty() const
+{
+    if( world_.get() == nullptr || world_->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = world_->current_map();
+    const tripoint_bub_ms bub = pos_bub( here );
+    if( here.inbounds( bub ) ) {
+        ccb::domains::maps::memory_cache_itm_set_dirty( here, bub, true );
+    }
+}
+
+std::list<item> map_cursor::remove_items_with(
+    const std::function<bool( const item &e )> &filter, int count )
+{
+    std::list<item> res;
+    if( count <= 0 ) {
+        return res;
+    }
+
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return res;
+    }
+    map &here = wr->current_map();
+    const tripoint_bub_ms bub = pos_bub( here );
+    if( !here.inbounds( bub ) ) {
+        debugmsg( "cannot remove items from map: cursor out-of-bounds" );
+        return res;
+    }
+
+    point_sm_ms offset;
+    submap *const sub = here.get_submap_at( bub, offset );
+    if( sub == nullptr ) {
+        return res;
+    }
+    cata::colony<item> &stack = sub->get_items( offset );
+
+    for( auto iter = stack.begin(); iter != stack.end(); ) {
+        if( filter( *iter ) ) {
+            sub->update_lum_rem( offset, *iter );
+            if( iter->is_emissive() ) {
+                ccb::domains::maps::set_lightmap_cache_dirty( here, bub.z() );
+            }
+            res.push_back( *iter );
+            iter = stack.erase( iter );
+            if( --count == 0 ) {
+                break;
+            }
+        } else {
+            ccb::domains::items::remove_internal( *iter, filter, count, res );
+            if( count == 0 ) {
+                break;
+            }
+            ++iter;
+        }
+    }
+    if( !res.empty() ) {
+        ccb::domains::maps::memory_cache_itm_set_dirty( here, bub, true );
+    }
+    return res;
+}
+
+std::list<item> map_selector::remove_items_with(
+    const std::function<bool( const item &e )> &filter, int count )
+{
+    std::list<item> res;
+    for( map_cursor &cursor : *this ) {
+        std::list<item> out = cursor.remove_items_with( filter, count );
+        count -= static_cast<int>( out.size() );
+        res.splice( res.end(), out );
+    }
+    return res;
 }
