@@ -495,8 +495,9 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     const tripoint_bub_ms you_pos = you.pos_bub( here );
     const tripoint_abs_ms you_abs = here.get_abs( you_pos );
     const int observer_id = you.getID().get_value();
-    const bool observe_items = !you.is_npc() && !you.is_blind() &&
-                               ccb::domains::items::is_explored_item_search_enabled( you );
+    const bool observe_items = !you.is_npc() &&
+                               ccb::domains::items::is_explored_item_search_enabled( you ) &&
+                               !you.is_blind();
     ccb::internal::map_split::prepare_explored_item_observation(
         here, you, here.cache_state().last_memory_update_key_, observer_id, you_abs,
         observe_items, cross_level_memory );
