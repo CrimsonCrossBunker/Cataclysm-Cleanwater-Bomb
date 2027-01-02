@@ -20,7 +20,7 @@ ccb.runtime.handler("afs_toxin_on_damage", function(payload)
         value(services.effects.add(
             target,
             services.types.id("effect", "afs_badpoison"),
-            services.time.duration(300),
+            services.time.duration(300, "turn"),
             { body_part = services.types.id("body_part", "torso") }
         ))
     end
@@ -36,14 +36,14 @@ if not content.is_mod_active("mindovermatter") then
             value(services.effects.add(
                 target,
                 services.types.id("effect", "downed"),
-                services.time.duration(1)
+                services.time.duration(1, "turn")
             ))
         end
         if services.random.native_probability(2, 5) then
             value(services.effects.add(
                 target,
                 services.types.id("effect", "staggered"),
-                services.time.duration(2)
+                services.time.duration(2, "turn")
             ))
         end
     end, 1)
@@ -93,20 +93,20 @@ if not content.is_mod_active("mindovermatter") then
                 value(services.effects.add(
                     target,
                     services.types.id("effect", "psi_stunned"),
-                    services.time.duration(1)
+                    services.time.duration(1, "turn")
                 ))
             end
             if services.random.native_probability(2, 3) then
                 local psi_dazed = services.types.id("effect", "psi_dazed")
                 if psi_dazed:is_valid() then
-                    value(services.effects.add(target, psi_dazed, services.time.duration(2)))
+                    value(services.effects.add(target, psi_dazed, services.time.duration(2, "turn")))
                 end
             end
             if services.random.native_probability(1, 20) then
                 value(services.effects.add(
                     target,
                     services.types.id("effect", "downed"),
-                    services.time.duration(1)
+                    services.time.duration(1, "turn")
                 ))
             end
         end
@@ -115,7 +115,7 @@ if not content.is_mod_active("mindovermatter") then
             value(services.effects.add(
                 target,
                 services.types.id("effect", "psi_stunned"),
-                services.time.duration(5)
+                services.time.duration(5, "turn")
             ))
         end
     end, 1)

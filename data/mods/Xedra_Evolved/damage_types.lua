@@ -26,13 +26,13 @@ ccb.runtime.handler("xe_shadow_on_damage", function(payload)
     end
     local blind = services.types.id("effect", "blind")
     if services.random.native_probability(1, 5) then
-        value(services.effects.add(target, blind, services.time.duration(3)))
+        value(services.effects.add(target, blind, services.time.duration(3, "turn")))
     end
     if services.random.native_probability(1, 24) then
         if payload.source and value(services.creatures.snapshot(payload.source)).kind == "avatar" then
             services.messages.add(services.translate("A bit of shadowstuff settles over your eyes, blocking your vision!"), "bad")
         end
-        value(services.effects.add(target, blind, services.time.duration(10)))
+        value(services.effects.add(target, blind, services.time.duration(10, "turn")))
     end
 end, 1)
 
@@ -50,7 +50,7 @@ ccb.runtime.handler("xe_withering_on_damage", function(payload)
         value(services.effects.add(
             target,
             services.types.id("effect", "effect_withering_healing_down"),
-            services.time.duration(1800 + services.random.native_int(0, 3600))
+            services.time.duration(1800 + services.random.native_int(0, 3600), "turn")
         ))
     end
 end, 1)

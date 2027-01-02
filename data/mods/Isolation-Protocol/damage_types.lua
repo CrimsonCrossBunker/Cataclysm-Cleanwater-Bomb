@@ -20,7 +20,7 @@ ccb.runtime.handler("iso_bullet_on_damage", function(payload)
         value(services.effects.add(
             source,
             services.types.id("effect", "iso_eff_backup"),
-            services.time.duration(2)
+            services.time.duration(2, "turn")
         ))
     end
 end, 1)
