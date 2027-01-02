@@ -6,11 +6,15 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "domains/character/bodypart.h"
 #include "domains/character/character.h"
@@ -132,7 +136,9 @@ void character_modifier::load( const JsonObject &jo, std::string_view )
 
     const JsonObject &jobj = jo.get_object( "value" );
     optional( jobj, was_loaded, "builtin", builtin, "" );
+    has_lua_evaluator = false;
     if( builtin.empty() ) {
+        builtin_kind = builtin_fn::none;
         limbscores.clear();
         if( jobj.has_array( "limb_score" ) ) {
             for( JsonValue jval : jobj.get_array( "limb_score" ) ) {
@@ -174,134 +180,282 @@ void character_modifier::load( const JsonObject &jo, std::string_view )
             jobj.throw_error( "denominator cannot be set to 0" );
         }
         optional( jobj, was_loaded, "subtract", subtractor, 0.0f );
+    } else if( builtin == "limb_run_cost_modifier" ) {
+        builtin_kind = builtin_fn::limb_run_cost_modifier;
+    } else if( builtin == "move_mode_move_cost_modifier" ) {
+        builtin_kind = builtin_fn::move_mode_move_cost_modifier;
+    } else if( builtin == "stamina_move_cost_modifier" ) {
+        builtin_kind = builtin_fn::stamina_move_cost_modifier;
+    } else if( builtin == "aim_speed_dex_modifier" ) {
+        builtin_kind = builtin_fn::aim_speed_dex_modifier;
+    } else if( builtin == "aim_speed_skill_modifier" ) {
+        builtin_kind = builtin_fn::aim_speed_skill_modifier;
+    } else {
+        builtin_kind = builtin_fn::unknown;
     }
 }
 
 // Scores
 
-// the total of the manipulator score in the best limb group
-float ccb::domains::character::manipulator_score( const Character &char_self,  const std::map<bodypart_str_id, bodypart> &body,
-                                    bp_type type, int override_encumb, int override_wounds )
+namespace
 {
-    std::map<bp_type, std::vector<std::pair<bodypart, float>>> bodypart_groups;
-    std::vector<float> score_groups;
+
+using bp_effect_map = std::map<bodypart_id, effect>;
+
+struct LimbScoreEffectsScan {
+    static constexpr std::size_t kInlineCap = 8;
+    float global_mul = 1.0f;
+    std::array<const bp_effect_map *, kInlineCap> inline_local = {};
+    std::size_t inline_local_count = 0;
+    std::vector<const bp_effect_map *> overflow_local;
+
+    bool has_local() const noexcept {
+        return inline_local_count > 0 || !overflow_local.empty();
+    }
+
+    void add_local_map( const bp_effect_map &m ) {
+        if( m.empty() ) {
+            return;
+        }
+        if( overflow_local.empty() ) {
+            if( inline_local_count < kInlineCap ) {
+                inline_local[inline_local_count++] = &m;
+                return;
+            }
+            overflow_local.reserve( kInlineCap * 2 );
+            overflow_local.assign( inline_local.begin(), inline_local.end() );
+        }
+        overflow_local.push_back( &m );
+    }
+
+    const bp_effect_map *const *local_data() const noexcept {
+        return overflow_local.empty() ? inline_local.data() : overflow_local.data();
+    }
+
+    std::size_t local_size() const noexcept {
+        return overflow_local.empty() ? inline_local_count : overflow_local.size();
+    }
+};
+
+LimbScoreEffectsScan scan_limb_score_effects( const Character &who, const limb_score_id &score,
+        const bool include_global )
+{
+    LimbScoreEffectsScan scan;
+    const effects_map &effs = who.get_effects_map();
+    if( effs.empty() ) {
+        return scan;
+    }
+    for( const auto &elem : effs ) {
+        if( include_global && elem.first->has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
+            for( const auto &bp_eff : elem.second ) {
+                scan.global_mul *= bp_eff.second.get_limb_score_mod(
+                                       score, who.resists_effect( bp_eff.second ) );
+            }
+        }
+        if( elem.first->has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) ) {
+            scan.add_local_map( elem.second );
+        }
+    }
+    return scan;
+}
+
+struct ManipCandidate {
+    bp_type group = bp_type::num_types;
+    const bodypart *part = nullptr;
+    float weight = 0.0f;
+    float max_weighted = 0.0f;
+    std::size_t order_idx = 0;
+};
+
+float eval_manip_group( const Character &char_self, const ManipCandidate *begin,
+                        const ManipCandidate *end, const LimbScoreEffectsScan &eff_scan,
+                        const int override_encumb, const int override_wounds )
+{
+    float total = 0.0f;
+    float enchant_delta = 0.0f;
+    const bool has_local = eff_scan.has_local();
+    const bp_effect_map *const *local_maps = eff_scan.local_data();
+    const std::size_t local_count = eff_scan.local_size();
+
+    for( const ManipCandidate *it = begin; it != end; ++it ) {
+        const bodypart &bp_obj = *it->part;
+        const bodypart_id bp_id = bp_obj.get_id();
+        float local_mul = 1.0f;
+        if( has_local ) {
+            for( std::size_t i = 0; i < local_count; ++i ) {
+                const auto found = local_maps[i]->find( bp_id );
+                if( found == local_maps[i]->end() ) {
+                    continue;
+                }
+                const effect &local = found->second;
+                const float temp = local.get_limb_score_mod(
+                                       limb_score_manip, char_self.resists_effect( local ) );
+                local_mul *= temp;
+                if( temp != 1.0f ) {
+                    add_msg_debug( debugmode::DF_CHARACTER,
+                                   "Local limb score modifier %s for manipulation score on BP %s found, effect multiplier %.1f",
+                                   local.disp_name(), bp_id->name, local_mul );
+                }
+            }
+        }
+        const float part_score = bp_obj.get_limb_score( char_self, limb_score_manip, -1,
+                                 override_encumb, override_wounds );
+        total = std::min( total + part_score * it->weight * local_mul,
+                          it->max_weighted * local_mul );
+        if( part_score != 0.0f ) {
+            const bodypart_str_id &bp_str = bp_id.id();
+            const float modified =
+                part_score * ( 1.0f + char_self.enchantment_cache->get_limb_score_bp_multiply(
+                                   bp_str, limb_score_manip ) ) +
+                char_self.enchantment_cache->get_limb_score_bp_add( bp_str, limb_score_manip );
+            enchant_delta += ( modified - part_score ) * it->weight * local_mul;
+        }
+    }
+    total += enchant_delta;
+    add_msg_debug( debugmode::DF_CHARACTER,
+                   "Manipulation score of bodypart group %s %.1f",
+                   io::enum_to_string<bp_type>( begin->group ), total );
+    return total;
+}
+
+float manipulator_score_impl( const Character &char_self,
+                              const std::map<bodypart_str_id, bodypart> &body,
+                              const bp_type type, const int override_encumb,
+                              const int override_wounds,
+                              const LimbScoreEffectsScan &eff_scan )
+{
+    static constexpr std::size_t kInlineCap = 16;
+    std::array<ManipCandidate, kInlineCap> inline_cands;
+    std::size_t inline_count = 0;
+    std::vector<ManipCandidate> overflow_cands;
+
+    auto push_cand = [&]( const bp_type grp, const bodypart & part, const float weight ) {
+        const ManipCandidate cand{
+            grp,
+            &part,
+            weight,
+            part.get_limb_score_max( limb_score_manip ) *weight,
+            overflow_cands.empty() ? inline_count : overflow_cands.size()
+        };
+        if( overflow_cands.empty() ) {
+            if( inline_count < kInlineCap ) {
+                inline_cands[inline_count++] = cand;
+                return;
+            }
+            overflow_cands.reserve( kInlineCap * 2 );
+            overflow_cands.assign( inline_cands.begin(), inline_cands.end() );
+        }
+        overflow_cands.push_back( cand );
+    };
+
     const bool required_type = type != bp_type::num_types;
-    const bool local_effect = char_self.has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL );
     for( const std::pair<const bodypart_str_id, bodypart> &id : body ) {
         if( required_type ) {
-            for( const auto &bp_type : id.first->limbtypes ) {
-                if( bp_type.first == type ) {
-                    bodypart_groups[ bp_type.first ].emplace_back( id.second, bp_type.second );
-                }
+            const auto found = id.first->limbtypes.find( type );
+            if( found != id.first->limbtypes.end() ) {
+                push_cand( type, id.second, found->second );
             }
-        } else if( id.first->primary_limb_type() != bp_type::num_types ) {
+        } else {
             const bp_type primary_type = id.first->primary_limb_type();
-            const auto primary_limb = id.first->limbtypes.find( primary_type );
-            if( primary_limb != id.first->limbtypes.end() ) {
-                bodypart_groups[ primary_type ].emplace_back( id.second, primary_limb->second );
-            }
-        }
-    }
-    for( auto &part : bodypart_groups ) {
-        float total = 0.0f;
-        // per-bodypart enchantment deltas accumulate separately, so the natural max clamp
-        // applied by a later body part cannot swallow the bonus of an earlier one
-        float enchant_delta = 0.0f;
-        std::sort( part.second.begin(), part.second.end(),
-        []( const std::pair<bodypart, float> &a, const std::pair<bodypart, float> &b ) {
-            return a.first.get_limb_score_max( limb_score_manip ) * a.second <
-                   b.first.get_limb_score_max( limb_score_manip ) * b.second;
-        } );
-        for( const std::pair<bodypart, float> &id : part.second ) {
-            float local_mul = 1.0f;
-            // Calculate local effect modifiers
-            if( local_effect ) {
-                for( const effect &local : char_self.get_effects_from_bp( id.first.get_id() ) ) {
-                    if( local.has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) ) {
-                        float temp = local.get_limb_score_mod( limb_score_manip, char_self.resists_effect( local ) );
-                        local_mul *= temp;
-                        if( temp != 1.0f ) {
-                            add_msg_debug( debugmode::DF_CHARACTER,
-                                           "Local limb score modifier %s for manipulation score on BP %s found, effect multiplier %.1f",
-                                           local.disp_name(), id.first.get_id()->name, local_mul );
-                        }
-                    }
+            if( primary_type != bp_type::num_types ) {
+                const auto primary_limb = id.first->limbtypes.find( primary_type );
+                if( primary_limb != id.first->limbtypes.end() ) {
+                    push_cand( primary_type, id.second, primary_limb->second );
                 }
             }
-            const float part_score = id.first.get_limb_score( char_self, limb_score_manip, -1,
-                                     override_encumb, override_wounds );
-            total = std::min( total + part_score * id.second * local_mul,
-                              id.first.get_limb_score_max( limb_score_manip ) * local_mul * id.second );
-            if( part_score != 0.0f ) {
-                // per-bodypart enchantment modifiers apply after the natural max clamp, so they
-                // can push a body part's contribution past its natural limit; skipped for parts
-                // that do not provide the manip score at all
-                const float modified = part_score * ( 1.0f +
-                                                      char_self.enchantment_cache->get_limb_score_bp_multiply(
-                                                              id.first.get_id().id(), limb_score_manip ) ) +
-                                       char_self.enchantment_cache->get_limb_score_bp_add(
-                                           id.first.get_id().id(), limb_score_manip );
-                enchant_delta += ( modified - part_score ) * id.second * local_mul;
-            }
         }
-        total += enchant_delta;
-        add_msg_debug( debugmode::DF_CHARACTER,
-                       "Manipulation score of bodypart group %s %.1f",
-                       io::enum_to_string<bp_type>( part.first ), total );
-        score_groups.emplace_back( total );
     }
-    const auto score_groups_max = std::max_element( score_groups.begin(), score_groups.end() );
 
-    if( score_groups_max == score_groups.end() ) {
+    ManipCandidate *const first = overflow_cands.empty()
+                                  ? inline_cands.data()
+                                  : overflow_cands.data();
+    const std::size_t count = overflow_cands.empty() ? inline_count : overflow_cands.size();
+    if( count == 0 ) {
         return 0.0f;
-    } else {
-        // global limb score modifiers from enchantments
-        const float modified = *score_groups_max * ( 1.0f +
-                               char_self.enchantment_cache->get_limb_score_multiply( limb_score_manip ) ) +
-                               char_self.enchantment_cache->get_limb_score_add( limb_score_manip );
-        return std::max( 0.0f, modified );
     }
+
+    std::sort( first, first + count, []( const ManipCandidate & a, const ManipCandidate & b ) {
+        if( a.group != b.group ) {
+            return a.group < b.group;
+        }
+        if( a.max_weighted != b.max_weighted ) {
+            return a.max_weighted < b.max_weighted;
+        }
+        return a.order_idx < b.order_idx;
+    } );
+
+    float best_group = -std::numeric_limits<float>::infinity();
+    std::size_t grp_start = 0;
+    while( grp_start < count ) {
+        std::size_t grp_end = grp_start + 1;
+        while( grp_end < count && first[grp_end].group == first[grp_start].group ) {
+            ++grp_end;
+        }
+        best_group = std::max( best_group,
+                               eval_manip_group( char_self, first + grp_start, first + grp_end,
+                                       eff_scan, override_encumb, override_wounds ) );
+        grp_start = grp_end;
+    }
+
+    const float modified = best_group * ( 1.0f +
+                                          char_self.enchantment_cache->get_limb_score_multiply(
+                                                  limb_score_manip ) ) +
+                           char_self.enchantment_cache->get_limb_score_add( limb_score_manip );
+    return std::max( 0.0f, modified );
+}
+
+} // namespace
+
+// the total of the manipulator score in the best limb group
+float ccb::domains::character::manipulator_score( const Character &char_self,
+        const std::map<bodypart_str_id, bodypart> &body,
+        bp_type type, int override_encumb, int override_wounds )
+{
+    const LimbScoreEffectsScan eff_scan =
+        scan_limb_score_effects( char_self, limb_score_manip, false );
+    return manipulator_score_impl( char_self, body, type, override_encumb, override_wounds,
+                                   eff_scan );
 }
 
 float Character::get_limb_score( const limb_score_id &score, const bp_type &bp,
                                  int override_encumb, int override_wounds ) const
 {
-    int skill = -1;
-    float effect_mul = 1.0f;
-    // Check for any global limb score modifier
-    for( const effect &eff : get_effects_with_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
-        effect_mul *= eff.get_limb_score_mod( score, resists_effect( eff ) );
-    }
-    // manipulator/swim scores are treated a little special for now
+    const LimbScoreEffectsScan eff_scan = scan_limb_score_effects( *this, score, true );
     if( score == limb_score_manip ) {
-        return ccb::domains::character::manipulator_score( *this,  body, bp, override_encumb, override_wounds ) * effect_mul;
-    } else if( score == limb_score_swim ) {
-        skill = round( get_skill_level( skill_swimming ) );
+        return manipulator_score_impl( *this, body, bp, override_encumb, override_wounds,
+                                       eff_scan ) * eff_scan.global_mul;
     }
+    const int skill = score == limb_score_swim
+                      ? static_cast<int>( std::round( get_skill_level( skill_swimming ) ) )
+                      : -1;
+    const bool has_local = eff_scan.has_local();
+    const bp_effect_map *const *local_maps = eff_scan.local_data();
+    const std::size_t local_count = eff_scan.local_size();
+
     float total = 0.0f;
-    // Avoid call has_flag() in a loop to improve performance
-    bool cache_flag_EFFECT_LIMB_SCORE_MOD_LOCAL = has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL );
     for( const std::pair<const bodypart_str_id, bodypart> &id : body ) {
         float mod = 0.0f;
         if( bp == bp_type::num_types ) {
             mod = id.second.get_limb_score( *this, score, skill, override_encumb, override_wounds );
-        } else if( id.first->has_type( bp ) ) {
-            mod = id.second.get_limb_score( *this, score, skill, override_encumb,
-                                            override_wounds ) * id.first->limbtypes.at( bp );
+        } else {
+            const auto lt = id.first->limbtypes.find( bp );
+            if( lt != id.first->limbtypes.end() ) {
+                mod = id.second.get_limb_score( *this, score, skill, override_encumb,
+                                                override_wounds ) * lt->second;
+            }
         }
-        // per-bodypart limb score modifiers from enchantments; skipped for body parts that
-        // do not provide this score at all (mod == 0) so an add cannot conjure score
-        // out of nothing
         if( mod != 0.0f ) {
             mod = mod * ( 1.0f + enchantment_cache->get_limb_score_bp_multiply( id.first, score ) ) +
                   enchantment_cache->get_limb_score_bp_add( id.first, score );
-        }
-        if( cache_flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) {
-            for( const effect &local : get_effects_from_bp( id.first ) ) {
-                float local_mul = 1.0f;
-                // Second filter to only apply the local effects at this step (non-local modifiers are already calulated)
-                if( local.has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) ) {
-                    local_mul = local.get_limb_score_mod( score, resists_effect( local ) );
+            if( has_local ) {
+                const bodypart_id bp_id = id.first.id();
+                for( std::size_t i = 0; i < local_count; ++i ) {
+                    const auto found = local_maps[i]->find( bp_id );
+                    if( found == local_maps[i]->end() ) {
+                        continue;
+                    }
+                    const effect &local = found->second;
+                    const float local_mul = local.get_limb_score_mod( score, resists_effect( local ) );
                     mod *= local_mul;
                     if( local_mul != 1.0f ) {
                         add_msg_debug( debugmode::DF_CHARACTER,
@@ -314,10 +468,9 @@ float Character::get_limb_score( const limb_score_id &score, const bp_type &bp,
         }
         total += mod;
     }
-    // global limb score modifiers from enchantments
     total = total * ( 1.0f + enchantment_cache->get_limb_score_multiply( score ) ) +
             enchantment_cache->get_limb_score_add( score );
-    return std::max( 0.0f, total * effect_mul );
+    return std::max( 0.0f, total * eff_scan.global_mul );
 }
 
 // Modifiers
@@ -359,24 +512,27 @@ static float limb_run_cost_modifier( const Character &c, const skill_id & )
              character_modifier_limb_speed_movecost_mod->modifier( c ) * 2 ) / 3.0f;
 }
 
-static float call_builtin( const std::string &builtin, const Character &c, const skill_id &skill )
+static float call_builtin( const character_modifier::builtin_fn kind,
+                           const std::string &builtin, const Character &c,
+                           const skill_id &skill )
 {
-    static const std::map<std::string, std::function<float( const Character &, const skill_id & )>>
-    func_map = {
-        { "limb_run_cost_modifier", limb_run_cost_modifier },
-        { "move_mode_move_cost_modifier", move_mode_move_cost_modifier },
-        { "stamina_move_cost_modifier", stamina_move_cost_modifier },
-        { "aim_speed_dex_modifier", aim_speed_dex_modifier },
-        { "aim_speed_skill_modifier", aim_speed_skill_modifier }
-    };
-
-    auto iter = func_map.find( builtin );
-    if( iter == func_map.end() ) {
-        debugmsg( "Invalid builtin function %s for character modifier", builtin );
-        return 0.0f;
+    switch( kind ) {
+        case character_modifier::builtin_fn::limb_run_cost_modifier:
+            return limb_run_cost_modifier( c, skill );
+        case character_modifier::builtin_fn::move_mode_move_cost_modifier:
+            return move_mode_move_cost_modifier( c, skill );
+        case character_modifier::builtin_fn::stamina_move_cost_modifier:
+            return stamina_move_cost_modifier( c, skill );
+        case character_modifier::builtin_fn::aim_speed_dex_modifier:
+            return aim_speed_dex_modifier( c, skill );
+        case character_modifier::builtin_fn::aim_speed_skill_modifier:
+            return aim_speed_skill_modifier( c, skill );
+        case character_modifier::builtin_fn::none:
+        case character_modifier::builtin_fn::unknown:
+            break;
     }
-
-    return ( iter->second )( c, skill );
+    debugmsg( "Invalid builtin function %s for character modifier", builtin );
+    return 0.0f;
 }
 
 // Generally for cost mods: mod = min( max_val, ( nominator / limb_score ) - subtractor )
@@ -384,21 +540,25 @@ static float call_builtin( const std::string &builtin, const Character &c, const
 // for straight limb_score: nominator == 0, subtractor == 0, max_val == 0, min_val == 0
 float character_modifier::modifier( const Character &c, const skill_id &skill ) const
 {
-    if( const std::optional<double> lua_result =
-            ccb::sim::scripting::domain_script_port( c.world() ).invoke_character_modifier_handler(
-                id.str(), c, skill.str() ) ) {
-        return static_cast<float>( *lua_result );
+    if( has_lua_evaluator ) {
+        if( const std::optional<double> lua_result =
+                ccb::sim::scripting::domain_script_port( c.world() ).invoke_character_modifier_handler(
+                    id.str(), c, skill.str() ) ) {
+            return static_cast<float>( *lua_result );
+        }
     }
     // use builtin to calculate modifier
-    if( !builtin.empty() ) {
-        return call_builtin( builtin, c, skill );
+    if( builtin_kind != builtin_fn::none ) {
+        return call_builtin( builtin_kind, builtin, c, skill );
     }
 
     float score = 0.0f;
     bool sc_assigned = false;
     for( const auto &sc : limbscores ) {
         float mod_sc = c.get_limb_score( sc.first, limbtype, override_encumb, override_wounds );
-        mod_sc = limbscore_modop == MULT ? pow( mod_sc, sc.second ) : mod_sc * sc.second;
+        if( sc.second != 1.0f ) {
+            mod_sc = limbscore_modop == MULT ? std::pow( mod_sc, sc.second ) : mod_sc * sc.second;
+        }
         if( !sc_assigned ) {
             score = mod_sc;
             sc_assigned = true;
@@ -453,7 +613,8 @@ std::string character_modifier::mod_type_str() const
     return std::string();
 }
 
-float ccb::domains::character::get_modifier( const Character &char_self,  const character_modifier_id &mod, const skill_id &skill )
+float ccb::domains::character::get_modifier( const Character &char_self,
+        const character_modifier_id &mod, const skill_id &skill )
 {
     return mod->modifier( char_self, skill );
 }

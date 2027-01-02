@@ -543,6 +543,8 @@ void content_transaction::impl::apply_addictions_and_modifiers()
                          source.operation == "multiply" ? character_modifier::MULT :
                          character_modifier::NONE;
         native.builtin.clear();
+        native.builtin_kind = character_modifier::builtin_fn::none;
+        native.has_lua_evaluator = true;
         native.limbscores.clear();
         detail::character_modifier_registry().restore( native );
     }
