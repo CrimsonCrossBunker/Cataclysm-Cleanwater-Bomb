@@ -7,11 +7,14 @@
 #include "cata_catch.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/explored_item_memory.h"
+#include "domains/items/item_location.h"
 #include "domains/map/coordinate_conversions.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_selector.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -196,5 +199,107 @@ TEST_CASE( "explored_item_memory_respects_closed_container_adjacency_and_roundtr
     you.setpos( here, adj_pos );
     ccb::domains::items::refresh_visible_explored_items( you, here );
     CHECK_FALSE( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+    ccb::domains::character::clear_map_memory( you );
+}
+
+TEST_CASE( "update_map_memory_incrementally_tracks_explored_items_via_dirty_cache",
+           "[items][map_memory]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    build_test_map( ter_t_floor.id() );
+    set_time_to_day();
+
+    avatar &you = get_avatar();
+    map &here = get_map();
+    ccb::domains::character::clear_map_memory( you );
+
+    const tripoint_bub_ms start_pos( 60, 60, 0 );
+    const tripoint_bub_ms item_pos( 63, 60, 0 );
+    const tripoint_bub_ms cupboard_pos( 66, 60, 0 );
+    const tripoint_bub_ms uniform_probe( 24, 24, 0 );
+    you.setpos( here, start_pos );
+
+    // Uniform submap in open FOV must stay uniform (read-only observation).
+    submap *const uniform_sm = here.get_submap_at( uniform_probe );
+    REQUIRE( uniform_sm != nullptr );
+    uniform_sm->make_uniform( ter_t_floor.id() );
+    REQUIRE( uniform_sm->is_uniform() );
+
+    // When EXPLORED_ITEM_SEARCH starts false, dirty bits stay unsynced until enabled.
+    here.add_item_or_charges( item_pos, item( itype_wrench, calendar::turn_zero ) );
+    const tripoint_abs_ms abs_item_pos = here.get_abs( item_pos );
+    {
+        const override_option opt( "EXPLORED_ITEM_SEARCH", "false" );
+        ccb::domains::maps::update_map_memory( here, you );
+        CHECK( ccb::domains::maps::memory_cache_itm_is_dirty( here, item_pos ) );
+    }
+
+    // Enabling the option without moving triggers an immediate dirty-tile sync.
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK_FALSE( ccb::domains::maps::memory_cache_itm_is_dirty( here, item_pos ) );
+    CHECK( ccb::domains::items::has_explored_items_at( you, abs_item_pos ) );
+    CHECK( uniform_sm->is_uniform() );
+
+    // Adding another item to an already-clean visible tile re-dirties only that tile and updates count.
+    here.add_item_or_charges( item_pos, item( itype_welder, calendar::turn_zero ) );
+    CHECK( ccb::domains::maps::memory_cache_itm_is_dirty( here, item_pos ) );
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK_FALSE( ccb::domains::maps::memory_cache_itm_is_dirty( here, item_pos ) );
+    {
+        const auto entries = ccb::domains::items::query_explored_items_in_radius(
+                                 you, here.get_abs( start_pos ), 10 );
+        REQUIRE( entries.size() == 1 );
+        CHECK( entries.front().items.size() == 2 );
+    }
+
+    // Removing via item_location/map_cursor re-dirties and updates explored item memory.
+    {
+        map_stack stk = here.i_at( item_pos );
+        REQUIRE( stk.size() == 2 );
+        item_location loc( map_cursor( here, item_pos ), &*stk.begin() );
+        loc.remove_item();
+    }
+    CHECK( ccb::domains::maps::memory_cache_itm_is_dirty( here, item_pos ) );
+    ccb::domains::maps::update_map_memory( here, you );
+    {
+        const auto entries = ccb::domains::items::query_explored_items_in_radius(
+                                 you, here.get_abs( start_pos ), 10 );
+        REQUIRE( entries.size() == 1 );
+        CHECK( entries.front().items.size() == 1 );
+    }
+
+    // Step-by-step walk toward a closed CONTAINER via update_map_memory (3x3 adjacency probe).
+    here.furn_set( cupboard_pos, furn_f_cupboard );
+    here.add_item_or_charges( cupboard_pos, item( itype_hammer, calendar::turn_zero ) );
+    const tripoint_abs_ms abs_cupboard = here.get_abs( cupboard_pos );
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK_FALSE( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+
+    for( int x = 61; x <= 64; ++x ) {
+        you.setpos( here, tripoint_bub_ms( x, 60, 0 ) );
+        ccb::domains::maps::update_map_memory( here, you );
+        CHECK_FALSE( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+    }
+
+    // Stepping to x=65 (adjacent to cupboard at x=66) reveals and records hammer.
+    you.setpos( here, tripoint_bub_ms( 65, 60, 0 ) );
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+
+    // Stepping back away preserves memory; emptying and re-approaching clears it.
+    you.setpos( here, start_pos );
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+
+    here.i_clear( cupboard_pos );
+    ccb::domains::maps::update_map_memory( here, you );
+    // Still 6 tiles away from closed cupboard: cannot see inside yet, so memory stays until adjacent.
+    CHECK( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+
+    you.setpos( here, tripoint_bub_ms( 65, 60, 0 ) );
+    ccb::domains::maps::update_map_memory( here, you );
+    CHECK_FALSE( ccb::domains::items::has_explored_items_at( you, abs_cupboard ) );
+
     ccb::domains::character::clear_map_memory( you );
 }
