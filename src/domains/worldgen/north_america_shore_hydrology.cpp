@@ -520,7 +520,7 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
                          current->has_flag( ter_furn_flag::TFLAG_SHRUB );
     bool on_bridge_approach = false;
     if( bridge_q != nullptr ) {
-        const point abs_p = ( origin + p.xy() ).raw();
+        const point abs_p = origin.raw() + p.xy().raw();
         for( const transport_detail::wide_bridge_span *span : bridge_q->candidates ) {
             if( span->ramp_distance( abs_p ) >= 0.0 ) {
                 on_bridge_approach = true;
