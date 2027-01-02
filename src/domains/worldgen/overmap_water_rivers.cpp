@@ -504,7 +504,8 @@ void overmap::build_river_shores( const std::vector<const overmap *> &neighbor_o
         if( !inbounds( p_offset ) ) {
             const overmapbuffer *omb = world() != nullptr ? world()->overmaps() : nullptr;
             const overmap_with_local_coords nbr = omb != nullptr
-                                                  ? const_cast<overmapbuffer *>( omb )->get_existing_om_global( global_base_point() + p_offset )
+                                                  ? const_cast<overmapbuffer *>( omb )->get_existing_om_global(
+                                                          tripoint_abs_omt( global_base_point() + p_offset.xy().raw(), p_offset.z() ) )
                                                   : overmap_with_local_coords{};
             if( !nbr || is_water_body( nbr.om->ter( nbr.local ) ) ) {
                 mask_add();
