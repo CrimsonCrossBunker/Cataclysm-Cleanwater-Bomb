@@ -29,7 +29,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_golem_focus",
     spell_class = "NONE",

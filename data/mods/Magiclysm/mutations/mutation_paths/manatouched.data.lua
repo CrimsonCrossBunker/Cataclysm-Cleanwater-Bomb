@@ -158,7 +158,6 @@ ccb.content.define_mutation { id = "ROT1", copy_from = "ROT1", add = { categorie
 ccb.content.define_mutation { id = "ROT2", copy_from = "ROT2", add = { categories = { "MANATOUCHED" } } }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sp_mana_siphon",
     name = ccb.content.text_without_extraction("Mana Siphon"),

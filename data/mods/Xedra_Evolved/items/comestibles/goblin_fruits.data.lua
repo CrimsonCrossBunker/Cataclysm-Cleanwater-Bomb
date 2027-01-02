@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "goblin_fruit_abstract",
     name = ccb.content.text_without_extraction("Abstract Goblin Fruit"),

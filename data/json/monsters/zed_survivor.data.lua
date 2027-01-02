@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_zombie_survivor_no_weakpoints",
     name = ccb.content.text_without_extraction("zombie survivor test only", "zombie survivor test only"),

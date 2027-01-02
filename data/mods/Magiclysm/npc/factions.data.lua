@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "MARK_FOR_DEATH_VALZAIN",
     player_display = false,

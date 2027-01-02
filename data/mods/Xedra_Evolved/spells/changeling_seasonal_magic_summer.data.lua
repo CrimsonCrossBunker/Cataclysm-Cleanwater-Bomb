@@ -14,7 +14,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_lightning_bolt_from_storm_spell_ter_transform",
     name = ccb.content.text_without_extraction("Fist of Taranis Ter Transform 1"),
@@ -33,7 +32,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_lightning_bolt_from_storm_spell_ter_transform_center",
     name = ccb.content.text_without_extraction("Fist of Taranis Ter Transform 2"),
@@ -49,7 +47,6 @@ ccb.content.define_spell {
     max_range = 25,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_lightning_bolt_from_storm_spell_start_fire",
@@ -70,7 +67,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_lightning_bolt_from_storm_spell_push_enemies",
     name = ccb.content.text_without_extraction("Fist of Taranis Monster Push"),
@@ -87,7 +83,6 @@ ccb.content.define_spell {
     max_aoe = 4,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_ring_of_flames_actual_flames_summer_spell",
@@ -110,7 +105,6 @@ ccb.content.define_spell {
     field_chance = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_ring_of_flames_actual_flames_non_summer_spell",
@@ -288,7 +282,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_changeling_summer_powerful_sunlight_spell_aura_effects",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "changeling_summer_powerful_sunlight_spell_sundeath_self_damage",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "shapeshifter_remove_pain_spell",
     name = ccb.content.text_without_extraction("Shapeshifter reduce pain spell"),

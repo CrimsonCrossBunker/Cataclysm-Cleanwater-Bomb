@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ierde_trap_target_local_terrain_bash",
     name = ccb.content.text_without_extraction("Lithic Gaol Local Bash"),
@@ -48,7 +47,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "ierde_tunnel_translocation_attune_real",

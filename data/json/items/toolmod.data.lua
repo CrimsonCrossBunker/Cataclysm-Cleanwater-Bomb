@@ -69,7 +69,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "pseudo_magazine_mod",
     copy_from = "mod_battery",

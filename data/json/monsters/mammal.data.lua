@@ -1133,7 +1133,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 -- NEVER use this abstract without overwriting the reproduction field, otherwise the monster copying from this will birth Labrador puppies
 ccb.content.define_monster {
     id = "mon_dog_small",

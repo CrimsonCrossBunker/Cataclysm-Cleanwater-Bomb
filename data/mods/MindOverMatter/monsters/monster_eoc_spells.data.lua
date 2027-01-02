@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eater_drain_mana",
     name = ccb.content.text_without_extraction("[Ψ]Eater Drain Mana"),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     min_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "eater_drain_stamina",
@@ -34,7 +32,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eater_drain_sleepiness",
     name = ccb.content.text_without_extraction("[Ψ]Eater Drain Sleepiness"),
@@ -49,7 +46,6 @@ ccb.content.define_spell {
     min_range = 30,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "eater_drain_health",
@@ -67,7 +63,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_power_draining_electric_monster",
     name = ccb.content.text_without_extraction("[Ψ]Electrokinetic Power Draining monster attack"),
@@ -83,7 +78,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "amalgamation_telekinetic_shielder_shield_other_spell_self_casting",
     name = ccb.content.text_without_extraction("Inertial Barrier Guardian Amalgamation Random Self Spell"),
@@ -97,7 +91,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "amalgamation_telekinetic_shielder_shield_other_spell_apply_shield" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "amalgamation_telekinetic_shielder_shield_other_spell_apply_shield",
@@ -172,7 +165,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_amalgamation_telekinetic_shielder_shield_other_spell",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "silent_one_polymorph_to_hostile",

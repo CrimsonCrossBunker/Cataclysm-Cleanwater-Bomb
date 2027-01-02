@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "crystallize_mana_1",
     name = ccb.content.text_without_extraction("Crystallize Mana (1)"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "crystallize_mana_crystal_5",
     name = ccb.content.text_without_extraction("Crystallize Mana (5)"),
@@ -44,7 +42,6 @@ ccb.content.define_spell {
     final_casting_time = 0,
 }
 
--- NO_I18N
 -- NO_I18N
 -- actual sleepiness gained is 1/100th duration, at 6000 you get 60 fatigue.
 ccb.content.define_spell {

@@ -34,7 +34,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ice_clave_blunt",
     name = ccb.content.text_without_extraction("Ice Clave"),
@@ -92,7 +91,6 @@ ccb.content.define_spell {
     damage_type = "cold",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "frozen_winds_push",

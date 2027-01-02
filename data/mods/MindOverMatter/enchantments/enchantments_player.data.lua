@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "clair_potion_clairvoyance",
     name = ccb.content.text_without_extraction("[Ψ]Gray Potion Clairvoyance"),
@@ -22,7 +21,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Range here is C conversational range
 ccb.content.define_spell {
     id = "clair_group_tactics_aoe",
@@ -42,7 +40,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokin_zap_attacked",
     name = ccb.content.text_without_extraction("Electrokinetic aura thorns"),
@@ -58,7 +55,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokin_zap_attack",
@@ -83,7 +79,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "photokin_blinding_glare_attack",
     name = ccb.content.text_without_extraction("Photokinetic Blinding Radiance burst"),
@@ -102,7 +97,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyro_aura_attack",
     name = ccb.content.text_without_extraction("Pyrokinetic aura stabbing"),
@@ -119,7 +113,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyro_aura_attacked",
     name = ccb.content.text_without_extraction("Pyrokinetic aura thorns"),
@@ -135,7 +128,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electro_potion_attacked",

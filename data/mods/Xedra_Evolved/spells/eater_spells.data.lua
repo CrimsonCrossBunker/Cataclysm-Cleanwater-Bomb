@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eat_dreamdross_ingot_mana",
     name = ccb.content.text_without_extraction("Eat dreamdross ingots mana"),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_eater_erosion_attack",

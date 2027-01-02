@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "nether_banish_monster",
     name = ccb.content.text_without_extraction("[Ψ]Nether Banish Monster"),
@@ -18,7 +17,6 @@ ccb.content.define_spell {
     max_range = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "nether_banish_monster_greater",
@@ -37,7 +35,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_physical_enhancement_monster",
     name = ccb.content.text_without_extraction("Physical Enhancement Monster enemy check"),
@@ -52,7 +49,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_physical_enhancement_monster_self",
@@ -69,7 +65,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_physical_enhancement_improved_monster",
     name = ccb.content.text_without_extraction("Physical Enhancement Monster Improved enemy check"),
@@ -84,7 +79,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_physical_enhancement_improved_monster_self",
@@ -101,7 +95,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_speed_boost_monster_01",
     name = ccb.content.text_without_extraction("[Ψ]Biokinetic Speed Boost Monster Lesser"),
@@ -114,7 +107,6 @@ ccb.content.define_spell {
     max_damage = 350,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_hardened_skin_monster",
@@ -131,7 +123,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biokinetic_hardened_skin_monster_self",
     name = ccb.content.text_without_extraction("Hardened Skin Monster Effect"),
@@ -146,7 +137,6 @@ ccb.content.define_spell {
     max_duration = 27000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pattern_screamer_rock_thrower_prep",
@@ -164,7 +154,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "clair_heightened_senses_monster_1",
     name = ccb.content.text_without_extraction("Heightened Senses Tier 1 Monster Effect"),
@@ -179,7 +168,6 @@ ccb.content.define_spell {
     max_duration = 54000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "clair_heightened_senses_monster_2",
@@ -196,7 +184,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "clair_heightened_senses_monster_3",
     name = ccb.content.text_without_extraction("Heightened Senses Tier 3 Monster Effect"),
@@ -211,7 +198,6 @@ ccb.content.define_spell {
     max_duration = 216000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "clair_combat_sense_monster_2",
@@ -228,7 +214,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "clair_combat_sense_monster_3",
     name = ccb.content.text_without_extraction("Combat Sense Tier 3 Monster Effect"),
@@ -243,7 +228,6 @@ ccb.content.define_spell {
     max_duration = 54000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "clair_clarity_monster_spell",
@@ -260,7 +244,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pattern_screamer_rock_thrower_prep_self",
     name = ccb.content.text_without_extraction("One Perfect Shot Self"),
@@ -276,7 +259,6 @@ ccb.content.define_spell {
     max_duration = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_shock_touch_monster",
@@ -305,7 +287,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_bolt_monster",
     name = ccb.content.text_without_extraction("[Ψ]Electrocutioner Monster"),
@@ -328,7 +309,6 @@ ccb.content.define_spell {
     field_chance = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_blast_monster",
@@ -354,7 +334,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_lightning_blast_monster_emit",
     name = ccb.content.text_without_extraction("[Ψ]Ion Blast Monster Emit"),
@@ -373,7 +352,6 @@ ccb.content.define_spell {
     range_increment = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_revive_monster",
@@ -397,7 +375,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_revive_heal_monster",
     name = ccb.content.text_without_extraction("[Ψ]Revive Heal Monster"),
@@ -416,7 +393,6 @@ ccb.content.define_spell {
     targeted_species = { "ZOMBIE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electrokinetic_revive_debuff_monster",
@@ -437,7 +413,6 @@ ccb.content.define_spell {
     targeted_species = { "ZOMBIE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_light_dodge_monster",
@@ -463,7 +438,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_light_explosion_monster",
     name = ccb.content.text_without_extraction("[Ψ]Blinding Explosion Monster"),
@@ -484,7 +458,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_illumination_monster",
@@ -507,7 +480,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_illumination_migo",
     name = ccb.content.text_without_extraction("[Ψ]Illumination Migo"),
@@ -528,7 +500,6 @@ ccb.content.define_spell {
     max_duration = 28100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_light_beam_monster",
@@ -555,7 +526,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_flashbang_monster",
     name = ccb.content.text_without_extraction("[Ψ]Flashbang Monster"),
@@ -578,7 +548,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_irradiation_aura_monster",
     name = ccb.content.text_without_extraction("[Ψ]Irradiation Aura Monster"),
@@ -594,7 +563,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_radiation_attack_monster",
@@ -616,7 +584,6 @@ ccb.content.define_spell {
     max_duration = 800,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "photokinetic_light_flash_monster",
@@ -647,7 +614,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_eruption_monster",
@@ -686,7 +652,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_flash_monster",
     name = ccb.content.text_without_extraction("[Ψ]Brilliant Flash Monster"),
@@ -717,7 +682,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_quell_flames_monster",
@@ -773,7 +737,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_flame_armor_ally_monster",
     name = ccb.content.text_without_extraction("[Ψ]Flame Immunity Monster"),
@@ -801,7 +764,6 @@ ccb.content.define_spell {
     max_duration = 12000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pyrokinetic_blast_monster",
@@ -838,7 +800,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_pull_monster",
     name = ccb.content.text_without_extraction("telekinetic powers"),
@@ -859,7 +820,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_momentum_monster",
     name = ccb.content.text_without_extraction("Momentum Alteration Monster enemy check"),
@@ -874,7 +834,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_momentum_monster_self",
@@ -891,7 +850,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_barrier_monster",
     name = ccb.content.text_without_extraction("Inertial Barrier Monster enemy check"),
@@ -906,7 +864,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_barrier_monster_self",
@@ -923,7 +880,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_barrier_monster_improved",
     name = ccb.content.text_without_extraction("Inertial Barrier Monster Improved enemy check"),
@@ -939,7 +895,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_barrier_monster_improved_self",
     name = ccb.content.text_without_extraction("Inertial Barrier Monster Improved Effect"),
@@ -954,7 +909,6 @@ ccb.content.define_spell {
     max_duration = 42000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_hammer_monster",
@@ -978,7 +932,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_explosion_monster",
@@ -1016,7 +969,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_explosion_monster_bash_terrain_monster",
     name = ccb.content.text_without_extraction("Wrecking Ball Enemy damage"),
@@ -1040,7 +992,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_aegis_monster",
     name = ccb.content.text_without_extraction("Aegis Monster Improved enemy check"),
@@ -1059,7 +1010,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_aegis_monster_self",
     name = ccb.content.text_without_extraction("Aegis Monster Effect"),
@@ -1074,7 +1024,6 @@ ccb.content.define_spell {
     max_duration = 6,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_aegis_limiter_monster_self",
@@ -1091,7 +1040,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_monster",
     name = ccb.content.text_without_extraction("Earthshaker enemy check"),
@@ -1106,7 +1054,6 @@ ccb.content.define_spell {
     max_range = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_monster_real",
@@ -1142,7 +1089,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_bash_terrain_monster",
     name = ccb.content.text_without_extraction("Earthshaker Monster Bash Terrain"),
@@ -1159,7 +1105,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telekinetic_earthshaker_spawn_rubble_monster",
     name = ccb.content.text_without_extraction("Earthshaker Monster Rubble"),
@@ -1173,7 +1118,6 @@ ccb.content.define_spell {
     max_aoe = 10,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_confusion_monster",
@@ -1199,7 +1143,6 @@ ccb.content.define_spell {
     ignored_species = { "ROBOT", "NETHER_EMANATION", "LEECH_PLANT", "WORM", "FUNGUS", "SLIME", "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_hallucinations_monster",
@@ -1231,7 +1174,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_deprivation_monster",
     name = ccb.content.text_without_extraction("[Ψ]Sensory Deprivation Monster"),
@@ -1252,7 +1194,6 @@ ccb.content.define_spell {
     ignored_species = { "ROBOT", "NETHER_EMANATION", "LEECH_PLANT", "WORM", "FUNGUS", "SLIME", "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_deafening_monster",
@@ -1284,7 +1225,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_blast_monster",
@@ -1326,7 +1266,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_horror_monster",
     name = ccb.content.text_without_extraction("[Ψ]Telepathic Horror Monster"),
@@ -1357,7 +1296,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- The level scaling with this can get crazy, be especially careful with how high this will go.
 ccb.content.define_spell {
     id = "telepathic_fear_blast_monster",
@@ -1382,7 +1320,6 @@ ccb.content.define_spell {
     range_increment = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_horror_aoe_monster",
@@ -1417,7 +1354,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_primal_fear_monster",
     name = ccb.content.text_without_extraction("[Ψ]Telepathic Primal Fear Monster"),
@@ -1446,7 +1382,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_self_damage",
     name = ccb.content.text_without_extraction("[Ψ]Telepathic Self Damage"),
@@ -1462,7 +1397,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "whispering_amalgamation_telepathic_whispering_spell",
     name = ccb.content.text_without_extraction("[Ψ]Telepathic Amalgamation Whispering"),
@@ -1477,7 +1411,6 @@ ccb.content.define_spell {
     max_duration = 300,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_shrieking_monster",
@@ -1497,7 +1430,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_network_monster",
     name = ccb.content.text_without_extraction("[Ψ]Network Effect Monster"),
@@ -1514,7 +1446,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "telepathic_network_monster_real", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "telepathic_network_monster_real",
@@ -1541,7 +1472,6 @@ ccb.content.define_spell {
     max_duration = 30000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_slow_monster",
@@ -1571,7 +1501,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleport_blink_attack_monster",
     name = ccb.content.text_without_extraction("[Ψ]Force Blink Monster"),
@@ -1591,7 +1520,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_blink_monster",
@@ -1614,7 +1542,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleporter_reactive_displacement_monster",
     name = ccb.content.text_without_extraction("Reactive Displacement Monster enemy check"),
@@ -1630,7 +1557,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleporter_reactive_displacement_monster_self",
     name = ccb.content.text_without_extraction("Reactive Displacement Monster give Effect"),
@@ -1645,7 +1571,6 @@ ccb.content.define_spell {
     max_duration = 42000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_reactive_displacement_monster_teleport",
@@ -1669,7 +1594,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teleporter_warped_strikes_monster",
     name = ccb.content.text_without_extraction("Warped Strikes Monster enemy check"),
@@ -1684,7 +1608,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleporter_warped_strikes_monster_self",
@@ -1720,7 +1643,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vitakinetic_health_down",
     name = ccb.content.text_without_extraction("[Ψ]Draining Touch Monster"),
@@ -1741,7 +1663,6 @@ ccb.content.define_spell {
     ignored_species = { "PSI_NULL" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vitakinetic_healing_down",
@@ -1764,7 +1685,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vitakinetic_regeneration_monster",
     name = ccb.content.text_without_extraction("[Ψ]Feral Vitakinetic healing"),
@@ -1778,7 +1698,6 @@ ccb.content.define_spell {
     max_duration = 600,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vita_feral_vitakin3_degenerating_touch",
@@ -1810,7 +1729,6 @@ ccb.content.define_spell {
     max_duration = 6500,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vita_feral_vitakin3_degenerating_touch_monster",
@@ -1891,7 +1809,6 @@ ccb.content.define_spell {
     max_duration = 900000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "small_psi_raptor_spawn",

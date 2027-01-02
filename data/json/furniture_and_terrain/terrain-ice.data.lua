@@ -79,7 +79,6 @@ ccb.content.define_terrain {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_terrain {
     id = "t_pseudo_phase",
     name = ccb.content.text_without_extraction("pseudo phase"),

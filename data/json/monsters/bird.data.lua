@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- ~0.75g/ml density for most wild birds
 ccb.content.define_monster {
     id = "mon_bird_flying_base",
@@ -45,7 +44,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_bird_flightless_base",
     abstract = true,
@@ -57,7 +55,6 @@ ccb.content.define_monster {
     inheritance = { remove = { flags = { "FLIES" } } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_bird_water_base",

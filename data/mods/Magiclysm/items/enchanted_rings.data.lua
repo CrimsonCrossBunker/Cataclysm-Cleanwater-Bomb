@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mring_copper",
     abstract = true,
@@ -33,7 +32,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mring_silver",
@@ -67,7 +65,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mring_gold",
     abstract = true,
@@ -99,7 +96,6 @@ ccb.content.define_item {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mring_platinum",

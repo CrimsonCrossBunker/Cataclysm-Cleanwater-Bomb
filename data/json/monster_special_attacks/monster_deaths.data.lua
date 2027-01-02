@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "necro_boomer_revive",
     name = ccb.content.text_without_extraction("Necro Boomer Revive"),
@@ -15,7 +14,6 @@ ccb.content.define_spell {
     effect_data = "ZOMBIE",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "necro_boomer_upgrade",
@@ -31,7 +29,6 @@ ccb.content.define_spell {
     effect = "upgrade",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "necro_boomer_death",
@@ -53,7 +50,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_guilt",
     name = ccb.content.text_without_extraction("Death Guilt"),
@@ -72,7 +68,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_portal",
     name = ccb.content.text_without_extraction("Death Portal"),
@@ -90,7 +85,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_acid",
     name = ccb.content.text_without_extraction("Acid Death"),
@@ -105,7 +99,6 @@ ccb.content.define_spell {
     field_chance = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_sludge",
@@ -130,7 +123,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_sludge_mega",
     name = ccb.content.text_without_extraction("Mega Sludge Death"),
@@ -154,7 +146,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_blood",
     name = ccb.content.text_without_extraction("Blood Death"),
@@ -173,7 +164,6 @@ ccb.content.define_spell {
     field_chance = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_halfworm",
@@ -198,7 +188,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_halfworm_small",
     name = ccb.content.text_without_extraction("Small Half Worm Death"),
@@ -221,7 +210,6 @@ ccb.content.define_spell {
     max_aoe = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_halfworm_graboid",
@@ -246,7 +234,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_blobsplit_large",
     name = ccb.content.text_without_extraction("Large Blob Death - Split"),
@@ -259,7 +246,6 @@ ccb.content.define_spell {
     max_aoe = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_blobsplit",
@@ -274,7 +260,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_blobsplit_brain",
     name = ccb.content.text_without_extraction("Blob Brain Death - Split"),
@@ -287,7 +272,6 @@ ccb.content.define_spell {
     max_aoe = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_blob_brain",
@@ -305,7 +289,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion",
     name = ccb.content.text_without_extraction("Death Explosion Sound"),
@@ -322,7 +305,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_gas",
     name = ccb.content.text_without_extraction("Gas Explosion"),
@@ -335,7 +317,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "death_explosion", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_smokeburst",
@@ -350,7 +331,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_smokeburst_tiny",
     name = ccb.content.text_without_extraction("Tiny Smoke Explosion"),
@@ -363,7 +343,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "death_explosion", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_tearburst",
@@ -378,7 +357,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_relax_gas",
     name = ccb.content.text_without_extraction("Relaxation Gas Explosion"),
@@ -391,7 +369,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "death_explosion", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 -- TODO: Add the ability to check if there's anti-fungal gas here to negate this effect.
 ccb.content.define_spell {
@@ -406,7 +383,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "death_explosion", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_pouf",
@@ -425,7 +401,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_fungus",
     name = ccb.content.text_without_extraction("Pouf"),
@@ -442,7 +417,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_darkman",
     name = ccb.content.text_without_extraction("Darkman Death"),
@@ -457,7 +431,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_fakespell",
     name = ccb.content.text_without_extraction("Fake Spell"),
@@ -471,7 +444,6 @@ ccb.content.define_spell {
     effect = "noise",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_shock_blast",
@@ -490,7 +462,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_fireball",
@@ -517,7 +488,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_conflagration",
     name = ccb.content.text_without_extraction("Conflagration Death"),
@@ -539,7 +509,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion_mon_spider_jumping_mega",
     name = ccb.content.text_without_extraction("Death Explosion - Huge"),
@@ -553,7 +522,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion_mon_spawn_raptor_unstable",
@@ -569,7 +537,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion_mon_hazmatbot",
     name = ccb.content.text_without_extraction("Death Explosion - Large"),
@@ -583,7 +550,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_thing",
@@ -601,7 +567,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_preg_roach",
     name = ccb.content.text_without_extraction("Pregnant Roach Death"),
@@ -617,7 +582,6 @@ ccb.content.define_spell {
     max_aoe = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_spider_cellar_mom",
@@ -643,7 +607,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_boomer",
     name = ccb.content.text_without_extraction("Boomer Death"),
@@ -668,7 +631,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_boomer_glow",
     name = ccb.content.text_without_extraction("Boomer Death - Glow"),
@@ -686,7 +648,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "ratking_summon_rats",
     name = ccb.content.text_without_extraction("Death Summon Rats"),
@@ -703,7 +664,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_focused_beam_explosion",
     name = ccb.content.text_without_extraction("Focused Beam Explosion Death"),
@@ -716,7 +676,6 @@ ccb.content.define_spell {
     max_damage = 8,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_focused_beam",
@@ -738,7 +697,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_kill_vines",
     name = ccb.content.text_without_extraction("Kill Vines Death"),
@@ -757,7 +715,6 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_kill_breathers",
@@ -782,7 +739,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_gameover",
     name = ccb.content.text_without_extraction("Gameover Death"),
@@ -800,7 +756,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_triffid_heart",
     name = ccb.content.text_without_extraction("Triffid Heart Death"),
@@ -816,7 +771,6 @@ ccb.content.define_spell {
     valid_targets = { "ally", "hostile" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_yrax_sphenocorona",
@@ -837,7 +791,6 @@ ccb.content.define_spell {
     effect_data = "mon_golden_monolith",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_slimespring",

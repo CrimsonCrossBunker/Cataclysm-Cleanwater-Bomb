@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "clair_sense_rads_outside",
     name = ccb.content.text_without_extraction("[Ψ]Radiation Sense on your environment"),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     max_duration = { handler = "scale_clair_sense_rads_outside_max_duration", fallback = 0.0 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "clair_sense_rads_outside_spawn_item",

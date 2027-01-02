@@ -37,7 +37,6 @@ ccb.content.define_monster_attack {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "teravolt_explosion",
     name = ccb.content.text_without_extraction("Teravolt Explosion"),
@@ -104,7 +103,6 @@ ccb.content.define_monster_attack {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "electric_turret_line",
     name = ccb.content.text_without_extraction("Lightning Line Attack"),
@@ -127,7 +125,6 @@ ccb.content.define_spell {
     sound_description = ccb.content.text("a crackle"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "electric_turret_blast",

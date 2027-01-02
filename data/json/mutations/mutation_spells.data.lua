@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "generic_blinding_spray_1",
     name = ccb.content.text_without_extraction("Blinding Spray"),
@@ -144,7 +143,6 @@ ccb.content.define_spell {
     max_range = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "ink_gland_spray",

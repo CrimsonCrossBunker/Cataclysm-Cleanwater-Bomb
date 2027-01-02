@@ -434,7 +434,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "VAMPIRE_TRUCE",
     name = ccb.content.text_without_extraction("Vampire's Truce"),
@@ -877,7 +876,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Does not have the TEETH type to avoid oddness with vampire fangs
 ccb.content.define_mutation {
     id = "VAMPIRE_RENDING_TEETH_active",
@@ -1196,7 +1194,6 @@ ccb.content.define_mutation {
     enchantments = { "INLINE_ENCH_RENFIELD_0" },
 }
 
--- NO_I18N
 -- NO_I18N
 -- Until NPC_DEATH can work, I'm using a forcefield so they can't perma-die before vanishing forever.  I tried to use an evasion effect so the message would be more fitting but it interfered with the hit_me.
 -- <npcname> and %1$s both failed to work for dialogue-based vanishing, so until it is fixed these messages will refer to the mentor's title.

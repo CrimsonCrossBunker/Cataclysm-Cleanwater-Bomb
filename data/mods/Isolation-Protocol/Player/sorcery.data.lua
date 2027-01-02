@@ -37,7 +37,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "iso_eldritch_basic_attack_cold_damage",
     name = ccb.content.text_without_extraction("Baleful Flames of Abhorrach Cold Damage"),

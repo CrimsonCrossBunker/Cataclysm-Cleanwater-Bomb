@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "integrated_coal_skin_burnback",
     name = ccb.content.text_without_extraction("Coal Skin Burnback"),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "integrated_flame_skin_burnback",

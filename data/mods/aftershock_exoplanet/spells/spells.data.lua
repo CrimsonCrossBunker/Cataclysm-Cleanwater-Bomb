@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "head_go_bye",
     name = ccb.content.text_without_extraction("Cranial Explosion"),
@@ -15,7 +14,6 @@ ccb.content.define_spell {
     damage_type = "heat",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "static_field",
@@ -37,7 +35,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "conversion_field_flash",
     name = ccb.content.text_without_extraction("Conversion Field Flash"),
@@ -51,7 +48,6 @@ ccb.content.define_spell {
     damage_type = "heat",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "radiation_field",
@@ -73,7 +69,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "gunship_drive_overload",
     name = ccb.content.text_without_extraction("Damage Robots EMP"),
@@ -92,7 +87,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "prison_cell_open",
     name = ccb.content.text_without_extraction("Open prison gratings"),
@@ -107,7 +101,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "afs_generic_free_turn",
     name = ccb.content.text_without_extraction("Aftershock Extra Turn"),
@@ -121,7 +114,6 @@ ccb.content.define_spell {
     base_casting_time = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "afs_clairvoyance_cone",
@@ -150,7 +142,6 @@ ccb.content.define_spell {
     base_energy_cost = 550,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "afs_generic_speed_bonus",
@@ -193,7 +184,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_fusion_fan",
     name = ccb.content.text_without_extraction("Plasma fan"),
@@ -219,7 +209,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_vahagn",
     name = ccb.content.text_without_extraction("Vahagn Targeting"),
@@ -243,7 +232,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_electric_chain",
     name = ccb.content.text_without_extraction("Superconductive Arc"),
@@ -262,7 +250,6 @@ ccb.content.define_spell {
     damage_type = "electric",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_electric_chain_2",
@@ -288,7 +275,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_electric_chain_3",
     name = ccb.content.text_without_extraction("Superconductive Arc III"),
@@ -312,7 +298,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "bio_blade_electric_arc",
     name = ccb.content.text_without_extraction("Superconductive Arc"),
@@ -332,7 +317,6 @@ ccb.content.define_spell {
     damage_type = "electric",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "bio_blade_electric_arc_2",
@@ -396,7 +380,6 @@ ccb.content.define_spell {
     max_duration = 1000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "cryo_blast",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biomantic_pain_caused_light",
     name = ccb.content.text_without_extraction("Cause minor pain"),
@@ -332,7 +331,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "biomancer_visceral_paralyze",
     name = ccb.content.text_without_extraction("Visceral Paralysis"),
@@ -357,7 +355,6 @@ ccb.content.define_spell {
     field_intensity_increment = 0.1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "biomancer_visceral_backlash",
@@ -393,7 +390,6 @@ ccb.content.define_spell {
     duration_increment = 4200,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "corrosive_aura_spell",
@@ -587,7 +583,6 @@ ccb.content.define_spell {
     casting_time_increment = -6000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "biomancer_cure_disease_minor_actual_effect",

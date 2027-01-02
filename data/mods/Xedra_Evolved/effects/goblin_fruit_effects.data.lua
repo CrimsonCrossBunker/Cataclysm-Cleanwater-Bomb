@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_regeneration_spell",
     name = ccb.content.text_without_extraction("Sweet Goblin Fruit Healing Effect"),
@@ -14,7 +13,6 @@ ccb.content.define_spell {
     flags = { "SILENT" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_aura_thorns",
@@ -31,7 +29,6 @@ ccb.content.define_spell {
     max_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "goblin_fruit_teleport_spell",

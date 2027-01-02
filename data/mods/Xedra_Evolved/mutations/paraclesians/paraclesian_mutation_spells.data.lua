@@ -97,7 +97,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "cultivate_goblin_fruit_real",
     name = ccb.content.text_without_extraction("Cultivate Goblin Fruit Real"),
@@ -166,7 +165,6 @@ ccb.content.define_spell {
     effect_data = "effect_wants_to_talk",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "paraclesian_translocate",

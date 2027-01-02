@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_blindness",
     name = ccb.content.text_without_extraction("Death Blinding"),
@@ -18,7 +17,6 @@ ccb.content.define_spell {
     max_aoe = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_blind_oneineight",
@@ -43,7 +41,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_blind_oneinfour",
     name = ccb.content.text_without_extraction("Photokinetic Beacon Death"),
@@ -62,7 +59,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion_oneineight",
@@ -87,7 +83,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_explosion_oneinfour",
     name = ccb.content.text_without_extraction("Pyrokinetic Inferno Death"),
@@ -106,7 +101,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_telekeinetic_hit_oneinfive",
@@ -128,7 +122,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_telekeinetic_hit_oneinthree",
     name = ccb.content.text_without_extraction("Telekinetic Death"),
@@ -147,7 +140,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "death_knockdown",
     name = ccb.content.text_without_extraction("Telekinetic Wave"),
@@ -162,7 +154,6 @@ ccb.content.define_spell {
     max_duration = 300,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "death_psychic_scream",
@@ -182,7 +173,6 @@ ccb.content.define_spell {
     aoe_increment = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_summon_monster",
@@ -211,7 +201,6 @@ ccb.content.define_spell {
     min_duration = 9999999999999999999,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "delete_nullifying_fields_monster",

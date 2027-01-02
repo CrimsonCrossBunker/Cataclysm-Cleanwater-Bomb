@@ -46,7 +46,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "cereal_fp1",
     copy_from = "cereal",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "constructed_hammer_attack",
     name = ccb.content.text_without_extraction("Smash A Target"),

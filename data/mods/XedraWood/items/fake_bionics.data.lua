@@ -2,7 +2,6 @@ local ccb = require("ccb")
 
 -- None of these spawn so nothing here matters
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "flames_tattoo_one",
     copy_from = "bionic_general_npc_usable",
@@ -14,7 +13,6 @@ ccb.content.define_item {
     bionic = { difficulty = 99 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "flames_tattoo_two",
@@ -28,7 +26,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_one",
     copy_from = "bionic_general_npc_usable",
@@ -40,7 +37,6 @@ ccb.content.define_item {
     bionic = { difficulty = 99 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_two",
@@ -54,7 +50,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_three",
     copy_from = "bionic_general_npc_usable",
@@ -66,7 +61,6 @@ ccb.content.define_item {
     bionic = { difficulty = 99 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_four",
@@ -80,7 +74,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_five",
     copy_from = "bionic_general_npc_usable",
@@ -92,7 +85,6 @@ ccb.content.define_item {
     bionic = { difficulty = 99 },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mountain_tattoo_six",

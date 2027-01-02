@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 -- duration is randomly selected from the below values
 ccb.content.define_spell {
     id = "AEA_ADRENALINE",
@@ -18,7 +17,6 @@ ccb.content.define_spell {
     message = ccb.content.text("You're filled with a roaring energy!"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_BLOOD",
@@ -39,7 +37,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_HEAL",
     name = ccb.content.text_without_extraction("Artifact Heal"),
@@ -54,7 +51,6 @@ ccb.content.define_spell {
     message = ccb.content.text("You feel healed."),
 }
 
--- NO_I18N
 -- NO_I18N
 -- duration is randomly selected from the below values
 ccb.content.define_spell {
@@ -75,7 +71,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Damage is randomly selected from the below values
 ccb.content.define_spell {
     id = "AEA_PAIN",
@@ -93,7 +88,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_TELEPORT",
     name = ccb.content.text_without_extraction("Artifact Teleport"),
@@ -107,7 +101,6 @@ ccb.content.define_spell {
     message = ccb.content.text("You teleport!"),
 }
 
--- NO_I18N
 -- NO_I18N
 -- duration is randomly selected from the below values
 ccb.content.define_spell {
@@ -126,7 +119,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- duration is randomly selected from the below values
 ccb.content.define_spell {
     id = "AEA_TELEGLOW",
@@ -144,7 +136,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_VOMIT",
     name = ccb.content.text_without_extraction("Artifact Vomit"),
@@ -157,7 +148,6 @@ ccb.content.define_spell {
     message = ccb.content.text("A wave of nausea passes through you!"),
 }
 
--- NO_I18N
 -- NO_I18N
 -- duration is only because the shadow needs to disappear upon death
 ccb.content.define_spell {
@@ -180,7 +170,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_STAMINA_EMPTY",
     name = ccb.content.text_without_extraction("Artifact Stamina Empty"),
@@ -196,7 +185,6 @@ ccb.content.define_spell {
     effect_data = "STAMINA",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_RADIATION",
@@ -216,7 +204,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_HURTALL",
     name = ccb.content.text_without_extraction("Artifact Hurtall"),
@@ -233,7 +220,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_ACIDBALL",
@@ -256,7 +242,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "art_eff_pet",
     name = ccb.content.text_without_extraction("Pet"),
@@ -273,7 +258,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "art_flies_buzz",
     name = ccb.content.text_without_extraction("Artifact Flies Buzz"),
@@ -285,7 +269,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "art_summon_flies",
@@ -305,7 +288,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "art_summon_bees",
     name = ccb.content.text_without_extraction("Artifact Summon Bees"),
@@ -324,7 +306,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "art_summon_wasps",
     name = ccb.content.text_without_extraction("Artifact Summon Wasps"),
@@ -342,7 +323,6 @@ ccb.content.define_spell {
     message = ccb.content.text("Giant wasps appear!"),
 }
 
--- NO_I18N
 -- NO_I18N
 -- This is a shell for the spell that actually gets cast.
 ccb.content.define_spell {
@@ -372,7 +352,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_NOISE",
     name = ccb.content.text_without_extraction("Artifact Noise"),
@@ -392,7 +371,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_LIGHT",
     name = ccb.content.text_without_extraction("Artifact Light"),
@@ -409,7 +387,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_DIM",
     name = ccb.content.text_without_extraction("Artifact Dim"),
@@ -424,7 +401,6 @@ ccb.content.define_spell {
     message = ccb.content.text("The sky starts to dim."),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_SLEEPINESS",
@@ -446,7 +422,6 @@ ccb.content.define_spell {
 
 -- Currently disabled from appearing on procgen artifacts as it always casts on the player's position.
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_FIREBALL",
     name = ccb.content.text_without_extraction("Artifact Fireball"),
@@ -465,7 +440,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_FLASH",
     name = ccb.content.text_without_extraction("Artifact Flash"),
@@ -479,7 +453,6 @@ ccb.content.define_spell {
     max_range = 40,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_PARALYZE",
@@ -495,7 +468,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_MAP",
     effect = "map",
@@ -510,7 +482,6 @@ ccb.content.define_spell {
     base_casting_time = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_FIRESTORM",
@@ -533,7 +504,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_FUN",
     name = ccb.content.text_without_extraction("Artifact Fun"),
@@ -550,7 +520,6 @@ ccb.content.define_spell {
     flags = { "RANDOM_DAMAGE", "SILENT", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_STORM_bolt",
@@ -578,7 +547,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_STORM",
     name = ccb.content.text_without_extraction("Artifact Storm"),
@@ -593,7 +561,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "AEA_STORM_bolt" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_SCREAM_morale",
@@ -610,7 +577,6 @@ ccb.content.define_spell {
     max_duration = 180000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_ENTRANCE",
@@ -629,7 +595,6 @@ ccb.content.define_spell {
     flags = { "RANDOM_DAMAGE", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_SCREAM",
@@ -651,7 +616,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "AEA_PULSE_bash_terrain",
     name = ccb.content.text_without_extraction("Bash Terrain"),
@@ -666,7 +630,6 @@ ccb.content.define_spell {
     max_aoe = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "AEA_PULSE",

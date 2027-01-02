@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mirror_image_rad_mage",
     name = ccb.content.text_without_extraction("Mirror Image Radiation Mage"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_rad_mage_rad_spell",
     name = ccb.content.text_without_extraction("Create Rads Radiation Mage"),
@@ -38,7 +36,6 @@ ccb.content.define_spell {
     range_increment = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_rad_mage_summon_spell",
@@ -81,7 +78,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_summon_zombie",
     name = ccb.content.text_without_extraction("Summon Zombie"),
@@ -102,7 +98,6 @@ ccb.content.define_spell {
     sound_description = ccb.content.text("a roar"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_summon_tough_zombie",
@@ -125,7 +120,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_summon_zombie_brute",
     name = ccb.content.text_without_extraction("Summon Zombie Brute"),
@@ -146,7 +140,6 @@ ccb.content.define_spell {
     sound_description = ccb.content.text("a roar"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_summon_zombie_hulk",
@@ -169,7 +162,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_rad_mage_swap_spell",
     name = ccb.content.text_without_extraction("Change Places with mirror image"),
@@ -185,7 +177,6 @@ ccb.content.define_spell {
     range_increment = 1.0,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "dispel_magic_monster",
@@ -203,7 +194,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "disjunction_monster",
     name = ccb.content.text_without_extraction("Disjunction Monster"),
@@ -219,7 +209,6 @@ ccb.content.define_spell {
     range_increment = 1.2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_summon_spell",
@@ -256,7 +245,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_guardian_spirit",
     name = ccb.content.text_without_extraction("Guardian Spirit Monster enemy check"),
@@ -271,7 +259,6 @@ ccb.content.define_spell {
     max_range = 60,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_guardian_spirit_self",
@@ -288,7 +275,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_inner_voice",
     name = ccb.content.text_without_extraction("Inner Voice Spirit Monster enemy check"),
@@ -304,7 +290,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_animist_inner_voice_self",
     name = ccb.content.text_without_extraction("Inner Voice Monster give Effect"),
@@ -319,7 +304,6 @@ ccb.content.define_spell {
     max_duration = 60000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_high_animist_wrathful_spirits",
@@ -359,7 +343,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_wolf_druid_monster",
     name = ccb.content.text_without_extraction("Summon Wolf Monster"),
@@ -385,7 +368,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "thornskin_druid_monster",
     name = ccb.content.text_without_extraction("Thornskin Monster"),
@@ -401,7 +383,6 @@ ccb.content.define_spell {
     effect_data = "effect_feral_druid_thornskin",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_earthshaper_golem_monster",
@@ -427,7 +408,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_magus_push_nearby_enemies_back_target",
     name = ccb.content.text_without_extraction("Feral Magus Repulsion Wave Starter"),
@@ -441,7 +421,6 @@ ccb.content.define_spell {
     min_range = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_stormshaper_summon_stormhammer_spell",
@@ -460,7 +439,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_stormshaper_summon_stormhammer_spell_internal_cooldown",
     name = ccb.content.text_without_extraction("Call Stormhammer Monster Cooldown"),
@@ -474,7 +452,6 @@ ccb.content.define_spell {
     max_duration = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_technomancer_bless_spell",
@@ -492,7 +469,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_invisibility",
     name = ccb.content.text_without_extraction("Feral invisibilty"),
@@ -507,7 +483,6 @@ ccb.content.define_spell {
     duration_increment = 250,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_animated_blade",
@@ -531,7 +506,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_synaptic_stimulation",
     name = ccb.content.text_without_extraction("Feral Synaptic Stimulation"),
@@ -549,7 +523,6 @@ ccb.content.define_spell {
     duration_increment = 8700,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_laze",

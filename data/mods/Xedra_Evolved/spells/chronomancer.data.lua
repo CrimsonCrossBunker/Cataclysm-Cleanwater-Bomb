@@ -9,7 +9,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xedra_chronomancer_normalize_time_loop",
     name = ccb.content.text_without_extraction("Unfreeze Time - Loop"),
@@ -38,7 +37,6 @@ ccb.content.define_spell {
     base_casting_time = 0,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xedra_chronomancer_normalize_time_terrain",

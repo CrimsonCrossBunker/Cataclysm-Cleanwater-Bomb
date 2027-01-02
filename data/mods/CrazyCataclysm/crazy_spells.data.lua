@@ -47,7 +47,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_clean_splinters",
     name = ccb.content.text_without_extraction("Clean Splinters"),
@@ -62,7 +61,6 @@ ccb.content.define_spell {
     effect_data = "fd_splinters",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_clean_blood",

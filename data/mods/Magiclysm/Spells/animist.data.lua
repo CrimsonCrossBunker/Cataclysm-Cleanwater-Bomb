@@ -77,7 +77,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     abstract = "summon_abstract_zombie",
     name = ccb.content.text_without_extraction("Abstract Summon Zombie"),
@@ -99,7 +98,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_zombie",
     copy_from = "summon_abstract_zombie",
@@ -114,7 +112,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_tough_zombie",
@@ -131,7 +128,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_zombie_brute",
     copy_from = "summon_abstract_zombie",
@@ -146,7 +142,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_skeleton",
@@ -163,7 +158,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_skeleton_brute",
     copy_from = "summon_abstract_zombie",
@@ -179,7 +173,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_skeleton_hulk",
     copy_from = "summon_abstract_zombie",
@@ -194,7 +187,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     abstract = "summon_abstract_swarm",
@@ -217,7 +209,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_zombie_dog",
     copy_from = "summon_abstract_swarm",
@@ -232,7 +223,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_dog_skeleton",
@@ -249,7 +239,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_zougar",
     copy_from = "summon_abstract_swarm",
@@ -264,7 +253,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_wolf_skeleton",
@@ -281,7 +269,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_dog_zombie_brute",
     copy_from = "summon_abstract_swarm",
@@ -296,7 +283,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_dog_skeleton_brute",
@@ -313,7 +299,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_dog_zombie_hulk",
     copy_from = "summon_abstract_swarm",
@@ -328,7 +313,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "summon_zougar_hunter",
@@ -498,7 +482,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "life_detonation_explosion" }, { spell = "eoc_evocation_setup", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 -- would be cool to make it deal damage the same as hp of the monster, but not possible sadly
 -- actually possible using math and u_hp/u_max_hp, need to test it
@@ -864,7 +847,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "devour_damage",
     name = ccb.content.text_without_extraction("Devour Damage"),
@@ -878,7 +860,6 @@ ccb.content.define_spell {
     max_damage = 100,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "devour_healing",
@@ -969,7 +950,6 @@ ccb.content.define_spell {
     ignored_species = { "ROBOT", "NETHER_EMANATION" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "animist_mass_hiding_self",
@@ -1103,7 +1083,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "animist_radiation_bolt",

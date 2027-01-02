@@ -213,7 +213,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "changeling_noble_burning_weapon_fire_damage",
     name = ccb.content.text_without_extraction("Fires of Bealtaine Damage"),
@@ -229,7 +228,6 @@ ccb.content.define_spell {
     ignored_species = { "NETHER", "NETHER_EMANATION", "NETHER_BURROWING" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "changeling_noble_burning_weapon_anti_nether",

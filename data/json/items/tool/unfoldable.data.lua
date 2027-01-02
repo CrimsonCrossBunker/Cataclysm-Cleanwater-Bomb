@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "generic_folded_vehicle",
     name = ccb.content.text_without_extraction("seeing this is a bug", "seeing this is a bug"),

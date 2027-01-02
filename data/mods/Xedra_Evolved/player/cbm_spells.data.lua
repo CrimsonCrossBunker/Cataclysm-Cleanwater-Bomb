@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_summon_bat_swarm",
     name = ccb.content.text_without_extraction("Swarm of Bats"),
@@ -28,7 +27,6 @@ ccb.content.define_spell {
     effect_data = "GROUP_SWARM_BATS",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_summon_bat_giant",

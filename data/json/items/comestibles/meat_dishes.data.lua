@@ -867,7 +867,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 -- This is used for the all_nutrient_starve_test.
 ccb.content.define_item {
     id = "debug_nutrition",

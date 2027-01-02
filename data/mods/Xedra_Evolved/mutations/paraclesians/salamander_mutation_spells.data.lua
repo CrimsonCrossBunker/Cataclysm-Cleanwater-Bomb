@@ -12,7 +12,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "salamander_aoe_explosion",
     name = ccb.content.text_without_extraction("Salamander AoE Explosion"),
@@ -38,7 +37,6 @@ ccb.content.define_spell {
     sound_description = ccb.content.text("a crackle!"),
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "salamander_flame_punch_spell_push",
@@ -141,7 +139,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "salamander_smoke_immunity_spell",
     name = ccb.content.text_without_extraction("In a Cloud of Smoke Immunity"),
@@ -155,7 +152,6 @@ ccb.content.define_spell {
     max_duration = 300,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "salamander_smoke_teleport_spell_emit",
@@ -220,7 +216,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "salamander_explosion_trap_spell_activated",
@@ -656,7 +651,6 @@ ccb.content.define_spell {
     impact_handler = "spell_impact_salamander_fire_fly",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "salamander_explosion_and_heal_spell_self_heal",

@@ -41,7 +41,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "quake_transform",
     name = ccb.content.text_without_extraction("Quake Transform"),
@@ -93,7 +92,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "single_rock_blast",
     flags = { "EVOCATION_SPELL", "RANDOM_DAMAGE", "NO_EXPLOSION_SFX" },
@@ -113,7 +111,6 @@ ccb.content.define_spell {
     sound_variant = "strong",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "rock_blast_push",

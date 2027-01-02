@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "afs_telekinetic_force_shove_away",
     name = ccb.content.text_without_extraction("[Ψ]Force Shove Push Real"),
@@ -23,7 +22,6 @@ ccb.content.define_spell {
     max_range = 50,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "afs_telekinetic_force_shove_toward",

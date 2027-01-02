@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_proficiency {
     id = "prof_debug_weakpoint",
     category = "prof_weakpoint",
@@ -13,7 +12,6 @@ ccb.content.define_proficiency {
     weakpoint_penalty = 1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_proficiency {
     id = "prof_debug_weakpoint_expert",

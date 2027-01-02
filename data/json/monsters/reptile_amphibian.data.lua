@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_snake_abstract",
     abstract = true,
@@ -49,7 +48,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_snakelet_abstract",
     abstract = true,
@@ -67,7 +65,6 @@ ccb.content.define_monster {
     inheritance = { add = { flags = { "NO_BREED" }, fear_triggers = { "SOUND" } } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_turtle_abstract",
@@ -103,7 +100,6 @@ ccb.content.define_monster {
     flags = { "SEES", "HEARS", "SMELLS", "PATH_AVOID_DANGER", "ANIMAL", "CORNERED_FIGHTER" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_turtle_baby_abstract",
@@ -1259,7 +1255,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_monster {
     id = "mon_proxy_giganfrog",
     abstract = true,
@@ -1437,7 +1432,6 @@ ccb.content.define_monster {
     inheritance = { add = { flags = { "POISON", "NO_BREATHE", "SWARMS" } } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_monster {
     id = "mon_proxy_megafrog",

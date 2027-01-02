@@ -14,7 +14,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "changeling_autumn_freeze_in_place_remover",
     name = ccb.content.text_without_extraction("Balor's Gaze Remover"),

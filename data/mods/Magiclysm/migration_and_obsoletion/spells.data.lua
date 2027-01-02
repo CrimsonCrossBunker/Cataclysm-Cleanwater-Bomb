@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pertifying_touch_moves",
     name = ccb.content.text_without_extraction("Petrifying Touch Moves Removing"),
@@ -176,7 +175,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_technomancer_summon_mage_blade_spell",
     name = ccb.content.text_without_extraction("Call Mage Blade Monster"),
@@ -194,7 +192,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_technomancer_mage_blade_internal_cooldown",
     name = ccb.content.text_without_extraction("Call Mage Blade Monster Cooldown"),
@@ -208,7 +205,6 @@ ccb.content.define_spell {
     max_duration = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_technomancer_summon_mage_armor_spell",
@@ -227,7 +223,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "feral_high_technomancer_summon_mage_armor_spell",
     name = ccb.content.text_without_extraction("Call Mage Armor Monster"),
@@ -244,7 +239,6 @@ ccb.content.define_spell {
     duration_increment = 36000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "feral_technomancer_mage_armor_internal_cooldown",

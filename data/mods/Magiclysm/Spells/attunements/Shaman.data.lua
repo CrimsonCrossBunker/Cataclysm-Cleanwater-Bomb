@@ -71,7 +71,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "summon_keeper_of_the_glades_pet_effect",
     name = ccb.content.text_without_extraction("The Guardian of the Forest Apply Pet"),

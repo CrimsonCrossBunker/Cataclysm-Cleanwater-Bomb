@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "mi-go_slaver_beam",
     name = ccb.content.text_without_extraction("Mi-go Slaver Beam"),
@@ -26,7 +25,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Listed as a recover energy effect with a negative modifier that decreases with each level of the spell, which makes it cause damage instead.
 ccb.content.define_spell {
     id = "stamina_damage_mi-go_slaver_beam",
@@ -44,7 +42,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 -- Listed as a recover energy effect with a negative modifier that decreases with each level of the spell, which makes it cause damage instead.
 ccb.content.define_spell {
     id = "pain_damage_mi-go_slaver_beam",
@@ -61,7 +58,6 @@ ccb.content.define_spell {
     effect_data = "PAIN",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "exodii_weapon_pod",
@@ -87,7 +83,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "weaponpod_electric_blast",
@@ -117,7 +112,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "weaponpod_heat_gun",
     name = ccb.content.text_without_extraction("Combat Heat Gun"),
@@ -141,7 +135,6 @@ ccb.content.define_spell {
     damage_type = "heat",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "weaponpod_saw",

@@ -11,7 +11,6 @@ ccb.content.define_magic_type {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "xe_werewolf_argent_claws_damage",
     name = ccb.content.text_without_extraction("Argent Claws Damage"),
@@ -130,7 +129,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "xe_werewolf_summon_shadow_pack_limiter_spell",

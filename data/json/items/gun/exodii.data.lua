@@ -144,7 +144,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spell_corrosive_spray",
     name = ccb.content.text_without_extraction("corrosive spray"),
@@ -165,7 +164,6 @@ ccb.content.define_spell {
     max_field_intensity = 3,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_adhesive_spray",
@@ -348,7 +346,6 @@ ccb.content.define_item {
     gun = {},
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spell_plasma_fan",

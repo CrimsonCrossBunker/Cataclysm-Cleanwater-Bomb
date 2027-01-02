@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mre_entree",
     abstract = true,
@@ -393,7 +392,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "mre_side",
     abstract = true,
@@ -446,7 +444,6 @@ ccb.content.define_item {
     comestible = { calories = 130, vitamins = { { id = "veggy_allergen", amount = 1 } } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "mre_dessert",

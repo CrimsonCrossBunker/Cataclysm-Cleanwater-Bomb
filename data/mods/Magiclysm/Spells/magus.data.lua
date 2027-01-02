@@ -505,7 +505,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "magus_far_hand_pull_creatures",
     name = ccb.content.text_without_extraction("Sorcerer's Hand Creature"),
@@ -524,7 +523,6 @@ ccb.content.define_spell {
     magic_type = "magiclysm_generic_magic",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "magus_far_hand_pull_items",

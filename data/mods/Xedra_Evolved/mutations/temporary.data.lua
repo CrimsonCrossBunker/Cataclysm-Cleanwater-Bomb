@@ -209,7 +209,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "LILIN_WAR_OWL_FORM_TRAITS",
     name = ccb.content.text_without_extraction("Strix Form"),
@@ -239,7 +238,6 @@ ccb.content.define_mutation {
     enchantments = { "INLINE_ENCH_WINGS_STRIX_0" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "STRIX_SKIN",
@@ -388,7 +386,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "MUTATION_COSMETIC_BUTTERFLY_WINGS",
     name = ccb.content.text_without_extraction("Butterfly Wings Sprite Mutation"),
@@ -398,7 +395,6 @@ ccb.content.define_mutation {
     player_display = false,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "MUTATION_NO_RIGID_TORSO_ARMOR",

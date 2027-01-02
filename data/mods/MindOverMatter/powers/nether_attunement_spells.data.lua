@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "nether_attunement_vomit",
     name = ccb.content.text_without_extraction("Nether Attunement Vomit"),
@@ -12,7 +11,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "nether_attunement_cold_chill",
@@ -26,7 +24,6 @@ ccb.content.define_spell {
     effect_data = "emit_nether_chill",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "nether_attunement_everyone_downed",
@@ -42,7 +39,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "nether_attunement_everyone_dazed",
     name = ccb.content.text_without_extraction("Nether Attunement Everyone Dazed"),
@@ -57,7 +53,6 @@ ccb.content.define_spell {
     max_duration = 1500,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "nether_attunement_nether_lightning",

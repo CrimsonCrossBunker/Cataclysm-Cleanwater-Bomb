@@ -27,7 +27,6 @@ ccb.content.define_mutation {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "XE_REVENANT_SENSING_TRAIT",
     name = ccb.content.text_without_extraction("Revenant Sense"),

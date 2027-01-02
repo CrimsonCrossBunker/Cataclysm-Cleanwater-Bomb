@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "flower_fern_spell",
     name = ccb.content.text_without_extraction("Flower fern effect"),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     max_duration = 60000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "glowing_mushroom_spell",
@@ -33,7 +31,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "whiskflower_spell",
     name = ccb.content.text_without_extraction("Whiskflower effect"),
@@ -48,7 +45,6 @@ ccb.content.define_spell {
     max_duration = 120000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "sojourners_palm_spell",
@@ -66,7 +62,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "funnelcap_spell",
     name = ccb.content.text_without_extraction("Funnelcap effect"),
@@ -81,7 +76,6 @@ ccb.content.define_spell {
     max_damage = 25,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "pfruit_regeneration_spell",

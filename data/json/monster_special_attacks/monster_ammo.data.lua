@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_item {
     id = "boomer_bile",
     name = ccb.content.text_without_extraction("boomer bile"),
@@ -15,7 +14,6 @@ ccb.content.define_item {
     ammunition = { type = "bile", range = 4, count = 1, effects = { "BILE_JET", "BILE_STINK", "BILE_BLIND" } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_item {
     id = "boomer_bile_adv",

@@ -18,7 +18,7 @@ ccb.content.define_mapgen {
 
 ccb.content.define_overmap_terrain {
     id = "debug_itemgroup_test",
-    name = ccb.content.text("debug_item_group_test"),
+    name = ccb.content.text_without_extraction("debug_item_group_test"),
     symbol = "T",
     color = "light_red",
     see_cost = "none",

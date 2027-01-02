@@ -2,7 +2,6 @@ local ccb = require("ccb")
 
 -- This is used to clear a tile of furniture used by 'rows' during mapgen
 -- NO_I18N
--- NO_I18N
 ccb.content.define_furniture {
     id = "f_clear",
     name = ccb.content.text_without_extraction("seeing this is a bug"),
@@ -14,7 +13,6 @@ ccb.content.define_furniture {
     flags = { "NOITEM" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_furniture {
     id = "f_fake_bench_hands",
@@ -45,7 +43,6 @@ ccb.content.define_furniture {
 }
 
 -- This is used in a hack to clear furniture with the keg iexamine of all items except the stored liquid before usage.
--- NO_I18N
 -- NO_I18N
 ccb.content.define_furniture {
     id = "f_no_item",

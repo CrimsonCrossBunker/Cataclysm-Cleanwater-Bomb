@@ -17,7 +17,6 @@ ccb.content.define_item {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_mutation {
     id = "TRAIT_EWWWW_DE_ZOMBIE",
     name = ccb.content.text_without_extraction("Zombie Ignoring"),
@@ -29,7 +28,6 @@ ccb.content.define_mutation {
     ignored_by = { "ZOMBIE" },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_mutation {
     id = "TRAIT_EWWWW_DE_ZOMBIE_SCENT",

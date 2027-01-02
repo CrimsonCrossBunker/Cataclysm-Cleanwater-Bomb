@@ -139,7 +139,6 @@ ccb.content.define_monster {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "CLONE_DAMAGE",
     name = ccb.content.text_without_extraction("Daitya Clone Damage"),

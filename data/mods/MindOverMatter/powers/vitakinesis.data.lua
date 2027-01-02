@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_bleeding_01",
     name = ccb.content.text_without_extraction("[Ψ]Staunch Wound #1"),
@@ -20,7 +19,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_bleeding_02",
     name = ccb.content.text_without_extraction("[Ψ]Staunch Wound #2"),
@@ -38,7 +36,6 @@ ccb.content.define_spell {
     max_duration = 200,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_bleeding_03",
@@ -117,7 +114,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_infection_01",
     name = ccb.content.text_without_extraction("[Ψ]Allay Infection #1"),
@@ -136,7 +132,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_infection_02",
     name = ccb.content.text_without_extraction("[Ψ]Allay Infection #2"),
@@ -154,7 +149,6 @@ ccb.content.define_spell {
     max_duration = 200,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vita_stop_infection_03",

@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "assassin_teleport",
     name = ccb.content.text_without_extraction("Assassin Teleport"),
@@ -14,7 +13,6 @@ ccb.content.define_spell {
     max_range = 8,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "assassin_toxic_smoke",
@@ -89,7 +87,6 @@ ccb.content.define_spell {
     },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "life_drain_stamina",

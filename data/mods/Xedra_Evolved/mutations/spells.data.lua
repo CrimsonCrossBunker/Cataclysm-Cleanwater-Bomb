@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "spider_emergence_weak",
     name = ccb.content.text_without_extraction("Spider Emergence"),
@@ -22,7 +21,6 @@ ccb.content.define_spell {
     extra_spells = { { spell = "eggsac_survivable", self = true } },
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "spider_emergence_strong",
@@ -45,7 +43,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eggsac_survivable",
     name = ccb.content.text_without_extraction("Eggsac Eruption"),
@@ -60,7 +57,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "eggsac_fatal",
     name = ccb.content.text_without_extraction("Eggsac Eruption"),
@@ -74,7 +70,6 @@ ccb.content.define_spell {
     effect = "attack",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "vampire_map_real",

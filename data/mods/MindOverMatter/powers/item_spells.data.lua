@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "grenade_anti_psi_explosion",
     name = ccb.content.text_without_extraction("[Ψ]Null Grenade Explosion"),
@@ -21,7 +20,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "pure_translocate_power",
     name = ccb.content.text_without_extraction("Item Translocate"),
@@ -34,7 +32,6 @@ ccb.content.define_spell {
     shape = "blast",
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "mom_abjuration_stone_effects_psi_disruption",

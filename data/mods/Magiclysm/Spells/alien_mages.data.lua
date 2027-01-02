@@ -1,7 +1,6 @@
 local ccb = require("ccb")
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "monster_heal_spell",
     name = ccb.content.text_without_extraction("Heal Self Monster "),
@@ -16,7 +15,6 @@ ccb.content.define_spell {
     damage_increment = -1,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "migo_fleshwarper_blood_poison_spell",
@@ -45,7 +43,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "migo_enhance_flesh_monster",
     name = ccb.content.text_without_extraction("Enhance Flesh"),
@@ -59,7 +56,6 @@ ccb.content.define_spell {
     max_duration = 72000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "migo_fleshwarper_block_healing",
@@ -79,7 +75,6 @@ ccb.content.define_spell {
     max_duration = 8640000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "migo_nethermancer_summon_nether",
@@ -102,7 +97,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "sorcerer_hand_monster",
     name = ccb.content.text_without_extraction("Sorcerer's Hand Monster"),
@@ -118,7 +112,6 @@ ccb.content.define_spell {
     range_increment = 1.5,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "teleport_anchor_monster",
@@ -140,7 +133,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "migo_nether_shield_monster",
     name = ccb.content.text_without_extraction("Mi-go Nether Shield"),
@@ -155,7 +147,6 @@ ccb.content.define_spell {
     max_duration = 5000,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "triffid_brambles_arc",
@@ -175,7 +166,6 @@ ccb.content.define_spell {
     aoe_increment = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "triffid_summon_tanglevine",
@@ -199,7 +189,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "triffid_pollen_cone",
     name = ccb.content.text_without_extraction("Pollen Spray"),
@@ -221,7 +210,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "triffid_pollen_heal",
     name = ccb.content.text_without_extraction("Pollen Heal"),
@@ -239,7 +227,6 @@ ccb.content.define_spell {
     range_increment = 2,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "triffid_pollen_speed",
@@ -260,7 +247,6 @@ ccb.content.define_spell {
 }
 
 -- NO_I18N
--- NO_I18N
 ccb.content.define_spell {
     id = "triffid_pollen_blind",
     name = ccb.content.text_without_extraction("Pollen blinding"),
@@ -279,7 +265,6 @@ ccb.content.define_spell {
     max_duration = 800,
 }
 
--- NO_I18N
 -- NO_I18N
 ccb.content.define_spell {
     id = "triffid_pollen_emit",
