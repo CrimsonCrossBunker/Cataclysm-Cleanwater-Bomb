@@ -44,7 +44,11 @@ std::size_t road_links_at( const oter_id &terrain )
 
 bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
 {
-    return in_urban_footprint( omt.xy() ) || omb.is_in_city( omt );
+    if( in_urban_footprint( omt.xy() ) ) {
+        return true;
+    }
+    const overmap_with_local_coords loc = omb.get_existing_om_global( omt );
+    return loc && loc.om->is_in_city( loc.local );
 }
 
 bool is_underpass_crossroads( overmapbuffer &omb, const tripoint_abs_omt &omt )

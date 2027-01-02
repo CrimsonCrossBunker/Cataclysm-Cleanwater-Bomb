@@ -169,9 +169,6 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
             }
         }
     }
-    if( in_urban_footprint( project_to<coords::omt>( point_abs_ms( center ) ), 2 ) ) {
-        return;
-    }
     const double access_station = slip_anchor + 220.0;
     for( const int normal_side : {
              -1, 1
@@ -193,8 +190,18 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         for( const int along : {
                  -1, 1
                  } ) {
+            const double taper_station = access_station + along * 110.0;
+            if( taper_station < 0.0 || taper_station > smeta.a.length ) {
+                continue;
+            }
+            const point nose_probe = center + point( std::lround( taper_station * main_a.east ),
+                                     std::lround( taper_station * main_a.south ) );
+            const point mid_probe = ( nose_probe + local ) / 2;
+            if( !dry( nose_probe ) || !dry( mid_probe ) ) {
+                continue;
+            }
             const point nose = append_auxiliary_taper( span.connections, center, main_a,
-                               access_station + along * 110.0, along, normal_side, 5, 36.0, 72.0 );
+                               taper_station, along, normal_side, 5, 36.0, 72.0 );
             const point control = nose - point( std::lround( along * 70.0 * main_a.east ),
                                                 std::lround( along * 70.0 * main_a.south ) );
             const point approach = local + point( std::lround( along * 35.0 * main_a.east ),

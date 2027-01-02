@@ -99,10 +99,12 @@ void place_atlas_cities( overmap &om, std::unordered_set<point_om_omt> &city_til
     };
     const auto &districts = north_america::urban_districts_in( om.pos() );
     const int district_size = north_america::urban_district_size() / 2 - 1;
+    std::unordered_set<std::size_t> placed_city_indices;
     for( const north_america::urban_district &district : districts ) {
         if( project_to<coords::om>( district.center ) == om.pos() ) {
             add_atlas_city( north_america::cities()[district.city_index], district.center,
                             district_size, true );
+            placed_city_indices.insert( district.city_index );
         }
     }
     // An overmap can contain the edge of a built-up area without containing
@@ -111,10 +113,8 @@ void place_atlas_cities( overmap &om, std::unordered_set<point_om_omt> &city_til
         if( project_to<coords::om>( district.center ) == om.pos() ) {
             continue;
         }
-        const north_america::place &place = north_america::cities()[district.city_index];
-        if( std::none_of( om.cities.begin(), om.cities.end(), [&]( const city & c ) {
-        return c.name == place.name;
-    } ) ) {
+        if( placed_city_indices.insert( district.city_index ).second ) {
+            const north_america::place &place = north_america::cities()[district.city_index];
             add_atlas_city( place, district.center, district_size, true );
         }
     }
@@ -490,9 +490,10 @@ void collect_atlas_district_lots(
     for( int y = std::max( start.y, 0 ); y < std::min( stop.y, OMAPY ); ++y ) {
         for( int x = std::max( start.x, 0 ); x < std::min( stop.x, OMAPX ); ++x ) {
             const tripoint_om_omt p( x, y, 0 );
-            const oter_id existing = om.ter( p );
+            const point_abs_omt absolute = origin + p.xy().raw();
+            const int development = north_america::urban_density( district, absolute );
             if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ||
-                blocked_roads[y * OMAPX + x] != 0 ) {
+                ( blocked_roads[y * OMAPX + x] != 0 && development > 0 ) ) {
                 city_tiles.insert( p.xy() );
                 continue;
             }
@@ -500,8 +501,6 @@ void collect_atlas_district_lots(
                 special_placements.count( p ) ) {
                 continue;
             }
-            const point_abs_omt absolute = origin + p.xy().raw();
-            const int development = north_america::urban_density( district, absolute );
             if( development == 0 ) {
                 continue;
             }

@@ -332,7 +332,9 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
             return ret;
         }
         if( atlas_shops && rural_profile.gun_scale == 0 &&
-            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ) ) {
+            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ||
+              ret == overmap_special_id( "mil_surplus" ) || ret == overmap_special_id( "s_hunting" ) ||
+              ret == overmap_special_id( "pawn" ) ) ) {
             continue;
         }
         bool existing_unique;

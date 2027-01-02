@@ -85,8 +85,10 @@ void attach_local_crossing_roads( const wide_route &route_j, const highway_strok
     const point elbow_a( target_pt.x, city_local.y );
     const point elbow_b( city_local.x, target_pt.y );
     const auto seg_clear = [&]( point p0, point p1 ) {
-        for( int s = 1; s <= 4; ++s ) {
-            const double frac = s / 4.0;
+        const double dist = std::hypot( p1.x - p0.x, p1.y - p0.y );
+        const int steps = std::max( 4, static_cast<int>( std::ceil( dist / road_span ) ) );
+        for( int s = 1; s <= steps; ++s ) {
+            const double frac = static_cast<double>( s ) / steps;
             const point sp( std::lround( p0.x + frac * ( p1.x - p0.x ) ),
                             std::lround( p0.y + frac * ( p1.y - p0.y ) ) );
             if( !dry( sp ) ||

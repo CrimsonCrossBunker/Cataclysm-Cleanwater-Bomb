@@ -338,7 +338,7 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
                 substrate = mapped_ground_samples_at( center );
             }
             ground_weight = mapped_habitat_weight( entry, *substrate );
-            if( ground_weight <= 0 || cropland_coverage_at( center ) > 0 ) {
+            if( ground_weight <= 0 || cropland_coverage_at( center ) >= 25 ) {
                 continue;
             }
         }
