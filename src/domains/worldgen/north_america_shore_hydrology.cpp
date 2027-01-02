@@ -508,7 +508,8 @@ void shape_shore_water_tile( mapgendata &dat, const shore_square &square,
 void shape_shore_cell( mapgendata &dat, const shore_square &square,
                        const point_abs_ms &origin, const tripoint_bub_ms &p,
                        bool bridgehead, bool bank_only,
-                       const weighted_int_list<furn_id> *water_plants )
+                       const weighted_int_list<furn_id> *water_plants,
+                       const transport_detail::wide_bridge_query *bridge_q )
 {
     const ter_id current = dat.m.ter( p );
     const bool water = current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE );
@@ -517,7 +518,17 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
                          current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                          current->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
                          current->has_flag( ter_furn_flag::TFLAG_SHRUB );
-    const bool road_apron = !bridgehead &&
+    bool on_bridge_approach = false;
+    if( bridge_q != nullptr ) {
+        const point abs_p = ( origin + p.xy() ).raw();
+        for( const transport_detail::wide_bridge_span *span : bridge_q->candidates ) {
+            if( span->ramp_distance( abs_p ) >= 0.0 ) {
+                on_bridge_approach = true;
+                break;
+            }
+        }
+    }
+    const bool road_apron = !bridgehead && !on_bridge_approach &&
                             ( current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
                               current == ter_t_sidewalk.id() || current == ter_t_guardrail.id() );
     const terrain target = square.kind;
@@ -677,13 +688,21 @@ void shape_shoreline( mapgendata &dat )
         // whose bank is reclaimed as water; clear non-watercraft wrecks before flooding.
         clear_reclaimed_road_vehicles( dat, *plan, saved );
     }
+    const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
+    const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    const std::optional<transport_detail::wide_bridge_query> bridge_q =
+        ( !bank_only && !bridgehead && mapped )
+        ? std::optional<transport_detail::wide_bridge_query>(
+            std::in_place, dat.m.world(), dat.pos().xy(), mapped, arterials )
+        : std::nullopt;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             if( saved[y / SEEY * 2 + x / SEEX] ) {
                 continue;
             }
             shape_shore_cell( dat, plan->squares[y * 2 * SEEX + x], origin,
-                              tripoint_bub_ms( x, y, 0 ), bridgehead, bank_only, water_plants );
+                              tripoint_bub_ms( x, y, 0 ), bridgehead, bank_only, water_plants,
+                              bridge_q ? &*bridge_q : nullptr );
         }
     }
 }

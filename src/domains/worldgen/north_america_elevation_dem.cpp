@@ -244,7 +244,7 @@ int land_elevation_at( const ccb::sim::WorldRuntime *world, const elevation_grid
     }
     const bool keep_raw = res.exceeded || ( !res.touches_ocean && res.comp.size() > 6 );
     const int fixed = res.touches_ocean ? 0 : res.min_nonneg.value_or( 0 );
-    if( cache ) {
+    if( cache && !res.exceeded ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         for( const point &p : res.comp ) {
             cache->land_lru.insert( 16384, p, keep_raw ? data.elevation_at( p ) : fixed );

@@ -338,7 +338,8 @@ std::optional<water_level> query_river_water( const ccb::sim::WorldRuntime *worl
     if( bucket == rivers.end() ) {
         return std::nullopt;
     }
-    double nearest = river_radius * river_radius + ( use_reference ? 0.01 : 0.0 );
+    const double nearest_limit = river_radius * river_radius;
+    double nearest = nearest_limit + ( use_reference ? 0.01 : 0.0 );
     std::optional<double> level;
     for( const river_segment &segment : bucket->second ) {
         const point offset = p - segment.from;
@@ -353,7 +354,7 @@ std::optional<water_level> query_river_water( const ccb::sim::WorldRuntime *worl
         const double x = offset.x - t * dx;
         const double y = offset.y - t * dy;
         const double dist = x * x + y * y;
-        if( dist >= nearest ) {
+        if( dist > nearest_limit || ( level.has_value() && dist >= nearest ) ) {
             continue;
         }
         nearest = dist;

@@ -51,8 +51,8 @@ bool build_river_bezier_curve( const overmap &om, const overmap_river_node &init
     const int distance = rl_dist( river_start, river_end );
     const int amplitude = distance / 2;
     const point_rel_omt one_third(
-        abs( river_start.x() - river_end.x() ) * ( 1.0 / 3.0 ),
-        abs( river_start.y() - river_end.y() ) * ( 1.0 / 3.0 ) );
+        ( river_end.x() - river_start.x() ) * ( 1.0 / 3.0 ),
+        ( river_end.y() - river_start.y() ) * ( 1.0 / 3.0 ) );
     const int river_z = 0;
 
     control_p1 = initial_points.control_p1;
@@ -121,8 +121,17 @@ size_t draw_river_curve_tiles( overmap &om, const std::vector<point_om_omt> &seg
         om.ter_set( pt, oter_river_center );
     };
 
+    const auto is_border_river = [&border_points_by_dir]( const tripoint_om_omt & pt ) {
+        for( const std::vector<tripoint_om_omt> &dir_points : border_points_by_dir ) {
+            if( !dir_points.empty() &&
+                std::find( dir_points.begin(), dir_points.end(), pt ) != dir_points.end() ) {
+                return true;
+            }
+        }
+        return false;
+    };
+
     for( int i = 0; i < curve_size; i++ ) {
-        bezier_segment.clear();
         bezier_segment = line_to( segmented_curve.at( i ), segmented_curve.at( i + 1 ), 0 );
         for( const point_om_omt &bezier_point : bezier_segment ) {
             tripoint_om_omt meandered_point( bezier_point, RIVER_Z );
@@ -130,17 +139,11 @@ size_t draw_river_curve_tiles( overmap &om, const std::vector<point_om_omt> &seg
                 om.river_meander( river_end, meandered_point, river_scale );
             }
             for( const tripoint_om_omt &pt : points_in_radius_circ( meandered_point, river_scale ) ) {
-                if( !is_water_body_not_shore( om.ter( pt ) ) ) {
-                    if( overmap::inbounds( pt, 1 ) ) {
-                        draw_river( pt );
-                    } else if( overmap::inbounds( pt ) ) {
-                        for( const std::vector<tripoint_om_omt> &dir_points : border_points_by_dir ) {
-                            if( !dir_points.empty() &&
-                                std::find( dir_points.begin(), dir_points.end(), pt ) != dir_points.end() ) {
-                                draw_river( pt );
-                            }
-                        }
-                    }
+                if( is_water_body_not_shore( om.ter( pt ) ) || !overmap::inbounds( pt ) ) {
+                    continue;
+                }
+                if( overmap::inbounds( pt, 1 ) || is_border_river( pt ) ) {
+                    draw_river( pt );
                 }
             }
         }
@@ -498,8 +501,15 @@ void overmap::build_river_shores( const std::vector<const overmap *> &neighbor_o
     for( int i = 0; i < neighbor_overmap_size; i++ ) {
         const tripoint_om_omt p_offset = p + point_rel_omt( four_adjacent_offsets[i] );
 
-        if( !inbounds( p_offset ) || is_water_body( ter( p_offset ) ) ) {
-            //out of bounds OMTs adjacent to border river OMTs are always river OMTs
+        if( !inbounds( p_offset ) ) {
+            const overmapbuffer *omb = world() != nullptr ? world()->overmaps() : nullptr;
+            const overmap_with_local_coords nbr = omb != nullptr
+                                                  ? const_cast<overmapbuffer *>( omb )->get_existing_om_global( global_base_point() + p_offset )
+                                                  : overmap_with_local_coords{};
+            if( !nbr || is_water_body( nbr.om->ter( nbr.local ) ) ) {
+                mask_add();
+            }
+        } else if( is_water_body( ter( p_offset ) ) ) {
             mask_add();
         }
         multiplier *= 2;

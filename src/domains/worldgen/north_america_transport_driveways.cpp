@@ -47,8 +47,7 @@ namespace
 
 bool is_dirt_surface( ter_id ground )
 {
-    return ground == ter_t_dirt || ground == ter_t_dirtfloor_no_roof ||
-           ground == ter_t_railroad_rubble;
+    return ground == ter_t_dirt || ground == ter_t_dirtfloor_no_roof;
 }
 
 bool is_apron_surface( ter_id ground, bool dirt_apron )
@@ -606,7 +605,7 @@ void grade_lot_and_road_cut_col( mapgendata &dat, mapbuffer *mb, const tripoint_
             modified_road = true;
         }
         if( elevation_active( world ) && total_span > 0 ) {
-            const double fraction = static_cast<double>( road_apron - 1 - rdepth ) / total_span;
+            const double fraction = static_cast<double>( road_apron - rdepth ) / total_span;
             sm->set_grade( lp, {
                 static_cast<int>( std::lround( ( actual_road_h + fraction *
                                                  ( lot_height - actual_road_h ) ) * 100 ) ), 0
@@ -655,6 +654,15 @@ void connect_lot_side_direction( mapgendata &dat, overmapbuffer *omb, mapbuffer 
         ( mapped && controlled_highway_at( world, n_omt.xy(), arterials ) ) ||
         is_highway_omt( neighbor ) ) {
         return;
+    }
+    if( mapped ) {
+        const wide_bridge_query bq( world, n_omt.xy(), mapped, arterials );
+        const point n_mid = project_to<coords::ms>( n_omt.xy() ).raw() + point( SEEX, SEEY );
+        for( const wide_bridge_span *span : bq.candidates ) {
+            if( span->ramp_distance( n_mid ) >= 0.0 ) {
+                return;
+            }
+        }
     }
     std::array<int, road_span> entry{};
     std::array<bool, road_span> entry_dirt{};

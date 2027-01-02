@@ -167,12 +167,12 @@ double compute_surface_corner_with( const ccb::sim::WorldRuntime *world, point_a
                 level = water_level{ 0.0, true };
             } else if( kind == terrain::river ) {
                 if( !sampled_river ) {
-                    river = water_surface_elevation( world, position );
+                    river = generated_water_surface( world, position );
                     sampled_river = true;
                 }
-                level = river ? river : water_surface_elevation( world, center );
+                level = river ? river : generated_water_surface( world, center );
             } else {
-                level = water_surface_elevation( world, center );
+                level = generated_water_surface( world, center );
             }
             if( level && ( !water || level->metres < water->metres ) ) {
                 water = level;

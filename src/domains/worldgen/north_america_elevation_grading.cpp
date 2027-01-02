@@ -51,25 +51,29 @@ std::optional<point_abs_ms> special_foundation_center( overmapbuffer &omb,
     if( !owner ) {
         return std::nullopt;
     }
-    std::vector<tripoint_om_omt> pending{ owner.local };
-    std::set<tripoint_om_omt> seen{ owner.local };
+    std::vector<tripoint_abs_omt> pending{ origin };
+    std::set<tripoint_abs_omt> seen{ origin };
     const oter_travel_cost_type origin_cost = owner.om->ter( owner.local )->get_travel_cost_type();
     if( origin_cost == oter_travel_cost_type::crop_field ) {
         return std::nullopt;
     }
     const bool building = origin_cost == oter_travel_cost_type::structure;
-    point lo = owner.local.xy().raw();
+    point lo = origin.xy().raw();
     point hi = lo;
     for( std::size_t i = 0; i < pending.size(); ++i ) {
-        const tripoint_om_omt p = pending[i];
+        const tripoint_abs_omt p = pending[i];
         lo.x = std::min( lo.x, p.x() );
         lo.y = std::min( lo.y, p.y() );
         hi.x = std::max( hi.x, p.x() );
         hi.y = std::max( hi.y, p.y() );
         for( const point &step : four_cardinal_directions ) {
-            const tripoint_om_omt next = p + step;
-            const oter_travel_cost_type next_cost = owner.om->ter( next )->get_travel_cost_type();
-            if( owner.om->mapgen_args( next ) == instance &&
+            const tripoint_abs_omt next = p + step;
+            const overmap_with_local_coords next_om = omb.get_existing_om_global( next );
+            if( !next_om ) {
+                continue;
+            }
+            const oter_travel_cost_type next_cost = next_om.om->ter( next_om.local )->get_travel_cost_type();
+            if( next_om.om->mapgen_args( next_om.local ) == instance &&
                 next_cost != oter_travel_cost_type::crop_field &&
                 ( !building || next_cost == oter_travel_cost_type::structure ) &&
                 seen.insert( next ).second ) {
@@ -80,7 +84,7 @@ std::optional<point_abs_ms> special_foundation_center( overmapbuffer &omb,
     if( pending.size() == 1 ) {
         return std::nullopt;
     }
-    const point middle = ( lo + hi - owner.local.xy().raw() * 2 ) * SEEX;
+    const point middle = ( lo + hi - origin.xy().raw() * 2 ) * SEEX;
     return project_to<coords::ms>( origin.xy() ) + point( SEEX, SEEY ) + middle;
 }
 

@@ -85,7 +85,8 @@ bool is_interior_seam_cell( const grading_context &ctx, point p )
     return false;
 }
 
-void fill_enclosed_pocket( grading_context &ctx, point start, std::array<bool, grid_area> &exterior )
+void fill_enclosed_pocket( grading_context &ctx, point start,
+                           std::array<bool, grid_area> &exterior )
 {
     std::vector<point> pocket{ start };
     exterior[cell_idx( start )] = true;
@@ -131,7 +132,8 @@ double sample_neighbor_road_height( const grading_context &ctx, const tripoint_a
     const tripoint_abs_sm n_sm = project_to<coords::sm>( n_omt ) +
                                  point( n_edge.x / SEEX, n_edge.y / SEEY );
     if( const submap *sm = ctx.here.submaps().get_submap_if_loaded( n_sm ) ) {
-        if( const graded_surface *grade = sm->get_grade( point_sm_ms( n_edge.x % SEEX, n_edge.y % SEEY ) ) ) {
+        if( const graded_surface *grade = sm->get_grade( point_sm_ms( n_edge.x % SEEX,
+                                          n_edge.y % SEEY ) ) ) {
             return grade->centimetres / 100.0;
         }
     }
@@ -216,8 +218,8 @@ bool is_neighbor_terrace_ter( const ter_id &id, bool non_road_omt )
 }
 
 std::optional<double> compute_skirt_grade( const grading_context &ctx,
-        const std::array<bool, pad_w * pad_h> &skirt_terrace,
-        const std::array<double, pad_w * pad_h> &skirt_height, point p )
+        const std::array<bool, pad_w *pad_h> &skirt_terrace,
+        const std::array<double, pad_w *pad_h> &skirt_height, point p )
 {
     if( skirt_terrace[pad_key( p )] ) {
         return skirt_height[pad_key( p )];
@@ -251,8 +253,8 @@ std::optional<double> compute_skirt_grade( const grading_context &ctx,
 }
 
 void scan_neighbor_submap_skirt( const grading_context &ctx, int sm_x, int sm_y,
-                                 std::array<bool, pad_w * pad_h> &skirt_terrace,
-                                 std::array<double, pad_w * pad_h> &skirt_height,
+                                 std::array<bool, pad_w *pad_h> &skirt_terrace,
+                                 std::array<double, pad_w *pad_h> &skirt_height,
                                  bool &has_neighbor_terrace_near_self )
 {
     const submap *sm = ctx.here.submaps().get_submap_if_loaded( tripoint_abs_sm( sm_x, sm_y, 0 ) );
@@ -421,8 +423,8 @@ void blend_lot_road_aprons( grading_context &ctx )
 
 void apply_vegetation_skirt( grading_context &ctx )
 {
-    auto skirt_terrace = std::make_unique<std::array<bool, pad_w * pad_h>>();
-    auto skirt_height = std::make_unique<std::array<double, pad_w * pad_h>>();
+    auto skirt_terrace = std::make_unique<std::array<bool, pad_w *pad_h>>();
+    auto skirt_height = std::make_unique<std::array<double, pad_w *pad_h>>();
     bool any_local_skirt_source = !ctx.comp_height_m.empty();
     bool has_neighbor_terrace_near_self = false;
     for( int y = 0; y < grid_h; ++y ) {
@@ -537,13 +539,13 @@ void extend_foundation( map &here, const tripoint_bub_ms &p, double previous_alt
             grade = *nearby;
         } else if( !nearby && p.z() != 0 ) {
             if( const graded_surface *below = here.get_surface_grade( next + tripoint::below );
-                below && earlier( *below, grade ) ) {
+                below && below->built_at > 0 && earlier( *below, grade ) ) {
                 grade = *below;
             }
         }
     }
     if( const graded_surface *below = here.get_surface_grade( p + tripoint::below );
-        below && earlier( *below, grade ) ) {
+        below && below->built_at > 0 && earlier( *below, grade ) ) {
         grade = *below;
     }
     std::vector<tripoint_bub_ms> pending{ p };
