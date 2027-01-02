@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,8 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_spell_effect_helpers.h"
 #include "domains/map/map.h"
@@ -27,6 +30,7 @@
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/debug_menu_internal.h"
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -268,4 +272,67 @@ TEST_CASE( "remove_field_fd_fatigue", "[magic]" )
     CHECK( swirling_air_msg.empty() );
     CHECK( tear_in_reality_msg ==
            "A nearby tear in reality pulls you in as it closes and ejects you violently!" );
+}
+
+TEST_CASE( "debug_menu_spell_description_evaluates_max_level_on_target_character",
+           "[magic][debug_menu]" )
+{
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    namespace platform = cata::lua_platform;
+    clear_avatar();
+    avatar &you = get_avatar();
+
+    sol::state lua;
+    lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string, sol::lib::math );
+    sol::table ccb = lua.create_table();
+    const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
+                "debug_menu_spell_max_level_test", 1, lua );
+    platform::install_runtime_api( owner, lua, ccb );
+    platform::set_active_runtimes( { owner } );
+    const on_out_of_scope clear_runtimes( []() {
+        platform::clear_active_runtimes();
+    } );
+    owner->world_is_ready = true;
+    lua["ccb"] = ccb;
+    const sol::protected_function_result reg = lua.safe_script( R"(
+        ccb.runtime.handler("test_debug_vita_max_level", function(payload)
+            assert(payload and payload.has_speaker and payload.speaker)
+            local snap = ccb.services.characters.snapshot(payload.speaker)
+            assert(snap.ok and snap.value ~= nil)
+            return 5
+        end)
+    )", sol::script_pass_on_error );
+    REQUIRE( reg.valid() );
+
+    JsonObject obj = json_loader::from_string(
+                         "  {\n"
+                         "    \"id\": \"test_debug_body_scaled_spell\",\n"
+                         "    \"name\": { \"str\": \"Test Body Scaled Spell\" },\n"
+                         "    \"description\": \"Scales max_level from character snapshot.\",\n"
+                         "    \"valid_targets\": [ \"hostile\" ],\n"
+                         "    \"effect\": \"attack\",\n"
+                         "    \"shape\": \"blast\",\n"
+                         "    \"damage_type\": \"pure\",\n"
+                         "    \"max_level\": 0,\n"
+                         "    \"//ccb_lua_spell\": { \"stats\": { \"max_level\": \"test_debug_vita_max_level\" } },\n"
+                         "    \"min_damage\": 4,\n"
+                         "    \"max_damage\": 24,\n"
+                         "    \"damage_increment\": 4,\n"
+                         "    \"min_range\": 2,\n"
+                         "    \"max_range\": 12,\n"
+                         "    \"range_increment\": 2\n"
+                         "  }\n" );
+    spell_type::load_spell( obj, "debug_menu_spell_max_level_test" );
+
+    const spell_id sp_id( "test_debug_body_scaled_spell" );
+    REQUIRE( sp_id.is_valid() );
+    std::tuple<spell_type, int, std::string> spl_data{ sp_id.obj(), 3, std::string{} };
+
+    const std::string captured = capture_debugmsg_during( [&]() {
+        debug_menu::spell_description( spl_data, 80, you );
+    } );
+    CHECK( captured.empty() );
+    CHECK( std::get<2>( spl_data ).find( "3 / 5" ) != std::string::npos );
+    CHECK( std::get<2>( spl_data ).find( "Range: 8" ) != std::string::npos );
+#endif
 }
