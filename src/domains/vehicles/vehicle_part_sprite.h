@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_VEHICLE_PART_SPRITE_H
 #define CATA_SRC_VEHICLE_PART_SPRITE_H
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -29,6 +30,14 @@ struct vehicle_part_sprite {
     std::string variant;
     std::string carried_furn;
     std::optional<RGBColor> tint;
+
+    // Runtime-only semantic rendering fields (not serialized in map memory).
+    int render_layer_z = 0; // NOLINT(cata-serialize)
+    int local_mount_x = 0; // NOLINT(cata-serialize)
+    int local_mount_y = 0; // NOLINT(cata-serialize)
+    bool is_point_accessory = false; // NOLINT(cata-serialize)
+    bool is_emissive = false; // NOLINT(cata-serialize)
+    std::uint8_t roof_neighbor_mask = 0; // NOLINT(cata-serialize)
 
     bool operator==( const vehicle_part_sprite &rhs ) const {
         return std::tie( id, subtile, rotation, z_order, exact_angle_deg, offset_x, offset_y,

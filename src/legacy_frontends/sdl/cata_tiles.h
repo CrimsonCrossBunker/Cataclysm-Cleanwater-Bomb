@@ -12,6 +12,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"
+#include "legacy_frontends/sdl/vehicle_compositor.h"
 
 namespace cata_shader
 {
@@ -234,6 +235,8 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void reset_character_preview();
         void reset_tint_mask();
         void reset_snow_texture();
+        void reset_vehicle_compositor();
+        void abandon_vehicle_compositor();
         void set_draw_cache_dirty();
 
         std::string memory_map_mode = "color_pixel_sepia";
@@ -343,7 +346,12 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_subtile_vparts_in_tile( const tile_render_info::sprite &cap,
                                           const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                           const std::array<bool, 5> &invisible, bool roof );
-        void flush_subtile_pass_for_z();
+        void flush_subtile_pass_for_z( int cur_zlevel, int center_z );
+        void prepare_subtile_vehicles_prepass( const render_world_snapshot &snap );
+        void draw_composited_vehicles_bucket_for_z(
+            const render_world_snapshot &snap, int cur_zlevel, int center_z,
+            ccb::domains::vehicles::render_plan::composite_bucket bucket,
+            bool emissive_pass = false );
         void apply_subtile_sprite_geometry( const tile_type &tile, int sprite_count,
                                             int sprite_num, bool rotate_sprite,
                                             sprite_geometry_input &geometry_input ) const;
@@ -514,6 +522,12 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                   std::optional<int> &invalid_silhouette_sprite );
         void draw_deferred_glide_critters_for_z();
         void draw_deferred_glide_vparts_for_z( bool roof );
+        void build_vehicle_z_cell_visibility(
+            const render_world_snapshot &snap, int cur_zlevel,
+            const half_open_rectangle<point> &cur_any_tile_range );
+        void draw_composited_vehicles_floor_for_row(
+            const render_world_snapshot &snap, int cur_zlevel, int center_z,
+            const std::vector<row_sprite_entry> &row_sprites );
         void draw_active_map_animations( const render_world_snapshot &snap,
                                          const tripoint_bub_ms &center,
                                          std::multimap<point, formatted_text> &overlay_strings );
@@ -555,8 +569,10 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                        const tripoint_bub_ms &pos, const point &screen_pos,
                                        int subtile, int rota, lit_level ll, int retract,
                                        bool nv_color_active, int &height_3d, const point &offset );
-        const texture *resolve_lit_and_graded_sprite( int sprite_index,
-                const tile_render_params &rp, cata_shader::variant_kind variant, bool shader_bound );
+        const texture *resolve_lit_and_graded_sprite(
+            int sprite_index, const tile_render_params &rp,
+            cata_shader::variant_kind variant, bool shader_bound,
+            std::optional<size_t> mask_fg = std::nullopt );
         void apply_sprite_lighting_command( const tile_type &tile, const tile_render_params &rp,
                                             const texture *sprite_tex, const point &p,
                                             const SDL_Rect &destination,
@@ -595,6 +611,12 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
             const active_explosion_light &blast, const explosion_light &eff, float tile_px ) const;
         void draw_explosion_radial_tiles( const active_explosion_light &blast,
                                           const explosion_light &eff );
+
+#if defined(TILES)
+        std::unique_ptr<vehicle_compositor> m_vehicle_compositor;
+        std::uint64_t m_vehicle_prepass_snapshot_gen = 0;
+        std::unordered_map<point_bub_ms, vehicle_compositor_cell_vis> m_vehicle_z_cell_vis;
+#endif
 };
 
 #endif // CATA_SRC_CATA_TILES_H

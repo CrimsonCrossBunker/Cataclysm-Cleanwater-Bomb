@@ -61,6 +61,14 @@ class tileset
         using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float, std::string>;
         mutable std::map<tint_key, texture> tinted_tile_values;
 
+        // CPU copies of vehicle sprites (vp_* / vp_subtile_* and mask_fg targets)
+        // for zero-RenderReadPixels 4-channel material tinting and floor sampling.
+        std::unordered_map<size_t, SDL_Surface_Ptr> vehicle_source_surfaces;
+        RGBColor vehicle_floor_backdrop_color{ 52, 56, 62, 255 };
+        using masked_tint_key = std::tuple<size_t, std::optional<size_t>, std::optional<uint32_t>,
+              std::optional<uint32_t>, bool>;
+        mutable std::map<masked_tint_key, texture> masked_tinted_tile_values;
+
         // State-based UV modifiers (index 0 = highest priority).
         std::vector<state_modifier_group> state_modifiers;
         std::vector<std::string> global_warp_whitelist;
@@ -167,6 +175,25 @@ class tileset
         }
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
+        const SDL_Surface *get_vehicle_source_surface( size_t index ) const;
+        RGBColor get_vehicle_floor_backdrop_color() const {
+            return vehicle_floor_backdrop_color;
+        }
+        void cache_vehicle_source_surface( size_t index, SDL_Surface_Ptr surf );
+        void set_vehicle_floor_backdrop_color( RGBColor col ) {
+            vehicle_floor_backdrop_color = col;
+        }
+        void clear_vehicle_caches() {
+            vehicle_source_surfaces.clear();
+            masked_tinted_tile_values.clear();
+            vehicle_floor_backdrop_color = RGBColor{ 52, 56, 62, 255 };
+        }
+        const texture *get_masked_tinted_tile(
+            const SDL_Renderer_Ptr &renderer, size_t base_index,
+            std::optional<size_t> mask_index,
+            const std::optional<RGBColor> &primary_tint,
+            const std::optional<RGBColor> &secondary_tint,
+            bool emissive_only ) const;
         const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                               const color_grading_mask &mask, const texture *source,
                                               const std::string &filter = "" ) const;
@@ -190,6 +217,9 @@ class tileset
             if( tinted_tile_values.size() > 4096 ) {
                 tinted_tile_values.clear();
             }
+            if( masked_tinted_tile_values.size() > 4096 ) {
+                masked_tinted_tile_values.clear();
+            }
             if( warped_tile_values.size() > 4096 ) {
                 warped_tile_values.clear();
             }
@@ -199,6 +229,7 @@ class tileset
         }
         void clear_tinted_tiles() {
             tinted_tile_values.clear();
+            masked_tinted_tile_values.clear();
             warped_tile_values.clear();
         }
 
@@ -260,6 +291,7 @@ class tileset
             // would let a replay-reallocated texture collide with a stale key and
             // return a dangling/wrong tinted sprite, so drop it alongside the atlases.
             tinted_tile_values.clear();
+            masked_tinted_tile_values.clear();
             warped_tile_values.clear();
         }
 

@@ -6,11 +6,15 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -146,11 +150,259 @@ void build_default_item_highlight(
     const SDL_Surface_Ptr surface = create_surface_32( ts.get_tile_width(), ts.get_tile_height() );
     cata_assert( surface );
     throwErrorIf( FillRect( surface, nullptr, MapRGBA( surface, 0, 0, 127,
-            highlight_alpha ) ) != 0, "SDL_FillRect failed" );
+                            highlight_alpha ) ) != 0, "SDL_FillRect failed" );
     cata_assert( idx >= 0 && idx < static_cast<int>( cand_normal.size() ) );
     cand_normal[idx] = texture(
                            gate_fn( CreateTextureFromSurface( renderer, surface ) ),
                            SDL_Rect{ 0, 0, ts.get_tile_width(), ts.get_tile_height() } );
+}
+
+SDL_Surface_Ptr copy_sprite_surface_rgba32( const SDL_Surface_Ptr &scan_surf, const SDL_Rect &rect )
+{
+    if( !scan_surf || rect.w <= 0 || rect.h <= 0 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > scan_surf->w || rect.y + rect.h > scan_surf->h ) {
+        return nullptr;
+    }
+    SDL_Surface_Ptr out = create_surface_32( rect.w, rect.h );
+    if( !out ) {
+        return nullptr;
+    }
+    const size_t row_bytes = static_cast<size_t>( rect.w ) * 4;
+    const auto *src_base = static_cast<const uint8_t *>( scan_surf->pixels );
+    auto *dst_base = static_cast<uint8_t *>( out->pixels );
+    for( int y = 0; y < rect.h; ++y ) {
+        const uint8_t *src_row = src_base + static_cast<size_t>( rect.y + y ) *
+                                 static_cast<size_t>( scan_surf->pitch ) +
+                                 static_cast<size_t>( rect.x ) * 4;
+        uint8_t *dst_row = dst_base + static_cast<size_t>( y ) * static_cast<size_t>( out->pitch );
+        std::memcpy( dst_row, src_row, row_bytes );
+    }
+    return out;
+}
+
+std::string extract_vpart_semantic_group( std::string_view tile_id )
+{
+    if( tile_id.rfind( "vp_subtile_", 0 ) == 0 ) {
+        tile_id.remove_prefix( 11 );
+    } else if( tile_id.rfind( "vp_", 0 ) == 0 ) {
+        tile_id.remove_prefix( 3 );
+    }
+    static constexpr std::array<std::string_view, 30> suffixes = {{
+            "_broken", "_open",
+            "_horizontal_2", "_vertical_2", "_horizontal", "_vertical",
+            "_front_left", "_front_right", "_rear_left", "_rear_right",
+            "_nw_edge", "_ne_edge", "_sw_edge", "_se_edge",
+            "_t_connection", "_end_piece", "_unconnected",
+            "_center", "_corner", "_edge", "_cover", "_cross",
+            "_front", "_rear", "_left", "_right",
+            "_nw", "_ne", "_sw", "_se"
+        }
+    };
+    bool stripped = true;
+    while( stripped ) {
+        stripped = false;
+        for( const std::string_view suf : suffixes ) {
+            if( tile_id.size() > suf.size() &&
+                tile_id.substr( tile_id.size() - suf.size() ) == suf ) {
+                tile_id.remove_suffix( suf.size() );
+                stripped = true;
+                break;
+            }
+        }
+    }
+    return std::string( tile_id );
+}
+
+bool is_floor_or_frame_vpart_group( const std::string_view group )
+{
+    return group == "frame" || group == "hdframe" || group == "xlframe" ||
+           group == "foldframe" || group == "wood_frame" || group == "frame_narrow" ||
+           group == "aisle" || group == "trunk_floor" || group == "cargo_space" ||
+           group.find( "frame" ) != std::string_view::npos ||
+           group.find( "aisle" ) != std::string_view::npos ||
+           group.find( "floor" ) != std::string_view::npos;
+}
+
+std::optional<RGBColor> sample_surface_backdrop_color( const SDL_Surface *surf )
+{
+    if( !surf || !surf->pixels || surf->w <= 0 || surf->h <= 0 ) {
+        return std::nullopt;
+    }
+    const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails( surf->format );
+    if( !details ) {
+        return std::nullopt;
+    }
+    const int pitch_u32 = surf->pitch / 4;
+    const auto *pixels = static_cast<const Uint32 *>( surf->pixels );
+    uint64_t r_sum = 0, g_sum = 0, b_sum = 0, count = 0;
+    uint64_t nd_r = 0, nd_g = 0, nd_b = 0, nd_count = 0;
+    for( int y = 0; y < surf->h; ++y ) {
+        for( int x = 0; x < surf->w; ++x ) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_GetRGBA( pixels[y * pitch_u32 + x], details, nullptr, &r, &g, &b, &a );
+            if( a < 128 ) {
+                continue;
+            }
+            r_sum += r;
+            g_sum += g;
+            b_sum += b;
+            ++count;
+            if( static_cast<int>( r ) + static_cast<int>( g ) + static_cast<int>( b ) >= 24 ) {
+                nd_r += r;
+                nd_g += g;
+                nd_b += b;
+                ++nd_count;
+            }
+        }
+    }
+    if( count == 0 ) {
+        return std::nullopt;
+    }
+    const bool use_nd = nd_count * 4 >= count;
+    const double denom = static_cast<double>( use_nd ? nd_count : count );
+    const auto clamp_u8 = []( const double v ) -> uint8_t {
+        return static_cast<uint8_t>( std::clamp( std::lround( v * 0.88 ), 0L, 255L ) );
+    };
+    return RGBColor{
+        clamp_u8( static_cast<double>( use_nd ? nd_r : r_sum ) / denom ),
+        clamp_u8( static_cast<double>( use_nd ? nd_g : g_sum ) / denom ),
+        clamp_u8( static_cast<double>( use_nd ? nd_b : b_sum ) / denom ),
+        255
+    };
+}
+
+std::unordered_set<size_t> collect_vehicle_sprite_indices(
+    const std::unordered_map<std::string, tile_type> &tile_ids, const int total )
+{
+    std::unordered_set<size_t> indices;
+    const auto record_list = [&]( const weighted_int_list<std::vector<int>> &wl ) {
+        for( const auto &[sprites, weight] : wl ) {
+            ( void )weight;
+            for( const int spr : sprites ) {
+                if( spr >= 0 && spr < total ) {
+                    indices.insert( static_cast<size_t>( spr ) );
+                }
+            }
+        }
+    };
+    for( const auto &[tile_id, td] : tile_ids ) {
+        if( tile_id.rfind( "vp_", 0 ) != 0 ) {
+            continue;
+        }
+        record_list( td.fg );
+        record_list( td.bg );
+        if( td.mask_fg && *td.mask_fg >= 0 && *td.mask_fg < total ) {
+            indices.insert( static_cast<size_t>( *td.mask_fg ) );
+        }
+    }
+    return indices;
+}
+
+bool tile_bg_all_parasitic( const weighted_int_list<std::vector<int>> &bg,
+                            const std::unordered_set<int> &parasitic )
+{
+    bool any_bg = false;
+    for( const auto &[sprites, weight] : bg ) {
+        ( void )weight;
+        for( const int spr : sprites ) {
+            any_bg = true;
+            if( parasitic.count( spr ) == 0 ) {
+                return false;
+            }
+        }
+    }
+    return any_bg;
+}
+
+void detect_parasitic_vehicle_bg(
+    tileset &ts, std::unordered_map<std::string, tile_type> &tile_ids )
+{
+    std::unordered_map<int, std::unordered_set<std::string>> bg_group_usage;
+    for( auto &[tile_id, td] : tile_ids ) {
+        td.suppress_parasitic_bg = false;
+        if( td.spec_version >= 2 || tile_id.rfind( "vp_", 0 ) != 0 ||
+            td.fg.empty() || td.bg.empty() ) {
+            continue;
+        }
+        const std::string group = extract_vpart_semantic_group( tile_id );
+        for( const auto &[sprites, weight] : td.bg ) {
+            ( void )weight;
+            for( const int spr : sprites ) {
+                if( spr >= 0 ) {
+                    bg_group_usage[spr].insert( group );
+                }
+            }
+        }
+    }
+    std::unordered_set<int> parasitic;
+    for( const auto &[spr, groups] : bg_group_usage ) {
+        if( groups.size() < 5 ) {
+            continue;
+        }
+        bool full_enough = true;
+        if( const texture *tex = ts.get_tile( static_cast<size_t>( spr ) ) ) {
+            const auto [tw, th] = tex->dimension();
+            const SDL_Rect &opq = tex->get_opaque_rect();
+            if( tw > 0 && th > 0 ) {
+                full_enough = static_cast<int64_t>( opq.w ) * opq.h * 100 >=
+                              static_cast<int64_t>( tw ) * th * 60;
+            }
+        }
+        if( full_enough ) {
+            parasitic.insert( spr );
+        }
+    }
+    if( parasitic.empty() ) {
+        return;
+    }
+    size_t suppressed_tiles = 0;
+    for( auto &[tile_id, td] : tile_ids ) {
+        if( td.spec_version >= 2 || tile_id.rfind( "vp_", 0 ) != 0 ||
+            td.fg.empty() || td.bg.empty() ||
+            is_floor_or_frame_vpart_group( extract_vpart_semantic_group( tile_id ) ) ) {
+            continue;
+        }
+        if( tile_bg_all_parasitic( td.bg, parasitic ) ) {
+            td.suppress_parasitic_bg = true;
+            ++suppressed_tiles;
+        }
+    }
+    DebugLog( D_INFO, DC_ALL ) << "legacy_v1_adapter: detected " << parasitic.size()
+                               << " parasitic vehicle bg sprites across " << suppressed_tiles
+                               << " tiles in tileset=" << ts.get_tileset_id();
+}
+
+void sample_vehicle_floor_backdrop( tileset &ts )
+{
+    static constexpr std::array<const char *, 11> floor_candidates = {{
+            "vp_subtile_aisle", "vp_subtile_frame", "vp_aisle",
+            "vp_aisle_vertical", "vp_aisle_horizontal", "vp_frame",
+            "vp_frame_cover", "vp_frame_horizontal", "vp_frame_vertical",
+            "vp_hdframe", "vp_xlframe"
+        }
+    };
+    const auto try_list = [&]( const weighted_int_list<std::vector<int>> &wl ) -> bool {
+        for( const auto &[sprites, weight] : wl )
+        {
+            ( void )weight;
+            for( const int spr : sprites ) {
+                const SDL_Surface *s =
+                spr >= 0 ? ts.get_vehicle_source_surface( static_cast<size_t>( spr ) )
+                : nullptr;
+                if( const std::optional<RGBColor> col = sample_surface_backdrop_color( s ) ) {
+                    ts.set_vehicle_floor_backdrop_color( *col );
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    for( const char *cand_id : floor_candidates ) {
+        const tile_type *tt = ts.find_tile_type( cand_id );
+        if( tt != nullptr && ( try_list( tt->fg ) || try_list( tt->bg ) ) ) {
+            break;
+        }
+    }
 }
 
 } // namespace
@@ -238,9 +490,20 @@ void tileset_cache::loader::create_textures_from_tile_atlas( const SDL_Surface_P
     const int chunk_cols = tile_atlas->w / sprite_width;
     std::vector<sprite_alpha_scan> opaque_scans( static_cast<size_t>( chunk_cols ) *
             ( tile_atlas->h / sprite_height ) );
+    const int atlas_cols = tile_atlas_width / sprite_width;
     for( const SDL_Rect rect : scan_range ) {
         opaque_scans[( rect.x / sprite_width ) + ( rect.y / sprite_height ) * chunk_cols] =
             compute_alpha_scan( scan_surf, rect );
+        if( vehicle_surface_indices_ != nullptr && vehicle_surface_sink_ != nullptr ) {
+            const point pos( offset + point( rect.x, rect.y ) );
+            const size_t index = this->offset + ( pos.x / sprite_width ) +
+                                 ( pos.y / sprite_height ) * atlas_cols;
+            if( vehicle_surface_indices_->count( index ) > 0 ) {
+                if( SDL_Surface_Ptr copy = copy_sprite_surface_rgba32( scan_surf, rect ) ) {
+                    ( *vehicle_surface_sink_ )[index] = std::move( copy );
+                }
+            }
+        }
     }
 
     using tiles_pixel_color_entry = std::tuple<std::vector<texture>*, std::string, bool>;
@@ -322,6 +585,11 @@ atlas_upload_interrupt tileset_cache::loader::upload_atlases( tileset &ts,
     std::vector<texture> cand_memory( plan.memory ? total : 0 );
     std::vector<texture> cand_silhouette( plan.silhouette ? total : 0 );
 
+    const std::unordered_set<size_t> vehicle_sprite_indices =
+        collect_vehicle_sprite_indices( ts.tile_ids, total );
+    std::unordered_map<size_t, SDL_Surface_Ptr> cand_vehicle_surfaces;
+    cand_vehicle_surfaces.reserve( vehicle_sprite_indices.size() );
+
     gpu_handle_graveyard candidate_graveyard;
     const atlas_replay_quarantine::gate abandon_gate = candidate_graveyard.current_gate();
     bool committed = false;
@@ -336,6 +604,8 @@ atlas_upload_interrupt tileset_cache::loader::upload_atlases( tileset &ts,
 
     loader uploader( ts, renderer, memory_map_mode, filter_fingerprint );
     uploader.bake_plan = plan;
+    uploader.vehicle_surface_indices_ = &vehicle_sprite_indices;
+    uploader.vehicle_surface_sink_ = &cand_vehicle_surfaces;
     tile_value_targets targets;
     targets.normal = &cand_normal;
     targets.shadow = &cand_shadow;
@@ -383,6 +653,12 @@ atlas_upload_interrupt tileset_cache::loader::upload_atlases( tileset &ts,
     ts.memory_tile_values = std::move( cand_memory );
     ts.silhouette_tile_values = std::move( cand_silhouette );
     ts.clear_tinted_tiles();
+    ts.clear_vehicle_caches();
+    for( auto &[idx, surf] : cand_vehicle_surfaces ) {
+        ts.cache_vehicle_source_surface( idx, std::move( surf ) );
+    }
+    detect_parasitic_vehicle_bg( ts, ts.tile_ids );
+    sample_vehicle_floor_backdrop( ts );
 
     ts.set_upload_generations( renderer_instance_generation, gpu_textures_generation );
     ts.set_memory_map_mode_at_upload( memory_map_mode );

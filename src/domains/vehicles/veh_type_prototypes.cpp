@@ -449,11 +449,20 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
         const vpart_info &vpi = vp.info();
         vp.direction = units::from_degrees( pt.direction );
 
-        // try variant, if variant invalid default to first one
+        // try variant, if variant invalid fall back to variant_default (never lexicographical map::begin)
         cata_assert( !vpi.variants.empty() );
         const auto variant_it = vpi.variants.find( pt.variant );
         if( variant_it == vpi.variants.end() ) {
-            vp.variant = vpi.variants.begin()->first;
+            if( vpi.variants.count( vpi.variant_default ) > 0 ) {
+                vp.variant = vpi.variant_default;
+            } else if( vpi.first_loaded_variant &&
+                       vpi.variants.count( *vpi.first_loaded_variant ) > 0 ) {
+                vp.variant = *vpi.first_loaded_variant;
+            } else if( vpi.variants.count( "" ) > 0 ) {
+                vp.variant = "";
+            } else {
+                vp.variant = vpi.variants.begin()->first;
+            }
             if( !pt.variant.empty() ) { // only debugmsg if trying to select non-default variant
                 debugmsg( "veh prototype '%s' uses invalid variant '%s' for "
                           "part '%s' defaulting to '%s'",

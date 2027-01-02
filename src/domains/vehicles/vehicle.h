@@ -72,6 +72,12 @@ struct islot_comestible;
 struct itype;
 template <typename E> struct enum_traits;
 class item_location;
+
+namespace ccb::domains::vehicles::render_plan
+{
+struct vehicle_render_plan;
+} // namespace ccb::domains::vehicles::render_plan
+
 class vehicle
 {
         friend struct vehicle_ui;
@@ -246,6 +252,7 @@ class vehicle
         bool has_fluid_tanks = false; // NOLINT(cata-serialize)
         bool has_multi_z_parts = false; // NOLINT(cata-serialize)
         std::uint64_t map_cache_revision = 0; // NOLINT(cata-serialize)
+        std::uint64_t render_revision = 1; // NOLINT(cata-serialize)
         unsigned char vehicle_noise = 0;
 
         void set_value( const std::string &key, diag_value value );
@@ -283,6 +290,9 @@ class vehicle
         void suspend_refresh();
         void enable_refresh();
         void refresh( bool remove_fakes = true );
+        void bump_render_revision();
+        std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan>
+        get_render_plan() const;
         void refresh_active_item_cache();
         safe_reference<vehicle> get_safe_reference();
         void set_hp( vehicle_part &pt, int qty, bool keep_degradation, int new_degradation = -1 );
@@ -594,6 +604,10 @@ class vehicle
         }
     private:
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
+        mutable std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan>
+        cached_render_plan_; // NOLINT(cata-serialize)
+        mutable std::uint64_t cached_render_plan_fingerprint_ = 0; // NOLINT(cata-serialize)
+        mutable std::uint64_t cached_render_plan_seq_ = 0; // NOLINT(cata-serialize)
 };
 
 #include "domains/vehicles/vehicle_remove_part_handler.h"

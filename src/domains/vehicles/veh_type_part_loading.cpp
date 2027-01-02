@@ -107,6 +107,34 @@ void load_vpart_sub_size( const JsonObject &jo, point &sub_size )
     sub_size.y = std::max( 1, sarr.get_int( 1 ) );
 }
 
+void load_vpart_paint_channel( const JsonObject &jo, vpart_paint_channel &channel )
+{
+    if( !jo.has_string( "paint_channel" ) ) {
+        return;
+    }
+    const std::string str = jo.get_string( "paint_channel" );
+    if( str == "auto_detect" || str == "auto" ) {
+        channel = vpart_paint_channel::auto_detect;
+    } else if( str == "none" ) {
+        channel = vpart_paint_channel::none;
+    } else if( str == "body_primary" ) {
+        channel = vpart_paint_channel::body_primary;
+    } else if( str == "body_secondary" ) {
+        channel = vpart_paint_channel::body_secondary;
+    } else if( str == "trim" ) {
+        channel = vpart_paint_channel::trim;
+    } else if( str == "interior" ) {
+        channel = vpart_paint_channel::interior;
+    } else if( str == "wood" ) {
+        channel = vpart_paint_channel::wood;
+    } else if( str == "canvas" ) {
+        channel = vpart_paint_channel::canvas;
+    } else {
+        jo.throw_error_at( "paint_channel",
+                           string_format( "unknown vehicle part paint_channel '%s'", str ) );
+    }
+}
+
 void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_loaded )
 {
     if( vpi.has_flag( "ENGINE" ) ) {
@@ -193,14 +221,20 @@ void vpart_info::load_variants_and_tools( const JsonObject &jo )
 {
     if( jo.has_array( "variants" ) ) {
         variants.clear();
+        variant_default.clear();
+        first_loaded_variant.reset();
         for( const JsonObject jo_variant : jo.get_array( "variants" ) ) {
             vpart_variant v;
             v.load( jo_variant, true );
-            if( variant_default.empty() ) {
+            if( !first_loaded_variant ) {
+                first_loaded_variant = v.id;
                 variant_default = v.id;
             }
             variants[v.id] = v;
         }
+    }
+    if( jo.has_string( "variant_default" ) ) {
+        variant_default = jo.get_string( "variant_default" );
     }
 
     if( jo.has_array( "variants_bases" ) ) {
@@ -235,6 +269,7 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "durability", durability, 0 );
     optional( jo, was_loaded, "hardness", hardness, 0 );
     load_vpart_sub_size( jo, sub_size );
+    load_vpart_paint_channel( jo, paint_channel );
     optional( jo, was_loaded, "damage_modifier", dmg_mod, 100 );
     optional( jo, was_loaded, "energy_consumption", energy_consumption, 0_W );
     optional( jo, was_loaded, "power", power, 0_W );
@@ -404,6 +439,12 @@ void vpart_variant::load( const JsonObject &jo, bool was_loaded )
     };
     symbol_read( symbols, "symbols" );
     symbol_read( symbols_broken, "symbols_broken" );
+    if( jo.has_array( "sub_size" ) ) {
+        point variant_sz;
+        load_vpart_sub_size( jo, variant_sz );
+        sub_size = variant_sz;
+    }
+    optional( jo, was_loaded, "swap_axes", swap_axes, false );
 }
 
 const std::vector<vpart_category> &vpart_category::all()

@@ -51,6 +51,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_render_plan.h"
 #include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/north_america_elevation.h"
@@ -245,9 +246,11 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
     snap.header.player_vehicle_id = player_ovp ? vehicle_stable_id( player_ovp->vehicle() ) : 0;
     auto &next_vehicle_abs = producer.scratch_vehicle_abs;
     auto &next_vehicle_exact = producer.scratch_vehicle_exact;
+    auto &next_vehicle_face_deg = producer.scratch_vehicle_face_deg;
     auto &fringe_vparts = producer.scratch_fringe_vparts;
     next_vehicle_abs.clear();
     next_vehicle_exact.clear();
+    next_vehicle_face_deg.clear();
     fringe_vparts.clear();
     bool player_in_subtile_seat = false;
     for( const wrapped_vehicle &elem : here.get_vehicles() ) {
@@ -257,6 +260,9 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
         const vehicle &veh = *elem.v;
         const std::uint64_t vid = vehicle_stable_id( veh );
         const bool is_player_veh = ( vid == snap.header.player_vehicle_id );
+        const int player_seat_idx = veh.find_passenger_part( you );
+        const bool player_inside = player_seat_idx >= 0 ||
+                                   ( is_player_veh && snap.header.in_vehicle );
         const tripoint_abs_ms cur_abs = veh.pos_abs();
         if( veh.is_subtile() ) {
             const int layer = here.layer_for_z( cur_abs.z() );
@@ -267,33 +273,39 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
         }
         double exact_x = static_cast<double>( cur_abs.x() );
         double exact_y = static_cast<double>( cur_abs.y() );
+        const double face_deg = units::to_degrees( veh.face.dir() );
         if( veh.is_subtile() ) {
             const rl_vec2d origin_off = veh.coord_translate_exact(
                                             veh.pivot_rotation[0], veh.pivot_anchor[0],
                                             point_rel_ms::zero );
             exact_x = static_cast<double>( cur_abs.x() ) + origin_off.x;
             exact_y = static_cast<double>( cur_abs.y() ) + origin_off.y;
-            if( is_player_veh && you.mind().view_offset == tripoint_rel_ms::zero ) {
-                const int seat_idx = veh.find_passenger_part( you );
-                if( seat_idx >= 0 ) {
-                    const vehicle_part &seat = veh.part( seat_idx );
-                    snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
-                    snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
-                    player_in_subtile_seat = true;
-                }
+            if( is_player_veh && you.mind().view_offset == tripoint_rel_ms::zero &&
+                player_seat_idx >= 0 ) {
+                const vehicle_part &seat = veh.part( player_seat_idx );
+                snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
+                snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
+                player_in_subtile_seat = true;
             }
         }
         const auto prev_it = producer.prev_vehicle_abs.find( vid );
         const auto prev_ex_it = producer.prev_vehicle_exact.find( vid );
+        const auto prev_face_it = producer.prev_vehicle_face_deg.find( vid );
         const tripoint_abs_ms prev_abs = prev_it != producer.prev_vehicle_abs.end() ? prev_it->second :
                                          cur_abs;
         const std::pair<double, double> prev_ex = prev_ex_it != producer.prev_vehicle_exact.end()
                 ? prev_ex_it->second : std::make_pair( exact_x, exact_y );
+        const double prev_face_deg = prev_face_it != producer.prev_vehicle_face_deg.end()
+                                     ? prev_face_it->second : face_deg;
+        const std::shared_ptr<const ccb::domains::vehicles::render_plan::vehicle_render_plan> plan =
+            veh.get_render_plan();
         next_vehicle_abs.emplace( vid, cur_abs );
         next_vehicle_exact.emplace( vid, std::make_pair( exact_x, exact_y ) );
+        next_vehicle_face_deg.emplace( vid, face_deg );
         snap.vehicles.emplace( vid, render_vehicle_entry{
             vid, cur_abs, prev_abs, exact_x, exact_y, prev_ex.first, prev_ex.second,
-            is_player_veh, veh.is_subtile()
+            face_deg, prev_face_deg, plan ? plan->revision : veh.render_revision, plan,
+            is_player_veh, player_inside, veh.is_subtile()
         } );
     }
     if( !player_in_subtile_seat && !snap.header.in_vehicle &&
@@ -310,6 +322,7 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
     }
     producer.prev_vehicle_abs.swap( next_vehicle_abs );
     producer.prev_vehicle_exact.swap( next_vehicle_exact );
+    producer.prev_vehicle_face_deg.swap( next_vehicle_face_deg );
     return subtile_z_mask;
 }
 

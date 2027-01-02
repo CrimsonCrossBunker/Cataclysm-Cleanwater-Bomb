@@ -23,11 +23,13 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/systems/math_defines.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vehicle_part_sprite.h"
+#include "domains/vehicles/vehicle_render_plan.h"
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -37,32 +39,39 @@
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/sprite_geometry.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
+#include "legacy_frontends/sdl/vehicle_compositor.h"
 
 namespace
 {
 
-const vpart_location_id vpart_location_center( "center" );
+template<typename PredFn>
+std::optional<std::string> find_vpart_variant_match(
+    const std::string &prefix_id, const std::string &variant, PredFn pred )
+{
+    std::string chunk = variant;
+    while( !chunk.empty() ) {
+        std::string id = prefix_id + "_" + chunk;
+        if( pred( id ) ) {
+            return id;
+        }
+        const size_t underscore = chunk.rfind( '_' );
+        if( underscore == std::string::npos ) {
+            break;
+        }
+        chunk.erase( underscore );
+    }
+    return pred( prefix_id ) ? std::optional<std::string>( prefix_id ) : std::nullopt;
+}
 
 const tile_type *find_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
         const std::string &variant )
 {
-    if( !variant.empty() ) {
-        std::string chunk = variant;
-        while( !chunk.empty() ) {
-            std::string id = prefix_id;
-            id += '_';
-            id += chunk;
-            if( const tile_type *tt = ts.find_tile_type( id ) ) {
-                return tt;
-            }
-            const size_t underscore = chunk.rfind( '_' );
-            if( underscore == std::string::npos ) {
-                break;
-            }
-            chunk.erase( underscore );
-        }
-    }
-    return ts.find_tile_type( prefix_id );
+    const tile_type *found = nullptr;
+    find_vpart_variant_match( prefix_id, variant, [&]( const std::string & id ) {
+        found = ts.find_tile_type( id );
+        return found != nullptr;
+    } );
+    return found;
 }
 
 bool has_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
@@ -74,26 +83,67 @@ bool has_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
 std::optional<std::string> find_direct_vpart_subtile( const tileset &ts,
         const std::string &prefix_id, const std::string &variant, const std::string &subtile_name )
 {
-    const auto matches = [&ts, &subtile_name]( const std::string & id ) {
+    return find_vpart_variant_match( prefix_id, variant, [&]( const std::string & id ) {
         const tile_type *tt = ts.find_tile_type( id );
-        return tt && std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(),
-                                subtile_name ) != tt->available_subtiles.end();
+        return tt != nullptr &&
+               std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(),
+                          subtile_name ) != tt->available_subtiles.end();
+    } );
+}
+
+// 4-bit cardinal neighbor mask (front/right/rear/left) -> {subtile_idx, rot_turns}.
+std::pair<int, int> map_roof_neighbor_mask_to_subtile( const std::uint8_t mask )
+{
+    static constexpr std::array<std::pair<int, int>, 16> table = {{
+            { 5, 0 }, { 4, 2 }, { 4, 3 }, { 1, 3 },
+            { 4, 0 }, { 2, 0 }, { 1, 0 }, { 3, 3 },
+            { 4, 1 }, { 1, 2 }, { 2, 1 }, { 3, 2 },
+            { 1, 1 }, { 3, 1 }, { 3, 0 }, { 0, 0 }
+        }
     };
-    std::string chunk = variant;
-    while( !chunk.empty() ) {
-        std::string id = prefix_id;
-        id += '_';
-        id += chunk;
-        if( matches( id ) ) {
-            return id;
-        }
-        const size_t underscore = chunk.rfind( '_' );
-        if( underscore == std::string::npos ) {
-            break;
-        }
-        chunk.erase( underscore );
+    return table[mask & 0x0Fu];
+}
+
+bool try_resolve_roof_autotile( const tileset &ts, const std::string &tile_id,
+                                const std::string &variant, const vehicle_part_sprite &entry,
+                                int &subtile_out, int &rot_offset_out )
+{
+    if( !entry.is_roof || entry.subtile != 0 ) {
+        return false;
     }
-    return matches( prefix_id ) ? std::optional<std::string>( prefix_id ) : std::nullopt;
+    const tile_type *tt = find_direct_vpart_tile( ts, tile_id, variant );
+    if( !tt || !tt->multitile ) {
+        return false;
+    }
+    const auto [sub_idx, rot_turns] = map_roof_neighbor_mask_to_subtile( entry.roof_neighbor_mask );
+    if( sub_idx < 0 || sub_idx >= static_cast<int>( tile_lookup_frame::subtile_keys.size() ) ) {
+        return false;
+    }
+    const std::string &key = tile_lookup_frame::subtile_keys[sub_idx];
+    if( std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(), key ) ==
+        tt->available_subtiles.end() ) {
+        return false;
+    }
+    subtile_out = sub_idx;
+    rot_offset_out = rot_turns;
+    return true;
+}
+
+bool symmetric_vpart_less( const int z_a, const vehicle_part_sprite &a,
+                           const int z_b, const vehicle_part_sprite &b )
+{
+    if( z_a != z_b ) {
+        return z_a < z_b;
+    }
+    if( std::abs( a.sort_y - b.sort_y ) > 1e-4f ) {
+        return a.sort_y < b.sort_y;
+    }
+    const int abs_ay = std::abs( a.local_mount_y );
+    const int abs_by = std::abs( b.local_mount_y );
+    if( abs_ay != abs_by ) {
+        return abs_ay < abs_by;
+    }
+    return a.local_mount_x > b.local_mount_x;
 }
 
 struct deferred_subtile_item {
@@ -106,10 +156,7 @@ void sort_deferred_subtile_items( std::vector<deferred_subtile_item> &items )
 {
     std::stable_sort( items.begin(), items.end(),
     []( const deferred_subtile_item & a, const deferred_subtile_item & b ) {
-        if( a.z_order != b.z_order ) {
-            return a.z_order < b.z_order;
-        }
-        return a.entry->sort_y < b.entry->sort_y;
+        return symmetric_vpart_less( a.z_order, *a.entry, b.z_order, *b.entry );
     } );
 }
 
@@ -124,8 +171,175 @@ void collect_subtile_z_entries(
         }
     }
     std::stable_sort( entries.begin(), entries.end(), []( const auto & a, const auto & b ) {
-        return a.first < b.first || ( a.first == b.first && a.second->sort_y < b.second->sort_y );
+        return symmetric_vpart_less( a.first, *a.second, b.first, *b.second );
     } );
+}
+
+SDL_FColor floor_backdrop_fcolor( const RGBColor &base, const lit_level ll )
+{
+    float scale = 1.0f;
+    float alpha = 235.0f / 255.0f;
+    if( ll == lit_level::MEMORIZED ) {
+        scale = 0.35f;
+        alpha = 180.0f / 255.0f;
+    } else if( ll == lit_level::LOW || ll == lit_level::DARK || ll == lit_level::BRIGHT_ONLY ) {
+        scale = 0.65f;
+        alpha = 220.0f / 255.0f;
+    }
+    return SDL_FColor{
+        ( base.r / 255.0f ) *scale, ( base.g / 255.0f ) *scale,
+        ( base.b / 255.0f ) *scale, alpha
+    };
+}
+
+point resolve_subtile_veh_smooth_offset(
+    const render_world_snapshot *const snap, const tile_render_info::sprite &cap,
+    const lit_level ll )
+{
+    if( ll == lit_level::MEMORIZED || !smooth_entities_enabled() ||
+        cap.vpart_vehicle_id == 0 || snap == nullptr ) {
+        return point::zero;
+    }
+    const render_vehicle_entry *const veh = snap->find_vehicle( cap.vpart_vehicle_id );
+    if( veh == nullptr ) {
+        return point::zero;
+    }
+    return smooth_vehicle_offset_px_exact(
+               veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+               veh->exact_x, veh->exact_y, veh->abs_pos.z(), veh->is_player_vehicle );
+}
+
+void render_stage1_floor_backdrops(
+    const SDL_Renderer_Ptr &renderer, const tileset &ts, const render_world_snapshot *const snap,
+    const std::vector<deferred_subtile_item> &non_roof_items, const int tile_width,
+    const int tile_height, const std::function<point( const point_bub_ms & )> &to_screen_fn,
+    const std::function<void()> &flush_shader_fn )
+{
+    constexpr int floor_max_z =
+        static_cast<int>( ccb::domains::vehicles::render_plan::render_layer::floor ) * 10 + 99;
+    const auto is_floor = []( const deferred_subtile_item & it ) {
+        return it.z_order <= floor_max_z &&
+               it.entry->scale_x >= 0.25f && it.entry->scale_y >= 0.25f;
+    };
+    if( std::none_of( non_roof_items.begin(), non_roof_items.end(), is_floor ) ) {
+        return;
+    }
+    flush_shader_fn();
+    SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
+    GetRenderDrawBlendMode( renderer, saved_blend );
+    on_out_of_scope restore_blend( [&renderer, saved_blend]() {
+        SetRenderDrawBlendMode( renderer, saved_blend );
+    } );
+    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+    const RGBColor backdrop = ts.get_vehicle_floor_backdrop_color();
+    static constexpr std::array<int, 6> quad_indices = { 0, 1, 2, 0, 2, 3 };
+    const int base_tw = std::max( 1, ts.get_tile_width() );
+
+    for( const deferred_subtile_item &it : non_roof_items ) {
+        if( !is_floor( it ) ) {
+            continue;
+        }
+        const tripoint_bub_ms &pos = it.src->tile->view.pos;
+        const auto &cap = std::get<tile_render_info::sprite>( it.src->tile->var );
+        const point screen_tl = to_screen_fn( pos.xy() ) +
+                                resolve_subtile_veh_smooth_offset( snap, cap, it.src->ll );
+        const float cx = screen_tl.x + ( 0.5f + it.entry->offset_x ) * tile_width;
+        const float cy = screen_tl.y + ( 0.5f + it.entry->offset_y ) * tile_height -
+                         static_cast<float>( it.src->height_3d ) * tile_width / base_tw;
+        const float hw = 0.5f * it.entry->scale_x * tile_width;
+        const float hh = 0.5f * it.entry->scale_y * tile_height;
+        const double rad = it.entry->exact_angle_deg * M_PI / 180.0;
+        const float cs = static_cast<float>( std::cos( rad ) );
+        const float sn = static_cast<float>( std::sin( rad ) );
+        const SDL_FColor col = floor_backdrop_fcolor( backdrop, it.src->ll );
+        const auto mk = [&]( const float lx, const float ly ) -> SDL_Vertex {
+            return { { cx + lx *cs - ly * sn, cy + lx *sn + ly * cs }, col, { 0.0f, 0.0f } };
+        };
+        const std::array<SDL_Vertex, 4> verts = {
+            mk( -hw, -hh ), mk( hw, -hh ), mk( hw, hh ), mk( -hw, hh )
+        };
+        RenderGeometry( renderer, nullptr, verts.data(), 4, quad_indices.data(), 6 );
+    }
+}
+
+bool should_keep_dynamic_when_composited(
+    const tileset *const ts, const vehicle_part_sprite &entry,
+    const std::optional<std::pair<std::string, std::string>> &tile_pair )
+{
+    if( entry.subtile == open_ || ( entry.id.is_valid() && entry.id->has_flag( "TURRET" ) ) ) {
+        return true;
+    }
+    if( ts != nullptr && tile_pair.has_value() ) {
+        const tile_type *tt = find_direct_vpart_tile( *ts, tile_pair->first, tile_pair->second );
+        return tt != nullptr && tt->animated;
+    }
+    return false;
+}
+
+struct subtile_flush_buckets {
+    std::vector<deferred_subtile_item> non_roof;
+    std::vector<deferred_subtile_item> roof;
+    std::vector<std::pair<const deferred_subtile_tile *, const vehicle_part_sprite *>>
+            composited_extras;
+};
+
+using subtile_tile_resolver_fn =
+    std::function<std::optional<std::pair<std::string, std::string>>(
+        const vehicle_part_sprite & )>;
+
+subtile_flush_buckets collect_deferred_subtile_buckets(
+    const std::vector<deferred_subtile_tile> &deferred_tiles,
+    const render_world_snapshot *const snap, const vehicle_compositor *const compositor,
+    const tileset *const ts, const bool has_composited_z,
+    const subtile_tile_resolver_fn &resolve_tile_fn,
+    const std::function<int( const vehicle_part_sprite & )> &z_order_fn )
+{
+    subtile_flush_buckets out;
+    for( const deferred_subtile_tile &dt : deferred_tiles ) {
+        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( dt.tile->var );
+        bool tile_composited = false;
+        if( has_composited_z && dt.ll != lit_level::MEMORIZED && cap.vpart_vehicle_id != 0 ) {
+            const render_vehicle_entry *const veh = snap->find_vehicle( cap.vpart_vehicle_id );
+            tile_composited = veh != nullptr &&
+                              compositor->has_cached_vehicle(
+                                  cap.vpart_vehicle_id, dt.tile->view.pos.z() - veh->abs_pos.z() );
+        }
+        for( const vehicle_part_sprite &entry : cap.subtile_vparts ) {
+            if( tile_composited &&
+                !should_keep_dynamic_when_composited( ts, entry, resolve_tile_fn( entry ) ) ) {
+                const bool show_cargo = entry.has_cargo && dt.ll != lit_level::MEMORIZED;
+                if( show_cargo || !entry.carried_furn.empty() ) {
+                    out.composited_extras.emplace_back( &dt, &entry );
+                }
+                continue;
+            }
+            ( entry.is_roof ? out.roof : out.non_roof ).push_back(
+            { &dt, &entry, z_order_fn( entry ) } );
+        }
+    }
+    sort_deferred_subtile_items( out.non_roof );
+    sort_deferred_subtile_items( out.roof );
+    return out;
+}
+
+void for_each_z_grouped_pass(
+    const std::vector<deferred_subtile_item> &items,
+    const std::function<void( const deferred_subtile_item &, subtile_vpart_pass )> &draw_fn )
+{
+    for( size_t first = 0; first < items.size(); ) {
+        size_t last = first + 1;
+        while( last < items.size() && items[last].z_order == items[first].z_order ) {
+            ++last;
+        }
+        for( const subtile_vpart_pass pass : {
+                 subtile_vpart_pass::background, subtile_vpart_pass::foreground
+             } ) {
+            for( size_t i = first; i < last; ++i ) {
+                draw_fn( items[i], pass );
+            }
+        }
+        first = last;
+    }
 }
 
 } // namespace
@@ -224,20 +438,19 @@ std::optional<std::pair<std::string, std::string>> cata_tiles::resolve_subtile_v
 
 int cata_tiles::subtile_vpart_z_order( const vehicle_part_sprite &entry ) const
 {
-    int z_order = entry.z_order * 10;
+    int z_order = entry.render_layer_z;
+    if( z_order == 0 ) {
+        if( entry.id.is_valid() ) {
+            namespace rp = ccb::domains::vehicles::render_plan;
+            const vpart_info &info = entry.id.obj();
+            const rp::render_layer layer = rp::classify_part_layer( info );
+            z_order = static_cast<int>( layer ) * 10 + rp::compute_part_sub_priority( info, layer );
+        } else {
+            z_order = entry.z_order * 10;
+        }
+    }
     if( !entry.id.is_valid() ) {
         return z_order;
-    }
-    const vpart_info &info = entry.id.obj();
-    if( info.has_flag( VPFLAG_LIGHT ) ) {
-        z_order = std::max( z_order, vpart_location_center->z_order * 10 ) + 4;
-    } else if( info.has_flag( "ENGINE_HOOD" ) ) {
-        ++z_order;
-    } else if( info.has_flag( VPFLAG_OPENABLE ) && info.has_flag( VPFLAG_OBSTACLE ) ) {
-        z_order += 2;
-    } else if( info.has_flag( "HALF_BOARD" ) || info.has_flag( "FULL_BOARD" ) ||
-               info.has_flag( VPFLAG_WINDOW ) ) {
-        z_order += 3;
     }
     const auto tile = resolve_subtile_vpart_tile( entry );
     if( !tile ) {
@@ -248,10 +461,16 @@ int cata_tiles::subtile_vpart_z_order( const vehicle_part_sprite &entry ) const
     if( !resolved ) {
         return z_order;
     }
-    if( entry.subtile >= 0 &&
-        entry.subtile < static_cast<int>( tile_lookup_frame::subtile_keys.size() ) &&
+    int effective_subtile = entry.subtile;
+    int unused_rot = 0;
+    if( tileset_ptr ) {
+        try_resolve_roof_autotile( *tileset_ptr, tile->first, tile->second, entry,
+                                   effective_subtile, unused_rot );
+    }
+    if( effective_subtile >= 0 &&
+        effective_subtile < static_cast<int>( tile_lookup_frame::subtile_keys.size() ) &&
         resolved->tile().multitile ) {
-        const std::string &state = tile_lookup_frame::subtile_keys[entry.subtile];
+        const std::string &state = tile_lookup_frame::subtile_keys[effective_subtile];
         const std::vector<std::string> &states = resolved->tile().available_subtiles;
         if( std::find( states.begin(), states.end(), state ) != states.end() ) {
             const std::optional<tile_lookup_res> child = find_tile_looks_like(
@@ -272,6 +491,19 @@ bool cata_tiles::draw_subtile_vpart_entry(
     if( !tile ) {
         return false;
     }
+    int effective_subtile = entry.subtile;
+    int roof_rot_offset = 0;
+    if( tileset_ptr ) {
+        try_resolve_roof_autotile( *tileset_ptr, tile->first, tile->second, entry,
+                                   effective_subtile, roof_rot_offset );
+    }
+    if( pass == subtile_vpart_pass::background && tileset_ptr ) {
+        const tile_type *direct_tt =
+            find_direct_vpart_tile( *tileset_ptr, tile->first, tile->second );
+        if( direct_tt && direct_tt->suppress_parasitic_bg ) {
+            return false;
+        }
+    }
     const int tw = tileset_ptr->get_tile_width();
     const int th = tileset_ptr->get_tile_height();
     int local_height = height_3d;
@@ -283,14 +515,16 @@ bool cata_tiles::draw_subtile_vpart_entry(
     restore_on_out_of_scope restore_pass( pending_subtile_vpart_pass_ );
     pending_subtile_vpart_pass_ = pass;
     pending_part_tint_ = entry.tint;
-    pending_part_exact_angle_deg_ = entry.exact_angle_deg;
+    pending_part_exact_angle_deg_ =
+        entry.exact_angle_deg + static_cast<double>( roof_rot_offset ) * 90.0;
     pending_part_offset_ = point( static_cast<int>( std::lround( entry.offset_x * tw ) ),
                                   static_cast<int>( std::lround( entry.offset_y * th ) ) );
     pending_part_scale_x_ = entry.scale_x;
     pending_part_scale_y_ = entry.scale_y;
+    const int effective_rotation = ( ( entry.rotation + roof_rot_offset ) % 4 + 4 ) % 4;
     const bool ret = draw_from_id_string(
                          tile->first, TILE_CATEGORY::VEHICLE_PART, empty_string, p,
-                         entry.subtile, entry.rotation, ll, nv_goggles_activated,
+                         effective_subtile, effective_rotation, ll, nv_goggles_activated,
                          local_height, 0, tile->second );
     if( ret && pass != subtile_vpart_pass::background ) {
         pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
@@ -350,31 +584,14 @@ bool cata_tiles::draw_subtile_vparts_in_tile(
     return drew_any;
 }
 
-namespace
-{
-
-point resolve_deferred_subtile_veh_offset( const render_world_snapshot *const snap,
-        const tile_render_info::sprite &cap, const lit_level ll )
-{
-    if( ll == lit_level::MEMORIZED || !smooth_entities_enabled() ||
-        cap.vpart_vehicle_id == 0 || snap == nullptr ) {
-        return point::zero;
-    }
-    const render_vehicle_entry *const veh = snap->find_vehicle( cap.vpart_vehicle_id );
-    if( veh == nullptr ) {
-        return point::zero;
-    }
-    return smooth_vehicle_offset_px_exact(
-               veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
-               veh->exact_x, veh->exact_y, veh->abs_pos.z(), veh->is_player_vehicle );
-}
-
-} // namespace
-
-void cata_tiles::flush_subtile_pass_for_z()
+void cata_tiles::flush_subtile_pass_for_z( const int cur_zlevel, const int center_z )
 {
     m_deferring_subtile_pass = false;
-    if( m_deferred_subtile_tiles.empty() && m_deferred_subtile_critters.empty() ) {
+    const bool has_composited_z =
+        active_snapshot_ != nullptr && m_vehicle_compositor != nullptr &&
+        m_vehicle_compositor->has_any_cached_for_z( *active_snapshot_, cur_zlevel );
+    if( m_deferred_subtile_tiles.empty() && m_deferred_subtile_critters.empty() &&
+        !has_composited_z ) {
         return;
     }
     const bool prev_collecting_glide = m_collecting_glide_critters;
@@ -382,60 +599,72 @@ void cata_tiles::flush_subtile_pass_for_z()
     m_cur_bounds = nullptr;
     m_cur_tint_sprites = nullptr;
     m_cur_tint = nullptr;
-    std::vector<deferred_subtile_item> non_roof_items;
-    std::vector<deferred_subtile_item> roof_items;
-    for( const deferred_subtile_tile &dt : m_deferred_subtile_tiles ) {
-        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( dt.tile->var );
-        for( const vehicle_part_sprite &entry : cap.subtile_vparts ) {
-            ( entry.is_roof ? roof_items : non_roof_items ).push_back(
-            { &dt, &entry, subtile_vpart_z_order( entry ) } );
-        }
-    }
-    sort_deferred_subtile_items( non_roof_items );
-    sort_deferred_subtile_items( roof_items );
+
+    const subtile_flush_buckets buckets = collect_deferred_subtile_buckets(
+            m_deferred_subtile_tiles, active_snapshot_, m_vehicle_compositor.get(),
+            tileset_ptr.get(), has_composited_z,
+    [this]( const vehicle_part_sprite & e ) {
+        return resolve_subtile_vpart_tile( e );
+    },
+    [this]( const vehicle_part_sprite & e ) {
+        return subtile_vpart_z_order( e );
+    } );
 
     std::map<tripoint_bub_ms, int> subtile_heights;
-    const auto draw_single_item = [&]( const deferred_subtile_item & it,
-    const subtile_vpart_pass pass, const bool roof ) {
-        m_cur_tile = it.src->tile;
-        const tripoint_bub_ms &pos = it.src->tile->view.pos;
-        const tile_render_info::sprite &cap =
-            std::get<tile_render_info::sprite>( it.src->tile->var );
-        int h3d = it.src->height_3d;
-        if( roof ) {
-            if( const auto hit = subtile_heights.find( pos ); hit != subtile_heights.end() ) {
-                h3d = std::max( h3d, hit->second );
-            }
-        }
-        restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
-        m_entity_draw_offset +=
-            resolve_deferred_subtile_veh_offset( active_snapshot_, cap, it.src->ll );
-        if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
-            !roof && pass == subtile_vpart_pass::foreground ) {
-            auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
-            if( !inserted ) {
-                iter->second = std::max( iter->second, h3d );
-            }
-        }
-    };
-    const auto draw_vpart_layers = [&]( const std::vector<deferred_subtile_item> &items,
-    const bool roof ) {
-        for( size_t first = 0; first < items.size(); ) {
-            size_t last = first + 1;
-            while( last < items.size() && items[last].z_order == items[first].z_order ) {
-                ++last;
-            }
-            for( const subtile_vpart_pass pass : {
-                     subtile_vpart_pass::background, subtile_vpart_pass::foreground
-                 } ) {
-                for( size_t i = first; i < last; ++i ) {
-                    draw_single_item( items[i], pass, roof );
+    const auto draw_vpart_layers = [this, &subtile_heights](
+    const std::vector<deferred_subtile_item> &items, const bool roof ) {
+        for_each_z_grouped_pass( items, [&]( const deferred_subtile_item & it,
+        const subtile_vpart_pass pass ) {
+            m_cur_tile = it.src->tile;
+            const tripoint_bub_ms &pos = it.src->tile->view.pos;
+            const auto &cap = std::get<tile_render_info::sprite>( it.src->tile->var );
+            const auto hit = subtile_heights.find( pos );
+            int h3d = ( roof && hit != subtile_heights.end() )
+                      ? std::max( it.src->height_3d, hit->second ) : it.src->height_3d;
+            restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
+            m_entity_draw_offset +=
+                resolve_subtile_veh_smooth_offset( active_snapshot_, cap, it.src->ll );
+            if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
+                !roof && pass == subtile_vpart_pass::foreground ) {
+                auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
+                if( !inserted ) {
+                    iter->second = std::max( iter->second, h3d );
                 }
             }
-            first = last;
-        }
+        } );
     };
-    draw_vpart_layers( non_roof_items, false );
+
+    if( !is_isometric() && tileset_ptr && !buckets.non_roof.empty() ) {
+        render_stage1_floor_backdrops( renderer, *tileset_ptr, active_snapshot_, buckets.non_roof,
+                                       tile_width, tile_height,
+        [this]( const point_bub_ms & xy ) {
+            return player_to_screen( xy );
+        },
+        [this]() {
+            flush_sprite_shader_for_untextured_draw();
+        } );
+    }
+    namespace rp = ccb::domains::vehicles::render_plan;
+    if( has_composited_z ) {
+        draw_composited_vehicles_bucket_for_z(
+            *active_snapshot_, cur_zlevel, center_z, rp::composite_bucket::hull_interior, false );
+    }
+    draw_vpart_layers( buckets.non_roof, false );
+    for( const auto &[dt, entry] : buckets.composited_extras ) {
+        m_cur_tile = dt->tile;
+        const tripoint_bub_ms &pos = dt->tile->view.pos;
+        const tile_render_info::sprite &cap = std::get<tile_render_info::sprite>( dt->tile->var );
+        int h3d = dt->height_3d;
+        restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
+        m_entity_draw_offset += resolve_subtile_veh_smooth_offset( active_snapshot_, cap, dt->ll );
+        if( entry->has_cargo && dt->ll != lit_level::MEMORIZED ) {
+            draw_item_highlight( pos, h3d );
+        }
+        if( !entry->carried_furn.empty() ) {
+            draw_from_id_string( entry->carried_furn, TILE_CATEGORY::FURNITURE, empty_string, pos,
+                                 0, angle_to_dir4( 0_degrees ), dt->ll, nv_goggles_activated, h3d );
+        }
+    }
     std::stable_sort( m_deferred_subtile_critters.begin(), m_deferred_subtile_critters.end(),
     []( const deferred_subtile_critter & a, const deferred_subtile_critter & b ) {
         return a.sort_y < b.sort_y;
@@ -448,7 +677,15 @@ void cata_tiles::flush_subtile_pass_for_z()
             draw_critter_at( c.pos, c.ll, h3d, c.invisible );
         }
     }
-    draw_vpart_layers( roof_items, true );
+    if( has_composited_z ) {
+        draw_composited_vehicles_bucket_for_z(
+            *active_snapshot_, cur_zlevel, center_z, rp::composite_bucket::canopy, false );
+    }
+    draw_vpart_layers( buckets.roof, true );
+    if( has_composited_z ) {
+        draw_composited_vehicles_bucket_for_z(
+            *active_snapshot_, cur_zlevel, center_z, rp::composite_bucket::hull_interior, true );
+    }
     m_cur_tile = nullptr;
     for( deferred_subtile_critter &c : m_deferred_subtile_critters ) {
         if( !c.inside_subtile ) {
@@ -466,10 +703,10 @@ void cata_tiles::apply_subtile_sprite_geometry(
 {
     geometry_input.anchor_to_tile_center = !is_isometric() &&
                                            pending_part_exact_angle_deg_.has_value();
-    if( !is_isometric() && pending_part_exact_angle_deg_ ) {
+    if( !is_isometric() && pending_part_exact_angle_deg_ && rotate_sprite ) {
         if( sprite_count <= 1 ) {
             geometry_input.exact_angle_deg = pending_part_exact_angle_deg_;
-        } else if( rotate_sprite ) {
+        } else {
             const double snapped = sprite_count == 2
                                    ? ( ( sprite_num % 2 ) == 1 ? 90.0 : 0.0 )
                                    : static_cast<double>( sprite_num ) * 90.0;
@@ -483,13 +720,35 @@ void cata_tiles::apply_subtile_sprite_geometry(
     }
     if( tile.subtile_scale &&
         ( pending_part_scale_x_ != 1.0f || pending_part_scale_y_ != 1.0f ) && !is_isometric() ) {
+        float sx = pending_part_scale_x_;
+        float sy = pending_part_scale_y_;
         if( sprite_count >= 2 && ( sprite_num % 2 ) == 1 ) {
-            geometry_input.scale_x = pending_part_scale_y_;
-            geometry_input.scale_y = pending_part_scale_x_;
-        } else {
-            geometry_input.scale_x = pending_part_scale_x_;
-            geometry_input.scale_y = pending_part_scale_y_;
+            std::swap( sx, sy );
         }
+        if( tile.spec_version < 2 && tileset_ptr ) {
+            const int base_tw = tileset_ptr->get_tile_width();
+            if( base_tw <= 16 ) {
+                const float min_scale = std::min( 1.0f, 6.0f / std::max( 1, base_tw ) );
+                sx = std::max( sx, min_scale );
+                sy = std::max( sy, min_scale );
+            } else if( geometry_input.sprite_size.x > 0 && geometry_input.sprite_size.y > 0 &&
+                       geometry_input.source_opaque_bounds.size.x > 0 &&
+                       geometry_input.source_opaque_bounds.size.y > 0 ) {
+                const point &opq_sz = geometry_input.source_opaque_bounds.size;
+                const float fill_x = static_cast<float>( opq_sz.x ) /
+                                     static_cast<float>( geometry_input.sprite_size.x );
+                const float fill_y = static_cast<float>( opq_sz.y ) /
+                                     static_cast<float>( geometry_input.sprite_size.y );
+                if( fill_x >= 0.40f && fill_x < 0.96f ) {
+                    sx *= std::min( 1.35f, 1.0f / fill_x );
+                }
+                if( fill_y >= 0.40f && fill_y < 0.96f ) {
+                    sy *= std::min( 1.35f, 1.0f / fill_y );
+                }
+            }
+        }
+        geometry_input.scale_x = sx;
+        geometry_input.scale_y = sy;
     }
 }
 

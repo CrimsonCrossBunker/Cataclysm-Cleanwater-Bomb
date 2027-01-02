@@ -88,6 +88,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_part_sprite.h"
+#include "domains/vehicles/vehicle_render_plan.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
@@ -119,7 +120,6 @@
 #include "domains/creatures/monster_weather_dormancy.h"
 
 static const ter_str_id ter_t_soil( "t_soil" );
-static const vpart_location_id vpart_location_on_roof( "on_roof" );
 
 namespace render3d
 {
@@ -2944,8 +2944,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             // centered on the tile. N/S frames keep their art
                             // inside the tile already, so they keep the 2D
                             // footprint unchanged
+                            namespace vrp = ccb::domains::vehicles::render_plan;
                             if( roof_covered && vdrew && !near_hide &&
-                                vd.id->location == vpart_location_on_roof ) {
+                                vrp::is_roof_layer( vrp::classify_part_layer( *vd.id ) ) ) {
                                 const float eq_oy = ( vrota & 1 ) ? 0.0f : oy;
                                 if( vl.bg_tex && count < MAX_DRAW_INSTANCES ) {
                                     push_decal( vl.bg.atlas, static_cast<float>( dx ) + ox,

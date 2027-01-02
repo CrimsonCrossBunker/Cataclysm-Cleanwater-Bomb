@@ -1,6 +1,7 @@
 #if defined(TILES)
 #include "legacy_frontends/sdl/tileset_loader.h"
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -23,12 +24,52 @@
 namespace
 {
 
+std::optional<int> offset_mask_fg( const std::optional<int> &raw_mask, const int sprite_id_offset )
+{
+    if( !raw_mask || *raw_mask < 0 ) {
+        return std::nullopt;
+    }
+    const int shifted = *raw_mask + sprite_id_offset;
+    return shifted >= 0 ? std::optional<int>( shifted ) : std::nullopt;
+}
+
+std::optional<int> read_json_mask_fg( const JsonObject &obj, const int sprite_id_offset )
+{
+    if( !obj.has_int( "mask_fg" ) ) {
+        return std::nullopt;
+    }
+    const int raw = obj.get_int( "mask_fg" );
+    if( raw < 0 ) {
+        return std::nullopt;
+    }
+    const int shifted = raw + sprite_id_offset;
+    return shifted >= 0 ? std::optional<int>( shifted ) : std::nullopt;
+}
+
+std::optional<std::array<int, 4>> read_json_nine_slice( const JsonObject &obj )
+{
+    if( !obj.has_array( "nine_slice" ) ) {
+        return std::nullopt;
+    }
+    std::array<int, 4> res{};
+    JsonArray arr = obj.get_array( "nine_slice" );
+    if( arr.size() != 4 ) {
+        obj.throw_error_at( "nine_slice", "nine_slice must contain exactly 4 integers" );
+    }
+    for( size_t i = 0; i < 4; ++i ) {
+        res[i] = arr.get_int( i );
+    }
+    return res;
+}
+
 template<typename LoadNativeTileFn>
 void populate_native_subtiles( const mod_tileset_tile_definition &entry, const std::string &id,
                                tile_type &tile, const point &sprite_offset,
                                const point &sprite_offset_retracted, const float sprite_pixelscale,
+                               const int atlas_spec_version, const int sprite_id_offset,
                                LoadNativeTileFn &&load_native_tile_fn )
 {
+    const std::optional<int> parent_mask_fg = offset_mask_fg( entry.mask_fg, sprite_id_offset );
     for( const mod_tileset_tile_definition &subentry : entry.additional_tiles ) {
         for( const std::string &subtile_id : subentry.ids ) {
             std::string id_with_parent = id;
@@ -38,9 +79,17 @@ void populate_native_subtiles( const mod_tileset_tile_definition &entry, const s
             subtile.offset = sprite_offset;
             subtile.offset_retracted = sprite_offset_retracted;
             subtile.pixelscale = sprite_pixelscale;
-            subtile.rotates = true;
+            subtile.rotates = subentry.rotates.value_or( true );
             subtile.subtile_scale = subentry.subtile_scale.value_or(
                                         entry.subtile_scale.value_or( true ) );
+            subtile.vehicle_z_order = subentry.vehicle_z_order.has_value()
+                                      ? subentry.vehicle_z_order : entry.vehicle_z_order;
+            subtile.spec_version = atlas_spec_version;
+            subtile.mask_fg = subentry.mask_fg.has_value()
+                              ? offset_mask_fg( subentry.mask_fg, sprite_id_offset )
+                              : parent_mask_fg;
+            subtile.nine_slice = subentry.nine_slice.has_value()
+                                 ? subentry.nine_slice : entry.nine_slice;
             subtile.height_3d = entry.height_3d;
             subtile.animated = subentry.animated;
             tile.available_subtiles.push_back( subtile_id );
@@ -53,7 +102,11 @@ void populate_mapping_subtiles( const JsonObject &entry, const std::string &t_id
                                 tile_type &curr_tile, const point &sprite_offset,
                                 const point &sprite_offset_retracted, const float sprite_pixelscale,
                                 const bool t_subtile_scale,
-                                const std::optional<int> &t_vehicle_z_order, const int t_h3d,
+                                const std::optional<int> &t_vehicle_z_order,
+                                const int atlas_spec_version, const int sprite_id_offset,
+                                const std::optional<int> &t_mask_fg,
+                                const std::optional<std::array<int, 4>> &t_nine_slice,
+                                const int t_h3d,
                                 LoadTileFn &&load_tile_fn )
 {
     for( const JsonObject subentry : entry.get_array( "additional_tiles" ) ) {
@@ -66,10 +119,15 @@ void populate_mapping_subtiles( const JsonObject &entry, const std::string &t_id
         curr_subtile.offset = sprite_offset;
         curr_subtile.offset_retracted = sprite_offset_retracted;
         curr_subtile.pixelscale = sprite_pixelscale;
-        curr_subtile.rotates = true;
+        curr_subtile.rotates = subentry.get_bool( "rotates", true );
         curr_subtile.subtile_scale = subentry.get_bool( "subtile_scale", t_subtile_scale );
         curr_subtile.vehicle_z_order = subentry.has_member( "vehicle_z_order" ) ?
                                        std::optional<int>( subentry.get_int( "vehicle_z_order" ) ) : t_vehicle_z_order;
+        curr_subtile.spec_version = atlas_spec_version;
+        curr_subtile.mask_fg = subentry.has_member( "mask_fg" ) ?
+                               read_json_mask_fg( subentry, sprite_id_offset ) : t_mask_fg;
+        curr_subtile.nine_slice = subentry.has_member( "nine_slice" ) ?
+                                  read_json_nine_slice( subentry ) : t_nine_slice;
         curr_subtile.height_3d = t_h3d;
         curr_subtile.animated = subentry.get_bool( "animated", false );
         curr_tile.available_subtiles.push_back( s_id );
@@ -155,11 +213,16 @@ void tileset_cache::loader::parse_native_mappings(
             tile.pixelscale = sprite_pixelscale;
             if( entry.multitile ) {
                 populate_native_subtiles( entry, id, tile, sprite_offset,
-                                          sprite_offset_retracted, sprite_pixelscale, load_fn );
+                                          sprite_offset_retracted, sprite_pixelscale,
+                                          atlas.spec_version, sprite_id_offset, load_fn );
             }
             tile.multitile = entry.multitile;
             tile.rotates = entry.rotates.value_or( entry.multitile );
             tile.subtile_scale = entry.subtile_scale.value_or( true );
+            tile.vehicle_z_order = entry.vehicle_z_order;
+            tile.spec_version = atlas.spec_version;
+            tile.mask_fg = offset_mask_fg( entry.mask_fg, sprite_id_offset );
+            tile.nine_slice = entry.nine_slice;
             tile.height_3d = entry.height_3d;
             tile.animated = entry.animated;
         }
@@ -231,7 +294,11 @@ void tileset_cache::loader::parse_native_atlases(
 
 void tileset_cache::loader::parse_mappings( const JsonObject &config )
 {
+    const int atlas_spec_version = config.get_int( "spec_version", 1 );
     if( !config.has_member( "tiles" ) ) {
+        if( atlas_spec_version >= 2 ) {
+            return;
+        }
         config.throw_error( "\"tiles\" section missing" );
     }
     const auto load_fn = [this]( const JsonObject & obj, const std::string & sid ) -> tile_type & {
@@ -258,11 +325,15 @@ void tileset_cache::loader::parse_mappings( const JsonObject &config )
             if( entry.has_member( "vehicle_z_order" ) ) {
                 t_vehicle_z_order = entry.get_int( "vehicle_z_order" );
             }
+            const std::optional<int> t_mask_fg = read_json_mask_fg( entry, sprite_id_offset );
+            const std::optional<std::array<int, 4>> t_nine_slice = read_json_nine_slice( entry );
             const int t_h3d = entry.get_int( "height_3d", 0 );
             if( t_multi ) {
                 populate_mapping_subtiles( entry, t_id, curr_tile, sprite_offset,
                                            sprite_offset_retracted, sprite_pixelscale,
-                                           t_subtile_scale, t_vehicle_z_order, t_h3d, load_fn );
+                                           t_subtile_scale, t_vehicle_z_order,
+                                           atlas_spec_version, sprite_id_offset,
+                                           t_mask_fg, t_nine_slice, t_h3d, load_fn );
             } else if( entry.has_array( "additional_tiles" ) ) {
                 try {
                     entry.throw_error( "Additional tiles defined, but 'multitile' is not true." );
@@ -275,6 +346,9 @@ void tileset_cache::loader::parse_mappings( const JsonObject &config )
             curr_tile.rotates = t_rota;
             curr_tile.subtile_scale = t_subtile_scale;
             curr_tile.vehicle_z_order = t_vehicle_z_order;
+            curr_tile.spec_version = atlas_spec_version;
+            curr_tile.mask_fg = t_mask_fg;
+            curr_tile.nine_slice = t_nine_slice;
             curr_tile.height_3d = t_h3d;
             curr_tile.animated = entry.get_bool( "animated", false );
         }

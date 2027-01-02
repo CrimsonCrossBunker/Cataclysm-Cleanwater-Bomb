@@ -28,7 +28,7 @@ register_entries {
     {
         id = "car_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Jet black", 10 },
                 { "Cataclysm Red", 10 },
                 { "Cataclysm Green", 10 },
@@ -51,7 +51,7 @@ register_entries {
     {
         id = "cargo_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
                 { "White aluminium", 8 },
                 { "Silver grey", 8 },
                 { "Grey aluminium", 8 },
@@ -63,7 +63,7 @@ register_entries {
     {
         id = "visibility_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
                 { "Capri Blue", 12 },
                 { "Cataclysm Red", 20 },
                 { "Orange brown", 4 },
@@ -78,7 +78,7 @@ register_entries {
     {
         id = "military_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Pine Green", 20 },
                 { "Brown grey", 10 },
                 { "Black grey", 10 },
@@ -91,7 +91,7 @@ register_entries {
     {
         id = "military_fighter",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "wing", "propeller", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" }, {
                 { "Telegrey 1", 20 },
                 { "Pastel turquoise", 10 },
                 { "Black grey", 10 },
@@ -104,7 +104,7 @@ register_entries {
     {
         id = "military_heli",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Cataclysm Green", 20 },
                 { "Black grey", 10 },
                 { "Pastel turquoise", 5 },
@@ -116,7 +116,7 @@ register_entries {
     {
         id = "military_boat",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Cataclysm Green", 20 },
                 { "Grey aluminium", 10 },
                 { "Black grey", 10 },
@@ -128,7 +128,7 @@ register_entries {
     {
         id = "police_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Black grey", 10 },
                 { "Silver grey", 10 },
                 { "Steel Blue", 5 },
@@ -139,7 +139,7 @@ register_entries {
     {
         id = "swat_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Black grey", 10 },
                 { "Steel Blue", 5 }
             } },
@@ -148,7 +148,7 @@ register_entries {
     {
         id = "construction_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Traffic Yellow", 10 },
                 { "Yellow Orange", 5 }
             } },
@@ -157,7 +157,7 @@ register_entries {
     {
         id = "farm_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Flame Red", 10 },
                 { "Pearl Green", 10 },
                 { "Traffic Blue", 2 },
@@ -169,7 +169,7 @@ register_entries {
     {
         id = "firetruck_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Flame Red", 20 },
                 { "White aluminium", 5 },
                 { "Broom Yellow", 5 },
@@ -180,7 +180,7 @@ register_entries {
     {
         id = "ems_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "White aluminium", 20 },
                 { "Flame Red", 10 },
                 { "Traffic Yellow", 1 }
@@ -190,7 +190,7 @@ register_entries {
     {
         id = "bus_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Traffic Yellow", 1 }
             } },
         },
@@ -198,7 +198,7 @@ register_entries {
     {
         id = "wienermobile_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Yellow Orange", 1 }
             } },
         },
@@ -206,7 +206,7 @@ register_entries {
     {
         id = "limo_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Black grey", 10 },
                 { "White aluminium", 10 },
                 { "Traffic Purple", 1 },
@@ -217,7 +217,7 @@ register_entries {
     {
         id = "sneaky_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Grey aluminium", 10 },
                 { "Black grey", 10 },
                 { "Traffic Purple", 5 }
@@ -227,7 +227,7 @@ register_entries {
     {
         id = "aircraft_standard",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "door", "roof", "trunk_flat", "hatch" }, {
                 { "Pigeon Blue", 10 },
                 { "Black grey", 5 },
                 { "Red Orange", 5 },
@@ -242,7 +242,7 @@ register_entries {
     {
         id = "aircraft_commercial",
         calls = {
-            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+            { "group", { "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "door", "roof", "trunk_flat", "hatch" }, {
                 { "White aluminium", 15 },
                 { "Gentian blue", 10 },
                 { "Red Orange", 10 },
@@ -255,7 +255,7 @@ register_entries {
     {
         id = "wooden_standard",
         calls = {
-            { "group", { "woodboard", "woodhalfboard", "boat_board", "raft_board", "wing_wood", "propeller_wood", "windshield", "wood box", "travois", "seat_wood", "wooden_aisle", "door_wood", "roof_wood" }, {
+            { "group", { "woodboard", "woodhalfboard", "boat_board", "raft_board", "wing_wood", "propeller_wood", "wood box", "travois", "seat_wood", "wooden_aisle", "door_wood", "roof_wood" }, {
                 { "Green beige", 5 },
                 { "Beige", 5 },
                 { "Brown beige", 5 },

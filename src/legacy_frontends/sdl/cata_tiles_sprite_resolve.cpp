@@ -294,13 +294,15 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
             out.fg_found = out.fg.has_value();
         }
     }
-    if( const std::vector<int> *bg = ttype.bg.pick( loc_rand ) ) {
-        out.bg_count = static_cast<int>( bg->size() );
-        if( !bg->empty() ) {
-            out.bg_index = bg->size() == 1 ? 0 : use_rota % static_cast<int>( bg->size() );
-            out.bg_sprite = ( *bg )[out.bg_index];
-            out.bg = make_texture_draw_data_3d( grade( ( *bg )[out.bg_index] ), &out.bg_owner );
-            out.bg_found = out.bg.has_value();
+    if( !ttype.suppress_parasitic_bg ) {
+        if( const std::vector<int> *bg = ttype.bg.pick( loc_rand ) ) {
+            out.bg_count = static_cast<int>( bg->size() );
+            if( !bg->empty() ) {
+                out.bg_index = bg->size() == 1 ? 0 : use_rota % static_cast<int>( bg->size() );
+                out.bg_sprite = ( *bg )[out.bg_index];
+                out.bg = make_texture_draw_data_3d( grade( ( *bg )[out.bg_index] ), &out.bg_owner );
+                out.bg_found = out.bg.has_value();
+            }
         }
     }
     return out.fg_found || out.bg_found;

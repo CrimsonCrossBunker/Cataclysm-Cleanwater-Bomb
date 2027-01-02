@@ -64,6 +64,8 @@ class tileset_cache::loader
         int B = 0;
 
         int tile_atlas_width = 0;
+        const std::unordered_set<size_t> *vehicle_surface_indices_ = nullptr;
+        std::unordered_map<size_t, SDL_Surface_Ptr> *vehicle_surface_sink_ = nullptr;
 
         // Wrap a freshly created atlas texture in a shared handle whose
         // deleter skips SDL_DestroyTexture while abandon_gate is set.

@@ -217,6 +217,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_price.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_rails.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_remove_part_handler.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_render_plan.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_selector.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_sleep.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_subtile.h" />
@@ -491,6 +492,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\tile_preparation.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\tile_tint.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\tileset_loader.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\vehicle_compositor.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\view_snapshot.h" />
     <ClInclude Include="..\src\legacy_frontends\talker_avatar.h" />
     <ClInclude Include="..\src\legacy_frontends\tileset_bridge.h" />
@@ -769,6 +771,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_racks_merge.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_rails.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_refresh.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_render_plan.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_shell_armor.cpp" />
@@ -1284,6 +1287,8 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\tileset_loader_atlas.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\tileset_loader_layers.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\tileset_loader_subtile.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\vehicle_compositor.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\vehicle_compositor_bake.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdltiles.cpp" />
     <ClCompile Include="..\src\legacy_frontends\ui_prompt_hook.cpp" />
     <ClCompile Include="..\src\legacy_frontends\uistate_serialization.cpp" />

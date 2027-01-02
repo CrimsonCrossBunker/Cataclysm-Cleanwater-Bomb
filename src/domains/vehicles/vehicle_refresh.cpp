@@ -436,5 +436,6 @@ void vehicle::refresh( const bool remove_fakes )
     if( map_cache_revision < UINT64_MAX ) {
         ++map_cache_revision;
     }
+    bump_render_revision();
     refresh_active_item_cache();
 }

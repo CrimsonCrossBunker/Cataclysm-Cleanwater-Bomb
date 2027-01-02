@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_MOD_TILESET_H
 #define CATA_SRC_MOD_TILESET_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -28,6 +29,9 @@ struct mod_tileset_tile_definition {
     std::optional<bool> subtile_scale;
     bool animated = false;
     int height_3d = 0;
+    std::optional<int> vehicle_z_order;
+    std::optional<int> mask_fg;
+    std::optional<std::array<int, 4>> nine_slice;
     std::vector<mod_tileset_tile_definition> additional_tiles;
 };
 
@@ -67,6 +71,7 @@ struct mod_tileset_state_modifier_group {
 
 struct mod_tileset_atlas_definition {
     std::string file;
+    int spec_version = 1;
     int sprite_width = 0;
     int sprite_height = 0;
     int sprite_offset_x = 0;

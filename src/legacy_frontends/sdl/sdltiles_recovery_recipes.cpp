@@ -60,11 +60,16 @@ void for_each_unique_tile_context( const std::function<void( cata_tiles & )> &fn
     }
 }
 
-void reset_context_minimaps()
+void reset_context_minimaps( const bool device_lost = false )
 {
-    for_each_unique_tile_context( []( cata_tiles & c ) {
+    for_each_unique_tile_context( [device_lost]( cata_tiles & c ) {
         c.reset_minimap();
         c.reset_character_preview();
+        if( device_lost ) {
+            c.abandon_vehicle_compositor();
+        } else {
+            c.reset_vehicle_compositor();
+        }
     } );
 }
 
@@ -501,7 +506,7 @@ recipe_result renderer_resource_coordinator::recipe_device_lost()
     if( check_pause_abort() ) {
         return { recipe_outcome::failure };
     }
-    reset_context_minimaps();
+    reset_context_minimaps( /*device_lost=*/true );
     if( check_pause_abort() ) {
         return { recipe_outcome::failure };
     }

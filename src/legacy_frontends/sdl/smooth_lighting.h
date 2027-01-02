@@ -232,6 +232,9 @@ struct lit_quad_params {
     bool flip_horizontal = false;
     bool flip_vertical = false;
     quarter_turn turn = quarter_turn::none;
+    // Arbitrary clockwise rotation in degrees about the screen box center;
+    // when non-zero, supersedes `turn`.
+    double angle_deg = 0.0;
     bool iso = false;
     float tile_width = 0.0f;
     float tile_height = 0.0f;

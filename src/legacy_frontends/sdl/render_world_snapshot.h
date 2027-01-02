@@ -300,10 +300,12 @@ struct render_world_snapshot_producer {
     std::unordered_map<std::uint64_t, std::pair<double, double>> prev_creature_subtile;
     std::unordered_map<std::uint64_t, std::pair<double, double>> prev_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_vehicle_abs;
+    std::unordered_map<std::uint64_t, double> prev_vehicle_face_deg;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_creature_abs;
     std::unordered_map<std::uint64_t, std::pair<double, double>> scratch_creature_subtile;
     std::unordered_map<std::uint64_t, std::pair<double, double>> scratch_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_vehicle_abs;
+    std::unordered_map<std::uint64_t, double> scratch_vehicle_face_deg;
     std::unordered_map<tripoint_bub_ms, fringe_vpart_ref> scratch_fringe_vparts;
     std::unordered_map<tripoint_abs_omt, snow_cover> scratch_snow_cache;
     std::array<smooth_lighting::layer_inputs, OVERMAP_LAYERS> cached_light_inputs;
@@ -331,10 +333,12 @@ struct render_world_snapshot_producer {
         prev_creature_subtile.clear();
         prev_vehicle_abs.clear();
         prev_vehicle_exact.clear();
+        prev_vehicle_face_deg.clear();
         scratch_creature_abs.clear();
         scratch_creature_subtile.clear();
         scratch_vehicle_abs.clear();
         scratch_vehicle_exact.clear();
+        scratch_vehicle_face_deg.clear();
         scratch_fringe_vparts.clear();
         scratch_snow_cache.clear();
         cached_light_settings = {};
