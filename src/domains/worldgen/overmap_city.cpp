@@ -490,6 +490,7 @@ void collect_atlas_district_lots(
     for( int y = std::max( start.y, 0 ); y < std::min( stop.y, OMAPY ); ++y ) {
         for( int x = std::max( start.x, 0 ); x < std::min( stop.x, OMAPX ); ++x ) {
             const tripoint_om_omt p( x, y, 0 );
+            const oter_id existing = om.ter( p );
             const point_abs_omt absolute = origin + p.xy().raw();
             const int development = north_america::urban_density( district, absolute );
             if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ||

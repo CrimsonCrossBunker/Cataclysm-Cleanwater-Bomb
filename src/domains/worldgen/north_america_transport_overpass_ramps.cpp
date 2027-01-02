@@ -191,7 +191,7 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
                  -1, 1
                  } ) {
             const double taper_station = access_station + along * 110.0;
-            if( taper_station < 0.0 || taper_station > smeta.a.length ) {
+            if( taper_station < 0.0 || taper_station > main_a.length ) {
                 continue;
             }
             const point nose_probe = center + point( std::lround( taper_station * main_a.east ),
