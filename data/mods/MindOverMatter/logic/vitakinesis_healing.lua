@@ -129,7 +129,12 @@ local BANISH_ILLNESS_SPECS = {
         label = "Purge Strange Blood Disorder",
         desc = "Attempt to cure your strange blood disorder.",
         hotkey = "A",
-        can = function(_) return helpers.is_mod_active("xedra_evolved") end,
+        act = "ACT_VITAKIN_BANISH_ILLNESS_XE_VAMPIRISM",
+        dur = 36000,
+        fail = "You don't have any odd blood disorders.  There is no need to attempt to cure them.",
+        can = function(a)
+            return helpers.is_mod_active("xedra_evolved") and helpers.has_effect(a, "vampire_virus")
+        end,
     },
 }
 
