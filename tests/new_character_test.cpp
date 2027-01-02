@@ -47,6 +47,7 @@ static const trait_id trait_ASTHMA( "ASTHMA" );
 static const trait_id trait_CANNIBAL( "CANNIBAL" );
 static const trait_id trait_LACTOSE( "LACTOSE" );
 static const trait_id trait_MEATARIAN( "MEATARIAN" );
+static const trait_id trait_SUNLIGHT_DEPENDENT( "SUNLIGHT_DEPENDENT" );
 static const trait_id trait_TAIL_FLUFFY( "TAIL_FLUFFY" );
 static const trait_id trait_VEGETARIAN( "VEGETARIAN" );
 static const trait_id trait_WOOLALLERGY( "WOOLALLERGY" );
@@ -302,5 +303,50 @@ TEST_CASE( "chargen_uilist_entry_keeps_label_when_screen_reader_mode_enabled",
         override_option screen_reader( "SCREEN_READER_MODE", "false" );
         const uilist_entry entry = ncd::get_uilist_entry( "Survivor" );
         CHECK( entry.txt == "Survivor" );
+    }
+}
+
+TEST_CASE( "chargen_preview_handles_sunlight_dependent_and_all_starting_traits_without_map",
+           "[character][chargen][character_preview][regression]" )
+{
+    namespace ncd = ccb::legacy_frontends::menus::newcharacter_detail;
+    avatar &u = get_avatar();
+    clear_avatar();
+    REQUIRE( u.world() != nullptr );
+    REQUIRE( trait_SUNLIGHT_DEPENDENT.is_valid() );
+
+    ccb::sim::WorldRuntimeServices preview_services;
+    preview_services.options = u.world()->options();
+    ccb::sim::WorldRuntime preview_world( preview_services );
+    REQUIRE( preview_world.active_map_context() == nullptr );
+    REQUIRE( preview_world.weather() == nullptr );
+
+    ncd::character_preview_state sunlight_spec;
+    sunlight_spec.male = true;
+    sunlight_spec.outfit_gender = true;
+    sunlight_spec.prof = profession::generic()->ident();
+    sunlight_spec.mutations = { { trait_WOOLALLERGY, "" }, { trait_SUNLIGHT_DEPENDENT, "" } };
+
+    avatar sunlight_preview;
+    sunlight_preview.bind_world( &preview_world );
+    REQUIRE_NOTHROW( ncd::populate_preview_avatar( sunlight_spec, sunlight_preview ) );
+    CHECK( sunlight_preview.has_trait( trait_WOOLALLERGY ) );
+    CHECK( sunlight_preview.has_trait( trait_SUNLIGHT_DEPENDENT ) );
+
+    for( const mutation_branch &mut : mutation_branch::get_all() ) {
+        if( !mut.startingtrait ) {
+            continue;
+        }
+        CAPTURE( mut.id.str() );
+        ncd::character_preview_state spec;
+        spec.male = true;
+        spec.outfit_gender = true;
+        spec.prof = profession::generic()->ident();
+        const std::string variant_id = mut.variants.empty() ? std::string() : mut.variants.begin()->first;
+        spec.mutations = { { mut.id, variant_id } };
+
+        avatar preview;
+        preview.bind_world( &preview_world );
+        CHECK_NOTHROW( ncd::populate_preview_avatar( spec, preview ) );
     }
 }

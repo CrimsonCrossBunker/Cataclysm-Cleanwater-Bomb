@@ -738,7 +738,9 @@ void ccb::domains::character::recalc_speed_bonus( Character &char_self )
     }
     add_speed_mod( "martial_art", _( "Martial Art" ),
                    ccb::domains::character::mabuff_speed_bonus( char_self ) );
-    if( char_self.world() != nullptr && char_self.has_trait( trait_SUNLIGHT_DEPENDENT ) &&
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr &&
+        char_self.world()->weather() != nullptr &&
+        char_self.has_trait( trait_SUNLIGHT_DEPENDENT ) &&
         !ccb::domains::game::is_in_sunlight( *char_self.world(), char_self.pos_bub() ) ) {
         add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
                        -( ccb::domains::game::light_level( *char_self.world(), char_self.posz() ) >= 12 ? 5 : 10 ) );
