@@ -679,7 +679,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        if (helpers.has_trait(actor, "VITAKINETIC") == 1 or helpers.has_trait(actor, "PSYCHIC_KNACK") == 1)
+        if (helpers.has_trait(actor, "VITAKINETIC") or helpers.has_trait(actor, "PSYCHIC_KNACK"))
             and helpers.wielded_has_flag(actor, "MATRIX_CRYSTAL_VITAKINESIS") then
             helpers.set_spell_adj(actor, "caster_level", "VITAKINETIC", "", "", 6, "=")
             for _, sp in ipairs(VITA_KNACK_SPELLS) do
@@ -706,7 +706,7 @@ hooks.define({
     params = { actor = "creature?", school = "string?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        if helpers.has_trait(actor, "VITAKINETIC") == 1
+        if helpers.has_trait(actor, "VITAKINETIC")
             and ((p and p.school) or "") == "VITAKINETIC"
             and (hooks.query("mom:nether_attunement.near_nether_related_location", { actor = actor })
                 or hooks.query("mom:nether_attunement.you_are_in_nether_location", { actor = actor })) then
@@ -729,7 +729,7 @@ hooks.define({
         local failed_cast = (p and (p.success == false or p.success == 0)) == true
         local caught = hooks.query("mom:nether_attunement.caught_in_nether_weather", { actor = actor })
         local prob_num = (10 * math.max(1, ((diff - 1) - (helpers.skill_level(actor, "metaphysics") / 2)) * 15)) + drain
-        if helpers.has_trait(actor, "VITAKINETIC") == 1
+        if helpers.has_trait(actor, "VITAKINETIC")
             and ((p and p.school) or "") == "VITAKINETIC"
             and ((drain >= 200 and no_prof) or failed_cast or caught)
             and helpers.prob(prob_num, 1000) then
@@ -763,7 +763,7 @@ hooks.define({
         local actor = helpers.resolve_actor(p)
         local ok = (p and (p.success == true or p.success == 1)) == true
         local sp = (p and p.spell) or ""
-        if helpers.has_trait(actor, "MOM_PSYCHIC_VAMPIRE") == 1
+        if helpers.has_trait(actor, "MOM_PSYCHIC_VAMPIRE")
             and ok
             and (sp == "vita_hurt_touch" or sp == "vita_attack_touch") then
             hooks.call("mom:vitakinesis.mom_psychic_vampire_heal_hp", { actor = actor })

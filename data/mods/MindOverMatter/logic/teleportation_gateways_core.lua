@@ -19,7 +19,7 @@ local function portal_storm_teleport_check(actor, school, spell, warn_msg)
         return false
     end
     if school ~= nil then
-        if helpers.has_trait(actor, "TELEPORTER") ~= 1 or school ~= "TELEPORTER" then
+        if not helpers.has_trait(actor, "TELEPORTER") or school ~= "TELEPORTER" then
             return false
         end
         if spell == "teleport_slow" or spell == "teleport_stride" or spell == "teleport_collapse" then
@@ -295,7 +295,7 @@ hooks.define({
         local att_int = helpers.effect_intensity(actor, "psi_nether_attention")
         if helpers.prob(att_int * 2, 100)
             and not helpers.has_effect(actor, "effect_telepathic_psi_armor")
-            and helpers.has_trait(actor, "TELEPATHICDAMPENER_SHIELD") ~= 1 then
+            and not helpers.has_trait(actor, "TELEPATHICDAMPENER_SHIELD") then
             helpers.msg("And as you look around, you notice you're not the only one who stepped out of the Nether.", "bad", actor)
             local cs = helpers.creature_snap(actor)
             local mg = helpers.safe_id("monster_group", "GROUP_NETHER_BREACH")
@@ -509,7 +509,7 @@ hooks.define({
     params = { actor = "creature?", spell = "string?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        if helpers.has_trait(actor, "TELEPORTER") == 1
+        if helpers.has_trait(actor, "TELEPORTER")
             and HOUND_FOLLOW_SPELLS[(p and p.spell) or ""]
             and helpers.mons_nearby(actor, { "mon_hound_tindalos" }, 50) > 0
             and not helpers.has_flag(actor, "TEEPSHIELD") then
@@ -557,7 +557,7 @@ hooks.define({
     run = function(p)
         local actor = helpers.resolve_actor(p)
         local sp = (p and p.spell) or ""
-        if helpers.has_trait(actor, "TELEPORTER") == 1
+        if helpers.has_trait(actor, "TELEPORTER")
             and (sp == "teleport_gateway" or sp == "teleport_dilated_gateway")
             and helpers.mons_nearby(actor, { "mon_hound_tindalos" }, 50) > 0
             and not helpers.has_flag(actor, "TEEPSHIELD") then
