@@ -32,7 +32,7 @@ local BANISH_ILLNESS_SPECS = {
         dur = 21600,
         fail = "You don't have asthma.  There is no need to attempt to cure it.",
         can = function(a)
-            return helpers.has_trait(a, "ASTHMA") == 1 or helpers.has_effect(a, "effect_asthma_disease_absorbed")
+            return helpers.has_trait(a, "ASTHMA") or helpers.has_effect(a, "effect_asthma_disease_absorbed")
         end,
     },
     {
@@ -135,7 +135,7 @@ local BANISH_ILLNESS_SPECS = {
 
 for i = 1, #BANISH_ILLNESS_SPECS do
     local spec = BANISH_ILLNESS_SPECS[i]
-    local can_fn = spec.can or function(a) return helpers.has_trait(a, spec.trait) == 1 end
+    local can_fn = spec.can or function(a) return helpers.has_trait(a, spec.trait) end
 
     hooks.define({
         id = spec.id .. ".can",
@@ -497,7 +497,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        if helpers.has_trait(actor, "TOXICFLESH") == 1 then
+        if helpers.has_trait(actor, "TOXICFLESH") then
             helpers.lose_trait(actor, "TOXICFLESH")
             return true
         end
@@ -511,7 +511,7 @@ hooks.define({
     params = { actor = "creature?" },
     run = function(p)
         local actor = helpers.resolve_actor(p)
-        if helpers.has_trait(actor, "TOXICFLESH") ~= 1 then
+        if not helpers.has_trait(actor, "TOXICFLESH") then
             helpers.grant_trait(actor, "TOXICFLESH")
             local lvl = helpers.spell_level(actor, "vita_remove_poison") + helpers.spell_level(actor, "vita_remove_poison_knack")
             local mod = psionics.psionic_power_modifiers(actor)

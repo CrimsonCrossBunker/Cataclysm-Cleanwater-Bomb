@@ -72,7 +72,7 @@ hooks.define {
         value(services.effects.add(
             character,
             services.types.id("effect", "effect_bio_mana_to_bionic_power"),
-            services.time.duration(1),
+            services.time.duration(1, "turn"),
             { permanent = true }
         ))
         local next_token = (value(services.variables.get_number(character, LEY_TAP_TOKEN_KEY)).value or 0) + 1

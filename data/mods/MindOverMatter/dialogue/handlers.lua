@@ -49,7 +49,7 @@ local function can_telepathy_affect(u, npc, spell_id, knack_id, use_ge_knack)
     local base_ok = helpers.spell_level(u, spell_id) >= 1
     local knack_ok = use_ge_knack and (helpers.spell_level(u, knack_id) >= 1) or (helpers.spell_level(u, knack_id) > 1)
     return (base_ok or knack_ok)
-        and helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE") ~= 1
+        and not helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE")
         and not helpers.has_flag(npc, "TEEPSHIELD")
 end
 
@@ -64,13 +64,13 @@ dlg_cond("dlg_cond_shared_7", function(u)
 end)
 
 dlg_cond("dlg_cond_shared_8", function(u)
-    return helpers.has_trait(u, "TELEPATH") == 1
+    return helpers.has_trait(u, "TELEPATH")
         or psionics.telepathy_knacks_combined_level(u) > 10
 end)
 
 dlg_cond("dlg_cond_exodii_merchant_new_exodii_merchant_scan", function(u)
     return psionics.telepathy_knacks_combined_level(u) > 10
-        or helpers.has_trait(u, "TELEPATH") == 1
+        or helpers.has_trait(u, "TELEPATH")
 end)
 
 dlg_cond("dlg_cond_exodii_merchant_scan_exodii_merchant_deep_scan", function(u)
@@ -108,13 +108,13 @@ dlg_cond("dlg_cond_deny_vitakinetic_healing_no", function(_, npc) return helpers
 dlg_cond("dlg_cond_deny_vitakinetic_healing_no_4", function(_, npc) return helpers.char_need(npc, "sleepiness") > 191 end)
 
 dlg_cond("dlg_cond_accept_vitakinetic_healing_bio_synlungs", function(u, npc)
-    return helpers.has_trait(npc, "ASTHMA") == 1
-        and helpers.has_trait(u, "ASTHMA") ~= 1
+    return helpers.has_trait(npc, "ASTHMA")
+        and not helpers.has_trait(u, "ASTHMA")
         and not helpers.has_bionic(u, "bio_synlungs")
 end)
 
 dlg_cond("dlg_cond_accept_vitakinetic_healing_effect_effect_asthma_disease", function(u, npc)
-    return helpers.has_trait(npc, "ASTHMA") == 1
+    return helpers.has_trait(npc, "ASTHMA")
         and not helpers.has_effect(u, "effect_asthma_disease_absorbed")
         and helpers.has_bionic(u, "bio_synlungs")
 end)
@@ -219,7 +219,7 @@ end)
 dlg_cond("dlg_cond_mug_5", function(u, npc)
     return helpers.spell_level(u, "telepathic_blast") >= 1
         and not helpers.has_flag(npc, "TEEPSHIELD")
-        and helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE") ~= 1
+        and not helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE")
 end)
 
 dlg_cond("dlg_cond_mug_trial_6", function(u, npc)
@@ -232,14 +232,14 @@ end)
 
 dlg_cond("dlg_cond_evac_guard3_dead_trial_5", function(u, npc)
     return (helpers.rand_int(1, 10) + helpers.spell_level(u, "telepathic_confusion")) > helpers.char_stat(npc, "perception")
-        and helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE") ~= 1
+        and not helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE")
 end)
 
 dlg_cond("dlg_cond_evac_guard3_dead_2", function(u) return helpers.spell_level(u, "telepathic_blast") >= 1 end)
 
 dlg_cond("dlg_cond_evac_guard3_dead_trial_4", function(u, npc)
     return (helpers.rand_int(1, 10) + helpers.spell_level(u, "telepathic_blast")) > helpers.char_stat(npc, "intelligence")
-        and helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE") ~= 1
+        and not helpers.has_trait(npc, "NPC_TELEPATHY_IMMUNE")
 end)
 
 dlg_cond("dlg_cond_evac_guard3_dead", function(u) return helpers.spell_level(u, "teleport_transpose") >= 1 end)
@@ -250,7 +250,7 @@ dlg_cond("dlg_cond_evac_guard3_dead_trial_2", function(u) return (helpers.rand_i
 -- BombasticPerks psionics perk menu conditionals
 local PERK_MENU_CHECKS = {
     dlg_act_perk_menu_psionics_perk_menu_select_5 = function(u)
-        return helpers.has_proficiency(u, "prof_concentration_basic") and helpers.has_trait(u, "CONCENTRATION_BAD") ~= 1
+        return helpers.has_proficiency(u, "prof_concentration_basic") and not helpers.has_trait(u, "CONCENTRATION_BAD")
     end,
     dlg_act_perk_menu_psionics_perk_menu_select_10 = function(u)
         return helpers.spell_level(u, "telekinetic_hammer") >= 1 or helpers.spell_level(u, "telekinetic_explosion") >= 1
@@ -281,7 +281,7 @@ local PERK_MENU_CHECKS = {
         return (helpers.spell_level_sum(u, "BIOKINETIC") + helpers.spell_level_sum(u, "VITAKINETIC")) >= 100
     end,
     dlg_act_perk_menu_psionics_perk_menu_select_8 = function(u)
-        return helpers.has_trait(u, "TELEPATH") == 1 or helpers.has_trait(u, "VITAKINETIC") == 1
+        return helpers.has_trait(u, "TELEPATH") or helpers.has_trait(u, "VITAKINETIC")
     end,
     dlg_act_perk_menu_psionics_perk_menu_select_12 = function(u)
         return helpers.spell_level_sum(u, "PYROKINETIC") >= 30
@@ -290,7 +290,7 @@ local PERK_MENU_CHECKS = {
         return helpers.spell_level(u, "clair_danger_sense") >= 5
     end,
     dlg_act_perk_menu_psionics_perk_menu_select_4 = function(u)
-        return helpers.has_trait(u, "PSI_TORRENTIAL_CHANNELING") == 1
+        return helpers.has_trait(u, "PSI_TORRENTIAL_CHANNELING")
     end,
     dlg_act_perk_menu_psionics_perk_menu_select_7 = function(u)
         return helpers.has_any_trait(u, ALL_SCHOOL_TRAITS)

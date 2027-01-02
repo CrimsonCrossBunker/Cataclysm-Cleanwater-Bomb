@@ -18,21 +18,21 @@ ccb.runtime.handler("xedrawood_psychic_on_damage", function(payload)
         value(services.effects.add(
             target,
             services.types.id("effect", "psi_stunned"),
-            services.time.duration(1)
+            services.time.duration(1, "turn")
         ))
     end
     if services.random.native_probability(2, 3) then
         value(services.effects.add(
             target,
             services.types.id("effect", "psi_dazed"),
-            services.time.duration(2)
+            services.time.duration(2, "turn")
         ))
     end
     if services.random.native_probability(1, 20) then
         value(services.effects.add(
             target,
             services.types.id("effect", "downed"),
-            services.time.duration(1)
+            services.time.duration(1, "turn")
         ))
     end
 end, 1)
