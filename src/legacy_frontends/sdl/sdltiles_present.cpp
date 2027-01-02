@@ -668,38 +668,7 @@ bool present_published_gameplay_frame_from_ui_loop()
     if( test_mode ) {
         return false;
     }
-    if( !ccb::sim::session::is_top_level_input_ready() ) {
-        SDL_PumpEvents();
-        SDL_Event peeked[8];
-        const int n_keys = SDL_PeepEvents(
-                               peeked, 8, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_DOWN );
-        if( n_keys > 0 ) {
-            ccb::sim::session::signal_key_interrupt_from_ui();
-            for( int i = 0; i < n_keys; ++i ) {
-                if( peeked[i].key.key == SDLK_ESCAPE ) {
-                    ccb::sim::session::signal_cancel_from_ui();
-                    break;
-                }
-            }
-        }
-#if defined(__ANDROID__)
-        SDL_Event touch_peek[1];
-        if( SDL_PeepEvents( touch_peek, 1, SDL_PEEKEVENT,
-                            SDL_EVENT_FINGER_DOWN, SDL_EVENT_FINGER_DOWN ) > 0 ) {
-            ccb::sim::session::signal_key_interrupt_from_ui();
-        }
-#endif
-        SDL_Event pad_peek[1];
-        if( SDL_PeepEvents( pad_peek, 1, SDL_PEEKEVENT,
-                            SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_DOWN ) > 0 ) {
-            ccb::sim::session::signal_key_interrupt_from_ui();
-        }
-        SDL_Event quit_ev;
-        if( SDL_PeepEvents( &quit_ev, 1, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT ) > 0 ) {
-            ccb::sim::session::signal_cancel_from_ui();
-            ccb::sim::session::signal_key_interrupt_from_ui();
-        }
-    }
+    peek_async_fast_forward_interrupt_events();
     if( ccb::sim::prompts::is_gameplay_wait_popup_active() || ui_adaptor::ui_stack_size() > 1 ||
         !use_tiles || !tilecontext ) {
         return false;

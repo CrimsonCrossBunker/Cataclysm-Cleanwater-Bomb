@@ -51,11 +51,16 @@ std::optional<uint32_t> touch_wait_ms( const touch_timers &t )
     }
     const bool single_finger = !t.quick_shortcut_touch && !t.multi_finger_touch;
     // a held finger repeats past the delay, then every repeat delay; both
-    // checks must pass, as in CheckMessages
+    // checks must pass, as in CheckMessages. Also wake when the hold crosses the
+    // virtual joystick visibility grace threshold so static holds repaint promptly.
     if( single_finger && t.finger_down_time > 0 ) {
         take_sooner( wait, std::max(
                          ms_until_elapsed_exceeds( t.finger_down_time, t.now, t.initial_delay ),
                          ms_until_elapsed_exceeds( t.finger_repeat_time, t.now, t.finger_repeat_delay ) ) );
+        const uint32_t show_delay = t.initial_delay + std::clamp( t.initial_delay / 3U, 80U, 200U );
+        if( t.now - t.finger_down_time <= show_delay ) {
+            take_sooner( wait, ms_until_elapsed_exceeds( t.finger_down_time, t.now, show_delay ) );
+        }
     }
     // first tap with no second tap in the delay becomes a single tap
     if( single_finger && t.last_tap_time > 0 ) {

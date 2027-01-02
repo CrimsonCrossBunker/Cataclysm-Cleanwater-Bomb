@@ -16,6 +16,17 @@ bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_t
 bool should_emit_double_tap_escape( bool completed_tap, bool hit_interactive_item,
                                     std::uint32_t last_tap_ms, std::uint32_t tap_ms,
                                     std::uint32_t initial_delay_ms );
+std::uint32_t virtual_joystick_show_delay( std::uint32_t initial_delay_ms );
+bool should_suppress_virtual_joystick( bool avatar_busy, bool captures_imgui_touch );
+bool is_virtual_joystick_hold_active( std::uint32_t finger_down_ms, std::uint32_t now_ms,
+                                      std::uint32_t initial_delay_ms, bool avatar_busy,
+                                      bool captures_imgui_touch, bool quick_shortcut_touch,
+                                      bool multi_finger_touch );
+bool should_force_tap_interrupt( bool avatar_busy, bool quick_shortcut_touch,
+                                 bool multi_finger_touch );
+bool should_ignore_quit_for_quick_shortcuts( bool new_ui, bool direct_touch_enabled );
+void apply_virtual_joystick_follow( float &down_x, float &down_y, float curr_x, float curr_y,
+                                    float max_dist );
 
 enum class gesture_mode : int {
     idle = 0,

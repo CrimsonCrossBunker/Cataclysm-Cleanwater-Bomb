@@ -135,7 +135,7 @@ void add_android_gesture_and_shortcut_options( options_manager &mgr )
         mgr.add( "ANDROID_IMGUI_TOUCH", page_id,
                  to_translation( "Direct touch and swipe scrolling in UI panels" ),
                  to_translation( "If true, tapping and vertical dragging inside supported UI lists and panels (such as crafting) directly selects items and scrolls the panel.  If false, screen touches continue to use the virtual joystick and legacy gestures." ),
-                 true );
+                 false );
         if( android_ui_mode::is_new_ui_build() ) {
             mgr.add( "ANDROID_LONG_PRESS_CONTEXT", page_id,
                      to_translation( "Long press selects a map tile" ),

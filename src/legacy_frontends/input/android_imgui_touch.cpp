@@ -32,7 +32,7 @@ bool should_capture_touch( bool new_ui, bool window_shown, bool quick_shortcut_t
                            bool touch_scrollable_window, std::string_view input_scene )
 {
     const bool direct_touch_enabled =
-        options_manager::get_option<bool>( &get_options(), "ANDROID_IMGUI_TOUCH", false, true );
+        options_manager::get_option<bool>( &get_options(), "ANDROID_IMGUI_TOUCH", false, false );
     return should_capture_touch( new_ui, window_shown, quick_shortcut_touch,
                                  touch_scrollable_window, input_scene, direct_touch_enabled );
 }
@@ -43,6 +43,61 @@ bool should_emit_double_tap_escape( const bool completed_tap, const bool hit_int
 {
     return completed_tap && !hit_interactive_item && last_tap_ms > 0 &&
            tap_ms - last_tap_ms < initial_delay_ms;
+}
+
+std::uint32_t virtual_joystick_show_delay( const std::uint32_t initial_delay_ms )
+{
+    constexpr std::uint32_t min_grace_ms = 80;
+    constexpr std::uint32_t max_grace_ms = 200;
+    const std::uint32_t grace_ms = std::clamp( initial_delay_ms / 3U, min_grace_ms, max_grace_ms );
+    return initial_delay_ms + grace_ms;
+}
+
+bool should_suppress_virtual_joystick( const bool avatar_busy, const bool captures_imgui_touch )
+{
+    return avatar_busy || captures_imgui_touch;
+}
+
+bool is_virtual_joystick_hold_active( const std::uint32_t finger_down_ms,
+                                      const std::uint32_t now_ms,
+                                      const std::uint32_t initial_delay_ms,
+                                      const bool avatar_busy,
+                                      const bool captures_imgui_touch,
+                                      const bool quick_shortcut_touch,
+                                      const bool multi_finger_touch )
+{
+    if( finger_down_ms == 0 || quick_shortcut_touch || multi_finger_touch ||
+        should_suppress_virtual_joystick( avatar_busy, captures_imgui_touch ) ) {
+        return false;
+    }
+    return now_ms - finger_down_ms > virtual_joystick_show_delay( initial_delay_ms );
+}
+
+bool should_force_tap_interrupt( const bool avatar_busy, const bool quick_shortcut_touch,
+                                 const bool multi_finger_touch )
+{
+    return avatar_busy && !quick_shortcut_touch && !multi_finger_touch;
+}
+
+bool should_ignore_quit_for_quick_shortcuts( const bool new_ui, const bool direct_touch_enabled )
+{
+    return !new_ui && !direct_touch_enabled;
+}
+
+void apply_virtual_joystick_follow( float &down_x, float &down_y, const float curr_x,
+                                    const float curr_y, const float max_dist )
+{
+    if( max_dist <= 0.0F ) {
+        return;
+    }
+    const float dx = curr_x - down_x;
+    const float dy = curr_y - down_y;
+    const float dist = std::hypot( dx, dy );
+    if( dist > max_dist ) {
+        const float ratio = 1.0F - ( max_dist / dist );
+        down_x += dx * ratio;
+        down_y += dy * ratio;
+    }
 }
 
 namespace

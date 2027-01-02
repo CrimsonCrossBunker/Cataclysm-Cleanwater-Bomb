@@ -134,8 +134,8 @@ void draw_quick_shortcut_item( const int i, const input_event &event, const bool
         text = inp_mngr.get_keyname( key, event.type );
         text_scale = std::min( text_scale, 0.75f * ( width / ( font->width * utf8_width( text ) ) ) );
     }
-    const bool check_hint = hovered &&
-                            GetTicks() - finger_down_time > static_cast<uint32_t>(
+    const bool check_hint = hovered && finger_down_time > 0 &&
+                            android_monotonic_ticks() - finger_down_time > static_cast<uint32_t>(
                                 get_option<int>( "ANDROID_INITIAL_DELAY" ) );
     std::string hint_text = check_hint
                             ? resolve_quick_shortcut_hint( key, event, hint_ctxt, allow_inventory_lookup )
@@ -346,9 +346,13 @@ input_event *get_quick_shortcut_under_finger( bool down )
 
 bool ignore_action_for_quick_shortcuts( const std::string &action )
 {
+    if( action == "QUIT" ) {
+        return android_imgui_touch::should_ignore_quit_for_quick_shortcuts(
+                   android_ui_mode::is_new_ui_build(), get_option<bool>( "ANDROID_IMGUI_TOUCH" ) );
+    }
     return action == "UP" || action == "DOWN" || action == "LEFT" || action == "RIGHT"
            || action == "LEFTUP" || action == "LEFTDOWN" || action == "RIGHTUP"
-           || action == "RIGHTDOWN" || action == "QUIT" || action == "CONFIRM"
+           || action == "RIGHTDOWN" || action == "CONFIRM"
            || action == "MOVE_SINGLE_ITEM" || action == "MOVE_ARMOR"
            || action == "ANY_INPUT" || action == "DELETE_TEMPLATE";
 }
@@ -620,24 +624,16 @@ bool pop_extra_button_input( input_event &event )
 
 } // namespace sdltiles_shared
 
-static uint32_t android_virtual_joystick_show_delay( const uint32_t initial_delay )
-{
-    // Delay the virtual joystick (and ANDROID_HIDE_HOLDS shortcut hiding)
-    // past the double-tap detection window so single/double taps do not flash
-    // the joystick or hide the bottom shortcut bar.
-    constexpr uint32_t kMinGraceMs = 80;
-    constexpr uint32_t kMaxGraceMs = 200;
-    const uint32_t grace_ms = std::clamp( initial_delay / 3, kMinGraceMs, kMaxGraceMs );
-    return initial_delay + grace_ms;
-}
-
 void draw_quick_shortcuts()
 {
+    const uint32_t initial_delay = static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
     if( !android_legacy_shortcuts_enabled() || !quick_shortcuts_enabled ||
         android_keyboard_occludes_shortcuts() ||
-        ( get_option<bool>( "ANDROID_HIDE_HOLDS" ) && !is_quick_shortcut_touch && finger_down_time > 0 &&
-          GetTicks() - finger_down_time >= android_virtual_joystick_show_delay(
-              static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) ) ) ) {
+        ( get_option<bool>( "ANDROID_HIDE_HOLDS" ) &&
+          android_imgui_touch::is_virtual_joystick_hold_active(
+              finger_down_time, android_monotonic_ticks(), initial_delay,
+              android_is_tap_interrupt_busy(), android_imgui_touch_state.captures_touch,
+              is_quick_shortcut_touch, is_two_finger_touch || is_three_finger_touch ) ) ) {
         return;
     }
     const bool shortcut_right = get_option<std::string>( "ANDROID_SHORTCUT_POSITION" ) == "right";
@@ -707,37 +703,6 @@ void draw_quick_shortcuts()
     }
 }
 
-void draw_virtual_joystick()
-{
-    const uint32_t show_delay = android_virtual_joystick_show_delay(
-                                    static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) );
-    if( !get_option<bool>( "ANDROID_SHOW_VIRTUAL_JOYSTICK" ) ||
-        finger_down_time <= 0 ||
-        GetTicks() - finger_down_time <= show_delay ||
-        is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ) {
-        return;
-    }
-    SetTextureAlphaMod( touch_joystick,
-                        get_option<int>( "ANDROID_VIRTUAL_JOYSTICK_OPACITY" ) * 0.01f * 255.0f );
-    const float longest_window_edge = std::max( WindowWidth, WindowHeight );
-    SDL_Rect dstrect;
-    dstrect.w = dstrect.h = get_option<float>( "ANDROID_DEADZONE_RANGE" ) * longest_window_edge * 2;
-    dstrect.x = finger_down_x - dstrect.w / 2;
-    dstrect.y = finger_down_y - dstrect.h / 2;
-    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
-
-    dstrect.w = dstrect.h = ( get_option<float>( "ANDROID_DEADZONE_RANGE" ) +
-                              get_option<float>( "ANDROID_REPEAT_DELAY_RANGE" ) ) * longest_window_edge * 2;
-    dstrect.x = finger_down_x - dstrect.w / 2;
-    dstrect.y = finger_down_y - dstrect.h / 2;
-    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
-
-    dstrect.w = dstrect.h = dstrect.w / 2;
-    dstrect.x = finger_down_x + ( finger_curr_x - finger_down_x ) / 2 - dstrect.w / 2;
-    dstrect.y = finger_down_y + ( finger_curr_y - finger_down_y ) / 2 - dstrect.h / 2;
-    RenderCopy( renderer, touch_joystick, NULL, &dstrect );
-}
-
 void update_finger_repeat_delay()
 {
     const float delta_x = finger_curr_x - finger_down_x;
@@ -775,7 +740,16 @@ void handle_finger_input( uint32_t ticks )
     const bool handle_diagonals = touch_input_context.is_action_registered( "LEFTUP" );
     const bool is_default_mode = touch_input_context.get_category() == "DEFAULTMODE" &&
                                  android_has_active_world();
-    if( dist > get_option<float>( "ANDROID_DEADZONE_RANGE" ) * std::max( WindowWidth, WindowHeight ) ) {
+    const bool tap_interrupt_busy = is_default_mode &&
+                                    ( android_is_tap_interrupt_busy() ||
+                                      get_avatar().has_destination() ||
+                                      static_cast<bool>( get_avatar().mind().activity ) );
+    if( android_imgui_touch::should_force_tap_interrupt(
+            tap_interrupt_busy, is_quick_shortcut_touch,
+            is_two_finger_touch || is_three_finger_touch ) ) {
+        handle_finger_tap( ticks, true );
+    } else if( dist > get_option<float>( "ANDROID_DEADZONE_RANGE" ) *
+               std::max( WindowWidth, WindowHeight ) ) {
         handle_finger_swipe( delta_x, delta_y, handle_diagonals );
     } else {
         handle_finger_tap( ticks, is_default_mode );
