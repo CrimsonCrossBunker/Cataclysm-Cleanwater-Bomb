@@ -59,6 +59,16 @@ function M.truthy(v)
     return v ~= false and v ~= nil and v ~= 0
 end
 
+function M.is_mod_active(mod_id)
+    if type(mod_id) ~= "string" or mod_id == "" then
+        return false
+    end
+    if services.gameplay and services.gameplay.mods and services.gameplay.mods.is_loaded then
+        return services.gameplay.mods.is_loaded(mod_id) == true
+    end
+    return false
+end
+
 function M.clamp(v, lo, hi)
     if v < lo then return lo end
     if v > hi then return hi end
