@@ -1,6 +1,5 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
 #include "domains/creatures/monster.h"
-#include "domains/npc/npc.h"
 
 namespace debug_menu
 {
@@ -162,7 +161,8 @@ void set_debug_spell_level( Character &character, const spell_type &splt, int sp
     character.progression().magic->get_spell( splt.id ).set_exp( set_to_exp );
 }
 
-void draw_debug_spells_windows( border_helper &borders, spell_win_info &w_name,
+void draw_debug_spells_windows( Character &character, border_helper &borders,
+                                spell_win_info &w_name,
                                 spell_win_info &w_level, spell_win_info &w_descborder,
                                 spell_win_info &w_desc, scrollbar &scrllbr,
                                 const input_context &ctxt, const std::string &filterstring,
@@ -205,7 +205,7 @@ void draw_debug_spells_windows( border_helper &borders, spell_win_info &w_name,
     calcStartPos( spells_start, spell_selected, TERMY - 2, relative_size );
 
     int line_number = 1;
-    dialogue d( get_talker_for( get_player_character() ), nullptr );
+    dialogue d( get_talker_for( character ), nullptr );
     for( int i = spells_start; i < relative_size; ++i ) {
         if( line_number == TERMY - 1 ) {
             break;
@@ -377,7 +377,7 @@ void spell_description(
 
     const int spl_level = std::get<1>( spl_data );
     spell spl( std::get<0>( spl_data ).id );
-    spl.set_level( npc(), spl_level );
+    spl.set_level( chrc, spl_level );
 
     nc_color gray = c_light_gray;
     nc_color yellow = c_yellow;
@@ -540,8 +540,9 @@ void change_spells( Character &character )
     std::string filterstring;
 
     spellsui.on_redraw( [&]( const ui_adaptor & ) {
-        draw_debug_spells_windows( borders, w_name, w_level, w_descborder, w_desc, scrllbr,
-                                   ctxt, filterstring, spells_relative, spell_selected, spells_start );
+        draw_debug_spells_windows( character, borders, w_name, w_level, w_descborder, w_desc,
+                                   scrllbr, ctxt, filterstring, spells_relative, spell_selected,
+                                   spells_start );
     } );
 
     int toggle_spells_state = 1;
