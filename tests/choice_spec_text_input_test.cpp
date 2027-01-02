@@ -138,3 +138,58 @@ TEST_CASE( "present_choice_spec_notice_routes_through_notify_popup_hook", "[choi
     CHECK( prompt_handler.audit_log().back().source == "npctalk::receive_item" );
     CHECK( prompt_handler.audit_log().back().message == "Smokes gives you 25 Merch." );
 }
+
+TEST_CASE( "present_choice_spec_select_many_supports_toggle_all_shortcut",
+           "[choice_spec][select_many]" )
+{
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "0", "USB drive A", true },
+        { "1", "Locked drive", false },
+        { "2", "Smartphone B", true }
+    };
+    const ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_many(
+            "iuse::manage_efiles_browse_devs", "Select storage devices:", std::move( options ) );
+
+    std::vector<int> picked;
+    CHECK_FALSE( ui_detail::are_all_enabled_options_selected( spec, picked ) );
+    ui_detail::toggle_all_enabled_options( spec, picked );
+    CHECK( picked == std::vector<int> { 0, 2 } );
+    CHECK( ui_detail::are_all_enabled_options_selected( spec, picked ) );
+    ui_detail::toggle_all_enabled_options( spec, picked );
+    CHECK( picked.empty() );
+
+    struct recording_prompt_handler final : ccb::core::ui_prompt_handler_iface {
+        std::vector<int> retvals = { 3, 3, 3, 4 };
+        std::size_t step = 0;
+        std::vector<std::string> toggle_labels;
+
+        ccb::core::ui_prompt_decision handle_prompt(
+            const ccb::core::ui_prompt_call &call ) override {
+            if( call.options.size() > 3 ) {
+                toggle_labels.push_back( call.options[3].label );
+            }
+            ccb::core::ui_prompt_decision dec;
+            dec.handled = true;
+            if( step < retvals.size() ) {
+                dec.accepted = true;
+                dec.selected_retval = retvals[step++];
+            } else {
+                dec.cancelled = true;
+            }
+            return dec;
+        }
+    };
+
+    recording_prompt_handler prompt_handler;
+    ccb::core::scoped_ui_prompt_hook prompt_hook( &prompt_handler );
+
+    const ccb::protocol::ChoiceAnswer ans = ccb::legacy_frontends::menus::present_choice_spec( spec );
+    CHECK( ans.confirmed );
+    CHECK_FALSE( ans.cancelled );
+    CHECK( ans.selected_indices == std::vector<int> { 0, 2 } );
+    REQUIRE( prompt_handler.toggle_labels.size() == 4 );
+    CHECK( prompt_handler.toggle_labels[0] == _( "Select all" ) );
+    CHECK( prompt_handler.toggle_labels[1] == _( "Deselect all" ) );
+    CHECK( prompt_handler.toggle_labels[2] == _( "Select all" ) );
+    CHECK( prompt_handler.toggle_labels[3] == _( "Deselect all" ) );
+}
