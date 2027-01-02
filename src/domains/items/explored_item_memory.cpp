@@ -26,6 +26,7 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -60,16 +61,69 @@ tripoint_abs_ms combine_omt_tile_index( const tripoint_abs_omt &omt, const std::
     return project_combine( omt, point_omt_ms( lx, ly ) );
 }
 
-void accumulate_item_recursive( const item &it,
-                                std::map<itype_id, int> &counts_by_type )
+struct TileItemAccumulator {
+    static constexpr std::size_t kInlineCap = 16;
+    std::array<remembered_item_count, kInlineCap> inline_items;
+    std::size_t inline_size = 0;
+    std::vector<remembered_item_count> heap_items;
+
+    void add( const itype_id &tid, const int count ) {
+        if( tid.is_empty() || tid.is_null() || count <= 0 ) {
+            return;
+        }
+        if( heap_items.empty() ) {
+            for( std::size_t i = 0; i < inline_size; ++i ) {
+                if( inline_items[i].type == tid ) {
+                    inline_items[i].count += count;
+                    return;
+                }
+            }
+            if( inline_size < kInlineCap ) {
+                inline_items[inline_size++] = { tid, count };
+                return;
+            }
+            heap_items.reserve( kInlineCap * 2 );
+            heap_items.assign( inline_items.begin(), inline_items.end() );
+        }
+        for( remembered_item_count &entry : heap_items ) {
+            if( entry.type == tid ) {
+                entry.count += count;
+                return;
+            }
+        }
+        heap_items.push_back( { tid, count } );
+    }
+
+    bool empty() const noexcept {
+        return inline_size == 0 && heap_items.empty();
+    }
+
+    remembered_item_count *data() noexcept {
+        return heap_items.empty() ? inline_items.data() : heap_items.data();
+    }
+
+    std::size_t size() const noexcept {
+        return heap_items.empty() ? inline_size : heap_items.size();
+    }
+
+    void sort_by_type() {
+        remembered_item_count *const first = data();
+        std::sort( first, first + size(),
+        []( const remembered_item_count & lhs, const remembered_item_count & rhs ) {
+            return lhs.type < rhs.type;
+        } );
+    }
+};
+
+void accumulate_item_recursive( const item &it, TileItemAccumulator &acc )
 {
-    const itype_id &tid = it.typeId();
-    if( !tid.is_empty() && !tid.is_null() ) {
-        counts_by_type[tid] += std::max( 1, it.count() );
+    acc.add( it.typeId(), std::max( 1, it.count() ) );
+    if( it.empty() ) {
+        return;
     }
     for( const item *child : ccb::domains::items::all_known_contents( it ) ) {
         if( child != nullptr ) {
-            accumulate_item_recursive( *child, counts_by_type );
+            accumulate_item_recursive( *child, acc );
         }
     }
 }
@@ -159,7 +213,14 @@ void ExploredItemMemory::erase_tile( const tripoint_abs_ms &abs_pos )
 void ExploredItemMemory::set_tile_items( const tripoint_abs_ms &abs_pos,
         std::vector<remembered_item_count> items )
 {
-    if( items.empty() ) {
+    set_tile_items_view( abs_pos, items.data(), items.size() );
+}
+
+void ExploredItemMemory::set_tile_items_view( const tripoint_abs_ms &abs_pos,
+        const remembered_item_count *const items,
+        const std::size_t count )
+{
+    if( items == nullptr || count == 0 ) {
         erase_tile( abs_pos );
         return;
     }
@@ -169,8 +230,19 @@ void ExploredItemMemory::set_tile_items( const tripoint_abs_ms &abs_pos,
         return;
     }
     omt_bucket &bucket = buckets_[omt];
+    if( bucket.has_tile_bit( idx ) ) {
+        const auto tit = bucket.tiles.find( idx );
+        if( tit != bucket.tiles.end() ) {
+            if( tit->second.size() == count &&
+                std::equal( items, items + count, tit->second.begin() ) ) {
+                return;
+            }
+            tit->second.assign( items, items + count );
+            return;
+        }
+    }
     bucket.set_tile_bit( idx );
-    bucket.tiles[idx] = std::move( items );
+    bucket.tiles[idx].assign( items, items + count );
 }
 
 void ExploredItemMemory::serialize( JsonOut &json ) const
@@ -289,23 +361,30 @@ void ExploredItemMemory::deserialize( const JsonObject &data )
 
 bool is_explored_item_search_enabled( const Character &who )
 {
+    static const std::string opt_explored_item_search( "EXPLORED_ITEM_SEARCH" );
     const options_manager *const opts =
         who.world() != nullptr
         ? who.world()->options()
         : DynamicDataLoader::get_instance().options();
-    return options_manager::get_option<bool>( opts, "EXPLORED_ITEM_SEARCH", false, true );
+    return options_manager::get_option<bool>( opts, opt_explored_item_search, false, true );
 }
 
-void observe_explored_items_at( Character &who, map &here, const tripoint_bub_ms &p )
+void observe_explored_items_unchecked( Character &who, const map &here,
+                                       const tripoint_bub_ms &p )
 {
-    if( who.is_npc() || who.is_blind() || !is_explored_item_search_enabled( who ) ) {
+    point_sm_ms sm_loc;
+    const submap *const sm = here.unsafe_get_submap_at( p, sm_loc );
+    if( sm == nullptr ) {
         return;
     }
-    const bool has_items = here.has_items( p );
-    const tripoint_abs_ms abs_pos = here.get_abs( p );
-    if( !has_items ) {
+    const cata::colony<item> &ground_items = sm->get_items( sm_loc );
+    if( ground_items.empty() ) {
         const ExploredItemMemory *const existing = get_memory_const( who );
-        if( existing == nullptr || !existing->has_tile( abs_pos ) ) {
+        if( existing == nullptr || existing->empty() ) {
+            return;
+        }
+        const tripoint_abs_ms abs_pos = here.get_abs( p );
+        if( !existing->has_tile( abs_pos ) ) {
             return;
         }
         if( ccb::domains::maps::could_see_items( here, p, who ) ) {
@@ -318,11 +397,12 @@ void observe_explored_items_at( Character &who, map &here, const tripoint_bub_ms
         return;
     }
 
-    std::map<itype_id, int> counts_by_type;
-    for( const item &it : here.i_at( p ) ) {
-        accumulate_item_recursive( it, counts_by_type );
+    TileItemAccumulator acc;
+    for( const item &it : ground_items ) {
+        accumulate_item_recursive( it, acc );
     }
-    if( counts_by_type.empty() ) {
+    const tripoint_abs_ms abs_pos = here.get_abs( p );
+    if( acc.empty() ) {
         const ExploredItemMemory *const existing = get_memory_const( who );
         if( existing != nullptr && existing->has_tile( abs_pos ) ) {
             ensure_memory_mut( who ).erase_tile( abs_pos );
@@ -330,12 +410,16 @@ void observe_explored_items_at( Character &who, map &here, const tripoint_bub_ms
         return;
     }
 
-    std::vector<remembered_item_count> tile_items;
-    tile_items.reserve( counts_by_type.size() );
-    for( const auto &[tid, cnt] : counts_by_type ) {
-        tile_items.push_back( { tid, cnt } );
+    acc.sort_by_type();
+    ensure_memory_mut( who ).set_tile_items_view( abs_pos, acc.data(), acc.size() );
+}
+
+void observe_explored_items_at( Character &who, const map &here, const tripoint_bub_ms &p )
+{
+    if( who.is_npc() || who.is_blind() || !is_explored_item_search_enabled( who ) ) {
+        return;
     }
-    ensure_memory_mut( who ).set_tile_items( abs_pos, std::move( tile_items ) );
+    observe_explored_items_unchecked( who, here, p );
 }
 
 void refresh_visible_explored_items( Character &who, map &here )
@@ -347,13 +431,14 @@ void refresh_visible_explored_items( Character &who, map &here )
     ccb::domains::maps::build_map_cache( here, z );
     here.update_visibility_cache( z );
     const visibility_variables &cache = here.get_visibility_variables_cache();
-    const level_cache &ch = here.access_cache( z );
+    level_cache &ch = here.access_cache( z );
     for( int y = 0; y < MAPSIZE_Y; ++y ) {
         for( int x = 0; x < MAPSIZE_X; ++x ) {
             const tripoint_bub_ms p( x, y, z );
             if( ccb::domains::maps::get_visibility(
                     here, ch.visibility_cache[x][y], cache ) == visibility_type::CLEAR ) {
-                observe_explored_items_at( who, here, p );
+                observe_explored_items_unchecked( who, here, p );
+                ch.map_memory_cache_itm.set( static_cast<std::size_t>( x + y * MAPSIZE_Y ) );
             }
         }
     }
@@ -365,6 +450,15 @@ void clear_explored_item_memory( Character &who )
         ccb::domains::character::player_session_ptr( who );
     if( ps != nullptr && ps->explored_items ) {
         ps->explored_items->clear();
+    }
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        map &here = who.world()->current_map();
+        for( int z = here.min_z(); z <= here.max_z(); ++z ) {
+            if( level_cache *const cache = here.get_cache_lazy( z ) ) {
+                cache->map_memory_cache_itm.reset();
+            }
+        }
+        here.cache_state().bump_memory_dirty_revision();
     }
 }
 

@@ -75,6 +75,9 @@ class ExploredItemMemory
         void erase_tile( const tripoint_abs_ms &abs_pos );
         void set_tile_items( const tripoint_abs_ms &abs_pos,
                              std::vector<remembered_item_count> items );
+        void set_tile_items_view( const tripoint_abs_ms &abs_pos,
+                                  const remembered_item_count *items,
+                                  std::size_t count );
 
         const std::unordered_map<tripoint_abs_omt, omt_bucket> &buckets() const noexcept {
             return buckets_;
@@ -89,7 +92,8 @@ class ExploredItemMemory
 
 bool is_explored_item_search_enabled( const Character &who );
 
-void observe_explored_items_at( Character &who, map &here, const tripoint_bub_ms &p );
+void observe_explored_items_at( Character &who, const map &here, const tripoint_bub_ms &p );
+void observe_explored_items_unchecked( Character &who, const map &here, const tripoint_bub_ms &p );
 void refresh_visible_explored_items( Character &who, map &here );
 void clear_explored_item_memory( Character &who );
 

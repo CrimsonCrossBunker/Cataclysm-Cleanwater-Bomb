@@ -327,9 +327,10 @@ void commit_visible_tile_memory( map &here, Character &you, const tripoint_bub_m
 
 bool memorize_level_memory( map &here, Character &you, const visibility_variables &cache,
                             const int z, const int mem_z,
-                            const point &min_visible, const point &max_visible )
+                            const point &min_visible, const point &max_visible,
+                            const bool observe_items )
 {
-    const level_cache &ch = here.access_cache( mem_z );
+    level_cache &ch = here.access_cache( mem_z );
     // A level with no direct or camera sight coverage cannot contain a new
     // visible memory. Clairvoyance remains a per-tile decision below.
     if( mem_z != z &&
@@ -372,18 +373,24 @@ bool memorize_level_memory( map &here, Character &you, const visibility_variable
         if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
             return;
         }
-        ccb::domains::items::observe_explored_items_at( you, here, p );
-        const bool ter_dirty = ccb::domains::maps::memory_cache_ter_is_dirty( here, p );
-        bool dec_dirty = ccb::domains::maps::memory_cache_dec_is_dirty( here, p );
+        const size_t cache_idx = static_cast<size_t>( p.x() + p.y() * MAPSIZE_Y );
+        if( observe_items && !ch.map_memory_cache_itm.test( cache_idx ) ) {
+            ccb::domains::items::observe_explored_items_unchecked( you, here, p );
+            ch.map_memory_cache_itm.set( cache_idx );
+        }
+        const bool ter_dirty = !ch.map_memory_cache_ter.test( cache_idx );
+        bool dec_dirty = !ch.map_memory_cache_dec.test( cache_idx );
         if( has_vehicles && !dec_dirty && ch.get_veh_in_active_range() &&
             ch.get_veh_exists_at( p ) && needs_legacy_subtile_vpart_refresh( here, you, p ) ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( here, p, true );
             dec_dirty = true;
         }
         if( draw_tiles && !ter_dirty && !dec_dirty ) {
+            if( ch.transparency_cache[p.x()][p.y()] > LIGHT_TRANSPARENCY_SOLID ) {
+                return;
+            }
             const ter_id &t = here.ter( p );
-            if( !t || t.obj().connect_to_groups.none() ||
-                ch.transparency_cache[p.x()][p.y()] > LIGHT_TRANSPARENCY_SOLID ) {
+            if( !t || t.obj().connect_to_groups.none() ) {
                 return;
             }
         }
@@ -405,6 +412,50 @@ bool memorize_level_memory( map &here, Character &you, const visibility_variable
     return any_memorized;
 }
 
+void prepare_explored_item_observation(
+    map &here, const Character &you,
+    const ccb::domains::maps::MapCacheState::MemoryUpdateKey &prev_key,
+    const int observer_id, const tripoint_abs_ms &abs_pos,
+    const bool observe_items, const bool cross_level_memory )
+{
+    if( prev_key.valid && prev_key.observer_id != observer_id ) {
+        ccb::domains::maps::invalidate_map_memory_cache( here );
+        return;
+    }
+    if( !observe_items ||
+        ( prev_key.valid && prev_key.abs_pos == abs_pos && prev_key.observe_explored_items ) ) {
+        return;
+    }
+    static const std::string container_flag( "CONTAINER" );
+    const tripoint_bub_ms obs_pos = ccb::domains::maps::observer_position( here, you );
+    const int min_dz = cross_level_memory ? -1 : 0;
+    const int max_dz = cross_level_memory ? 1 : 0;
+    for( int dz = min_dz; dz <= max_dz; ++dz ) {
+        for( int dy = -1; dy <= 1; ++dy ) {
+            for( int dx = -1; dx <= 1; ++dx ) {
+                const tripoint_bub_ms np = obs_pos + tripoint( dx, dy, dz );
+                if( here.inbounds( np ) &&
+                    ( here.has_items( np ) ||
+                      here.has_flag_ter_or_furn( container_flag, np ) ) ) {
+                    ccb::domains::maps::memory_cache_itm_set_dirty( here, np, true );
+                }
+            }
+        }
+    }
+}
+
+uint64_t hash_combined_visibility_generation( map &here, const int lowest_vis_z,
+        const int highest_mem_z )
+{
+    uint64_t combined_vis_gen = 0;
+    for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
+        const uint64_t zg = here.access_cache( mem_z ).visibility_generation;
+        combined_vis_gen ^= zg + 0x9e3779b97f4a7c15ULL +
+                            ( combined_vis_gen << 6 ) + ( combined_vis_gen >> 2 );
+    }
+    return combined_vis_gen;
+}
+
 } // namespace
 
 } // namespace ccb::internal::map_split
@@ -423,11 +474,12 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     };
     map &here = map_self;
     const int z = you.posz();
+    static const std::string opt_render3d( "RENDER3D_EXPERIMENTAL" );
     const bool cross_level_memory = is_draw_tiles_mode() &&
                                     options_manager::get_option<bool>(
                                         ( here.world() != nullptr ? here.world()->options() :
                                           DynamicDataLoader::get_instance().options() ),
-                                        "RENDER3D_EXPERIMENTAL" ) &&
+                                        opt_render3d ) &&
                                     here.supports_zlevels();
 
     auto stage_t0 = mem_t0;
@@ -441,6 +493,14 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
 
     const visibility_variables &cache = here.get_visibility_variables_cache();
     const tripoint_bub_ms you_pos = you.pos_bub( here );
+    const tripoint_abs_ms you_abs = here.get_abs( you_pos );
+    const int observer_id = you.getID().get_value();
+    const bool observe_items = !you.is_npc() && !you.is_blind() &&
+                               ccb::domains::items::is_explored_item_search_enabled( you );
+    ccb::internal::map_split::prepare_explored_item_observation(
+        here, you, here.cache_state().last_memory_update_key_, observer_id, you_abs,
+        observe_items, cross_level_memory );
+
     const point min_visible( you_pos.x() % SEEX, you_pos.y() % SEEY );
     const point max_visible( ( you_pos.x() % SEEX ) + ( MAPSIZE - 1 ) * SEEX,
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
@@ -451,16 +511,13 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     const int highest_mem_z = cross_level_memory ? here.max_z() : z;
     const int memory_region_z = cross_level_memory ? 0 : z;
 
-    uint64_t combined_vis_gen = 0;
-    for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
-        const uint64_t zg = here.access_cache( mem_z ).visibility_generation;
-        combined_vis_gen ^= zg + 0x9e3779b97f4a7c15ULL +
-                            ( combined_vis_gen << 6 ) + ( combined_vis_gen >> 2 );
-    }
+    const uint64_t combined_vis_gen =
+        ccb::internal::map_split::hash_combined_visibility_generation(
+            here, lowest_vis_z, highest_mem_z );
     const bool show_map_memory = ccb::domains::character::should_show_map_memory( you );
     const ccb::domains::maps::MapCacheState::MemoryUpdateKey mem_key{
-        you.getID().get_value(),
-        here.get_abs( you_pos ),
+        observer_id,
+        you_abs,
         here.seen_generation(),
         combined_vis_gen,
         here.cache_state().memory_dirty_revision_,
@@ -469,6 +526,7 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
         is_draw_tiles_mode(),
         cross_level_memory,
         show_map_memory,
+        observe_items,
         true
     };
     double prep_ms = 0.0;
@@ -489,7 +547,8 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
         }
         for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
             any_memorized |= ccb::internal::map_split::memorize_level_memory(
-                                 here, you, cache, z, mem_z, min_visible, max_visible );
+                                 here, you, cache, z, mem_z, min_visible, max_visible,
+                                 observe_items );
         }
         loop_ms = elapsed_from( stage_t0 );
         here.cache_state().last_memory_update_key_ = mem_key;
