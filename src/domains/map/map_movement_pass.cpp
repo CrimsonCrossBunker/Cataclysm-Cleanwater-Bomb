@@ -171,7 +171,7 @@ int ccb::domains::maps::combined_movecost( const map &map_self,  const tripoint_
     }
 
     // Inter-z-level movement by foot (not flying)
-    if( !ccb::domains::maps::valid_move( map_self,  from, to, false, via_ramp ) ) {
+    if( !ccb::domains::maps::valid_move( map_self,  from, to, false, false, via_ramp ) ) {
         return 0;
     }
 
