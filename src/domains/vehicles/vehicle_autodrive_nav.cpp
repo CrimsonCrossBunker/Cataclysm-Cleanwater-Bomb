@@ -270,7 +270,7 @@ void vehicle::autodrive_controller::compute_coordinates( map &here )
     data.view_to_map.pre_offset += data.nav_to_view.post_offset;
 }
 
-void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x, int y )
+static void extend_extent_point( std::map<int, std::pair<int, int>> &extent_map, int x, int y )
 {
     auto it = extent_map.find( y );
     if( it == extent_map.end() ) {
