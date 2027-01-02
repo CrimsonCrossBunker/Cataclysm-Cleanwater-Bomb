@@ -1,8 +1,10 @@
+#include <filesystem>
 #include <sstream>
 #include <string>
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/systems/debug_menu.h"
 #include "domains/character/bodypart.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -435,4 +437,44 @@ TEST_CASE( "vehicle_load_drops_null_effects_without_migrating_live_effects",
     CHECK( remaining.get_duration() == 30_minutes );
     CHECK( remaining.get_intensity() == 2 );
     CHECK( remaining.is_permanent() );
+}
+
+TEST_CASE( "minimized_save_archive_excludes_snapshots_and_restore_backups",
+           "[save][snapshot][debug_menu]" )
+{
+    bool disable_recursion = false;
+
+    CHECK( debug_menu::should_exclude_from_min_archive(
+               std::filesystem::u8path( "TestWorld/snapshots" ), disable_recursion ) );
+    CHECK( disable_recursion );
+
+    CHECK( debug_menu::should_exclude_from_min_archive(
+               std::filesystem::u8path( "TestWorld/snapshots/slot_1/maps/0.0.0" ),
+               disable_recursion ) );
+    CHECK( disable_recursion );
+
+    CHECK( debug_menu::should_exclude_from_min_archive(
+               std::filesystem::u8path( "TestWorld/.snapshot_restore_backup" ),
+               disable_recursion ) );
+    CHECK( disable_recursion );
+
+    CHECK( debug_menu::should_exclude_from_min_archive(
+               std::filesystem::u8path( "TestWorld/mmr.cold.zzip.temp" ),
+               disable_recursion ) );
+    CHECK_FALSE( disable_recursion );
+
+    CHECK_FALSE( debug_menu::should_exclude_from_min_archive(
+                     std::filesystem::u8path( "TestWorld/worldoptions.json" ),
+                     disable_recursion ) );
+    CHECK_FALSE( debug_menu::should_exclude_from_min_archive(
+                     std::filesystem::u8path( "TestWorld/maps/0.0.0" ),
+                     disable_recursion ) );
+    // A world literally named "snapshots" keeps its live files while excluding its own snapshots/.
+    CHECK_FALSE( debug_menu::should_exclude_from_min_archive(
+                     std::filesystem::u8path( "snapshots/worldoptions.json" ),
+                     disable_recursion ) );
+    CHECK( debug_menu::should_exclude_from_min_archive(
+               std::filesystem::u8path( "snapshots/snapshots/slot_1" ),
+               disable_recursion ) );
+    CHECK( disable_recursion );
 }
